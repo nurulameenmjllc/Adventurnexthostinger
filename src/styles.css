@@ -1,0 +1,434 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource/agdasima/400.css';
+@import '@fontsource/agdasima/700.css';
+
+/* Design tokens for Adventur Next: mountain editorial, after the Wayo template.
+
+   Mist paper (#EEF2F2), deep-ocean teal for solid brand surfaces, warm terracotta
+   for actions, and tall condensed uppercase display type. Every trail metric stays
+   monospace so numbers line up like a route card. Dark mode swaps the same values
+   on `.dark` (see below). */
+@theme {
+  --font-sans: 'Geist Variable', 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Agdasima', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+
+  --color-bg: #eef2f2;
+  --color-surface: #ffffff;
+  --color-surface-2: #e3eaea;
+  --color-raised: #d6e0e0;
+  --color-line: #dbe3e3;
+  --color-line-strong: #bccaca;
+  --color-fg: #313432;
+  --color-muted: #595c66;
+  --color-faint: #8a9393;
+  --color-accent: #0a3248;
+  --color-accent-soft: #d9e7ea;
+  --color-pine: #0a3248;
+  --color-pine-2: #082b3d;
+  --color-cta: #da6f4d;
+  --color-cta-2: #c25e3e;
+  --color-sand: #e9a23b;
+  --color-success: #2f7d6b;
+  --color-success-soft: #dcede8;
+  --color-warning: #b4551f;
+  --color-warning-soft: #f7e4da;
+  --color-danger: #a83a2a;
+  --color-danger-soft: #f6dfda;
+  /* Text on a solid warning/danger fill. White in light mode, near-black in
+     dark mode, where those fills become bright instead of deep. */
+  --color-warning-ink: #ffffff;
+  --color-danger-ink: #ffffff;
+  --color-info: #3c7f94;
+  --color-info-soft: #dfedf1;
+
+  --radius-control: 4px;
+  --radius-card: 8px;
+  --radius-dialog: 12px;
+  --radius-tile: 4px;
+
+  --shadow-card: 0 1px 2px rgb(10 50 72 / 0.05), 0 10px 26px -22px rgb(10 50 72 / 0.35);
+  --shadow-pop: 0 2px 6px rgb(10 50 72 / 0.08), 0 22px 46px -24px rgb(10 50 72 / 0.35);
+  --shadow-dialog: 0 0 0 1px rgb(10 50 72 / 0.08), 0 32px 80px -26px rgb(10 50 72 / 0.4);
+}
+
+/* Dark mode swaps the same tokens, so every page, card and control follows
+   without a second set of classes. Kept in the base layer so utilities that
+   read the variables resolve them per element. */
+@layer base {
+  .dark {
+    --color-bg: #071f2b;
+    --color-surface: #0b2b38;
+    --color-surface-2: #123543;
+    --color-raised: #173e4d;
+    --color-line: #1b4150;
+    --color-line-strong: #275463;
+    --color-fg: #eef2f2;
+    --color-muted: #a9bdc4;
+    --color-faint: #7e959d;
+    --color-accent: #7eb9c9;
+    --color-accent-soft: #143d4c;
+    --color-pine: #2e7a8e;
+    --color-pine-2: #256575;
+    --color-cta: #da6f4d;
+    --color-cta-2: #c25e3e;
+    --color-sand: #e9a23b;
+    --color-success: #6fbfaa;
+    --color-success-soft: #102f2a;
+    --color-warning: #e8a17f;
+    --color-warning-soft: #3a2418;
+    --color-danger: #f0907f;
+    --color-danger-soft: #3d1b16;
+    --color-warning-ink: #221803;
+    --color-danger-ink: #2b0b0b;
+    --color-info: #8cc7d6;
+    --color-info-soft: #12313c;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 26px -18px rgb(0 0 0 / 0.8);
+    --shadow-pop: 0 2px 8px rgb(0 0 0 / 0.45), 0 24px 50px -22px rgb(0 0 0 / 0.8);
+    --shadow-dialog: 0 0 0 1px rgb(255 255 255 / 0.08), 0 32px 90px -24px rgb(0 0 0 / 0.9);
+    color-scheme: dark;
+  }
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    corner-shape: squircle;
+    border-color: var(--color-line);
+  }
+  .round,
+  .round::before,
+  .round::after {
+    corner-shape: round;
+  }
+  html {
+    background: var(--color-bg);
+    color-scheme: light;
+    overscroll-behavior: none;
+    height: 100%;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  /* Switching themes should feel like a page turn, not a flash. */
+  @media (prefers-reduced-motion: no-preference) {
+    body {
+      transition: background-color 220ms ease, color 220ms ease;
+    }
+  }
+  body {
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    letter-spacing: -0.006em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    height: 100%;
+    /* No overflow clipping here: pages rendered outside the Shell (Register,
+       Settings) are taller than the viewport, so the document has to scroll.
+       Shell pages fill the viewport exactly and scroll in their own container. */
+    overflow: visible;
+  }
+  #root {
+    height: 100%;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
+    outline-offset: 1px;
+  }
+
+  /* Interaction layer.
+     Tailwind's reset leaves <button> with the browser's own arrow cursor, so
+     every control looked inert even though it was clickable — the biggest
+     reason the app read as "not clickable". One rule covers the whole UI and
+     leaves focus, disabled and keyboard states alone. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  summary,
+  label:has(> input:is([type='checkbox'], [type='radio']):not(:disabled)),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+  :is(button, [role='button'], input, select, textarea)[disabled],
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+  /* Touch: no 300 ms wait for a possible double-tap zoom, no grey tap flash,
+     and no text selection when a control is tapped twice quickly. */
+  a,
+  button,
+  [role='button'],
+  summary,
+  label,
+  input:is([type='checkbox'], [type='radio'], [type='range']),
+  select {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* The press has to be visible on the first frame, before React has re-rendered
+     anything: pressed links and un-styled buttons dim or nudge immediately. */
+  a[href]:active {
+    opacity: 0.82;
+  }
+  :is(button, [role='button'], summary):active:not(:disabled) {
+    transform: scale(0.985);
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+  input[type='search']::-webkit-search-cancel-button {
+    appearance: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  .notification-bell-dropdown {
+    width: 320px !important;
+    max-width: calc(100vw - 2rem) !important;
+  }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+/* Wayo's signature: condensed uppercase headline type. */
+@utility display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+/* Trail numbers read as instrument values: monospace, tabular, tight. */
+@utility metric {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Frosted bars use Tailwind's backdrop-blur/backdrop-saturate utilities: they
+   emit the prefixed and unprefixed backdrop-filter a hand-written rule loses. */
+
+/* Topographic contour lines: the editorial texture behind the hero, page
+   headers and section rules. Drawn as an inline SVG so it costs no request. */
+.topo-lines {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='240' viewBox='0 0 480 240' fill='none' stroke='%230a3248' stroke-opacity='0.075' stroke-width='1'%3E%3Cpath d='M-20 74C40 34 96 96 168 62S300 18 372 52 452 96 500 62'/%3E%3Cpath d='M-20 102C44 62 100 124 172 90S304 46 376 80 456 124 500 90'/%3E%3Cpath d='M-20 130C48 90 104 152 176 118S308 74 380 108 460 152 500 118'/%3E%3Cpath d='M-20 158C52 118 108 180 180 146S312 102 384 136 464 180 500 146'/%3E%3Cpath d='M-20 186C56 146 112 208 184 174S316 130 388 164 468 208 500 174'/%3E%3Cpath d='M-20 214C60 174 116 236 188 202S320 158 392 192 472 236 500 202'/%3E%3C/svg%3E");
+  background-size: 480px 240px;
+  background-repeat: repeat;
+}
+
+.dark .topo-lines {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='240' viewBox='0 0 480 240' fill='none' stroke='%23f8fafc' stroke-opacity='0.07' stroke-width='1'%3E%3Cpath d='M-20 74C40 34 96 96 168 62S300 18 372 52 452 96 500 62'/%3E%3Cpath d='M-20 102C44 62 100 124 172 90S304 46 376 80 456 124 500 90'/%3E%3Cpath d='M-20 130C48 90 104 152 176 118S308 74 380 108 460 152 500 118'/%3E%3Cpath d='M-20 158C52 118 108 180 180 146S312 102 384 136 464 180 500 146'/%3E%3Cpath d='M-20 186C56 146 112 208 184 174S316 130 388 164 468 208 500 174'/%3E%3Cpath d='M-20 214C60 174 116 236 188 202S320 158 392 192 472 236 500 202'/%3E%3C/svg%3E");
+}
+
+/* One entrance animation, used by the homepage hero (reduced motion is handled
+   globally above). */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@utility animate-rise {
+  animation: rise-in 520ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+/* Overlay motion in CSS, not JavaScript. Dialogs, drawers, menus and toasts used
+   to animate through Motion, which put the whole animation runtime (~45 kB
+   gzipped) on the first-load path and drove every frame on the main thread.
+   Keyframes run on the compositor, start on the first painted frame, and cost no
+   JavaScript — so the menu opens while the thread is still busy. Closing is
+   instant on purpose: a dialog that is gone the moment you dismiss it feels
+   faster than one that fades for 200 ms. */
+@keyframes overlay-in {
+  from { opacity: 0; }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.975); }
+}
+@keyframes drawer-in {
+  from { opacity: 0; transform: translateX(32px); }
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+}
+@keyframes toast-out {
+  to { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+@utility animate-overlay {
+  animation: overlay-in 150ms ease-out both;
+}
+@utility animate-dialog {
+  animation: dialog-in 190ms cubic-bezier(.22,1,.36,1) both;
+}
+@utility animate-drawer {
+  animation: drawer-in 230ms cubic-bezier(.22,1,.36,1) both;
+}
+@utility animate-menu {
+  animation: menu-in 120ms ease-out both;
+}
+@utility animate-toast {
+  animation: toast-in 170ms cubic-bezier(.22,1,.36,1) both;
+}
+@utility animate-toast-out {
+  animation: toast-out 150ms ease-in both;
+}
+
+/* A small square control stays 32px so dense toolbars keep their rhythm, but on
+   touch screens its tap area grows by 4px on every side. The ring is invisible
+   and is part of the button, so it cannot steal a neighbour's tap. */
+@media (pointer: coarse) {
+  .hit-slop {
+    position: relative;
+  }
+  .hit-slop::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: inherit;
+  }
+}
+
+/* The safety checklist prints as its own branded sheet: the app is hidden and
+   only the portal sheet is laid out, so no sidebar, header or buttons print. */
+.print-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  #root {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff;
+  }
+  .print-sheet {
+    display: block;
+    font-family: var(--font-sans);
+    color: #0f172a;
+    font-size: 11.5pt;
+    line-height: 1.45;
+  }
+  .print-sheet-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #0f172a;
+  }
+  .print-sheet-identity {
+    flex: 1;
+    min-width: 0;
+  }
+  .print-sheet-name {
+    margin: 0;
+    font-size: 15pt;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .print-sheet-sub,
+  .print-sheet-date {
+    margin: 0;
+    font-size: 9pt;
+    color: #475569;
+  }
+  .print-sheet-title {
+    margin: 18px 0 4px;
+    font-size: 21pt;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .print-sheet-lede {
+    margin: 0 0 16px;
+    font-size: 10pt;
+    color: #475569;
+  }
+  .print-sheet-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: checklist;
+  }
+  .print-sheet-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 7px 0;
+    border-bottom: 1px solid #e2e8f0;
+    break-inside: avoid;
+  }
+  .print-sheet-box {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    margin-top: 2px;
+    border: 1.4px solid #0f172a;
+    border-radius: 3px;
+  }
+  .print-sheet-h2 {
+    margin: 20px 0 8px;
+    font-size: 12pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .print-sheet-numbers {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 18px;
+  }
+  .print-sheet-numbers li {
+    display: flex;
+    gap: 8px;
+    font-size: 10pt;
+    break-inside: avoid;
+  }
+  .print-sheet-number {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    min-width: 52px;
+  }
+  .print-sheet-note {
+    margin: 18px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid #cbd5e1;
+    font-size: 8.5pt;
+    color: #475569;
+  }
+}

@@ -1,0 +1,33 @@
+# Copy to .dev.vars for local development with real Sign in with Freebuff.
+# Get these from `sites_enable_auth` (development variables) or
+# `npx @freebuff/auth register --environment development ...`.
+# Without them the app runs with a local development user on localhost only.
+FREEBUFF_CLIENT_ID=
+FREEBUFF_ISSUER=https://freebuff.com/oidc
+APP_ORIGIN=http://localhost:5173
+
+# Optional: Sentry DSN for error monitoring (worker + client). Unset = off.
+SENTRY_DSN=
+
+# Optional: WhatsApp through Sent (https://sent.dm). The template body must
+# include a {{message}} variable. SENT_API_KEY + SENT_TEMPLATE_ID send admin
+# change alerts to ADMIN_WHATSAPP_NUMBER. Member safety reminders and event
+# notices use a separate template, SENT_REMINDER_TEMPLATE_ID, which must be
+# approved for utility messages on WhatsApp; members must also tick the WhatsApp
+# consent box in Settings, because Meta requires opt-in (Sent only enforces
+# opt-outs). Without that template or consent, member notices stay on email.
+SENT_API_KEY=
+SENT_TEMPLATE_ID=
+SENT_REMINDER_TEMPLATE_ID=
+ADMIN_WHATSAPP_NUMBER=
+
+# Optional: Resend for transactional email (pre-hike reminders, RSVP changes).
+# Without a key those sends are skipped; safety reminders fall back to WhatsApp.
+RESEND_API_KEY=
+EMAIL_FROM=
+
+
+# Optional: Browserless managed browsers for `npm run browser:check`
+# (scripts/browser-check.mjs). Token from https://browserless.io/account/.
+# Unset = the browser check exits before it connects.
+BROWSERLESS_TOKEN=

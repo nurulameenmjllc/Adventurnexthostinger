@@ -1,0 +1,54 @@
+name: CI
+
+# Documentation-only changes cannot break the build, so they do not spend a CI
+# run. Everything else (source, workflows, scripts, package files) still runs.
+on:
+  push:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+# A newer push to the same branch or pull request makes the older run pointless,
+# so it is cancelled instead of paying for both.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck, tests and build
+    runs-on: ubuntu-latest
+    # The suite and build take a few minutes; this stops a hung run long before
+    # the default six hours.
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # A dist/ built from a different commit is how production once served a
+      # ten-day-old bundle; --strict also refuses uncommitted source.
+      - name: Check the build matches this commit
+        run: npm run check:build -- --strict

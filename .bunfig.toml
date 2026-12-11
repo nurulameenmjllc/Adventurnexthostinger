@@ -1,0 +1,19 @@
+# Bun configuration - pins bun as the package manager
+# This file ensures bun is used for all installs and builds, preventing
+# node_modules corruption from npm mixing.
+
+[packageManager]
+# Use bun for all package management operations
+bun = "latest"
+
+# Lock file preference
+lockfile = "bun.lockb"
+
+# Ignore engines field from package.json
+ignoreEnginesField = false
+
+# Enable deterministic lockfile
+lockfileExcludePatterns = []
+
+# Auto-install on bun run
+enableAutomaticInstalls = true

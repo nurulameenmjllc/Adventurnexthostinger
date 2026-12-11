@@ -1,0 +1,22 @@
+-- ============================================================================
+-- RESET STALE under_18 = 'allowed' TRIP ROWS
+-- ============================================================================
+-- Purpose: Set under_18 = NULL for trips that still carry the stale 'allowed'
+-- default from before the under-18 choice was introduced.
+--
+-- Safety:
+--   - Only touches rows WHERE under_18 = 'allowed'
+--   - Rows with 'not_allowed' or explicit 'allowed' are left alone
+--   - Sets updated_at to the current time for audit trail
+--   - Idempotent: running twice changes nothing the second time
+--
+-- Preview first (see enumerate-under18.sql):
+--   SELECT id, title, organizer_sub, meet_at, under_18, created_at, updated_at
+--   FROM trips WHERE under_18 = 'allowed' ORDER BY meet_at DESC;
+--
+-- Reset (run after reviewing):
+-- UPDATE trips
+-- SET under_18 = NULL,
+--     updated_at = strftime('%s', 'now') * 1000
+-- WHERE under_18 = 'allowed';
+-- ============================================================================

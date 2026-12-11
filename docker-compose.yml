@@ -1,0 +1,53 @@
+# Adventur Next on Docker, the one-command way.
+#
+# Start:   docker compose up -d --build
+# Logs:    docker compose logs -f
+# Stop:    docker compose down          (keeps the data volume)
+# Update:  docker compose up -d --build
+#
+# The volume below holds the database and the uploads. Keep it. Without it,
+# a restart starts empty. The server restarts itself after a host reboot.
+#
+# No settings file is needed to start: every value below has a default, so a
+# new host comes up on http://localhost:3000. To set your public address, your
+# sign-in keys or any optional feature, copy .env.example to .env in this
+# folder and run `docker compose up -d` again. Compose reads that file for the
+# ${...} values below; `docker compose --env-file other.env` works too. The
+# image itself sets PORT, HOST, DATA_DIR and CLIENT_DIR.
+services:
+  adventurnext:
+    build: .
+    image: adventurnext
+    ports:
+      - "3000:3000"
+    volumes:
+      - adventurnext-data:/data
+    restart: unless-stopped
+    # Every setting the server reads, passed through from .env when it is set
+    # and left at its default when it is not. Keep this list in step with
+    # .env.example.
+    environment:
+      APP_ORIGIN: "${APP_ORIGIN:-http://localhost:3000}"
+      FREEBUFF_CLIENT_ID: "${FREEBUFF_CLIENT_ID:-}"
+      LOCAL_AUTH: "${LOCAL_AUTH:-}"
+      FREEBUFF_ISSUER: "${FREEBUFF_ISSUER:-}"
+      ADMIN_EMAILS: "${ADMIN_EMAILS:-}"
+      MASTER_ADMIN_EMAIL: "${MASTER_ADMIN_EMAIL:-}"
+      SENT_API_KEY: "${SENT_API_KEY:-}"
+      SENT_TEMPLATE_ID: "${SENT_TEMPLATE_ID:-}"
+      SENT_REMINDER_TEMPLATE_ID: "${SENT_REMINDER_TEMPLATE_ID:-}"
+      SENT_WEBHOOK_SECRET: "${SENT_WEBHOOK_SECRET:-}"
+      ADMIN_WHATSAPP_NUMBER: "${ADMIN_WHATSAPP_NUMBER:-}"
+      RESEND_API_KEY: "${RESEND_API_KEY:-}"
+      EMAIL_FROM: "${EMAIL_FROM:-}"
+      VAPID_PUBLIC_KEY: "${VAPID_PUBLIC_KEY:-}"
+      SENTRY_DSN: "${SENTRY_DSN:-}"
+      GOOGLE_PLACES_API_KEY: "${GOOGLE_PLACES_API_KEY:-}"
+      GOOGLE_PLACE_ID: "${GOOGLE_PLACE_ID:-}"
+      INSTAGRAM_USER_ID: "${INSTAGRAM_USER_ID:-}"
+      INSTAGRAM_ACCESS_TOKEN: "${INSTAGRAM_ACCESS_TOKEN:-}"
+      INSTAGRAM_API_VERSION: "${INSTAGRAM_API_VERSION:-}"
+      YOUTUBE_CHANNEL_ID: "${YOUTUBE_CHANNEL_ID:-}"
+
+volumes:
+  adventurnext-data:

@@ -1,0 +1,28 @@
+-- ============================================================================
+-- ENUMERATE STALE under_18 = 'allowed' TRIP ROWS
+-- ============================================================================
+-- Purpose: Identify trips that were created before the under-18 choice was
+-- introduced and still carry the stale default value 'allowed'. These rows
+-- were never deliberately opted-in; they reflect the old form default.
+--
+-- Impact: These rows already read as unset (null) on every page because
+-- mapTrip() treats any value other than 'allowed' or 'not_allowed' as null.
+-- However, they are wrong at the source and any re-import or direct DB read
+-- would re-surface the assumption.
+--
+-- Count query (run first):
+-- SELECT COUNT(*) AS n FROM trips WHERE under_18 = 'allowed';
+--
+-- Detail query (review before reset):
+-- SELECT
+--   id,
+--   title,
+--   organizer_sub,
+--   meet_at,
+--   under_18,
+--   created_at,
+--   updated_at
+-- FROM trips
+-- WHERE under_18 = 'allowed'
+-- ORDER BY meet_at DESC;
+-- ============================================================================

@@ -1,0 +1,421 @@
+{
+  "capturedAt": "2026-11-26",
+  "note": "parseFeed output for the payloads beside this file, recorded with the regex parser just before the fast-xml-parser migration. Every field must keep matching, so a parser change cannot quietly alter what the site stores.",
+  "feeds": [
+    {
+      "feed": "bing-hiking",
+      "url": "https://www.bing.com/news/search?q=UAE+hiking+trail&format=RSS",
+      "sourceName": "UAE hiking trail - Bingالأخبار",
+      "articles": [
+        {
+          "title": "Watch: Dubai announces new 10km hiking trail through forest; walk amid lush greenery, over wooden bridges",
+          "description": "The first-of-its-kind path in Dubai features multiple tracks suitable for beginners and professionals. It includes an 8.3 km yellow recreational and easy-to-follow trail and a 1.4 km orange sports ...",
+          "url": "https://www.khaleejtimes.com/uae/watch-dubai-announces-new-10km-hiking-trail-through-forest-walk-amid-lush-greenery-over-wooden-br",
+          "guid": "https://www.khaleejtimes.com/uae/watch-dubai-announces-new-10km-hiking-trail-through-forest-walk-amid-lush-greenery-over-wooden-br",
+          "publishedAt": 1795017660,
+          "thumbnailUrl": "https://www.bing.com/th?id=ONUT.2d_Z1MS04bkBoGL6531qcw&pid=News",
+          "sourceName": "Khaleej Times"
+        },
+        {
+          "title": "Short trails, pools and mangroves: 7 UAE hikes your kids can actually finish this winter",
+          "description": "From Jebel Jais’s beginner trails to Jubail’s mangrove boardwalk, here are seven easy, kid-friendly hikes in the UAE, with distances, prices and tips.",
+          "url": "https://gulfnews.com/lifestyle/short-trails-pools-and-mangroves-7-uae-hikes-your-kids-can-actually-finish-this-winter-1.500732450",
+          "guid": "https://gulfnews.com/lifestyle/short-trails-pools-and-mangroves-7-uae-hikes-your-kids-can-actually-finish-this-winter-1.500732450",
+          "publishedAt": 1793593440,
+          "thumbnailUrl": null,
+          "sourceName": "Gulf News"
+        },
+        {
+          "title": "Nine UAE and Oman hiking trails to explore this winter",
+          "description": "Discover nine remarkable hiking routes across the UAE and Oman, from the emerald pools of Wadi Shab to the dramatic mountain scenery of Hatta and Khorfakkan. Explore different trail difficulties, ...",
+          "url": "https://www.msn.com/en-us/news/other/nine-uae-and-oman-hiking-trails-to-explore-this-winter/vi-AA2ibvHh",
+          "guid": "https://www.msn.com/en-us/news/other/nine-uae-and-oman-hiking-trails-to-explore-this-winter/vi-AA2ibvHh",
+          "publishedAt": 1795564438,
+          "thumbnailUrl": "https://www.bing.com/th?id=ONUT.A6l8lsIkrbkNbzx547onCQ&pid=News",
+          "sourceName": "MSN"
+        },
+        {
+          "title": "UAE's hiking season is back: 5 things you'll wish you packed before hitting the trails",
+          "description": "Hiking in Hatta, Fujairah or Ras Al Khaimah? Pack these five useful trekking essentials for your next UAE winter adventure.",
+          "url": "https://gulfnews.com/best-buys/BestBuys-lifestyle/uaes-hiking-season-is-back-5-things-youll-wish-you-packed-before-hitting-the-trails-1.500745987",
+          "guid": "https://gulfnews.com/best-buys/BestBuys-lifestyle/uaes-hiking-season-is-back-5-things-youll-wish-you-packed-before-hitting-the-trails-1.500745987",
+          "publishedAt": 1794729660,
+          "thumbnailUrl": "https://www.bing.com/th?id=ONUT.gwUnCdrLaZDg3jcJllvraw&pid=News",
+          "sourceName": "Gulf News"
+        },
+        {
+          "title": "Explore nine hiking trails in the UAE and Oman this winter",
+          "description": "Uncover nine extraordinary hiking paths throughout the UAE and Oman, featuring the lush waters of Wadi Shab and the stunning mountain vistas of Hatta and Khorfakkan. Navigate various trail ...",
+          "url": "https://www.msn.com/en-us/news/other/explore-nine-hiking-trails-in-the-uae-and-oman-this-winter/vi-AA2ibMgH",
+          "guid": "https://www.msn.com/en-us/news/other/explore-nine-hiking-trails-in-the-uae-and-oman-this-winter/vi-AA2ibMgH",
+          "publishedAt": 1795569913,
+          "thumbnailUrl": "https://www.bing.com/th?id=ONUT.XMMTv-VtmO9Yy-331g3fqw&pid=News",
+          "sourceName": "MSN"
+        },
+        {
+          "title": "UAE's first cross-emirate hiking trail to link Ras Al Khaimah and Fujairah",
+          "description": "UAE will soon get its first cross-emirate hiking trail, as Ras Al Khaimah and Fujairah join forces to create a seamless, connected adventure corridor. With the two emirates sharing mountain ranges ...",
+          "url": "https://www.khaleejtimes.com/uae/uae-first-cross-emirate-hiking-trail-fujairah-rak",
+          "guid": "https://www.khaleejtimes.com/uae/uae-first-cross-emirate-hiking-trail-fujairah-rak",
+          "publishedAt": 1746086820,
+          "thumbnailUrl": null,
+          "sourceName": "Khaleej Times"
+        },
+        {
+          "title": "Ras Al Khaimah, Fujairah announce major partnership; reveals UAE’s first cross-emirate hiking trail",
+          "description": "Ras Al Khaimah features Jebel Jais, the UAE's highest peak, which hosts attractions including Jais Flight, Jais Sledder, Jais Sky Tour, and the Bear Grylls Explorers Camp Image: Shutterstock Fujairah ...",
+          "url": "https://www.arabianbusiness.com/abnews/ras-al-khaimah-fujairah-announce-major-partnership-reveals-uaes-first-cross-emirate-hiking-trail",
+          "guid": "https://www.arabianbusiness.com/abnews/ras-al-khaimah-fujairah-announce-major-partnership-reveals-uaes-first-cross-emirate-hiking-trail",
+          "publishedAt": 1745994600,
+          "thumbnailUrl": null,
+          "sourceName": "Arabian Business"
+        },
+        {
+          "title": "The best hikes in the UAE and Oman to tackle this winter",
+          "description": "From rocky paths leading to emerald green wadis to challenging climbs rewarded with sweeping views of bays below, these are the hikes to bookmark for your next day in the mountains ...",
+          "url": "https://www.cntravellerme.com/story/the-best-hikes-in-the-uae-and-oman-to-tackle-this-winter",
+          "guid": "https://www.cntravellerme.com/story/the-best-hikes-in-the-uae-and-oman-to-tackle-this-winter",
+          "publishedAt": 1794870480,
+          "thumbnailUrl": "https://www.bing.com/th?id=ONUT.o_D5CKZvIiMXgwpNxgqAkw&pid=News",
+          "sourceName": "Condé Nast Traveller Middle East"
+        },
+        {
+          "title": "Dubai Municipality completes development of the UAE’s longest mountain trails in Hatta",
+          "description": "Hatta Mountain Tr ails span 86 kilometres in total, through 21 cycling routes across 53 kilometres and 17 walking routes covering 33 kilometres The trails featu ...",
+          "url": "https://www.emirates247.com/uae/dubai-municipality-completes-development-of-the-uae-s-longest-mountain-trails-in-hatta-2024-08-22-1.733797",
+          "guid": "https://www.emirates247.com/uae/dubai-municipality-completes-development-of-the-uae-s-longest-mountain-trails-in-hatta-2024-08-22-1.733797",
+          "publishedAt": 1724290500,
+          "thumbnailUrl": null,
+          "sourceName": "Emirates247"
+        },
+        {
+          "title": "Dubai Municipality completes first phase of Hatta Hiking project",
+          "description": "Dubai Municipality has completed the first phase of the Hatta Hiking project, it announced on Saturday. Covering 9km, the first phase of the project includes an ‘eco-friendly’ hiking trail, and links ...",
+          "url": "https://gulfbusiness.com/en/2017/uae/dubai-municipality-completes-first-phase-hatta-hiking-project/",
+          "guid": "https://gulfbusiness.com/en/2017/uae/dubai-municipality-completes-first-phase-hatta-hiking-project/",
+          "publishedAt": 1492292100,
+          "thumbnailUrl": null,
+          "sourceName": "Gulf Business"
+        }
+      ]
+    },
+    {
+      "feed": "bing-weather",
+      "url": "https://www.bing.com/news/search?q=UAE+weather&format=RSS",
+      "sourceName": "UAE weather - Bingالأخبار",
+      "articles": [
+        {
+          "title": "UAE weather tomorrow: Rains expected in some areas; Dubai temperatures to dip to 23ºC",
+          "description": "Residents in the UAE can expect light rainfall on Wednesday, November 25, according to National Centre of Meteorology (NCM). The weather on Tuesday is expected to be fair to partly cloudy, which will ...",
+          "url": "https://www.msn.com/en-ae/news/national/uae-weather-tomorrow-rains-expected-in-some-areas-dubai-temperatures-to-dip-to-23%C2%BAc/ar-AA2i7CKw",
+          "guid": "https://www.msn.com/en-ae/news/national/uae-weather-tomorrow-rains-expected-in-some-areas-dubai-temperatures-to-dip-to-23%C2%BAc/ar-AA2i7CKw",
+          "publishedAt": 1795496914,
+          "thumbnailUrl": null,
+          "sourceName": "Khaleej Times"
+        },
+        {
+          "title": "UAE weather: Red alert issued for fog; chance of rain in some areas",
+          "description": "Overall temperatures across Dubai, Abu Dhabi and Sharjah are expected to rise to highs of 30ºC, 30ºC and 31ºC, and dip to lows of 23ºC, 22ºC and 21ºC respectively.",
+          "url": "https://www.khaleejtimes.com/uae/weather/november-26-2026",
+          "guid": "https://www.khaleejtimes.com/uae/weather/november-26-2026",
+          "publishedAt": 1795599420,
+          "thumbnailUrl": "https://www.bing.com/th?id=ONUT.vMDvDyPrmjTaacHAgT0G3g&pid=News",
+          "sourceName": "Khaleej Times"
+        },
+        {
+          "title": "UAE weather forecast: Scattered showers in some island, coastal and western areas, with fog expected overnight",
+          "description": "Aside from rainfall, you can expect fog to build up overnight, in cities like Dubai, Abu Dhabi and Sharjah, because of rising humidity levels. Relative humidity will reach 90% in these cities by ...",
+          "url": "https://www.emirates247.com/uae/uae-weather-forecast-scattered-showers-in-some-island-coastal-and-western-areas-with-fog-expected-overnight/8128",
+          "guid": "https://www.emirates247.com/uae/uae-weather-forecast-scattered-showers-in-some-island-coastal-and-western-areas-with-fog-expected-overnight/8128",
+          "publishedAt": 1795558080,
+          "thumbnailUrl": "https://www.bing.com/th?id=ONUT.ATRWHNTpG234thtJ2toq3w&pid=News",
+          "sourceName": "Emirates 24/7"
+        },
+        {
+          "title": "UAE weather: Dubai, Sharjah temperatures hit 40°C as humidity rises to 90%",
+          "description": "UAE weather update: Dubai and Sharjah hit 40°C as humidity rises to 90%, with partly cloudy skies, low-40s temperatures, possible fog or mist, and rough seas along the western coast ...",
+          "url": "https://www.emirates247.com/uae/uae-weather-dubai-sharjah-temperatures-hit-40c-as-humidity-rises-to-90/3443",
+          "guid": "https://www.emirates247.com/uae/uae-weather-dubai-sharjah-temperatures-hit-40c-as-humidity-rises-to-90/3443",
+          "publishedAt": 1783558440,
+          "thumbnailUrl": null,
+          "sourceName": "Emirates247"
+        },
+        {
+          "title": "UAE weather: Heavy rain and dust storms forecast in Dubai and Abu Dhabi",
+          "description": "Dubai highs fall from 34°C to 29°C by Friday, with the National Centre of Meteorology forecasting rain and strong winds. Image: Shutterstock UAE weather forecasts suggest a significant drop in ...",
+          "url": "https://www.arabianbusiness.com/abnews/uae-weather-dubai-abu-dhabi-rain",
+          "guid": "https://www.arabianbusiness.com/abnews/uae-weather-dubai-abu-dhabi-rain",
+          "publishedAt": 1794259560,
+          "thumbnailUrl": null,
+          "sourceName": "Arabian Business"
+        },
+        {
+          "title": "UAE weather forecast shows rain in eastern, northern areas",
+          "description": "The National Centre of Meteorology (NCM) has forecast rain in parts of the eastern and northern areas today (Monday) and over the next three days. The ...",
+          "url": "https://www.gulftoday.ae/news/2026/11/23/uae-weather-forecast-shows-rain-in-eastern-northern-areas",
+          "guid": "https://www.gulftoday.ae/news/2026/11/23/uae-weather-forecast-shows-rain-in-eastern-northern-areas",
+          "publishedAt": 1795411920,
+          "thumbnailUrl": "https://www.bing.com/th?id=ONUT.T3VO-PnJQx13TWUoc-8e9w&pid=News",
+          "sourceName": "Gulf Today"
+        },
+        {
+          "title": "UAE weather: Rain forecast for five days with high humidity",
+          "description": "The UAE is bracing itself for more wet and windy weather for the next five days. The unsettled and patchy weather will extend into November following the forecast made by the National Centre of ...",
+          "url": "https://www.arabianbusiness.com/abnews/uae-weather-rain-forecast-for-five-days-with-high-humidity",
+          "guid": "https://www.arabianbusiness.com/abnews/uae-weather-rain-forecast-for-five-days-with-high-humidity",
+          "publishedAt": 1793233080,
+          "thumbnailUrl": null,
+          "sourceName": "Arabian Business"
+        },
+        {
+          "title": "UAE weather: Red alert issued for fog; rains likely as temperatures dip to 18ºC",
+          "description": "It will be humid by night and Tuesday morning over some western areas with a probability of fog or mist formation ...",
+          "url": "https://www.khaleejtimes.com/uae/weather/nov-23-2026",
+          "guid": "https://www.khaleejtimes.com/uae/weather/nov-23-2026",
+          "publishedAt": 1795337580,
+          "thumbnailUrl": "https://www.bing.com/th?id=ONUT.ueWV-e2smDVtT5RLE30wfQ&pid=News",
+          "sourceName": "Khaleej Times"
+        },
+        {
+          "title": "Unstable weather in UAE: Heavy rain and 55km/h winds expected on Thursday as temperatures drop further",
+          "description": "Mercury drops to as low as 14°C in mountains as unstable weather continues Dubai: Heavy rain could hit parts of the UAE on Thursday, as unsettled weather continues across the country, bringing strong ...",
+          "url": "https://gulfnews.com/uae/weather/unstable-weather-in-uae-heavy-rain-and-55kmh-winds-expected-on-thursday-as-temperatures-drop-further-1.500744427",
+          "guid": "https://gulfnews.com/uae/weather/unstable-weather-in-uae-heavy-rain-and-55kmh-winds-expected-on-thursday-as-temperatures-drop-further-1.500744427",
+          "publishedAt": 1794438480,
+          "thumbnailUrl": null,
+          "sourceName": "Gulf News"
+        },
+        {
+          "title": "UAE weather alert: Rain forecast for five days as winds reach 50km/h",
+          "description": "Rain and strong winds expected across UAE for five days, with temperatures reaching 39°C. Stay updated on the latest weather conditions.",
+          "url": "https://gulfnews.com/uae/weather/uae-weather-alert-rain-forecast-for-five-days-as-winds-reach-50kmh-1.500723506",
+          "guid": "https://gulfnews.com/uae/weather/uae-weather-alert-rain-forecast-for-five-days-as-winds-reach-50kmh-1.500723506",
+          "publishedAt": 1792972860,
+          "thumbnailUrl": null,
+          "sourceName": "Gulf News"
+        },
+        {
+          "title": "UAE weather: Rain, dusty winds and 49°C heat forecast through midweek",
+          "description": "The UAE is set for several days of unsettled weather, with rainfall, convective clouds and strong winds forecast across parts of the country through the middle of next week. The National Centre of ...",
+          "url": "https://gulfbusiness.com/en/2026/uae/uae-weather-rain-dust-winds-49c-forecast-august-2026/",
+          "guid": "https://gulfbusiness.com/en/2026/uae/uae-weather-rain-dust-winds-49c-forecast-august-2026/",
+          "publishedAt": 1786141380,
+          "thumbnailUrl": null,
+          "sourceName": "Gulf Business"
+        }
+      ]
+    },
+    {
+      "feed": "whatson-active",
+      "url": "https://whatson.ae/section/active/feed/",
+      "sourceName": "Active - Dubai guide to sport, outdoor adventures and fitness",
+      "articles": [
+        {
+          "title": "Dubai Metro is running early for Dubai Run 2026",
+          "description": "The early bird gets the train. Here’s what you need to know before race day You’ve enthusiastically managed to enroll yourself and your friends to the much awaited yearly marathon that happens along the tower framed streets of Sheikh Zayed Road, and your best option to getting to Dubai Run is the ever-reliable Dubai Metro. […] The post Dubai Metro is running early for Dubai Run 2026 appeared first on What's On .",
+          "url": "https://whatson.ae/2026/11/dubai-metro-timings-and-stations-dubai-run-2026/",
+          "guid": "https://whatson.ae/?p=403668",
+          "publishedAt": 1795282683,
+          "thumbnailUrl": null,
+          "sourceName": null
+        },
+        {
+          "title": "Dubai Run is giving away Dhs10,000 to 10 best-dressed runners",
+          "description": "If dressing to impress came with a price tag, it would be Dhs10,000 Missed out on fashioning a ‘fit for Halloween this year? Well, seems like you just got lucky, because this years Dubai Run is anything but mundane. Blending fashion with fitness, organisers are letting residents take the more creative route on race day […] The post Dubai Run is giving away Dhs10,000 to 10 best-dressed runners appeared first on What's On .",
+          "url": "https://whatson.ae/2026/11/dubai-run-is-giving-away-dhs10000-to-10-best-dressed-runners/",
+          "guid": "https://whatson.ae/?p=403688",
+          "publishedAt": 1795196220,
+          "thumbnailUrl": null,
+          "sourceName": null
+        },
+        {
+          "title": "Dubai Run 2026: Where to eat after crossing the finish line",
+          "description": "A grueling early morning cardio sesh calls for a deserving post-marathon meal The finish line is almost in sight and you are about to have that victorious run through the finish ribbon. And the only thing on your mind is the much-needed breakfast you’re going to tuck into right after you’ve mentally handed yourself a […] The post Dubai Run 2026: Where to eat after crossing the finish line appeared first on What's On .",
+          "url": "https://whatson.ae/2026/11/heres-where-to-go-for-a-bite-after-your-dubai-run/",
+          "guid": "https://whatson.ae/?p=403398",
+          "publishedAt": 1795176790,
+          "thumbnailUrl": null,
+          "sourceName": null
+        },
+        {
+          "title": "13 brilliant things to do this weekend in Abu Dhabi: November 20 to 22",
+          "description": "Abu Dhabi is being taken over by massive art exhibitions this weekend, check them all out and more fun things to do in the capital with your time off Treat your eyes to some beautiful works of art, your bellies to some delicious meals and your soul to some rejuvenating activites in Abu Dhabi this […] The post 13 brilliant things to do this weekend in Abu Dhabi: November 20 to 22 appeared first on What's On .",
+          "url": "https://whatson.ae/2026/11/12-brilliant-things-to-do-this-weekend-in-abu-dhabi-november-20-to-22/",
+          "guid": "https://whatson.ae/?p=403560",
+          "publishedAt": 1795098329,
+          "thumbnailUrl": null,
+          "sourceName": null
+        },
+        {
+          "title": "Everything you need to know before Dubai Run",
+          "description": "Ready to lace up? Here’s everything you need to know before taking over Sheikh Zayed Road for Dubai Run 2026 On Sunday, November 22, one of the most popular events of the Dubai Fitness Challenge, Dubai Run, returns to the city, with more than 275,000 UAE residents and tourists expected to take to the iconic […] The post Everything you need to know before Dubai Run appeared first on What's On .",
+          "url": "https://whatson.ae/2026/11/everything-you-need-to-know-before-dubai-run/",
+          "guid": "https://whatson.ae/?p=403342",
+          "publishedAt": 1794919706,
+          "thumbnailUrl": null,
+          "sourceName": null
+        },
+        {
+          "title": "SailGP returns to Abu Dhabi for the 2026 Season Grand Final",
+          "description": "Sponsored: The 2026 Rolex SailGP champions will be crowned in the capital, with two days of high-speed racing and waterfront entertainment for the whole family at Emirates Palace on November 28 and 29 Abu Dhabi is set to host one of the world’s most exciting sporting events this November, as SailGP returns to the capital […] The post SailGP returns to Abu Dhabi for the 2026 Season Grand Final appeared first on What's On .",
+          "url": "https://whatson.ae/2026/11/sailgp-returns-to-abu-dhabi-for-the-2026-season-grand-final/",
+          "guid": "https://whatson.ae/?p=402620",
+          "publishedAt": 1794910019,
+          "thumbnailUrl": null,
+          "sourceName": null
+        },
+        {
+          "title": "Run for the Nation to take place in Abu Dhabi this November",
+          "description": "Runners, here’s your chance to make a personal best time that makes an impact in Abu Dhabi The second edition of Run for the Nation is set to take place on Sunday, November 29, 2026 in Abu Dhabi, with more than 20,000 UAE Nationals and residents expected to participate. The event coincides with the UAE’s […] The post Run for the Nation to take place in Abu Dhabi this November appeared first on What's On .",
+          "url": "https://whatson.ae/2026/11/run-for-the-nation-to-take-place-in-abu-dhabi-this-november/",
+          "guid": "https://whatson.ae/?p=403244",
+          "publishedAt": 1794833021,
+          "thumbnailUrl": null,
+          "sourceName": null
+        },
+        {
+          "title": "Make waves: Rudimental and Joel Corry to perform at Dubai SailGP",
+          "description": "The action doesn’t stop when the boats cross the finish line The penultimate event of the 2026 season, the Emirates Dubai Sail Grand Prix, takes place on November 21 and 22, 2026. And if you’re excited to catch the racing action, organisers are turning up the excitement with live performances by Rudimental and Joel Corry. […] The post Make waves: Rudimental and Joel Corry to perform at Dubai SailGP appeared first on What's On .",
+          "url": "https://whatson.ae/2026/11/make-waves-rudimental-and-joel-corry-to-perform-at-dubai-sailgp/",
+          "guid": "https://whatson.ae/?p=402971",
+          "publishedAt": 1794542415,
+          "thumbnailUrl": null,
+          "sourceName": null
+        },
+        {
+          "title": "F45 Dubai Marina has now reopened in a brand new location",
+          "description": "Everybody on the blue track, the session is about to begin… Earlier this year we covered the emotional farewell to one of Dubai Marina’s favourite boutique fitness studios. The F45 location at Trident Grand Mall had closed it doors, completed its cool-down stretches, and retreated into the great Red Line beyond. Leaving its loyal congregation […] The post F45 Dubai Marina has now reopened in a brand new location appeared first on What's On .",
+          "url": "https://whatson.ae/2026/11/f45-dubai-marina-reopens-new-jbr-location/",
+          "guid": "https://whatson.ae/?p=402771",
+          "publishedAt": 1794388581,
+          "thumbnailUrl": null,
+          "sourceName": null
+        },
+        {
+          "title": "8 fun things to do in Abu Dhabi this week: Nov 9 to 12",
+          "description": "The fun starts here this week in Abu Dhabi Outdoor season is in full swing in Abu Dhabi again, which makes it even easier to break out of your weekly routine to try something new in the city. From enjoying completely unscripted crowd work (at your own risk) to celebrating Tomatini Week, here are 8 […] The post 8 fun things to do in Abu Dhabi this week: Nov 9 to 12 appeared first on What's On .",
+          "url": "https://whatson.ae/2026/11/8-fun-things-to-do-in-abu-dhabi-this-week-nov-9-to-12/",
+          "guid": "https://whatson.ae/?p=402556",
+          "publishedAt": 1794224753,
+          "thumbnailUrl": null,
+          "sourceName": null
+        },
+        {
+          "title": "Registrations are now open for the Dubai Run 2026",
+          "description": "Run, jog or walk down Sheikh Zayed Road as part of the world’s largest fun run The Dubai Run is one of the most popular Dubai Fitness Challenge events, and registrations are now open for the free 2026 event. Returning on Sunday November 22, it’s expected that more than 275,000 budding athletes will take to […] The post Registrations are now open for the Dubai Run 2026 appeared first on What's On .",
+          "url": "https://whatson.ae/2026/11/registrations-are-now-open-for-the-dubai-run-2026/",
+          "guid": "https://whatson.ae/?p=402389",
+          "publishedAt": 1793952531,
+          "thumbnailUrl": null,
+          "sourceName": null
+        },
+        {
+          "title": "Just in: Jake Paul announces opponent for Christmas Eve boxing event",
+          "description": "Jake Paul is returning to the boxing ring, and this time he will be taking on Cedric Doumbe in Dubai The American boxer will headline a fight night at Coca-Cola Arena on Thursday, December 24, marking his first fight in a year. The announcement comes after Paul confirmed his comeback to Dubai last month, with […] The post Just in: Jake Paul announces opponent for Christmas Eve boxing event appeared first on What's On .",
+          "url": "https://whatson.ae/2026/11/just-in-jake-paul-announces-opponent-for-christmas-eve-boxing-event/",
+          "guid": "https://whatson.ae/?p=401876",
+          "publishedAt": 1793624989,
+          "thumbnailUrl": null,
+          "sourceName": null
+        }
+      ]
+    },
+    {
+      "feed": "beargrylls-blog",
+      "url": "https://www.beargryllscamp.ae/blog/rss.xml",
+      "sourceName": "BearGrylls - Blog",
+      "articles": [
+        {
+          "title": "Camping Jebel Jais: Best Camping Spots for an Overnight Mountain",
+          "description": "Camping Jebel Jais is one of the few ways to experience the UAE’s highest mountain. Set within the Hajar Range outside Ras Al Khaimah, it allows you to spend extended time in the terrain, rather than passing through it in a single visit.",
+          "url": "https://www.beargryllscamp.ae/blog/best-camping-spots-for-an-overnight-mountain",
+          "guid": "https://www.beargryllscamp.ae/blog/best-camping-spots-for-an-overnight-mountain",
+          "publishedAt": 1776336902,
+          "thumbnailUrl": "https://www.beargryllscamp.ae/hubfs/Jebel_Jais_2025/Images/Blog/Camping%20in%20Jebel%20Jias/BGEC%20Survival.jpg",
+          "sourceName": null
+        },
+        {
+          "title": "Jebel Jais Cycling Guide: The Ultimate Mountain Bike Ride in the UAE",
+          "description": "Jebel Jais cycle climb is one of the most established mountain climbs in the UAE. Set in Ras Al Khaimah’s Hajar Mountains, it is a long, steady ascent that builds gradually rather than sharply, making it manageable with the right approach, while still offering a clear physical challenge.",
+          "url": "https://www.beargryllscamp.ae/blog/jebel-jais-cycling-guide",
+          "guid": "https://www.beargryllscamp.ae/blog/jebel-jais-cycling-guide",
+          "publishedAt": 1775462400,
+          "thumbnailUrl": "https://www.beargryllscamp.ae/hubfs/Jebel_Jais_2025/Images/Blog/Cycling%20Jebel%20Jais/_DSC6311.jpg",
+          "sourceName": null
+        },
+        {
+          "title": "Ras Al Khaimah Attractions for Adventure and Coastal Experiences",
+          "description": "Ras Al Khaimah offers a wide range of experiences, from mountain adventure to coastal relaxation and historic exploration. Many Ras Al Khaimah attractions are shaped by the emirate’s natural landscape, but they are not limited to the mountains alone. Visitors can explore historic forts, coastal developments, outdoor adventure parks, and desert landscapes all within a relatively short distance.",
+          "url": "https://www.beargryllscamp.ae/blog/ras-al-khaimah-attractions-for-adventure-and-coastal-experiences",
+          "guid": "https://www.beargryllscamp.ae/blog/ras-al-khaimah-attractions-for-adventure-and-coastal-experiences",
+          "publishedAt": 1773950400,
+          "thumbnailUrl": "https://www.beargryllscamp.ae/hubfs/Jebel_Jais_2025/Images/Blog/Ras%20Al%20Khaimah%20Attractions/BGEC.jpg",
+          "sourceName": null
+        },
+        {
+          "title": "Landmarks of Ras Al Khaimah: Historic Sites and Defining Places",
+          "description": "The landmarks of Ras Al Khaimah reflect an emirate shaped by geography, trade, and long-standing settlement. Across the region, hilltop forts, coastal towns, and mountain viewpoints reveal how communities adapted to their surroundings over the centuries.",
+          "url": "https://www.beargryllscamp.ae/blog/landmarks-of-ras-al-khaimah",
+          "guid": "https://www.beargryllscamp.ae/blog/landmarks-of-ras-al-khaimah",
+          "publishedAt": 1773604800,
+          "thumbnailUrl": "https://www.beargryllscamp.ae/hubfs/Jebel_Jais_2025/Images/Blog/landmark/BGEC.jpg",
+          "sourceName": null
+        },
+        {
+          "title": "Unique Staycations in UAE: One-of-a-Kind Weekend Escapes",
+          "description": "Staycations in the UAE have evolved beyond simple hotel breaks into adventurous escapes that feel worlds away from everyday life.",
+          "url": "https://www.beargryllscamp.ae/blog/unique-staycations-in-the-uae",
+          "guid": "https://www.beargryllscamp.ae/blog/unique-staycations-in-the-uae",
+          "publishedAt": 1771845065,
+          "thumbnailUrl": "https://www.beargryllscamp.ae/hubfs/Jebel_Jais_2025/Images/January%20Article/History%20of%20RAK/BGEC.jpg",
+          "sourceName": null
+        },
+        {
+          "title": "Adventures in UAE: Top Outdoor Experiences & Thrilling Escapes",
+          "description": "The UAE might be famous for its skylines and shopping, but step beyond the cities and a different country reveals itself. Shaped by desert dunes, mountain passes, quiet coastlines, and wide open skies, this is where the real adventures in the UAE begin.",
+          "url": "https://www.beargryllscamp.ae/blog/adventures-in-uae-top-outdoor-experiences-thrilling-escapes",
+          "guid": "https://www.beargryllscamp.ae/blog/adventures-in-uae-top-outdoor-experiences-thrilling-escapes",
+          "publishedAt": 1771584430,
+          "thumbnailUrl": "https://www.beargryllscamp.ae/hubfs/Jebel_Jais_2025/Images/January%20Article/Adventures%20in%20the%20UAE.jpg",
+          "sourceName": null
+        },
+        {
+          "title": "Wadi Shah Hike Guide | Ras Al Khaimah Trail Tips",
+          "description": "Tucked away near the towering peaks of Jebel Jais, this lesser-known Wadi Shah mountain trail offers hikers a raw and rewarding experience away from the crowds. Whether you’re an adventure enthusiast or a nature lover looking to explore something new, this hike offers mountain views and adventure.",
+          "url": "https://www.beargryllscamp.ae/blog/wadi-shah-hike-complete-guide",
+          "guid": "https://www.beargryllscamp.ae/blog/wadi-shah-hike-complete-guide",
+          "publishedAt": 1766751971,
+          "thumbnailUrl": "https://www.beargryllscamp.ae/hubfs/Jebel_Jais_2025/Images/October%20Article/Wadi%20Shawka.jpg",
+          "sourceName": null
+        },
+        {
+          "title": "Day Trip to Ras Al Khaimah | Adventure & Zipline Guide UAE",
+          "description": "If you’re craving a day filled with adrenaline, fresh mountain air, and rugged outdoor experiences, Ras Al Khaimah should be the first destination on your list. This northern gem of the UAE has become the region’s ultimate playground for thrill-seekers. From its world-famous Jebel Jais zipline to breathtaking hiking trails and dramatic mountain escapades, a day trip to Ras Al Khaimah is the perfect escape for anyone hungry for real adventure.&nbsp;",
+          "url": "https://www.beargryllscamp.ae/blog/adventurous-day-trip-to-ras-al-khaimah",
+          "guid": "https://www.beargryllscamp.ae/blog/adventurous-day-trip-to-ras-al-khaimah",
+          "publishedAt": 1764878400,
+          "thumbnailUrl": "https://www.beargryllscamp.ae/hubfs/BearGrylls_2025/Images/Updated/Lo-res+Preview+Web_small_PNG-_DSC3927.jpg",
+          "sourceName": null
+        },
+        {
+          "title": "Family Days Out in Ras Al Khaimah | Outdoor Fun Guide",
+          "description": "Ras Al Khaimah has always been the UAE’s quiet achiever. A place where rugged mountains meet sweeping desert dunes, with the coastline stretching into calm, glittering waters. Suppose you’re planning family day trips, group adventures, or simply looking for activities in Ras Al Khaimah that get everyone outdoors. In that case, this northern emirate is one of the best destinations for genuine, nature-filled experiences.&nbsp;",
+          "url": "https://www.beargryllscamp.ae/blog/family-days-out-in-ras-al-khaimah",
+          "guid": "https://www.beargryllscamp.ae/blog/family-days-out-in-ras-al-khaimah",
+          "publishedAt": 1764792000,
+          "thumbnailUrl": "https://www.beargryllscamp.ae/hubfs/BearGrylls_2025/Images/Home/bear%20gryll%20-%20Camp%20(8)%20(1).jpg",
+          "sourceName": null
+        },
+        {
+          "title": "Discover Wadi Shawka in Ras Al Khaimah",
+          "description": "Tucked away in the Hajar Mountains, Wadi Shawka Ras Al Khaimah is one of the UAE’s most loved outdoor escapes, a perfect mix of rugged adventure, scenic views, and family-friendly fun.&nbsp;",
+          "url": "https://www.beargryllscamp.ae/blog/wadi-shawka-in-ras-al-khaimah",
+          "guid": "https://www.beargryllscamp.ae/blog/wadi-shawka-in-ras-al-khaimah",
+          "publishedAt": 1764011517,
+          "thumbnailUrl": "https://www.beargryllscamp.ae/hubfs/Jebel_Jais_2025/Images/Wadi%20Shawka%20Ras%20Al%20Khaimah%20UAE.jpg",
+          "sourceName": null
+        }
+      ]
+    }
+  ]
+}

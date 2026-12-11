@@ -1,0 +1,839 @@
+// Types shared by the Worker (src/worker) and the app (src/app).
+
+import type { GearKey } from './gear'
+
+export type Difficulty = 'easy' | 'moderate' | 'hard' | 'expert'
+export const DIFFICULTIES: Difficulty[] = ['easy', 'moderate', 'hard', 'expert']
+export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
+  easy: 'Easy',
+  moderate: 'Moderate',
+  hard: 'Hard',
+  expert: 'Expert',
+}
+
+/** How the route runs: back to the start, to a turn-around, or onward to a finish. */
+export type TrailType = 'loop' | 'out-and-back' | 'point-to-point'
+export const TRAIL_TYPES: { key: TrailType; label: string }[] = [
+  { key: 'loop', label: 'Loop' },
+  { key: 'out-and-back', label: 'Out & back' },
+  { key: 'point-to-point', label: 'Point to point' },
+]
+export const TRAIL_TYPE_LABEL: Record<TrailType, string> = {
+  loop: 'Loop',
+  'out-and-back': 'Out & back',
+  'point-to-point': 'Point to point',
+}
+
+/** Whether the route carries waymarks or has to be followed by GPS. */
+export type TrailMarking = 'marked' | 'unmarked'
+export const TRAIL_MARKINGS: { key: TrailMarking; label: string }[] = [
+  { key: 'marked', label: 'Marked' },
+  { key: 'unmarked', label: 'Unmarked' },
+]
+export const TRAIL_MARKING_LABEL: Record<TrailMarking, string> = {
+  marked: 'Marked',
+  unmarked: 'Unmarked',
+}
+
+/** The seven emirates, the UAE's first-level administrative divisions. */
+/** Whether reaching the trailhead needs a four-wheel drive. */
+export type FourByFour = 'required' | 'not-required'
+export const FOUR_BY_FOUR_OPTIONS: { key: FourByFour; label: string }[] = [
+  { key: 'required', label: '4x4 required' },
+  { key: 'not-required', label: '4x4 not required' },
+]
+export const FOUR_BY_FOUR_LABEL: Record<FourByFour, string> = {
+  required: '4x4 required',
+  'not-required': '4x4 not required',
+}
+
+export const UAE_EMIRATES = [
+  'Abu Dhabi',
+  'Dubai',
+  'Sharjah',
+  'Ajman',
+  'Umm Al Quwain',
+  'Ras Al Khaimah',
+  'Fujairah',
+] as const
+export type UaeEmirate = (typeof UAE_EMIRATES)[number]
+
+export type Pace = 'relaxed' | 'social' | 'steady' | 'brisk' | 'fast' | 'training'
+export const PACES: { key: Pace; label: string; hint: string }[] = [
+  { key: 'relaxed', label: 'Relaxed', hint: 'Frequent stops, plenty of photos' },
+  { key: 'social', label: 'Social', hint: 'Regroup often, nobody left behind' },
+  { key: 'steady', label: 'Steady', hint: 'A comfortable, even pace' },
+  { key: 'brisk', label: 'Brisk', hint: 'Early start, few breaks' },
+  { key: 'fast', label: 'Fast', hint: 'Strong hikers, short breaks only' },
+  { key: 'training', label: 'Training', hint: 'Sustained climbing, minimal stops' },
+]
+
+export type TripStatus = 'open' | 'cancelled' | 'postponed'
+
+/** What the organiser has decided about one hiker who joined. */
+export type RsvpStatus = 'accepted' | 'pending' | 'rejected' | 'cancelled' | 'checked_in' | 'no_show' | 'waiting'
+/**
+ * The statuses an organiser picks in the roster. `pending` is not one of them:
+ * the join flow sets it, and the organiser moves it on by accepting or declining.
+ */
+export const RSVP_STATUSES: { key: RsvpStatus; label: string }[] = [
+  { key: 'accepted', label: 'Accepted' },
+  { key: 'rejected', label: 'Rejected' },
+  { key: 'cancelled', label: 'Cancelled' },
+  { key: 'checked_in', label: 'Checked In' },
+  { key: 'no_show', label: 'No Show' },
+  { key: 'waiting', label: 'Waiting' },
+]
+export const RSVP_STATUS_LABEL: Record<RsvpStatus, string> = {
+  accepted: 'Accepted',
+  pending: 'Pending approval',
+  rejected: 'Rejected',
+  waiting: 'Waiting',
+  cancelled: 'Cancelled',
+  checked_in: 'Checked In',
+  no_show: 'No Show',
+}
+
+/** A hiker on a hike, with the organiser's attendance decision. */
+export interface TripAttendee extends HikerRef {
+  rsvpStatus: RsvpStatus
+  note: string | null
+  dateOfBirth: string | null
+  /** Set while a freed place is being held for this waiting hiker. */
+  offerExpiresAt?: number | null
+}
+
+/**
+ * The organiser's pre-hike check: accepted attendees whose emergency contact or
+ * medical notes are blank. Sent only to the organiser and master admin.
+ */
+export interface TripReadiness {
+  going: number
+  ready: number
+  missing: number
+  /** Names of the attendees who still need to fill something in. */
+  missingNames: string[]
+}
+
+export type TripRecurrence = 'none' | 'weekly' | 'biweekly' | 'monthly'
+export const RECURRENCES: { key: TripRecurrence; label: string; hint: string }[] = [
+  { key: 'none', label: 'Just once', hint: 'A single event' },
+  { key: 'weekly', label: 'Every week', hint: 'Same day each week' },
+  { key: 'biweekly', label: 'Every 2 weeks', hint: 'Same day, every other week' },
+  { key: 'monthly', label: 'Every month', hint: 'Same date each month' },
+]
+export const RECURRENCE_LABEL: Record<TripRecurrence, string> = {
+  none: 'One-off event',
+  weekly: 'Repeats weekly',
+  biweekly: 'Repeats every 2 weeks',
+  monthly: 'Repeats monthly',
+}
+
+export type TripCategory = 'hike' | 'urban' | 'social'
+export const TRIP_CATEGORIES: { key: TripCategory; label: string; hint: string }[] = [
+  { key: 'hike', label: 'Hike', hint: 'A trail in the mountains, wadi or desert' },
+  { key: 'urban', label: 'Urban Hike', hint: 'Walking a city, corniche, park or promenade' },
+  { key: 'social', label: 'Social Event', hint: 'A meetup, dinner or community gathering' },
+]
+export const TRIP_CATEGORY_LABEL: Record<TripCategory, string> = {
+  hike: 'Hike',
+  urban: 'Urban Hike',
+  social: 'Social Event',
+}
+/**
+ * The schedule's three top-level tabs. Plurals, because each is a list rather
+ * than the label of one entry on it.
+ */
+export const TRIP_CATEGORY_TAB_LABEL: Record<TripCategory, string> = {
+  hike: 'Hikes',
+  urban: 'Urban hikes',
+  social: 'Other social events',
+}
+export const TRIP_CATEGORY_TABS: TripCategory[] = ['hike', 'urban', 'social']
+/**
+ * How each list is named in a sentence ("No past urban hikes yet"), so copy
+ * that follows the selected tab does not call every list a hike.
+ */
+export const TRIP_CATEGORY_LIST_NOUN: Record<TripCategory, { one: string; article: string; many: string }> = {
+  hike: { one: 'hike', article: 'a hike', many: 'hikes' },
+  urban: { one: 'urban hike', article: 'an urban hike', many: 'urban hikes' },
+  social: { one: 'social event', article: 'a social event', many: 'social events' },
+}
+
+/**
+ * The archive is read as a list of entries: a real hike is one entry, and the
+ * weekly placeholders that stand in for early seasons are collapsed into one
+ * "Historical record" entry per trail and cadence instead of hundreds of cards.
+ */
+export type HistoricalDate = { id: string; meetAt: number }
+
+export type HistoricalRecord = {
+  key: string
+  /** "Fridays" — the cadence the placeholders followed. */
+  label: string
+  trailName: string | null
+  timezone: string | null
+  /** First and last date in the series, as epoch milliseconds. */
+  from: number
+  to: number
+  count: number
+  /** Newest first, so an opened record reads like the archive around it. */
+  dates: HistoricalDate[]
+}
+
+export type ArchiveEntry = { kind: 'trip' | 'record'; key: string; earlier?: boolean }
+
+export type HikerGender = 'male' | 'female'
+export type HikerLevel = 'curious' | 'weekender' | 'regular' | 'veteran' | 'guide' | 'commander' | 'captain' | 'marshal' | 'pathfinder'
+export const LEVELS: { key: HikerLevel; label: string }[] = [
+  { key: 'curious', label: 'Just getting started' },
+  { key: 'weekender', label: 'Weekender' },
+  { key: 'regular', label: 'Regular' },
+  { key: 'veteran', label: 'Veteran' },
+  { key: 'guide', label: 'Guide' },
+  { key: 'commander', label: 'Summit Commander' },
+  { key: 'captain', label: 'Trail Captain' },
+  { key: 'marshal', label: 'Trail Marshal' },
+  { key: 'pathfinder', label: 'Pathfinder' },
+]
+export const LEVEL_LABEL: Record<HikerLevel, string> = {
+  curious: 'Just getting started',
+  weekender: 'Weekender',
+  regular: 'Regular',
+  veteran: 'Veteran',
+  commander: 'Summit Commander',
+  captain: 'Trail Captain',
+  marshal: 'Trail Marshal',
+  pathfinder: 'Pathfinder',
+  guide: 'Guide',
+}
+
+export const REQUIRED_HIKER_FIELDS: Record<string, boolean> = {
+  name: true,
+  email: true,
+  dateOfBirth: true,
+  nationality: true,
+  phone: true,
+  mobileNumber: true,
+  whatsappNumber: true,
+  homeBase: true,
+  level: true,
+  emergencyName: true,
+  emergencyPhone: true,
+  emergencyRelation: true,
+  medicalNotes: true,
+  allergies: true,
+  medications: true,
+  bloodType: true,
+  insuranceProvider: true,
+  insurancePolicy: true,
+  fitnessNotes: true,
+  bio: true
+}
+
+export interface HikerStats {
+  hikes: number
+  distanceKm: number
+  elevationM: number
+  durationMin: number
+  trails: number
+  hosted: number
+  hardHikes: number
+  /** Different trails logged between October and March, across seasons. */
+  seasonTrails: number
+  /** Hikes logged against a trip that set off after dark. */
+  nightHikes: number
+  lastHikeOn: string | null
+}
+
+export interface HikerRef {
+  sub: string
+  name: string
+  hue: number
+  avatarKey: string | null
+  picture: string | null
+  dateOfBirth?: string | null
+}
+
+export interface Hiker extends HikerRef {
+  bio: string | null
+  /** Achievement labels derived from the logbook on read; never stored on the row. */
+  badges?: Badge[]
+  homeBase: string | null
+  level: HikerLevel
+  /** Number of years the member has hiked, as they reported it. */
+  hikingYears: number | null
+  /** Home address, optional. */
+  address?: string | null
+  /** Answers to admin-added registration questions, keyed by field key. */
+  customFields?: Record<string, string | number | boolean | string[] | null>
+  phone: string | null
+  /** The mobile number; falls back to `phone` on records made before it existed. */
+  mobileNumber?: string | null
+  /** The WhatsApp number; falls back to `phone` on records made before it existed. */
+  whatsappNumber?: string | null
+  emergencyName: string | null
+  emergencyPhone: string | null
+  /** How the primary contact knows the hiker (mother, friend, …). */
+  emergencyRelation: string | null
+  medicalNotes: string | null
+  allergies: string | null
+  medications: string | null
+  bloodType: string | null
+  insuranceProvider: string | null
+  insurancePolicy: string | null
+  membershipNumber: string | null
+  fitnessNotes: string | null
+  dateOfBirth: string | null
+  email: string | null
+  nationality: string | null
+  /** Optional; collected at registration and shown only to master admins. */
+  gender: HikerGender | null
+  /** The member explicitly allowed safety reminders and hike updates on WhatsApp. */
+  whatsappOptIn: boolean
+  /** Gear ticked on the registration checklist, in checklist order. */
+  gear: GearKey[]
+  /** The member's own consent history, newest first; never sent publicly. */
+  whatsappConsentHistory?: WhatsappConsentEvent[]
+  registrationComplete: boolean
+  /** Parent sub for under-18 hikers who need approval. */
+  parentSub?: string | null
+  registeredAt: number | null
+  /** Version of the participant undertaking this member accepted, and when. */
+  undertakingVersion: string | null
+  undertakingAcceptedAt: number | null
+  /** Every version this member accepted, newest first. Owner and admin only. */
+  undertakingAcceptances?: UndertakingAcceptance[]
+  createdAt: number
+}
+
+export interface UndertakingAcceptance {
+  version: string
+  acceptedAt: number
+  source: string
+}
+
+export type WhatsappConsentSource = 'registration' | 'settings' | 'sent_stop'
+
+export interface WhatsappConsentEvent {
+  granted: boolean
+  source: WhatsappConsentSource
+  createdAt: number
+}
+
+export interface HikerWithStats extends Hiker {
+  stats: HikerStats
+}
+
+export interface Trail {
+  id: string
+  createdBy: string
+  name: string
+  region: string
+  country: string | null
+  distanceKm: number
+  elevationM: number
+  elevationLossM: number
+  durationMin: number
+  difficulty: Difficulty
+  trailType: TrailType | null
+  trailMarking: TrailMarking | null
+  emirate: UaeEmirate | null
+  /** Shared map link to where hikers should park. */
+  parkingUrl: string | null
+  /** The one uploaded photo that shows hikers what this trail looks like. */
+  photoUrl: string | null
+  fourByFour: FourByFour | null
+  familyFriendly: boolean
+  terrain: string | null
+  summary: string | null
+  description: string | null
+  bestSeason: string | null
+  /** Shared Wikiloc recording; the trail page previews it as a GPS map. */
+  wikilocUrl: string | null
+  hue: number
+  createdAt: number
+  updatedAt: number
+  ascents: number
+  hikers: number
+  upcoming: number
+  avgRating: number | null
+}
+
+export interface TrailRef {
+  id: string
+  name: string
+  region: string | null
+  difficulty: Difficulty
+  distanceKm: number
+  elevationM: number
+  durationMin: number
+  /** Shared map link to where hikers should park. */
+  parkingUrl: string | null
+  /** The trail's uploaded photo, so a hike can show it before the day. */
+  photoUrl: string | null
+  fourByFour: FourByFour | null
+  familyFriendly: boolean
+  /** Shared Wikiloc recording, so a hike can offer the route before the day. */
+  wikilocUrl: string | null
+  hue: number
+}
+
+/** What a member found on the trail, newest first on the trail page. */
+export const TRAIL_CONDITIONS = [
+  { key: 'clear', label: 'Clear', hint: 'Open and in good shape', tone: 'success' },
+  { key: 'caution', label: 'Caution', hint: 'Passable with care — mud, heat damage, livestock', tone: 'warning' },
+  { key: 'hazard', label: 'Hazard', hint: 'Flooding, rockfall or a blocked section', tone: 'danger' },
+  { key: 'closed', label: 'Closed', hint: 'Closed by the authority or impassable', tone: 'neutral' },
+] as const
+
+export type TrailCondition = (typeof TRAIL_CONDITIONS)[number]['key']
+
+export const TRAIL_CONDITION_LABEL: Record<TrailCondition, string> = {
+  clear: 'Clear',
+  caution: 'Caution',
+  hazard: 'Hazard',
+  closed: 'Closed',
+}
+
+export interface TrailReport {
+  id: string
+  trailId: string
+  condition: TrailCondition
+  note: string | null
+  createdAt: number
+  /** The last time a hiker said this is still what they found. */
+  lastConfirmedAt: number
+  /** How many hikers have vouched for it, the author included. */
+  confirmedCount: number
+  resolvedAt: number | null
+  /** The admin who marked the report no longer current. */
+  resolvedBy: string | null
+  author: HikerRef
+}
+
+export type TripProvenance = 'member' | 'seed' | 'imported' | 'generated'
+
+/** Whether a plan welcomes under-18s; null when the organiser has not said. */
+export type Under18Policy = 'allowed' | 'not_allowed'
+
+export interface Trip {
+  id: string
+  trailId: string
+  title: string
+  category: TripCategory
+  meetAt: number
+  /** Optional finish time; null when the plan does not set one. */
+  endsAt: number | null
+  /** When the organiser marked the whole group back safely; null until then. */
+  safeAt?: number | null
+  /** Invite link to the WhatsApp group that belongs to this one hike. */
+  whatsappUrl: string | null
+  meetingPoint: string | null
+  pace: Pace
+  capacity: number | null
+  /** Under-18 policy for this hike; null on plans that predate the choice. */
+  under18?: Under18Policy | null
+  /** Gear a joiner has to confirm before taking a place on this hike. */
+  requiredGear: GearKey[]
+  /** Set to true when APPROVAL is required before hikers can join. Defaults to false for hikes. */
+  approvalRequired: boolean
+  details: string | null
+  status: TripStatus
+  /** IANA time zone the start time is written in, e.g. "Asia/Dubai". */
+  timezone: string | null
+  /** Set when the event is one of several generated from a repeating plan. */
+  seriesId: string | null
+  recurrence: TripRecurrence
+  /** How this row entered the calendar; `generated` rows are archive placeholders. */
+  provenance: TripProvenance
+  createdAt: number
+  updatedAt: number
+  going: number
+  spotsLeft: number | null
+  isGoing: boolean
+  isOrganizer: boolean
+  /** The viewer's own RSVP on this hike, when the list sends it. */
+  myRsvpStatus?: RsvpStatus | null
+  /** The viewer's own past-hike attendance request, when the list sends it. */
+  myClaim?: AscentClaimStatus | null
+  /** The viewer marked that they were on this hike, when the list sends it. */
+  myAttendance?: boolean
+  trail: TrailRef
+  organizer: HikerRef
+}
+
+export interface LogEntry {
+  id: string
+  hikerSub: string
+  hikerName: string
+  hikerHue: number
+  hikerPicture: string | null
+  hikerAvatarKey: string | null
+  hikedOn: string
+  trailId: string | null
+  trailName: string
+  trailDifficulty: Difficulty | null
+  trailHue: number | null
+  distanceKm: number
+  elevationM: number
+  durationMin: number
+  rating: number
+  /** Set on a hike posted by the member themselves; null when it came from a group hike. */
+  tripId?: string | null
+  difficulty: Difficulty | null
+  region: string | null
+  conditions: string | null
+  notes: string | null
+  /** Start of the hike this log came from, and the zone it was written in. */
+  tripMeetAt?: number | null
+  tripTimezone?: string | null
+  createdAt: number
+}
+
+export interface Badge {
+  key: string
+  label: string
+  detail: string
+}
+
+/** The unearned badge a hiker is nearest to, with how far along they are. */
+export interface NextBadge {
+  key: string
+  label: string
+  detail: string
+  have: number
+  need: number
+  /** How the two numbers should be read and formatted. */
+  unit: 'hikes' | 'km' | 'm' | 'trails'
+  /** 0–1, so a bar can be drawn without knowing the rule. */
+  progress: number
+  /** Units of work left before the badge is earned. */
+  remaining: number
+  /** The work left in words, e.g. "1 more night hike". */
+  remainingLabel: string
+}
+
+export interface Me {
+  user: {
+    sub: string
+    name?: string
+    email?: string
+    picture?: string
+    isAdmin?: boolean
+    /** The single master admin: can edit and delete hiker records. */
+    isMasterAdmin?: boolean
+  }
+  hiker: HikerWithStats
+  capabilities: { database: boolean; files: boolean; auth: 'freebuff' | 'development' | 'local' }
+  /** Setup check for support: booleans and counts, never the configured values. */
+  diagnostics: {
+    adminEmailsConfigured: boolean
+    adminEmailsCount: number
+    masterAdminConfigured: boolean
+    masterAdminsCount: number
+  }
+}
+
+export interface CommunityStats {
+  members: number
+  trails: number
+  upcomingTrips: number
+  kmLogged: number
+  hikesLogged: number
+  elevationM: number
+  urban: number
+  social: number
+}
+
+export interface HomeData {
+  stats: CommunityStats
+  upcoming: Trip[]
+  /** The next few trips in each category, so a section never disagrees with its count. */
+  urban: Trip[]
+  social: Trip[]
+  feed: LogEntry[]
+  popular: Trail[]
+}
+
+export interface TrailDetail {
+  trail: Trail
+  creator: HikerRef | null
+  trips: Trip[]
+  ascents: LogEntry[]
+  /** Condition reports, newest first; resolved rows are kept as history. */
+  reports: TrailReport[]
+}
+
+/**
+ * One hiker's carpool offer or need on a hike. A driver supplies `offerRide`
+ * (their pickup point) and `seats`; a rider supplies `pickup` and `needRide`.
+ * `driverSub` is set by the organiser when the rider is assigned to a car.
+ */
+export interface RideOffer extends HikerRef {
+  offerRide: string | null
+  /** Passenger seats the driver can take. */
+  seats: number
+  needRide: number
+  /** Where the rider wants to be picked up. */
+  pickup: string | null
+  /** The driver this rider is assigned to, when the organiser has paired them. */
+  driverSub: string | null
+  createdAt: number
+}
+
+export type AscentClaimStatus = 'pending' | 'accepted' | 'rejected'
+
+/** A hiker asking to be credited for a past group hike. */
+export interface TripClaim {
+  hiker: HikerRef
+  status: AscentClaimStatus
+  createdAt: number
+  reviewedAt: number | null
+}
+
+export interface TripDetail {
+  trip: Trip
+  attendees: TripAttendee[]
+  /** Organiser-only readiness badge: everyone going has an emergency contact and medical notes. */
+  readiness?: TripReadiness | null
+  /** The viewer's own RSVP on this hike, so the page can tell a waiting place from none. */
+  myRsvpStatus: RsvpStatus | null
+  /** The viewer's place in the waitlist, 1-based, when they are waiting. */
+  myWaitlistPosition?: number | null
+  /** When the viewer's live offer expires, if a place is being held for them. */
+  myWaitlistOfferExpiresAt?: number | null
+  /** The viewer's own request for this past hike, if they made one. */
+  myClaim: AscentClaimStatus | null
+  /** The viewer marked that they were on this hike. */
+  myAttendance?: boolean
+  /** Admin-only: members who marked attendance, with the time they did. */
+  attendance?: { hiker: HikerRef; createdAt: number }[] | null
+  /** Master admin only: every request made for this hike. */
+  claims: TripClaim[] | null
+  notes: { sub: string; note: string }[]
+  photos: GalleryPhoto[]
+  canAddPhoto: boolean
+  /** The hike's shareable flyer, if one has been posted. */
+  poster: { id: string; src: string; createdAt: number } | null
+  /** Organiser or admin: may post, replace or remove the poster. */
+  canManagePoster: boolean
+  /** Every event of this hike's repeating plan, oldest first. Empty for a one-off. */
+  seriesEvents: { id: string; meetAt: number; status: TripStatus }[]
+}
+
+export interface HikerProfile {
+  hiker: HikerWithStats
+  logs: LogEntry[]
+  upcoming: Trip[]
+  trails: Trail[]
+  badges: Badge[]
+  /** Nearest unearned badge, or null once every badge is earned. */
+  nextBadge: NextBadge | null
+}
+
+export type TripScope = 'upcoming' | 'past' | 'going'
+export interface PastHikeForMember {
+  id: string
+  title: string
+  meetAt: number
+  trailName: string
+  trailRegion: string | null
+  trailDifficulty: Difficulty | null
+  pace: string
+  organizerName: string | null
+}
+
+export interface GoogleReview {
+  name: string
+  rating: number
+  text: string
+  timeDescription?: string
+  profilePhotoUrl?: string
+  /** Unix seconds from Google, so the client can age the label itself. */
+  createdAt?: number
+}
+
+export interface ReviewsData {
+  live: boolean
+  rating: number
+  total: number
+  listingUrl: string
+  writeReviewUrl: string
+  reviews: GoogleReview[]
+  /** When the snapshot behind this page last came from Google (ms). */
+  syncedAt?: number | null
+}
+
+/** Admin-only health of the Google reviews sync. */
+export interface ReviewsDiagnostics {
+  configured: boolean
+  placeId: string
+  usingDefaultPlaceId: boolean
+  cache: {
+    live: boolean
+    reviews: number
+    rating: number
+    total: number
+    fetchedAt: number | null
+    ageHours: number | null
+  }
+  lastAttemptAt: number | null
+  lastSuccessAt: number | null
+  lastError: string | null
+  lastHttpStatus: number | null
+  lastApiStatus: string | null
+  lastDurationMs: number | null
+  attempts: number
+  consecutiveFailures: number
+  nextSyncDueAt: number | null
+  syncIntervalHours: number
+  retryFloorMinutes: number
+  stale: boolean
+  api: 'places-details'
+  note: string
+}
+
+
+export interface GalleryPhoto {
+  id: string
+  src: string
+  static: boolean
+  caption: string | null
+  createdAt: number | null
+  createdBy?: string | null
+  tripId?: string | null
+  tripTitle?: string | null
+  tagged?: { sub: string; name: string }[]
+}
+
+export interface GalleryData {
+  items: GalleryPhoto[]
+  canManage: boolean
+  /** Bundled photos an admin has removed; only sent to managers so they can restore them. */
+  hidden?: GalleryPhoto[]
+}
+
+/** Achievement categories for filtering and UI. */
+export type AchievementCategory = 'hiking' | 'running' | 'cycling' | 'mountaineering' | 'fitness' | 'special'
+
+/** Reaction types members can award on an achievement. */
+export type AchievementReaction = 'like' | 'congratulations' | 'amazing' | 'inspirational' | 'respect' | 'keep_going'
+
+/** A single achievement record. */
+export interface AchievementSummary {
+  id: string
+  authorSub: string
+  title: string
+  category: AchievementCategory
+  description: string | null
+  achievedOn: string | null
+  location: string | null
+  country: string | null
+  sourceUrl: string | null
+  sourcePlatform: string | null
+  distanceKm: number | null
+  elevationM: number | null
+  durationMin: number | null
+  status: 'pending' | 'published' | 'rejected'
+  featured: boolean
+  createdAt: number
+  author: { sub: string; name: string; avatarKey: string | null; picture: string | null; hue: number }
+  reactions?: AchievementReactionCounts
+  commentCount?: number
+  bookmarked?: boolean
+  mine?: AchievementReaction | null
+}
+
+/** Form values when a member submits an achievement. */
+export interface AchievementFormValues {
+  title: string
+  category: AchievementCategory
+  description?: string
+  achievedOn?: string
+  location?: string
+  country?: string
+  sourceUrl?: string
+  sourcePlatform?: string
+  distanceKm?: number
+  elevationM?: number
+  durationMin?: number
+  extraStats?: string
+  previewTitle?: string
+  previewImage?: string
+  previewSite?: string
+  media?: AchievementMediaItem[]
+}
+
+/** A single media item in an achievement submission. */
+export interface AchievementMediaItem {
+  objectKey?: string
+  srcUrl?: string
+  mediaType: 'image' | 'video'
+  caption?: string
+}
+
+/** A top-level comment on an achievement. */
+export interface AchievementComment {
+  id: string
+  achievementId: string
+  authorSub: string
+  parentId?: string | null
+  body: string
+  createdAt: number
+}
+
+/** How many times each reaction type has been awarded. */
+export type AchievementReactionCounts = Record<AchievementReaction, number>
+
+/** Full achievement detail, everything needed for the wall page. */
+export interface AchievementDetail extends AchievementSummary {
+  media: AchievementMediaItem[]
+  reactions: AchievementReactionCounts
+  comments: AchievementComment[]
+}
+
+/** Summary for a single achievement card on the wall. */
+export interface AchievementCard {
+  id: string
+  title: string
+  category: AchievementCategory
+  authorName: string
+  authorAvatarKey: string | null
+  authorPicture: string | null
+  createdAt: number
+  achievedOn?: string
+  previewImage?: string | null
+  previewTitle?: string | null
+  distanceKm?: number | null
+  elevationM?: number | null
+  durationMin?: number | null
+  previewSite?: string | null
+  featured: boolean
+  status: 'pending' | 'published' | 'rejected'
+  commentCount: number
+  reactions: AchievementReactionCounts
+  bookmarked?: boolean
+  mine?: AchievementReaction | null
+}
+
+/** Data for the featured carousel at the top of the achievements page. */
+export interface FeaturedAchievement {
+  achievement: AchievementCard
+  authorName: string
+  authorAvatarKey: string | null
+  authorPicture: string | null
+  hikerLevel: string
+  badge?: string
+}
+
+/** The social sharing payload when a member shares an achievement link. */
+export interface AchievementSharePayload {
+  title: string
+  description: string | null
+  image: string | null
+  url: string
+  site?: string
+  titleEncoded?: string
+}
+
