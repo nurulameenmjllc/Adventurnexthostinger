@@ -5,8 +5,9 @@ The code keeps the real public contacts in `src/shared/community.ts`
 So the repo must stay private. A public repo would let anyone read the
 invite link and join the WhatsApp group.
 
-State now: one clean commit (`b22c95f`) on `main` and `hostinger`.
-No remote is set. Nothing is pushed.
+State now: history squashed to one clean first commit, plus small
+follow-up commits. `main` and `hostinger` hold the same code.
+`origin` points at the new repo URL. Nothing is pushed yet.
 
 ## Part 1 — Make your GitHub account safe (once, 5 minutes)
 
@@ -28,15 +29,21 @@ No remote is set. Nothing is pushed.
 
 ## Part 3 — Protect the branches (right after creation)
 
+This repo has one owner: you. So the rule blocks only force-push and
+delete. It does **not** require a pull request. A pull-request rule
+would block your normal direct pushes to `main` and slow all work.
+Direct pushes by the owner stay allowed.
+
 1. In the new repo, open Settings → Branches.
 2. Click **Add classic branch protection rule**.
-3. Branch name pattern: `main`. Turn on:
-   - Require a pull request before merging.
+3. Branch name pattern: `main`. Turn on only these two:
    - Do not allow force pushes.
    - Do not allow deletions.
-4. Save. Repeat for `hostinger` if you deploy from it later. For now,
-   protecting `main` is enough.
-5. Open Settings → General. Turn off Wiki and Projects if you will not
+4. Turn **off** “Require a pull request before merging”. Leave every
+   other box off too. Direct pushes by the owner stay allowed.
+5. Save. Repeat for `hostinger` if you deploy from it later. For now,
+   `main` is enough.
+6. Open Settings → General. Turn off Wiki and Projects if you will not
    use them. Leave Issues on; the uptime check uses issues for alerts.
 
 ## Part 4 — Push this copy
@@ -50,8 +57,8 @@ git push -u origin main hostinger
 ```
 
 - First push: a browser window opens. Sign in to GitHub once.
-- Confirm in the browser that both branches arrived and the history
-  shows one commit only.
+- Confirm in the browser that both branches arrived. History starts
+  with one clean first commit, then small follow-up commits.
 - If you typed the remote wrong, fix it with:
   `git remote set-url origin https://github.com/nurulameenmjllc/Adventurnext-Hostinger.git`
 
