@@ -1,16 +1,23 @@
 name: Uptime
 
+# SCHEDULE OFF UNTIL CUTOVER (this Hostinger copy only).
+# The scheduled probe is commented out below on purpose. The old repo's
+# uptime workflow still probes the live site, so this copy running on a
+# schedule would send duplicate outage alerts and spend free Actions
+# minutes for no gain. Turn it back on at cutover, on the new host:
+# uncomment the schedule block in `on:` below.
+#
 # No cron trigger exists on the hosting Worker, so the site cannot schedule its
 # own probe. This runs the check from GitHub, and a failed run is the alert.
 #
-# Every 2 hours: a run bills one whole minute for its single job, so 12 a day is
-# ~360 of the 2,000 free Actions minutes a month. At every 30 minutes it was 48
-# a day, ~1,440 a month (72%). One probe per two hours still notices an outage
-# long before a visitor reports it, and the probe retries twice, so one dropped
-# connection does not count as an outage.
+# Every 2 hours (when on): a run bills one whole minute for its single job, so
+# 12 a day is ~360 of the 2,000 free Actions minutes a month. At every 30
+# minutes it was 48 a day, ~1,440 a month (72%). One probe per two hours still
+# notices an outage long before a visitor reports it, and the probe retries
+# twice, so one dropped connection does not count as an outage.
 on:
-  schedule:
-    - cron: '0 */2 * * *'
+  # schedule:  # OFF until cutover — see the note at the top of this file.
+  #   - cron: '0 */2 * * *'
   workflow_dispatch:
     inputs:
       url:
