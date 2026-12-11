@@ -1,0 +1,25 @@
+# LF endings for code and docs, in the repo and on every checkout.
+# This stops Windows line-ending warnings and noisy diffs on GitHub.
+* text=auto eol=lf
+
+# Windows scripts must keep CRLF so cmd.exe can read them.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files: never touch line endings.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.db binary
+*.sqlite binary
