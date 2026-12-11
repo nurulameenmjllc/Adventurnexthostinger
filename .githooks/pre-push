@@ -1,0 +1,58 @@
+#!/bin/sh
+# Local guard: block force pushes and deletes of protected branches.
+#
+# GitHub branch protection needs GitHub Pro for a private repo, so this
+# hook is the guard instead. It runs before every `git push` when
+# core.hooksPath points here. Install it once with:
+#
+#   npm run hooks:install
+#
+# A push is blocked when it would:
+#   - delete `main` or `hostinger`
+#   - move `main` or `hostinger` to a commit that does not contain the
+#     remote commit (that is a force push)
+#
+# Normal fast-forward pushes still work. `git push --no-verify` skips
+# the hook, so never use that flag on these branches.
+
+protect="main hostinger"
+zero="0000000000000000000000000000000000000000"
+status=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # A delete arrives as "(delete)" with an all-zero local sha.
+  [ "$local_ref" = "(delete)" ] && local_sha="$zero"
+
+  case "$remote_ref" in
+    refs/heads/*) branch="${remote_ref#refs/heads/}" ;;
+    *) continue ;;
+  esac
+
+  case " $protect " in
+    *" $branch "*) ;;
+    *) continue ;;
+  esac
+
+  if [ "$local_sha" = "$zero" ]; then
+    echo "BLOCKED: this push deletes '$branch'. Protected branch, no delete." >&2
+    status=1
+    continue
+  fi
+
+  # New branch: nothing to force over.
+  [ "$remote_sha" = "$zero" ] && continue
+
+  if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    echo "BLOCKED: this push is not a fast-forward on '$branch'." >&2
+    echo "  remote: $remote_sha" >&2
+    echo "  local:  $local_sha" >&2
+    echo "A force push would rewrite shared history. Push a new commit instead." >&2
+    status=1
+  fi
+done
+
+if [ "$status" -ne 0 ]; then
+  echo "Push stopped. Branch protection is off on the free plan; this hook is the guard." >&2
+fi
+
+exit "$status"

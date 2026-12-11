@@ -50,9 +50,25 @@ Intended rule, for when the plan allows it:
 - Do **not** require a pull request. This repo has one owner.
   Direct pushes by the owner stay allowed.
 
-Until protection exists, work safely like this:
+Until protection exists, a local hook is the guard. It lives in this
+repo at `.githooks/pre-push`. Turn it on once per clone:
+
+```sh
+npm run hooks:install     # sets core.hooksPath = .githooks
+```
+
+With the hook on, a push is **blocked** when it would:
+
+- delete `main` or `hostinger`;
+- force-push either branch (a push that does not contain the remote
+  commit).
+
+Normal fast-forward pushes still work. The hook is local: another
+clone or another computer must run `npm run hooks:install` too, and
+`git push --no-verify` skips it. So also work safely like this:
 
 - Push only with fast-forward pushes. Never force-push.
+- Never use `git push --no-verify` on these branches.
 - Verify after every push: `git ls-remote origin main hostinger`
   must show the same commit as local `main` and `hostinger`.
 - Never make the repo public to unlock protection. A public repo

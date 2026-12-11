@@ -17,6 +17,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check:build": "node scripts/check-build.mjs",
+    "hooks:install": "node scripts/install-git-hooks.mjs",
     "build:server": "node scripts/build-server.mjs",
     "build:hostinger": "node scripts/prebuild.mjs && vite build && node scripts/postbuild.mjs && node scripts/check-build.mjs && node scripts/build-server.mjs",
     "start": "node dist-server/server.mjs",
