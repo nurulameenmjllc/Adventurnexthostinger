@@ -28,9 +28,20 @@ Open http://127.0.0.1:3000. Sign-in is email + password in this copy
 
 Workflow: Freebuff → GitHub → Hostinger. See `docs/hostinger.md` §2 and §9.
 
+GitHub state (11 December 2026): the repo is
+`nurulameenmjllc/ANHostinger`, private. Both branches are pushed
+and identical. CI passed on `main` and on `hostinger`. Branch
+protection is not set. The free plan blocks it (HTTP 403, needs
+GitHub Pro for a private repo). Do not make the repo public.
+Push fast-forward only. Verify after each push with
+`git ls-remote origin main hostinger`. Full detail is in
+`docs/github-publish.md`.
+
 ## Rules for this copy
 
 - Never deploy untested code. Test on `main`, then merge to `hostinger`.
+- Never force-push to `main` or `hostinger`. Branch protection is
+  off (free plan), so this rule is the only guard.
 - Never put real keys in git. `.env` and `.dev.vars` are ignored by git.
 - Never touch production data without a verified backup first.
   The procedure is in `docs/backup-restore.md`.

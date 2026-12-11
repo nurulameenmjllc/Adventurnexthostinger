@@ -6,6 +6,7 @@ The live site is not touched.**
 Live site (unchanged): https://www.adventurnext.com/
 Old code (unchanged): https://github.com/nurulameenmjllc/Adventurnext
 This copy: this folder (`Hostingerwebsite`), a separate Git project.
+GitHub copy (private): https://github.com/nurulameenmjllc/ANHostinger
 
 ## 1. What was made
 
@@ -43,17 +44,22 @@ Freebuff (develop) → GitHub (push to main) → review → merge to hostinger �
 
 Tested code reaches production. Untested code never does.
 
-The new GitHub repository is **not created yet**. To create it:
+GitHub state (checked 11 December 2026):
 
-1. Go to github.com, create an empty repository named `Adventurnext-Hostinger`.
-2. Do **not** add a README file.
-3. On this computer, run:
-
-```sh
-git remote add origin https://github.com/<YOUR-ACCOUNT>/Adventurnext-Hostinger.git
-git push -u origin main
-git push origin hostinger
-```
+- Repository: `nurulameenmjllc/ANHostinger`, **private**.
+- `origin` here: `https://github.com/nurulameenmjllc/ANHostinger.git`
+- Both branches are pushed and identical. History is one clean first
+  commit plus small follow-up commits.
+- CI passed on `main` (run 48865760790) and on `hostinger`
+  (run 48866300492). Job: typecheck, tests and build.
+- Branch protection is **not set**. The free plan returns HTTP 403:
+  “Upgrade to GitHub Pro or make this repository public to enable
+  this feature.” Do not make the repo public for this. Keep it
+  private. Push with fast-forward only. After each push, verify
+  with `git ls-remote origin main hostinger`. See
+  `docs/github-publish.md`.
+- Note the real name is `ANHostinger`. The name
+  `Adventurnext-Hostinger` does not exist. Do not push to it.
 
 ## 3. Technology report
 
@@ -253,6 +259,8 @@ Freebuff fees on the new host.
 - One fix was made in this copy: the Node server bundle now stamps its own
   build commit (`scripts/build-server.mjs`), matching the client build.
 
-**Not done — needs you:** create the GitHub repository, the rehearsal
-restore from a real production export, the Hostinger panel checks in §8,
-and every DNS or deployment step.
+**Not done — needs you:** the rehearsal restore from a real
+production export, the Hostinger panel checks in §8, and every DNS
+or deployment step. The GitHub repository is created, private,
+pushed, and CI-green on both branches. Branch protection stays
+blocked until the plan allows it (see §2).
