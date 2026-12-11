@@ -84,10 +84,9 @@ uploaded files travel together.
    JSON file is the records. Then copy the bucket's whole `backups/` prefix,
    not only `backups/media/`: the JSON files sit beside it.
 
-   On the live site (www.adventurnext.com), the code calls the file store
-   `FILES`. The production bucket behind `FILES` is named
-   `site-b9eb62b4c3304f7eb1f47147906a4df6`. Copy `backups/` from that
-   bucket, not from the preview bucket.
+   On the live site, the code calls the file store `FILES`. Copy `backups/`
+   from the production bucket behind `FILES`, not from the preview bucket.
+   Find that bucket name in the storage panel; it is not stored in this repo.
 
    In the Cloudflare
    or Freebuff storage panel, make a folder on the new host (or on your own
@@ -100,16 +99,6 @@ uploaded files travel together.
        media/<same keys as the live files>
    ```
 
-   With Wrangler, one object at a time works, for example:
-
-   ```sh
-   "$FREEBUFF_BUN" x wrangler r2 object get site-b9eb62b4c3304f7eb1f47147906a4df6/backups/<name>.json --file export/backups/<name>.json
-   "$FREEBUFF_BUN" x wrangler r2 object get site-b9eb62b4c3304f7eb1f47147906a4df6/backups/media/<key> --file "export/backups/media/<key>"
-   ```
-
-   There is no bulk-download command in Wrangler. Use the storage panel, or
-   copy each key. The restore tool below also accepts files already placed
-   at their own keys, so a whole-bucket copy works too.
 3. **Build the bundles on the Node host.** `bun run build:server` writes
    `dist-server/server.mjs` and `dist-server/restore.mjs`. In Docker, the
    image carries both; run the tool inside the container with the export

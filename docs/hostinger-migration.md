@@ -124,7 +124,7 @@ Order of operations for a real move (owner-run, after approval):
 
 1. **Verified backup first.** On the live site: Admin → Download a backup
    (the 45-table JSON), and copy the whole `backups/media/` tree from the
-   production bucket `site-b9eb62b4c3304f7eb1f47147906a4df6` (prefix
+   production bucket (name in the storage panel, not in this repo; prefix
    `backups/`). The counts and `pending` must be checked before trusting it.
    Keep these files off the live host as well.
 2. **Restore on the new host (or a laptop):**

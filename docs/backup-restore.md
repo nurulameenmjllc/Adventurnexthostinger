@@ -93,10 +93,9 @@ the bucket has, how many the backup can put back, and which are gone for good.
    copy the bucket's `backups/` prefix (the JSON plus `backups/media/`).
 
    On the live site (www.adventurnext.com), the code calls the file store `FILES`.
-   The production bucket behind `FILES` is named
-   `site-b9eb62b4c3304f7eb1f47147906a4df6`. Copy `backups/` from that bucket,
-   not from the preview bucket and not from `wrangler.jsonc` (which has no R2
-   entry for the Sites production bucket).
+   Copy `backups/` from the production bucket behind `FILES` (its name is in
+   the storage panel, not in this repo), not from the preview bucket and not
+   from `wrangler.jsonc` (which has no R2 entry for the Sites production bucket).
 
 Only the newest 30 JSON files are kept; older ones are deleted automatically on
 the next export. The `backups/media/` copies are never pruned: they are what lets
