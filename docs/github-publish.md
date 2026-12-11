@@ -1,13 +1,23 @@
-# Push to Adventurnext-Hostinger (private)
+# GitHub repo — nurulameenmjllc/ANHostinger (private)
 
 The code keeps the real public contacts in `src/shared/community.ts`
 (phone, Gmail address, WhatsApp invite link). You chose to keep them.
 So the repo must stay private. A public repo would let anyone read the
 invite link and join the WhatsApp group.
 
-State now: history squashed to one clean first commit, plus small
-follow-up commits. `main` and `hostinger` hold the same code.
-`origin` points at the new repo URL. Nothing is pushed yet.
+## State now (checked 11 December 2026)
+
+- Repository: `nurulameenmjllc/ANHostinger`, **private**.
+- `origin` in this copy: `https://github.com/nurulameenmjllc/ANHostinger.git`
+- Both branches pushed and identical at `ff418fd`:
+  `ff418fd26a5892f88f70a083883bec871686b214`
+- CI: **passed on `main`** (run 48865760790, job “Typecheck, tests and
+  build”). The first push did not start CI. A manual dispatch was used.
+- Branch protection: **not set, and blocked by the free plan**.
+  GitHub returns HTTP 403: “Upgrade to GitHub Pro or make this
+  repository public to enable this feature.” Both branches are
+  unprotected. Do not make the repo public for this. See below.
+- Nothing is deployed. DNS is unchanged. The live site is untouched.
 
 ## Part 1 — Make your GitHub account safe (once, 5 minutes)
 
@@ -16,58 +26,64 @@ follow-up commits. `main` and `hostinger` hold the same code.
 3. Turn on two-factor authentication. Use an authenticator app if you can.
 4. Save the recovery codes in a safe place outside this computer.
 
-## Part 2 — Create the empty private repo
+## Part 2 — The repository (already done)
 
-1. Go to github.com/new.
-2. Repository name: `Adventurnext-Hostinger`. Check the name matches exactly.
-3. Description: leave empty, or write “Adventur Next site — Hostinger copy.”
-4. Visibility: choose **Private**. This step is the whole safety.
-5. Leave every box unticked: no README, no `.gitignore`, no license.
-   An empty repo accepts this history as-is.
-6. Click **Create repository**.
-7. Do not add any collaborator yet. You alone can see the code.
+The repo exists as `nurulameenmjllc/ANHostinger` and is private.
+Note the real name: `ANHostinger`, not `Adventurnext-Hostinger`.
+The old name `Adventurnext-Hostinger` does not exist. A push to it
+fails with “Repository not found”, even while signed in to the owner
+account that holds `ANHostinger`.
 
-## Part 3 — Protect the branches (right after creation)
+History starts with one clean first commit, then small follow-up
+commits. `main` and `hostinger` hold the same code.
 
-This repo has one owner: you. So the rule blocks only force-push and
-delete. It does **not** require a pull request. A pull-request rule
-would block your normal direct pushes to `main` and slow all work.
-Direct pushes by the owner stay allowed.
+## Part 3 — Branch protection (blocked by the free plan)
 
-1. In the new repo, open Settings → Branches.
-2. Click **Add classic branch protection rule**.
-3. Branch name pattern: `main`. Turn on only these two:
-   - Do not allow force pushes.
-   - Do not allow deletions.
-4. Turn **off** “Require a pull request before merging”. Leave every
-   other box off too. Direct pushes by the owner stay allowed.
-5. Save. Repeat for `hostinger` if you deploy from it later. For now,
-   `main` is enough.
-6. Open Settings → General. Turn off Wiki and Projects if you will not
-   use them. Leave Issues on; the uptime check uses issues for alerts.
+Classic branch protection needs GitHub Pro for a private repo.
+The free plan returns HTTP 403 for both `main` and `hostinger`,
+and for rulesets. So **no protection is set on either branch**.
 
-## Part 4 — Push this copy
+Intended rule, for when the plan allows it:
 
-Run these in this folder (`Hostingerwebsite`). Replace
-`nurulameenmjllc` only if your account name is different.
+- Do not allow force pushes.
+- Do not allow deletions.
+- Do **not** require a pull request. This repo has one owner.
+  Direct pushes by the owner stay allowed.
+
+Until protection exists, work safely like this:
+
+- Push only with fast-forward pushes. Never force-push.
+- Verify after every push: `git ls-remote origin main hostinger`
+  must show the same commit as local `main` and `hostinger`.
+- Never make the repo public to unlock protection. A public repo
+  would leak the real contacts in the code. Stay private instead.
+- Optional: upgrade to GitHub Pro, then set the rule above for
+  `main` first, and for `hostinger` if you deploy from it.
+
+Also, if you will not use them, turn off Wiki and Projects in
+Settings → General. Leave Issues on; the uptime check uses issues
+for alerts.
+
+## Part 4 — Push this copy (for reference)
+
+Run these in this folder (`Hostingerwebsite`):
 
 ```sh
-git remote add origin https://github.com/nurulameenmjllc/Adventurnext-Hostinger.git
+git remote set-url origin https://github.com/nurulameenmjllc/ANHostinger.git
 git push -u origin main hostinger
 ```
 
-- First push: a browser window opens. Sign in to GitHub once.
-- Confirm in the browser that both branches arrived. History starts
-  with one clean first commit, then small follow-up commits.
-- If you typed the remote wrong, fix it with:
-  `git remote set-url origin https://github.com/nurulameenmjllc/Adventurnext-Hostinger.git`
+- Confirm in the browser that both branches arrived.
+- Verify with `git ls-remote origin`.
 
 ## Part 5 — After the first push
 
-- CI runs automatically: typecheck, tests, build. Green means the repo
-  builds clean on a fresh machine.
-- The uptime workflow probes the live site every 2 hours and opens an
-  issue on failure. It does not change the live site.
+- CI runs on manual dispatch and on later pushes (docs-only changes
+  are ignored). Green means the repo builds clean on a fresh machine.
+  First CI run on `main`: passed (run 48865760790).
+- The uptime workflow has its schedule turned off until cutover.
+  It probes the live site only when started by hand. It does not
+  change the live site.
 - Keep the repo private. To make it public later, first move the real
   contacts in `src/shared/community.ts` to site settings, make a fresh
   WhatsApp invite link, and squash history again. Skipping any step
@@ -76,6 +92,7 @@ git push -u origin main hostinger
 ## Never do
 
 - Never change visibility to Public while the real contacts are in code.
+- Never force-push to `main` or `hostinger`.
 - Never add the old repo `Adventurnext` as a remote here; it is a
   different history and a different job.
 - Never commit `.env`, `.dev.vars`, the root sample CSV files, or
