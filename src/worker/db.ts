@@ -588,6 +588,11 @@ const HIKER_ALTERS = [
   // The bag is JSON; removing a question hides its answer, never deletes it.
   `ALTER TABLE hikers ADD COLUMN address TEXT`,
   `ALTER TABLE hikers ADD COLUMN custom_fields TEXT`,
+  // Live-only fields seen in the 2026-12-12 backup: keep them on restore.
+  // The local screens do not write them yet, but dropping them would lose data.
+  `ALTER TABLE hikers ADD COLUMN registration_approval_status TEXT`,
+  `ALTER TABLE hikers ADD COLUMN email_opt_in INTEGER`,
+  `ALTER TABLE hikers ADD COLUMN in_app_opt_in INTEGER`,
 ]
 
 const LOG_ALTERS = [
@@ -596,7 +601,16 @@ const LOG_ALTERS = [
   `ALTER TABLE logs ADD COLUMN region TEXT`,
 ]
 
-const TRIP_PHOTO_ALTERS = [`ALTER TABLE trip_photos ADD COLUMN is_poster INTEGER NOT NULL DEFAULT 0`]
+const TRIP_PHOTO_ALTERS = [`ALTER TABLE trip_photos ADD COLUMN is_poster INTEGER NOT NULL DEFAULT 0`,
+  // Live backup carries photo GPS; keep it for a later map view.
+  `ALTER TABLE trip_photos ADD COLUMN lat REAL`,
+  `ALTER TABLE trip_photos ADD COLUMN lng REAL`,
+]
+
+const GALLERY_PHOTO_ALTERS = [
+  `ALTER TABLE gallery_photos ADD COLUMN lat REAL`,
+  `ALTER TABLE gallery_photos ADD COLUMN lng REAL`,
+]
 
 // Columns the app no longer writes or reads, dropped from databases that still
 // have them. On hikers, the secondary emergency contact was removed from every
@@ -620,6 +634,12 @@ const RSVP_ALTERS = [`ALTER TABLE rsvps ADD COLUMN status TEXT NOT NULL DEFAULT 
   `ALTER TABLE rsvps ADD COLUMN ride_driver_sub TEXT`,
   // A freed place held for one waitlisted hiker until this moment.
   `ALTER TABLE rsvps ADD COLUMN offer_expires_at INTEGER`,
+  // Live-only RSVP fields from the 2026-12-12 backup. Keep them on restore
+  // even though the local screens do not write them yet.
+  `ALTER TABLE rsvps ADD COLUMN parent_approval TEXT`,
+  `ALTER TABLE rsvps ADD COLUMN invitee_email TEXT`,
+  `ALTER TABLE rsvps ADD COLUMN invitee_handle TEXT`,
+  `ALTER TABLE rsvps ADD COLUMN invite_status TEXT`,
 ]
 
 // A report's expiry is measured from the last confirmation, so databases that
@@ -675,6 +695,9 @@ const TRAIL_ALTERS = [
   // The one uploaded photo that shows what this hike looks like.
   `ALTER TABLE trails ADD COLUMN photo_key TEXT`,
   `ALTER TABLE trails ADD COLUMN photo_content_type TEXT`,
+  // Live trail rows carry optional start/end times; keep them on restore.
+  `ALTER TABLE trails ADD COLUMN start_at INTEGER`,
+  `ALTER TABLE trails ADD COLUMN end_at INTEGER`,
 ]
 
 async function runSchema(db: D1Database): Promise<void> {
@@ -686,6 +709,7 @@ async function runSchema(db: D1Database): Promise<void> {
     ...RSVP_ALTERS,
     ...LOG_ALTERS,
     ...TRIP_PHOTO_ALTERS,
+    ...GALLERY_PHOTO_ALTERS,
     ...TRAIL_REPORT_ALTERS,
   ]) {
     try {
