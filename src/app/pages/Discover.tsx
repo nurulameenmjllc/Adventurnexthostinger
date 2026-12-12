@@ -115,7 +115,7 @@ function HikeRow({ trip, to }: { trip: Trip; to: string }) {
           </h3>
           {trip.category !== 'hike' && <Badge tone="neutral">{TRIP_CATEGORY_LABEL[trip.category]}</Badge>}
         </div>
-        <p className="mt-0.5 truncate text-[12.5px] text-muted">
+        <p className="mt-0.5 line-clamp-2 text-[12.5px] text-muted">
           {trip.trail.name}
           {trip.trail.region ? ` · ${trip.trail.region}` : ''}
         </p>
@@ -328,7 +328,7 @@ export function Discover() {
           </Card>
         ) : (
           <>
-            <div className="mt-3 grid gap-2.5">
+            <div className="mt-3 grid grid-cols-1 gap-2.5">
               {scheduleLoading ? (
                 <div className="grid place-items-center py-10">
                   <Spinner />

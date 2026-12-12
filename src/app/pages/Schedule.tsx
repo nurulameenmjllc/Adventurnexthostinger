@@ -357,7 +357,7 @@ export function Schedule() {
               const canJoin = !trip.isGoing && trip.myRsvpStatus !== 'pending' && !trip.isOrganizer && trip.status === 'open' && !full
               const past = trip.meetAt < Date.now()
               return (
-                <li key={trip.id} className="flex items-center gap-3 px-4 py-2.5">
+                <li key={trip.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:flex-nowrap">
                   <DateBlock ts={trip.meetAt} past={past} timeZone={trip.timezone} />
                   <Link to={`/schedule/${trip.id}`} className="group min-w-0 flex-1">
                     <p className="text-[13px] font-medium group-hover:underline">{timeLabel(trip)}</p>
@@ -366,6 +366,7 @@ export function Schedule() {
                       {trip.capacity ? `/${trip.capacity}` : ''} going · {past ? 'past' : untilLabel(trip.meetAt)}
                     </p>
                   </Link>
+                  <div className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto">
                   {!past &&
                     (trip.under18 === 'allowed' || trip.under18 === 'not_allowed' ? (
                       <Under18Chip policy={trip.under18} className="h-5 px-2 text-[10px]" />
@@ -417,6 +418,7 @@ export function Schedule() {
                       I Was on This Hike
                     </Button>
                   ))}
+                  </div>
                 </li>
               )
             })}
