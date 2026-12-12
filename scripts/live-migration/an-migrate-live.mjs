@@ -1,3 +1,9 @@
+// Imports the JSON files written by an-fetch-live.mjs into the local preview
+// database. This script reads local files only; it makes no request to the
+// live site, so it needs no member sign-in. When a fresh fetch is needed,
+// run an-fetch-live.mjs (or an-copy-photos.mjs) with MEMBER_COOKIE set —
+// see scripts/member-session.mjs. It targets the live site on purpose
+// (LIVE below is only the source label written into the result file).
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync, writeFileSync } from 'node:fs'
 

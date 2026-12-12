@@ -2,23 +2,22 @@
 // Hostinger preview database and files folder.
 //
 // Members-only since 2026-12-12: the /api/public/* reads need a signed-in
-// finished member. Sign in first; see scripts/member-session.mjs.
+// finished member. Sign in first; see scripts/member-session.mjs. This
+// script targets the live site, which has no password sign-in a script
+// can use, so it requires MEMBER_COOKIE (a saved signed-in browser
+// session) and fails early without one. MEMBER_EMAIL + MEMBER_PASSWORD
+// only work against a local preview or the Hostinger copy.
 import { DatabaseSync } from 'node:sqlite'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-import { hasMemberSignIn, memberFetch } from '../member-session.mjs'
+import { memberFetch, requireMemberCookie } from '../member-session.mjs'
 
 const LIVE = 'https://www.adventurnext.com'
 const DB = 'C:/Users/NURUL/AppData/Local/Temp/an-hostinger-preview/adventurnext.db'
 const FILES = 'C:/Users/NURUL/AppData/Local/Temp/an-hostinger-preview/files'
 
-if (!hasMemberSignIn()) {
-  throw new Error(
-    'No member sign-in is set, so the members-only reads will be refused (401). ' +
-    'Set MEMBER_EMAIL + MEMBER_PASSWORD (Hostinger copy / local preview), or MEMBER_COOKIE (live site). See scripts/member-session.mjs.',
-  )
-}
+requireMemberCookie(LIVE)
 
 const db = new DatabaseSync(DB)
 db.exec('PRAGMA journal_mode=WAL')

@@ -40,6 +40,8 @@ function publicApp() {
   app.get('/sitemap.xml', serveSitemap)
   for (const path of PUBLIC_PAGE_PATHS) app.get(path, servePage)
   app.get('/schedule/:id', servePage)
+  // The real worker also registers the trail detail route (index.ts).
+  app.get('/hikes/:id', servePage)
   app.get('/achievements/:id', servePage)
   return app
 }
@@ -177,6 +179,39 @@ describe('the public page meta', () => {
     expect(missing.status).toBe(404)
     expect(await missing.text()).toContain('<meta name="robots" content="noindex">')
   })
+
+  // The trail detail page is the one named route with no meta case of its
+  // own: like a hike and an achievement, it must name an existing trail
+  // with a 200 and answer a missing trail with a real 404, never a soft
+  // 200 that a crawler or a cache can keep.
+  it('names a trail in the shell, with the address and the card', async () => {
+    const db = await seeded()
+    const response = await publicApp().request(`${LOOPBACK}/hikes/trail-1`, {}, env(db))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-cache, must-revalidate')
+    expect(response.headers.get('content-type')).toContain('text/html')
+    const html = await response.text()
+    expect(html).toContain('<title>Wadi Shawka &amp; Stairway · Adventur Next</title>')
+    expect(html).toContain('<meta property="og:title" content="Wadi Shawka &amp; Stairway · Adventur Next" />')
+    expect(html).toContain('<meta property="og:type" content="article" />')
+    expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/hikes/trail-1" />`)
+    expect(html).toContain(`<meta property="og:image" content="${ORIGIN}/brand/og-card.jpg" />`)
+    expect(html).toContain('A loop from the dam')
+  })
+
+  it('answers a missing trail with a 404 and noindex, inside the shell', async () => {
+    const db = await seeded()
+    const response = await publicApp().request(`${LOOPBACK}/hikes/not-a-trail`, {}, env(db))
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).toContain('text/html')
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const html = await response.text()
+    expect(html).toContain('<title>Adventur Next · a hiking community</title>')
+    expect(html).toContain('<meta name="robots" content="noindex">')
+    expect(html).toContain('<div id="root"></div>')
+  })
 })
 
 describe('the sign-in page', () => {
@@ -207,6 +242,36 @@ describe('a signed-out request', () => {
     const response = await publicApp().request(`${PUBLIC_ORIGIN}/schedule/trip-next`, {}, env(db))
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toBe('/signin?returnTo=%2Fschedule%2Ftrip-next')
+  })
+
+    it('is redirected to sign-in for a trail page too, keeping the trail id', async () => {
+    const db = await seeded()
+    const response = await publicApp().request(`${PUBLIC_ORIGIN}/hikes/trail-1`, {}, env(db))
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe('/signin?returnTo=%2Fhikes%2Ftrail-1')
+  })
+})
+
+describe('the trail page route on the real worker', () => {
+  // Deleting the /hikes/:id route in index.ts makes these fail: the request
+  // then falls to the not-found shell, which answers 404 to everyone. The
+  // trail name, card and missing-trail checks are covered above on the
+  // test app; here only the wiring of the real worker is proved.
+  it('answers 200 with the shell for a finished member', async () => {
+    const db = await seeded()
+    const response = await app.request(`${LOOPBACK}/hikes/trail-1`, {}, env(db))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('text/html')
+    const html = await response.text()
+    expect(html).toContain('<div id="root"></div>')
+  })
+
+  it('redirects a signed-out visitor to sign-in, keeping the trail id', async () => {
+    const db = await seeded()
+    const response = await app.request(`${PUBLIC_ORIGIN}/hikes/trail-1`, {}, env(db))
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe('/signin?returnTo=%2Fhikes%2Ftrail-1')
   })
 })
 

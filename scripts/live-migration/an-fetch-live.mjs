@@ -2,23 +2,19 @@
 //
 // Members-only since 2026-12-12: the /api/public/* reads need a signed-in
 // finished member (a signed-out fetch gets 401). Sign in first; see
-// scripts/member-session.mjs for how (MEMBER_EMAIL + MEMBER_PASSWORD on
-// the Hostinger copy / local preview, MEMBER_COOKIE from your browser on
-// the live site).
+// scripts/member-session.mjs. This script targets the live site, which
+// has no password sign-in a script can use, so it requires MEMBER_COOKIE
+// (a saved signed-in browser session) and fails early without one.
+// MEMBER_EMAIL + MEMBER_PASSWORD only work against a local preview or the
+// Hostinger copy, never against the live site.
 import { mkdir, writeFile } from 'node:fs/promises'
 
-import { hasMemberSignIn, memberFetch } from '../member-session.mjs'
+import { memberFetch, requireMemberCookie } from '../member-session.mjs'
 
 const BASE = 'https://www.adventurnext.com'
 const OUT = 'C:/Users/NURUL/Documents/AdventurNext-Backups/live-schedule-2026-12-11'
+requireMemberCookie(BASE)
 await mkdir(OUT, { recursive: true })
-
-if (!hasMemberSignIn()) {
-  throw new Error(
-    'No member sign-in is set, so the members-only reads will be refused (401). ' +
-    'Set MEMBER_EMAIL + MEMBER_PASSWORD (Hostinger copy / local preview), or MEMBER_COOKIE (live site). See scripts/member-session.mjs.',
-  )
-}
 
 const getJson = async (path) => {
   const res = await memberFetch(BASE + path, { headers: { accept: 'application/json' } })

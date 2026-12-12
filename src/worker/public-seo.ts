@@ -192,6 +192,44 @@ async function hikeMeta(c: Context<AppContext>, id: string, canonical: string): 
   }
 }
 
+type TrailMetaRow = {
+  name: string
+  region: string | null
+  distance_km: number | null
+  summary: string | null
+}
+
+async function trailMeta(c: Context<AppContext>, id: string, canonical: string): Promise<PageMeta> {
+  const fallback: PageMeta = { title: SITE_TITLE, description: SITE_DESCRIPTION, canonical, type: 'website', notFound: true }
+  if (!c.env.DB) return fallback
+  try {
+    const row = await c.env.DB.prepare(
+      `SELECT name, region, distance_km, summary
+       FROM trails
+       WHERE id = ?`,
+    )
+      .bind(id)
+      .first<TrailMetaRow>()
+    if (!row) return fallback
+
+    const bits: string[] = []
+    if (row.region) bits.push(row.region)
+    const distance = Number(row.distance_km)
+    if (Number.isFinite(distance) && distance > 0) bits.push(`${distance} km`)
+    const description =
+      row.summary?.trim() || (bits.length ? bits.join(' · ') : SITE_DESCRIPTION)
+
+    return {
+      title: `${row.name} · Adventur Next`,
+      description,
+      canonical,
+      type: 'article',
+    }
+  } catch {
+    return fallback
+  }
+}
+
 type AchievementMetaRow = {
   id: string
   title: string
@@ -241,6 +279,9 @@ async function pageMetaFor(c: Context<AppContext>, origin: string): Promise<Page
   }
   if (id && path.startsWith('/achievements/')) {
     return achievementMeta(c, id, `${origin}${path}`)
+  }
+  if (id && path.startsWith('/hikes/')) {
+    return trailMeta(c, id, `${origin}${path}`)
   }
   if (path === '/schedule') return scheduleMeta(c, origin)
 
