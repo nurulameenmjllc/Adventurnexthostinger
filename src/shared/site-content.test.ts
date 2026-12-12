@@ -3,10 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   isNavGroup,
   navEntryVisible,
-  navSubmenu,
   NAV_LINKS,
-  PUBLIC_NAV,
-  type NavEntry,
   type NavGroup,
 } from './navigation'
 import { groupSiteFields, SITE_FIELDS } from './site-content'
@@ -132,51 +129,5 @@ describe('menu toggles in Customize site', () => {
       hiddenFeatures: JSON.stringify({ showGallery: { reason: '', until: past } }),
     }
     expect(navEntryVisible(entry, pastContent)).toBe(true)
-  })
-})
-
-describe('the public header menu', () => {
-  it('is the member pages minus the ones that need a session', () => {
-    const tos = PUBLIC_NAV.flatMap((entry) => (isNavGroup(entry) ? entry.submenu.map((item) => item.to) : [entry.to]))
-    expect(tos).toEqual([
-      '/schedule',
-      '/hikers',
-      '/social',
-      '/gallery',
-      '/achievements',
-      '/news',
-      '/levels',
-      '/safety',
-      '/entertainment',
-      '/gear',
-      '/leadership',
-      '/reviews',
-      '/about',
-    ])
-    for (const memberOnly of ['/', '/hikes', '/logbook', '/trailblazers']) expect(tos).not.toContain(memberOnly)
-  })
-
-  it('carries the same toggle key as the sidebar for every page', () => {
-    const page = (entries: NavEntry[], to: string) =>
-      entries.flatMap((entry) => (isNavGroup(entry) ? entry.submenu : [entry])).find((item) => item.to === to)!
-    for (const to of ['/news', '/levels', '/safety', '/entertainment', '/gear']) {
-      expect(page(PUBLIC_NAV, to).key).toBe(page(NAV_LINKS, to).key)
-    }
-    // A page the admin hid is hidden for a visitor too.
-    expect(navEntryVisible(page(PUBLIC_NAV, '/safety'), { showSafety: '0' })).toBe(false)
-    expect(navEntryVisible(page(PUBLIC_NAV, '/entertainment'), { showEntertainment: '0' })).toBe(false)
-    expect(navEntryVisible(page(PUBLIC_NAV, '/schedule'), { showSchedule: '0' })).toBe(false)
-    expect(navEntryVisible(page(PUBLIC_NAV, '/safety'), { showSafety: '1' })).toBe(true)
-  })
-
-  it('drops the All About Hiking heading when all five of its pages are off', () => {
-    const group = PUBLIC_NAV.find(
-      (entry): entry is NavGroup => isNavGroup(entry) && entry.label === 'All About Hiking',
-    )!
-    expect(group.submenu.map((item) => item.to)).toEqual(['/news', '/levels', '/safety', '/entertainment', '/gear'])
-    const allOff = Object.fromEntries(group.submenu.map((item) => [item.key as string, '0']))
-    expect(navSubmenu(group, allOff)).toEqual([])
-    expect(navEntryVisible(group, allOff)).toBe(false)
-    expect(navEntryVisible(group, { ...allOff, showGear: '1' })).toBe(true)
   })
 })

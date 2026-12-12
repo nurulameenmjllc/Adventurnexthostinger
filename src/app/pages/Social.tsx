@@ -401,7 +401,7 @@ export function Social() {
   const curate = useCurateSocialPost()
   // The gallery strip is the public wall: a visitor without a session sees the
   // same photographs as a member.
-  const gallery = useGallery(true, 6)
+  const gallery = useGallery(6)
   const upcoming = usePublicSchedule({ scope: 'upcoming', category: 'hike', page: 1 })
 
   const pages = feed.data?.pages ?? []

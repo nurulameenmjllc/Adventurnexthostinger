@@ -74,36 +74,3 @@ export const NAV_LINKS: NavEntry[] = [
   { to: '/reviews', label: 'Reviews', key: 'showReviews' },
   { to: '/about', label: 'About', key: 'showAbout', labelKey: 'aboutMenuLabel' },
 ]
-
-/**
- * The reading pages a visitor can reach without an account. Everything else in
- * NAV_LINKS is member-only, so the public header never lists it.
- */
-const PUBLIC_PAGES = new Set([
-  '/schedule',
-  '/hikers',
-  '/gallery',
-  '/achievements',
-  '/social',
-  '/news',
-  '/levels',
-  '/safety',
-  '/entertainment',
-  '/gear',
-  '/leadership',
-  '/reviews',
-  '/about',
-])
-
-/**
- * The public header's copy of NAV_LINKS: same entries, same order, same toggle
- * keys, only the page set differs. Derived rather than restated so the header
- * cannot disagree with the sidebar about what an admin has hidden.
- */
-export const PUBLIC_NAV: NavEntry[] = NAV_LINKS.flatMap((entry): NavEntry[] =>
-  isNavGroup(entry)
-    ? [{ label: entry.label, submenu: entry.submenu.filter((item) => PUBLIC_PAGES.has(item.to)) }]
-    : PUBLIC_PAGES.has(entry.to)
-      ? [entry]
-      : [],
-)

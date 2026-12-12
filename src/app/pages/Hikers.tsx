@@ -4,7 +4,6 @@ import { Link } from 'react-router'
 
 import { Avatar, Badge, EmptyState, Input, PageHeader, Skeleton } from '../components/ui'
 import { useHikers, useMe } from '../lib/api'
-import { usePublicView } from '../lib/publicView'
 import { avatarUrl, count, km, metres } from '../lib/format'
 import { hikingYearsLabelForStored } from '../../shared/hiking-years'
 
@@ -21,8 +20,7 @@ function yearsTone(label: string | null): 'neutral' | 'accent' | 'success' | 'wa
 
 export function Hikers() {
   const [q, setQ] = useState('')
-  const publicView = usePublicView()
-  const { data, isLoading } = useHikers(q.trim(), publicView)
+  const { data, isLoading } = useHikers(q.trim())
   const { data: me } = useMe()
 
   return (

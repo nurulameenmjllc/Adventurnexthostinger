@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 
 import { createRateLimit } from '../abuse'
+import { requireRegisteredMember } from '../access'
 import {
   NOT_SOCIAL_EVENT_LOG,
   NOT_SOCIAL_EVENT_TRAIL,
@@ -24,8 +25,9 @@ import { calendarFilename, tripCalendar } from '../../shared/calendar'
 import { TRIP_CATEGORIES, type Trip, type TripCategory } from '../../shared/types'
 
 /**
- * The public window: upcoming hikes and the trail library, readable without an
- * account. This is how someone decides whether the club is for them.
+ * The members window: upcoming hikes and the trail library, readable by
+ * registered members only (see access.ts). This is how a member decides
+ * which hike to join.
  *
  * It is deliberately narrow. Everything here is already visible to any signed-in
  * member and nothing personal leaves: no attendee names, no notes, no logbook,
@@ -33,7 +35,7 @@ import { TRIP_CATEGORIES, type Trip, type TripCategory } from '../../shared/type
  * the invite would otherwise let anyone into a private group.
  *
  * Mounted before the authenticated API, and cached for a minute because these
- * lists change slowly and are the same for every visitor.
+ * lists change slowly and are the same for every member.
  */
 export const publicRoutes = new Hono<AppContext>()
 
@@ -63,6 +65,8 @@ publicRoutes.use('*', async (c, next) => {
   await next()
 })
 
+publicRoutes.use('*', requireRegisteredMember)
+
 publicRoutes.use('*', requireDb)
 
 // The window is where most traffic lands, so it is also where the work a missing
@@ -85,8 +89,8 @@ publicRoutes.use('*', async (c, next) => {
  * refreshed in the background rather than making the next visitor wait.
  */
 const CACHE_POLICY = {
-  past: 'public, max-age=3600, stale-while-revalidate=86400',
-  live: 'public, max-age=60, stale-while-revalidate=300',
+  past: 'private, max-age=3600',
+  live: 'private, max-age=60',
 } as const
 
 function publicJson<T>(c: Context<AppContext>, body: T, cache: keyof typeof CACHE_POLICY = 'live') {
@@ -382,7 +386,7 @@ publicRoutes.get('/trails/:id/photo', async (c) => {
   if (!object) return c.json({ error: 'Not found.' }, 404)
   const headers = new Headers()
   headers.set('Content-Type', row.photo_content_type || object.httpMetadata?.contentType || 'image/jpeg')
-  headers.set('Cache-Control', 'public, max-age=31536000, immutable')
+  headers.set('Cache-Control', 'private, max-age=31536000, immutable')
   return new Response(object.body, { headers })
 })
 

@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 
+import { requireRegisteredMember } from '../access'
 import { isAdminUser } from '../admin'
 import { now, requireDb } from '../db'
 import type { AppContext } from '../env'
@@ -30,10 +31,14 @@ async function writeState(db: D1Database, state: RegistrationFormState) {
     .run()
 }
 
-/** The form members fill in. Published only; the draft stays in the admin panel. */
-registrationForm.get('/', requireDb, async (c) => {
+/**
+ * The form members fill in: published only, the draft stays in the admin
+ * panel. Members only: signed in (finished or still registering), never
+ * a signed-out visitor.
+ */
+registrationForm.get('/', requireRegisteredMember, requireDb, async (c) => {
   const state = await readState(c.get('db'))
-  return c.json({ form: state.published, updatedAt: state.publishedAt }, 200, { 'Cache-Control': 'public, max-age=60' })
+  return c.json({ form: state.published, updatedAt: state.publishedAt }, 200, { 'Cache-Control': 'private, max-age=60' })
 })
 
 /** Admin view: published form, working draft and the previous published form. */

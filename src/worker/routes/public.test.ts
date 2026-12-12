@@ -114,7 +114,7 @@ describe('the public window', () => {
     const response = await appFor().request('/api/public/trips', {}, env(db))
 
     expect(response.status).toBe(200)
-    expect(response.headers.get('cache-control')).toContain('public')
+    expect(response.headers.get('cache-control')).toContain('private')
     const body = (await response.json()) as { items: Record<string, unknown>[] }
     expect(body.items).toHaveLength(1)
     expect(body.items[0]).toMatchObject({
@@ -154,13 +154,13 @@ describe('the public window', () => {
   it('caches recorded history longer than a hike that is still coming up', async () => {
     const app = appFor()
     const trails = await app.request('/api/public/trails', {}, env(fakeDb()))
-    expect(trails.headers.get('cache-control')).toBe('public, max-age=3600, stale-while-revalidate=86400')
+    expect(trails.headers.get('cache-control')).toBe('private, max-age=3600')
 
     const past = await app.request('/api/public/trips/trip-1', {}, env(fakeDb({ trip: { ...tripRow, meet_at: Date.UTC(2020, 0, 4, 4) } })))
-    expect(past.headers.get('cache-control')).toBe('public, max-age=3600, stale-while-revalidate=86400')
+    expect(past.headers.get('cache-control')).toBe('private, max-age=3600')
 
     const upcoming = await app.request('/api/public/trips/trip-1', {}, env(fakeDb()))
-    expect(upcoming.headers.get('cache-control')).toBe('public, max-age=60, stale-while-revalidate=300')
+    expect(upcoming.headers.get('cache-control')).toBe('private, max-age=60')
   })
 
   it('lists the trail library and a trail with its upcoming hikes', async () => {
@@ -196,7 +196,7 @@ describe('the public window', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('text/calendar')
     expect(response.headers.get('content-disposition')).toBe('attachment; filename="wadi-shawka-loop.ics"')
-    expect(response.headers.get('cache-control')).toContain('public')
+    expect(response.headers.get('cache-control')).toContain('private')
 
     const body = await response.text()
     expect(body).toContain('BEGIN:VCALENDAR')
@@ -284,9 +284,9 @@ describe('the public schedule', () => {
       { kind: 'trip', key: 'past-hike' },
     ])
     // The archive may be reused for an hour; what is coming up may not.
-    expect(response.headers.get('cache-control')).toBe('public, max-age=3600, stale-while-revalidate=86400')
+    expect(response.headers.get('cache-control')).toBe('private, max-age=3600')
     const upcoming = await appFor().request('/api/public/schedule?scope=upcoming', {}, env(db))
-    expect(upcoming.headers.get('cache-control')).toBe('public, max-age=60, stale-while-revalidate=300')
+    expect(upcoming.headers.get('cache-control')).toBe('private, max-age=60')
     // Badge and pager count the same thing: two past hikes.
     expect(body.total).toBe(2)
     expect(body.counts).toEqual({ upcoming: 1, past: 2 })

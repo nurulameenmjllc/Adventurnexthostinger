@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 
-import { authMode, currentUser, getAuth, requireUser, sessionCookiesFor, withSessionCookies } from './auth'
+import { authMode, getAuth, requireUser, sessionCookiesFor, withSessionCookies } from './auth'
+import { requireFinishedRegistration, requireRegisteredMember } from './access'
 import { requireDb } from './db'
 import type { AppContext, Env } from './env'
 import { community } from './routes/community'
@@ -67,14 +68,15 @@ app.get('/robots.txt', serveRobots)
 app.get('/sitemap.xml', serveSitemap)
 for (const path of PUBLIC_PAGE_PATHS) app.get(path, servePage)
 app.get('/schedule/:id', servePage)
-app.get('/discover/hikes/:id', servePage)
-app.get('/discover/trails/:id', servePage)
 app.get('/achievements/:id', servePage)
 app.get('/admin/registration-form', servePage)
 // The achievements wall and a profile prompt send a visitor here, so it is a
 // page of the shell, not a missing path. It stays out of the sitemap.
 app.get('/signin', servePage)
 app.get('/reset-password', servePage)
+// The door an unfinished member is sent to: the registration form. It stays
+// a guarded page, so a signed-out visitor is still sent to sign in first.
+app.get('/register', servePage)
 // Local email + password sign-in for the Hostinger copy. Mounted before the
 // authenticated API; every route inside answers 404 unless LOCAL_AUTH=on.
 app.route('/auth/local', localAuthRoutes)
@@ -138,11 +140,12 @@ app.use('/api/*', changeAlerts())
 
 app.route('/api/reviews', reviews)
 app.route('/api/site-content', siteContent)
-// The published registration form is public read-only config; the matching
-// admin sub-router below guards its draft, publish and restore actions.
+// Members only: the published registration form stays readable so a member
+// with an open registration can finish it; the admin sub-router below
+// guards its draft, publish and restore actions.
 app.route('/api/registration-form', registrationForm)
-// Public and read-only, registered before the authenticated API: someone who has
-// not signed in can still look at the upcoming hikes and the trail library.
+// Members only and read-only, registered before the authenticated API: a
+// registered member can look at the upcoming hikes and the trail library.
 app.route('/api/public', publicRoutes)
 app.route('/brand', brandPublic)
 
@@ -275,21 +278,20 @@ app.post('/api/signin-analytics', async (c) => {
   return c.json({ ok: true })
 })
 
-// Public search endpoint: registered before the authenticated `/api` router, so
-// requireUser never runs here. It still needs the database, which requireDb
-// attaches and initialises on its own.
-app.get('/api/search', requireDb, async (c) => {
+// Members-only search: registered before the authenticated `/api` router so
+// the gate here is the one that runs. It still needs the database, which
+// requireDb attaches and initialises on its own.
+app.get('/api/search', requireRegisteredMember, requireDb, async (c) => {
   const q = (c.req.query('q') ?? '').trim()
   if (!q) return c.json({ items: [], total: 0 })
   const escaped = q.replace(/[%_]/g, '')
   const like = `%${escaped}%`
   const limit = Math.min(50, Math.max(1, Number.parseInt(c.req.query('limit') ?? '20', 10) || 20))
   const db = c.get('db')
-  // This route sits before requireUser so a visitor can search the trails, but a
-  // logbook row belongs to a member: it carries their hike dates and conditions
-  // in its body and its id opens the entry. A search made without a session
-  // therefore never touches the logs table at all.
-  const viewer = await currentUser(c.env, c.req.raw)
+  // A logbook row belongs to a member: it carries their hike dates and
+  // conditions in its body and its id opens the entry. The gate above has
+  // already signed the caller in, so the rows are theirs to search.
+  const viewer = c.get('user')
 
   const trailRows = await db.prepare
     (`SELECT id, name AS title, 'trail' AS type,
@@ -339,19 +341,22 @@ app.get('/api/search', requireDb, async (c) => {
   return c.json({ items: all, total: all.length })
 })
 
-// The social hub's feed is public: a visitor deciding whether to follow the club
-// should see its posts without signing in. The admin routes under it live inside
-// the authenticated router below.
-app.get('/api/social', requireDb, socialFeed)
+// The social hub's feed is for members: the gate keeps a signed-out visitor
+// at the sign-in page. The admin routes under it live inside the
+// authenticated router below.
+app.get('/api/social', requireRegisteredMember, requireDb, socialFeed)
 
-// The achievement wall and a published permalink are public: a visitor can read
-// them without a session. The handlers keep non-published statuses to admins, so
-// a visitor's ?status=pending still answers with the published wall.
-app.get('/api/achievements', requireDb, listAchievements)
-app.get('/api/achievements/:id', requireDb, getAchievement)
+// The achievement wall and a published permalink are for members: the gate
+// refuses a signed-out request. The handlers keep non-published statuses to
+// admins, so a member's ?status=pending still answers with the published wall.
+app.get('/api/achievements', requireRegisteredMember, requireDb, listAchievements)
+app.get('/api/achievements/:id', requireRegisteredMember, requireDb, getAchievement)
 
 const api = new Hono<AppContext>()
 api.use('*', requireUser, requireDb)
+// Members only: a signed-in member whose registration is still open may
+// finish it (the /me paths stay open in access.ts) and nothing else.
+api.use('*', requireFinishedRegistration)
 // Promoted admins live in site_settings rather than the deployment's env, so the
 // allowlist is loaded once per isolate (cached for a minute) before any route —
 // including isAdminUser checks — decides who is an admin.

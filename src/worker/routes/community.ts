@@ -259,7 +259,7 @@ community.get('/', async (c) => {
     cost = built.cost
     if (cache) {
       const stored = new Response(JSON.stringify(shared), {
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${SHARED_TTL_SECONDS}` },
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': `private, max-age=${SHARED_TTL_SECONDS}` },
       })
       try {
         // Do not hold the response for the write; fall back to awaiting it where

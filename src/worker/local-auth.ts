@@ -85,6 +85,25 @@ export const newLocalSub = (): string => `local_${bytesToHex(randomBytes(12))}`
 export function originOf(c: { req: { url: string }; env: Env }): string {
   return c.env.APP_ORIGIN?.trim() || new URL(c.req.url).origin
 }
+/**
+ * Where a member lands after sign-in. A member whose registration is not
+ * finished goes to /register no matter what page they asked for, so a new
+ * account can never skip the registration form. A database check failure
+ * keeps the asked-for path (the gate still refuses member pages).
+ */
+async function returnToFor(db: D1Database, sub: string, requested: unknown, origin: string): Promise<string> {
+  try {
+    const row = await db
+      .prepare(`SELECT registration_complete FROM hikers WHERE sub = ?`)
+      .bind(sub)
+      .first<{ registration_complete: number | null }>()
+    if (!row || Number(row.registration_complete ?? 0) !== 1) return '/register'
+  } catch {
+    // Keep the requested path; the gate answers 503 until the database does.
+  }
+  return safeReturnTo(requested, origin)
+}
+
 function safeReturnTo(value: unknown, origin: string): string {
   if (typeof value !== 'string' || !value.trim()) return '/'
   try {
@@ -170,7 +189,7 @@ localAuthRoutes.post('/signin', async (c) => {
   const ok = cred ? await verifyPassword(password, cred.password_hash) : false
   if (!cred || !ok) return c.json({ error: 'That email and password do not match. Try again, or use “Forgot password”.' }, 401)
   await issueSession(c, cred.sub)
-  return c.json({ ok: true, returnTo: safeReturnTo(body.returnTo, originOf(c)) })
+  return c.json({ ok: true, returnTo: await returnToFor(db, cred.sub, body.returnTo, originOf(c)) })
 })
 
 localAuthRoutes.post('/register', async (c) => {
@@ -198,7 +217,7 @@ localAuthRoutes.post('/register', async (c) => {
     return c.json({ error: 'That email already has an account. Sign in, or use “Forgot password”.' }, 409)
   }
   await issueSession(c, sub)
-  return c.json({ ok: true, sub, returnTo: safeReturnTo(body.returnTo, originOf(c)) })
+  return c.json({ ok: true, sub, returnTo: '/register' })
 })
 
 localAuthRoutes.post('/signout', async (c) => {

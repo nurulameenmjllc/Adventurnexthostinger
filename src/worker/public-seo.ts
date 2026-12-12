@@ -1,21 +1,25 @@
 import type { Context } from 'hono'
 
-import { yearIn } from './archive'
-import { now } from './db'
+import { pageAccess } from './access'
 import type { AppContext } from './env'
 
 /**
- * The shell carries one title and one description, so every page a crawler or a
- * shared link opens is painted by the app before it says what it is. These
- * handlers answer with the same shell the browser gets, but with the page's own
- * name, summary, canonical address and share card already in the head.
+ * The shell carries one title and one description, so every page a signed-in
+ * member opens is painted by the app before it says what it is. These handlers
+ * answer with the same shell the browser gets, but with the page's own name,
+ * summary, canonical address and share card already in the head.
+ *
+ * Members only (2026-12-12): a signed-out request never gets a named page.
+ * `servePage` answers with a redirect to sign-in, and the only public answer
+ * left is the sign-in page itself, which keeps its noindex head. `robots.txt`
+ * closes the whole site and the sitemap is empty: there is nothing for a
+ * crawler to index.
  */
 
 /** The pages the shell serves directly and that deserve their own name. */
 export const PUBLIC_PAGE_PATHS = [
   '/',
   '/schedule',
-  '/discover',
   '/hikes',
   '/hikers',
   '/gallery',
@@ -42,10 +46,6 @@ const PAGE_COPY: Record<string, { title: string; description: string; noIndex?: 
   '/schedule': {
     title: 'Hike schedule · Adventur Next',
     description: "The club's upcoming hikes, and the archive of every season before them.",
-  },
-  '/discover': {
-    title: 'Discover hikes and trails · Adventur Next',
-    description: 'Browse the upcoming hikes and the trail library, read-only and open to everyone.',
   },
   '/hikes': {
     title: 'Trail library · Adventur Next',
@@ -109,10 +109,6 @@ function escapeHtml(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-}
-
-function isoDay(ts: number): string {
-  return new Date(ts).toISOString().slice(0, 10)
 }
 
 function dayLabel(ts: number, zone?: string | null): string {
@@ -196,46 +192,6 @@ async function hikeMeta(c: Context<AppContext>, id: string, canonical: string): 
   }
 }
 
-type TrailMetaRow = {
-  id: string
-  name: string
-  region: string | null
-  distance_km: number | null
-  elevation_m: number | null
-  difficulty: string | null
-  summary: string | null
-  description: string | null
-}
-
-async function trailMeta(c: Context<AppContext>, id: string, canonical: string): Promise<PageMeta> {
-  const fallback: PageMeta = { title: SITE_TITLE, description: SITE_DESCRIPTION, canonical, type: 'website', notFound: true }
-  if (!c.env.DB) return fallback
-  try {
-    const row = await c.env.DB.prepare(
-      `SELECT id, name, region, distance_km, elevation_m, difficulty, summary, description
-       FROM trails WHERE id = ?`,
-    )
-      .bind(id)
-      .first<TrailMetaRow>()
-    if (!row) return fallback
-
-    const region = row.region?.trim()
-    const title = region ? `${row.name} · ${region} trail · Adventur Next` : `${row.name} · trail · Adventur Next`
-    const summary = row.summary?.trim() || row.description?.trim()
-    const facts: string[] = []
-    const distance = Number(row.distance_km)
-    if (Number.isFinite(distance) && distance > 0) facts.push(`${distance} km`)
-    const climb = Number(row.elevation_m)
-    if (Number.isFinite(climb) && climb > 0) facts.push(`${climb} m climb`)
-    if (row.difficulty) facts.push(`${row.difficulty} difficulty`)
-    const description = summary || [row.name, region ? `in ${region}` : null, ...facts].filter(Boolean).join(', ')
-
-    return { title, description, canonical, type: 'article' }
-  } catch {
-    return fallback
-  }
-}
-
 type AchievementMetaRow = {
   id: string
   title: string
@@ -280,11 +236,8 @@ async function pageMetaFor(c: Context<AppContext>, origin: string): Promise<Page
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : '/'
   const id = c.req.param('id')
 
-  if (id && (path.startsWith('/schedule/') || path.startsWith('/discover/hikes/'))) {
+  if (id && path.startsWith('/schedule/')) {
     return hikeMeta(c, id, `${origin}${path}`)
-  }
-  if (id && path.startsWith('/discover/trails/')) {
-    return trailMeta(c, id, `${origin}${path}`)
   }
   if (id && path.startsWith('/achievements/')) {
     return achievementMeta(c, id, `${origin}${path}`)
@@ -340,14 +293,35 @@ async function shellWith(c: Context<AppContext>, meta: PageMeta) {
 
 /** The shell, with this page's own head. */
 export async function servePage(c: Context<AppContext>) {
+  const pathname = new URL(c.req.url).pathname
+  const open = pathname === '/signin' || pathname === '/reset-password'
+  if (!open) {
+    const { status } = await pageAccess(c.env, c.req.raw, pathname)
+    if (status === 'sign_in') {
+      const target = `${pathname}${new URL(c.req.url).search}`
+      return c.redirect(`/signin?returnTo=${encodeURIComponent(target)}`, 302)
+    }
+    if (status === 'incomplete') return c.redirect('/register', 302)
+    if (status === 'unavailable') return c.json({ error: 'database_missing' }, 503)
+  }
   return shellWith(c, await pageMetaFor(c, siteOrigin(c)))
 }
 
 /**
  * The shell for a path the app has no page for: a real 404 status, still
- * paintable by the client, and kept out of an index.
+ * paintable by the client, and kept out of an index. Members only, like
+ * every page: a signed-out visitor goes to sign-in and an unfinished
+ * member to /register before any shell is painted.
  */
 export async function serveShellNotFound(c: Context<AppContext>) {
+  const pathname = new URL(c.req.url).pathname
+  const { status } = await pageAccess(c.env, c.req.raw, pathname)
+  if (status === 'sign_in') {
+    const target = `${pathname}${new URL(c.req.url).search}`
+    return c.redirect(`/signin?returnTo=${encodeURIComponent(target)}`, 302)
+  }
+  if (status === 'incomplete') return c.redirect('/register', 302)
+  if (status === 'unavailable') return c.json({ error: 'database_missing' }, 503)
   const origin = siteOrigin(c)
   return shellWith(c, {
     title: SITE_TITLE,
@@ -358,84 +332,28 @@ export async function serveShellNotFound(c: Context<AppContext>) {
   })
 }
 
-/** Keeps the signed-in shell out of an index and points at the sitemap. */
-export function serveRobots(c: Context<AppContext>) {
-  const origin = siteOrigin(c)
-  const body = ['User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /api/', '', `Sitemap: ${origin}/sitemap.xml`].join(
-    '\n',
-  )
+/** Closes the whole site to crawlers: it is for members only now. */
+export function serveRobots() {
+  const body = ['User-agent: *', 'Disallow: /', ''].join('\n')
   return new Response(body, {
     status: 200,
-    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'private, max-age=3600' },
   })
 }
 
-type SitemapEntry = { loc: string; lastmod?: string }
-
-type SitemapTripRow = { id: string; meet_at: number; timezone: string | null }
-
 /**
- * The same projection the pages serve: every open hike (the copied records
- * included, since each is an editable hike of its own), the trail library, the
- * past list and its years.
+ * Empty on purpose: the site is for members only, and a crawler must not be
+ * given hike titles, trail names or archive years to index.
  */
-export async function serveSitemap(c: Context<AppContext>) {
-  const origin = siteOrigin(c)
-  const entries: SitemapEntry[] = []
-
-  for (const path of PUBLIC_PAGE_PATHS) {
-    entries.push({ loc: path === '/' ? `${origin}/` : `${origin}${path}` })
-  }
-
-  const db = c.env.DB
-  if (db) {
-    try {
-      const trips = (await db.prepare(`SELECT id, meet_at, timezone FROM trips WHERE status = 'open'`).all())
-        .results as SitemapTripRow[]
-      const trails = (await db.prepare('SELECT id FROM trails').all()).results as { id: string }[]
-
-      const years = new Set<number>()
-      let newestArchive = 0
-      for (const row of trips) {
-        const meetAt = Number(row.meet_at)
-        if (!Number.isFinite(meetAt)) continue
-        years.add(yearIn(meetAt, row.timezone))
-        if (meetAt > newestArchive) newestArchive = meetAt
-        entries.push({ loc: `${origin}/schedule/${row.id}`, lastmod: isoDay(meetAt) })
-      }
-
-      if (trips.length) {
-        entries.push({
-          loc: `${origin}/schedule?scope=past`,
-          lastmod: isoDay(newestArchive || now()),
-        })
-        for (const year of [...years].sort((a, b) => b - a)) {
-          entries.push({ loc: `${origin}/schedule?scope=past&year=${year}`, lastmod: isoDay(newestArchive || now()) })
-        }
-      }
-
-      for (const trail of trails) {
-        entries.push({ loc: `${origin}/discover/trails/${trail.id}` })
-      }
-    } catch (error) {
-      // A sitemap that fails because a table is missing is worse than a short
-      // one: the stable pages are already listed above.
-      console.error('[sitemap] could not read the public rows', error)
-    }
-  }
-
+export async function serveSitemap() {
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...entries.map(
-      (entry) =>
-        `  <url>\n    <loc>${escapeHtml(entry.loc)}</loc>${entry.lastmod ? `\n    <lastmod>${entry.lastmod}</lastmod>` : ''}\n  </url>`,
-    ),
     '</urlset>',
   ].join('\n')
 
   return new Response(xml, {
     status: 200,
-    headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+    headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'private, max-age=3600' },
   })
 }

@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 
 import { isAdminUser } from '../admin'
+import { requireRegisteredMember } from '../access'
 import { ensureSchema, now } from '../db'
 import type { AppContext } from '../env'
 import { GALLERY } from '../../shared/community'
@@ -110,6 +111,8 @@ async function settingsMap(db: Awaited<ReturnType<typeof getDb>>, keys: string[]
   return map
 }
 
+brandPublic.use('*', requireRegisteredMember)
+
 brandPublic.get('/info', async (c) => {
   try {
     const db = await getDb(c)
@@ -140,7 +143,7 @@ brandPublic.get('/info', async (c) => {
     ])
     const picked = settings.get(HERO_PHOTO_KEY) ?? null
     const featured = settings.get(FEATURED_KEY) ?? null
-    c.header('Cache-Control', 'public, max-age=300')
+    c.header('Cache-Control', 'private, max-age=300')
     return c.json({
       logoUrl: imageUrl('/brand/logo', settings.get('brand_logo') ?? null),
       heroUrl: imageUrl('/brand/hero', settings.get('brand_hero') ?? null),
@@ -186,7 +189,7 @@ async function serveImage(c: Context<AppContext>, setting: string) {
     if (!object) return missing()
     const headers = new Headers()
     headers.set('Content-Type', stored.contentType || object.httpMetadata?.contentType || 'image/png')
-    headers.set('Cache-Control', 'public, max-age=3600')
+    headers.set('Cache-Control', 'private, max-age=3600')
     return new Response(object.body, { headers })
   } catch {
     return missing()

@@ -45,7 +45,7 @@ export function SignIn({ notice }: { notice?: string } = {}) {
         : await localSignIn(email.trim(), password, returnPath)
       // A new registration lands on the hiking details form; a sign-in returns
       // to the page that sent the visitor here.
-      navigate(isRegister ? '/register' : result.returnTo || '/schedule', { replace: true })
+      navigate(result.returnTo || '/schedule', { replace: true })
       window.location.reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not sign in. Try again.')
@@ -245,18 +245,6 @@ export function SignIn({ notice }: { notice?: string } = {}) {
             </>
           )}
 
-          <a
-            href="/discover"
-            className="mt-4 flex items-center justify-between gap-3 rounded-card border border-line bg-surface-2 px-4 py-3 transition-colors hover:border-line-strong"
-          >
-            <span>
-              <span className="block text-[13px] font-semibold">Just looking?</span>
-              <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
-                See the upcoming hikes and the trail library without signing in.
-              </span>
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-faint" />
-          </a>
         </div>
 
         <p className="text-[12.5px] text-faint">© {new Date().getFullYear()} Adventur Next</p>

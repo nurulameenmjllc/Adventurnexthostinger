@@ -2,11 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Component, lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 
-import { PublicChrome } from './components/PublicChrome'
 import { Shell } from './components/Shell'
 import { Spinner, ToastProvider } from './components/ui'
 import { ApiError, useMe, useSiteContent } from './lib/api'
-import { PublicViewProvider } from './lib/publicView'
 import { reportClientError } from './lib/monitoring'
 import { applyTheme } from './lib/theme'
 import { watchForNewBuild } from './lib/version-check'
@@ -41,9 +39,6 @@ const loaders = {
   about: () => import('./pages/About').then((m) => ({ default: m.About })),
   register: () => import('./pages/Register').then((m) => ({ default: m.Register })),
   settings: () => import('./pages/Settings').then((m) => ({ default: m.Settings })),
-  discover: () => import('./pages/Discover').then((m) => ({ default: m.Discover })),
-  previewHike: () => import('./pages/Discover').then((m) => ({ default: m.PreviewHike })),
-  previewTrail: () => import('./pages/Discover').then((m) => ({ default: m.PreviewTrail })),
   discoverTrailLink: () => import('./pages/Discover').then((m) => ({ default: m.DiscoverTrailLink })),
   notFound: () => import('./pages/NotFound').then((m) => ({ default: m.NotFound })),
   adminSite: () => import('./pages/AdminSite').then((m) => ({ default: m.AdminSite })),
@@ -74,7 +69,6 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/about': loaders.about,
   '/register': loaders.register,
   '/settings': loaders.settings,
-  '/discover': loaders.discover,
   '/admin/site': loaders.adminSite,
   '/admin/dashboard': loaders.adminDashboard,
   '/admin/import-export': loaders.adminImportExport,
@@ -85,8 +79,7 @@ const PREFIX_LOADERS: [string, PageLoader][] = [
   ['/hikes/', loaders.trailDetail],
   ['/schedule/', loaders.tripDetail],
   ['/hikers/', loaders.hikerProfile],
-  ['/discover/hikes/', loaders.previewHike],
-  ['/discover/trails/', loaders.previewTrail],
+  ['/discover/trails/', loaders.discoverTrailLink],
   ['/achievements/', loaders.achievements],
 ]
 
@@ -120,9 +113,6 @@ const GearGuide = page(loaders.gear)
 const About = page(loaders.about)
 const Register = page(loaders.register)
 const Settings = page(loaders.settings)
-const Discover = page(loaders.discover)
-const PreviewHike = page(loaders.previewHike)
-const PreviewTrail = page(loaders.previewTrail)
 const DiscoverTrailLink = page(loaders.discoverTrailLink)
 const NotFound = page(loaders.notFound)
 const AdminSite = page(loaders.adminSite)
@@ -259,91 +249,19 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   }
 }
 
-/**
- * The public window. These pages read only the /api/public endpoints, so they
- * work whether or not a session exists, and they never wait for the session
- * check before showing hikes.
- */
-/** A page that brings its own layout, shown inside the signed-out chrome. */
-function openPage(element: ReactNode) {
-  return <PublicChrome wide>{element}</PublicChrome>
-}
-
-function PublicWindow() {
-  return (
-    <PublicViewProvider>
-      <Routes>
-        {/* The schedule is the club's name for this list, so a visitor who goes
-            straight there gets it rather than being bounced to /discover. */}
-        <Route path="schedule" element={<Discover />} />
-        <Route path="schedule/:id" element={<PreviewHike />} />
-        <Route path="discover" element={<Discover />} />
-        <Route path="discover/hikes/:id" element={<PreviewHike />} />
-        <Route path="discover/trails/:id" element={<PreviewTrail />} />
-        {/* The reading pages: open to anyone, with the member tools left out. */}
-        <Route path="news" element={openPage(<News />)} />
-        <Route path="hikers" element={openPage(<Hikers />)} />
-        <Route path="gallery" element={openPage(<PhotoGallery />)} />
-        <Route path="achievements" element={openPage(<Achievements />)} />
-        <Route path="achievements/:id" element={openPage(<Achievements />)} />
-        <Route path="social" element={openPage(<Social />)} />
-        <Route path="levels" element={openPage(<HikingLevels />)} />
-        <Route path="leadership" element={openPage(<Leadership />)} />
-        <Route path="safety" element={openPage(<SafetyCenter />)} />
-        <Route path="entertainment" element={openPage(<Entertainment />)} />
-        <Route path="gear" element={openPage(<GearGuide />)} />
-        <Route path="reviews" element={openPage(<Reviews />)} />
-        <Route path="about" element={openPage(<About />)} />
-        {/* Where the achievements and profile prompts send a signed-out visitor.
-            The page is its own full screen, so it is not wrapped in the public
-            chrome. */}
-        <Route path="signin" element={<SignIn />} />
-        <Route path="reset-password" element={<ResetPassword />} />
-        {/* A path the window does not answer says so, rather than pretending
-            the link worked and landing the reader on the schedule. */}
-        <Route path="*" element={openPage(<NotFound />)} />
-      </Routes>
-    </PublicViewProvider>
-  )
-}
-
-/** Every path the signed-out window answers, so the gate can skip the sign-in. */
-const PUBLIC_PATHS = new Set([
-  '/schedule',
-  '/social',
-  '/discover',
-  '/news',
-  '/hikers',
-  '/gallery',
-  '/achievements',
-  '/levels',
-  '/leadership',
-  '/safety',
-  '/entertainment',
-  '/gear',
-  '/reviews',
-  '/about',
-  '/signin',
-  '/reset-password',
-])
-
-function isPublicPath(pathname: string): boolean {
-  if (PUBLIC_PATHS.has(pathname)) return true
-  return pathname.startsWith('/schedule/') || pathname.startsWith('/discover/') || pathname.startsWith('/achievements/')
-}
-
 function Gate() {
   const me = useMe()
   const location = useLocation()
-  const inWindow = isPublicPath(location.pathname)
-  // The sign-in page answers a question the session decides, so it is the one
-  // public page that waits for the check: a member must never see the form.
   const onSigninPage = location.pathname === '/signin'
   const onResetPage = location.pathname === '/reset-password'
+  // Members only: a signed-in member whose registration is still open has one
+  // door, the form. The server refuses every other call from such a member,
+  // so the gate sends them there instead of painting pages that can only fail.
+  const needsRegistration = Boolean(me.data?.user && !me.data.hiker.registrationComplete)
+  if (me.data && needsRegistration && location.pathname !== '/register') {
+    return <Navigate to="/register" replace />
+  }
   if (me.isLoading) {
-    // A visitor on the public window should not sit behind a session check that
-    // may take seconds, or fail, when nothing on the page needs it.
-    if (inWindow && !onSigninPage && !onResetPage) return <PublicWindow />
     return (
       <div className="grid h-full place-items-center">
         <Spinner />
@@ -351,32 +269,29 @@ function Gate() {
     )
   }
   // A signed-in member has nothing to sign in to: the schedule is the front page.
-  if ((onSigninPage || onResetPage) && me.data?.user) return <Navigate to="/schedule" replace />
+  if ((onSigninPage || onResetPage) && me.data?.user) {
+    return <Navigate to={needsRegistration ? '/register' : '/schedule'} replace />
+  }
   if (me.error instanceof ApiError) {
     if (me.error.status === 401) {
       if (onResetPage) return <ResetPassword />
-      if (inWindow) return <PublicWindow />
+      if (onSigninPage) return <SignIn />
       // A stranger on a path nobody answers should be told the page is missing,
       // not shown a sign-in form for a page that does not exist.
-      if (!loaderFor(location.pathname)) {
-        return <PublicViewProvider>{openPage(<NotFound />)}</PublicViewProvider>
-      }
+      if (!loaderFor(location.pathname)) return <NotFound />
       return <SignIn />
     }
     if (me.error.status === 503) return <SetupNeeded message={me.error.message} />
   }
   // Anything else — a timed-out or failed session check — leaves us unable to
-  // say who is signed in, so offer the sign-in screen (or the public window).
+  // say who is signed in, so offer the sign-in screen.
   if (me.error) {
-    return inWindow ? <PublicWindow /> : <SignIn notice="We could not confirm your session. Please sign in again." />
+    return <SignIn notice="We could not confirm your session. Please sign in again." />
   }
   // Hide admin pages from non-admins: redirect to home instead of rendering.
   if (location.pathname.startsWith('/admin/') && !me.data?.user?.isAdmin) {
     return <Navigate to="/" replace />
   }
-  // Members can browse everything while their registration is still open; the
-  // shell shows a "finish registration" reminder instead of redirecting every
-  // route back to the form.
   return (
     <Routes>
       <Route element={<Shell />} path="/">
@@ -413,7 +328,7 @@ function Gate() {
         <Route path="*" element={<NotFound />} />
       </Route>
       <Route path="register" element={<Register />} />
-      {/* Signed in, the public window is just the schedule with fewer tools. */}
+      {/* Old shared /discover links: signed-in members land on the schedule. */}
       <Route path="discover/*" element={<Navigate to="/schedule" replace />} />
     </Routes>
   )

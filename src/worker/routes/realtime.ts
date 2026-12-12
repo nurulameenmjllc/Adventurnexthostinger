@@ -1,12 +1,15 @@
 import { Hono, type Context } from 'hono'
 import { privateJson } from '../auth'
 import { currentUser } from '../auth'
+import { requireRegisteredMember } from '../access'
 import { requireDb } from '../db'
 import { visitorId } from '../visitor'
 import type { AppContext } from '../env'
 import { createRealtimeTicket, publishRealtime } from '../freebuff-realtime-server'
 
 export const realtime = new Hono<AppContext>()
+
+realtime.use('*', requireRegisteredMember)
 
 realtime.use('*', requireDb)
 

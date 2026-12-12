@@ -127,7 +127,7 @@ export async function serveGalleryFile(c: Context<AppContext>) {
   if (!object) return c.json({ error: 'Not found.' }, 404)
   const headers = new Headers()
   if (object.httpMetadata?.contentType) headers.set('Content-Type', object.httpMetadata.contentType)
-  headers.set('Cache-Control', 'public, max-age=31536000, immutable')
+  headers.set('Cache-Control', 'private, max-age=31536000, immutable')
   return new Response(object.body, { headers })
 }
 

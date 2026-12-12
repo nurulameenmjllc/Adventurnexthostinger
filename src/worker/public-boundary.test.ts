@@ -7,11 +7,10 @@ import { app } from './index'
 import { sqliteD1 } from './test-d1'
 
 /**
- * The security half of the public window: opening pages to visitors must not
- * open the club's records with them. A request from someone who is not signed in
- * — from a real host, where the loopback development identity can never apply —
- * must be refused by every member and admin route, and the few public routes must
- * carry nothing a member owns.
+ * The security half of members-only: opening pages to members must not open
+ * the club's records to anyone else. A request from someone who is not signed
+ * in — from a real host, where the loopback development identity can never
+ * apply — must be refused by every member, public-read, admin and page route.
  */
 
 const ORIGIN = 'https://adventurnext.club'
@@ -26,7 +25,7 @@ function freshDb() {
   return { sqlite, d1, env: { DB: d1 } as unknown as Env }
 }
 
-/** Everything behind requireUser: profile, roster, logbook, admin tooling. */
+/** Everything behind the member gate or requireUser: profile, roster, logbook, admin tooling. */
 const PRIVATE_PATHS = [
   '/api/me',
   '/api/hikers',
@@ -42,6 +41,18 @@ const PRIVATE_PATHS = [
   '/api/brand',
   '/api/admin',
   '/api/admin/reviews',
+  // The former public window: now read-only for members, refused for visitors.
+  '/api/public/schedule',
+  '/api/public/hikers',
+  '/api/public/gallery',
+  '/api/public/trails',
+  '/api/registration-form',
+  '/api/site-content',
+  '/api/social',
+  '/api/achievements',
+  '/api/reviews',
+  '/brand/info',
+  '/api/search?q=Wadi',
 ]
 
 describe('an unsigned visitor cannot reach a member or admin route', () => {
@@ -67,27 +78,21 @@ describe('an unsigned visitor cannot reach a member or admin route', () => {
   })
 })
 
-describe('the public routes stay public, without the member records', () => {
-  it('serves the schedule, roster, gallery and trails', async () => {
-    const { env } = freshDb()
-    for (const path of ['/api/public/schedule', '/api/public/hikers', '/api/public/gallery', '/api/public/trails']) {
-      const response = await app.request(`${ORIGIN}${path}`, {}, env)
-      expect(response.status, path).toBe(200)
-    }
-  })
-
+describe('the member reads stay closed to a signed-out visitor', () => {
   it('never lets a stored admin setting reach /api/site-content', async () => {
     const { env, sqlite } = freshDb()
     await ensureSchema(sqliteD1(sqlite))
     // Promoted admins are stored in site_settings, beside the editable copy.
     run(sqlite, `INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)`, 'admin_emails', 'promoted-admin@example.com', Date.now())
 
-    const response = await app.request(`${ORIGIN}/api/site-content`, {}, env)
+    // A real member (the loopback development identity) can read the content,
+    // and the stored admin list still never reaches the browser.
+    const response = await app.request(`${LOOPBACK}/api/site-content`, {}, env)
     expect(response.status).toBe(200)
     expect(await response.text()).not.toContain('promoted-admin@example.com')
   })
 
-  it('serves the achievement wall to a visitor but never the pending queue', async () => {
+  it('serves the achievement wall to a member but never the pending queue', async () => {
     const { env, sqlite } = freshDb()
     await ensureSchema(sqliteD1(sqlite))
     run(sqlite, `INSERT INTO hikers (sub, name, created_at, updated_at) VALUES (?, ?, ?, ?)`, 'author-1', 'Ayisha Khan', 1, 1)
@@ -105,20 +110,20 @@ describe('the public routes stay public, without the member records', () => {
     insert('published-1', 'published')
     insert('pending-1', 'pending')
 
-    const wall = await app.request(`${ORIGIN}/api/achievements`, {}, env)
+    const wall = await app.request(`${LOOPBACK}/api/achievements`, {}, env)
     expect(wall.status).toBe(200)
     const list = (await wall.json()) as { achievements: { id: string; status: string }[] }
     expect(list.achievements.map((a) => a.id)).toEqual(['published-1'])
 
-    // A visitor asking for another status still gets the published wall.
-    const queue = await app.request(`${ORIGIN}/api/achievements?status=pending`, {}, env)
+    // A member asking for another status still gets the published wall.
+    const queue = await app.request(`${LOOPBACK}/api/achievements?status=pending`, {}, env)
     expect(queue.status).toBe(200)
     const queued = (await queue.json()) as { achievements: { status: string }[] }
     expect(queued.achievements.every((a) => a.status === 'published')).toBe(true)
 
-    // A pending permalink is not public, even when its id is known.
-    expect((await app.request(`${ORIGIN}/api/achievements/pending-1`, {}, env)).status).toBe(404)
-    expect((await app.request(`${ORIGIN}/api/achievements/published-1`, {}, env)).status).toBe(200)
+    // A pending permalink is not open, even when its id is known.
+    expect((await app.request(`${LOOPBACK}/api/achievements/pending-1`, {}, env)).status).toBe(404)
+    expect((await app.request(`${LOOPBACK}/api/achievements/published-1`, {}, env)).status).toBe(200)
 
     // Opening the wall to reads must not open submitting to a visitor.
     const submit = await app.request(
@@ -127,6 +132,13 @@ describe('the public routes stay public, without the member records', () => {
       env,
     )
     expect([401, 403]).toContain(submit.status)
+  })
+
+  it('sends a signed-out page request to sign-in, keeping the page asked for', async () => {
+    const { env } = freshDb()
+    const response = await app.request(`${ORIGIN}/schedule`, {}, env)
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe('/signin?returnTo=%2Fschedule')
   })
 
   it('hides the logbook from search until someone is signed in', async () => {
@@ -144,11 +156,8 @@ describe('the public routes stay public, without the member records', () => {
       'log-1', 'member-1', 'trail-1', 'Wadi Shawka loop', 'dry', 'private note about the ridge', '2025-01-04', 1,
     )
 
-    const visitor = (await (await app.request(`${ORIGIN}/api/search?q=Wadi`, {}, env)).json()) as {
-      items: { type: string }[]
-    }
-    expect(visitor.items.length).toBeGreaterThan(0)
-    expect(visitor.items.every((item) => item.type !== 'log')).toBe(true)
+    const visitor = await app.request(`${ORIGIN}/api/search?q=Wadi`, {}, env)
+    expect(visitor.status).toBe(401)
 
     // The same search on a loopback origin is the development member, who keeps
     // the logbook results they had before.

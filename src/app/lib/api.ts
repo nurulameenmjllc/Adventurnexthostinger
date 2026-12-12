@@ -242,15 +242,8 @@ export const useTrip = (id: string | undefined) =>
     enabled: Boolean(id),
   })
 
-// The public window. These need no session, so the same hooks serve a signed-out
-// visitor on /discover and a member who opens the same page.
-export const usePublicTrips = () =>
-  useQuery({
-    queryKey: ['public', 'trips'],
-    queryFn: () => api<{ items: Trip[] }>('/public/trips'),
-    staleTime: 60_000,
-  })
-
+// Member pages read these through the guarded /api/public/* routes, which now
+// require a finished registration like every other member call.
 export type PublicSchedulePage = {
   items: Trip[]
   /** Collapsed "Historical record" series on the Past tab, one per trail and weekday. */
@@ -279,21 +272,6 @@ export const usePublicSchedule = (params: {
       if (params.year) search.set('year', String(params.year))
       return api<PublicSchedulePage>(`/public/schedule?${search.toString()}`)
     },
-    staleTime: 60_000,
-  })
-
-export const usePublicTrip = (id: string | undefined) =>
-  useQuery({
-    queryKey: ['public', 'trip', id],
-    queryFn: () => api<{ trip: Trip }>(`/public/trips/${encodeURIComponent(id ?? '')}`),
-    enabled: Boolean(id),
-    retry: false,
-  })
-
-export const usePublicTrails = () =>
-  useQuery({
-    queryKey: ['public', 'trails'],
-    queryFn: () => api<{ items: Trail[]; regions: string[] }>('/public/trails'),
     staleTime: 60_000,
   })
 
@@ -483,16 +461,13 @@ export const relinkLog = (id: string, body: { trailId: string }) =>
 export const deleteLogAdmin = (id: string) =>
   api<{ ok: true }>(`/admin/logs/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
-/**
- * The hiker directory. The public window has no session, so it reads the
- * read-only twin that drops every private field and the roster's own tools.
- */
-export const useHikers = (q = '', publicView = false) =>
+/** The hiker directory. */
+export const useHikers = (q = '') =>
   useQuery({
-    queryKey: ['hikers', q, publicView],
+    queryKey: ['hikers', q],
     queryFn: () =>
       api<{ items: HikerWithStats[] }>(
-        `${publicView ? '/public' : ''}/hikers?q=${encodeURIComponent(q)}`,
+        `/hikers?q=${encodeURIComponent(q)}`,
       ),
     placeholderData: (previous) => previous,
   })
@@ -884,10 +859,10 @@ export function useRideOffers(tripId: string) {
  * `limit` bounds the uploaded photos the server reads. Pages that show a photo
  * strip (the home band) ask for a handful instead of the whole wall.
  */
-export const useGallery = (publicView = false, limit?: number) =>
+export const useGallery = (limit?: number) =>
   useQuery({
-    queryKey: ['gallery', publicView, limit ?? null],
-    queryFn: () => api<GalleryData>(`${publicView ? '/public' : ''}/gallery${limit ? `?limit=${limit}` : ''}`),
+    queryKey: ['gallery', limit ?? null],
+    queryFn: () => api<GalleryData>(`/gallery${limit ? `?limit=${limit}` : ''}`),
     staleTime: 30_000,
   })
 

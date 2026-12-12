@@ -601,16 +601,7 @@ const LOG_ALTERS = [
   `ALTER TABLE logs ADD COLUMN region TEXT`,
 ]
 
-const TRIP_PHOTO_ALTERS = [`ALTER TABLE trip_photos ADD COLUMN is_poster INTEGER NOT NULL DEFAULT 0`,
-  // Live backup carries photo GPS; keep it for a later map view.
-  `ALTER TABLE trip_photos ADD COLUMN lat REAL`,
-  `ALTER TABLE trip_photos ADD COLUMN lng REAL`,
-]
-
-const GALLERY_PHOTO_ALTERS = [
-  `ALTER TABLE gallery_photos ADD COLUMN lat REAL`,
-  `ALTER TABLE gallery_photos ADD COLUMN lng REAL`,
-]
+const TRIP_PHOTO_ALTERS = [`ALTER TABLE trip_photos ADD COLUMN is_poster INTEGER NOT NULL DEFAULT 0`]
 
 // Columns the app no longer writes or reads, dropped from databases that still
 // have them. On hikers, the secondary emergency contact was removed from every
@@ -634,11 +625,11 @@ const RSVP_ALTERS = [`ALTER TABLE rsvps ADD COLUMN status TEXT NOT NULL DEFAULT 
   `ALTER TABLE rsvps ADD COLUMN ride_driver_sub TEXT`,
   // A freed place held for one waitlisted hiker until this moment.
   `ALTER TABLE rsvps ADD COLUMN offer_expires_at INTEGER`,
-  // Live-only RSVP fields from the 2026-12-12 backup. Keep them on restore
-  // even though the local screens do not write them yet.
+  // Live RSVP fields with values in the 2026-12-12 backup. Keep them on
+  // restore even though the local screens do not write them yet. The other
+  // live invitee fields were empty in every row, so they are not kept here;
+  // the restore skips columns this copy does not know (see backup.ts).
   `ALTER TABLE rsvps ADD COLUMN parent_approval TEXT`,
-  `ALTER TABLE rsvps ADD COLUMN invitee_email TEXT`,
-  `ALTER TABLE rsvps ADD COLUMN invitee_handle TEXT`,
   `ALTER TABLE rsvps ADD COLUMN invite_status TEXT`,
 ]
 
@@ -709,7 +700,6 @@ async function runSchema(db: D1Database): Promise<void> {
     ...RSVP_ALTERS,
     ...LOG_ALTERS,
     ...TRIP_PHOTO_ALTERS,
-    ...GALLERY_PHOTO_ALTERS,
     ...TRAIL_REPORT_ALTERS,
   ]) {
     try {

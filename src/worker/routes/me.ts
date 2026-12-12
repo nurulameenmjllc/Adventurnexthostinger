@@ -711,8 +711,10 @@ me.get('/export', async (c) => {
     run(`SELECT id, granted, source, created_at FROM whatsapp_consent_events WHERE hiker_sub = ?`, [sub]),
     run(`SELECT id, trip_id, status, note, created_at FROM ascent_claims WHERE hiker_sub = ?`, [sub]),
     run(`SELECT photo_id FROM trip_photo_tags WHERE hiker_sub = ?`, [sub]),
-    run(`SELECT id, trip_id, sent_at FROM safety_alerts WHERE hiker_sub = ?`, [sub]),
-    run(`SELECT id, trip_id, sent_at FROM safety_nudges WHERE hiker_sub = ?`, [sub]),
+    run(`SELECT trip_id, sent_at FROM safety_alerts WHERE hiker_sub = ?`, [sub]),
+    // safety_alerts and safety_nudges are keyed by (trip_id, hiker_sub) and have
+    // no id column (see db.ts); trip_id plus sent_at is the member's record.
+    run(`SELECT trip_id, sent_at FROM safety_nudges WHERE hiker_sub = ?`, [sub]),
   ])
 
   const url = new URL(c.req.url ?? 'http://localhost', 'http://localhost')

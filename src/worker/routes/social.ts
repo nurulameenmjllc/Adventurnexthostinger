@@ -26,8 +26,8 @@ export async function socialFeed(c: Context<AppContext>) {
     limit: c.req.query('limit'),
   })
   // A minute of shared caching is enough for a feed whose content changes when
-  // someone posts, and it keeps a burst of visitors to one origin read.
-  c.header('Cache-Control', 'public, max-age=60')
+  // someone posts, and it keeps a burst of members to one origin read.
+  c.header('Cache-Control', 'private, max-age=60')
   c.header('Vary', 'Accept-Encoding')
 
   // A due platform is refreshed after the response is on its way, so the visit

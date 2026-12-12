@@ -521,12 +521,19 @@ export async function buildRestorePreview(name: string, db: D1Database, files: R
   }
 }
 
-/** One row as an INSERT, built from the columns the backup itself carries. */
+/** One row as an INSERT, built from the columns the backup itself carries.
+ *  When the caller knows the table's columns, unknown columns are left out:
+ *  a backup from a newer site may carry a column this copy has not added
+ *  yet, and that must not stop the whole restore. An empty set means the
+ *  column list could not be read, so every column in the row is used. */
 export function insertStatementFor(
   table: BackupTable,
   row: Record<string, unknown>,
+  knownColumns?: ReadonlySet<string>,
 ): { sql: string; binds: (string | number | null)[] } | null {
-  const columns = Object.keys(row)
+  const columns = Object.keys(row).filter(
+    (column) => !knownColumns || knownColumns.size === 0 || knownColumns.has(column),
+  )
   if (!columns.length) return null
   const sql = `INSERT OR REPLACE INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
   const binds = columns.map((column) => {
@@ -851,8 +858,19 @@ export async function restoreBackup(db: D1Database, files: R2Bucket, backup: Bac
   if (tables.length) await db.batch(tables.map((table) => db.prepare(`DELETE FROM ${table}`)))
   for (const table of tables) {
     const rows = backup.tables[table] ?? []
+    // Read the table's real columns once, so columns this copy does not have
+    // yet are skipped instead of failing the restore (see insertStatementFor).
+    // A database that cannot answer keeps the old behaviour: use all columns.
+    let knownColumns: ReadonlySet<string> | undefined
+    try {
+      const info = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>()
+      const names = (info.results ?? []).map((column) => column.name).filter(Boolean)
+      if (names.length) knownColumns = new Set(names)
+    } catch {
+      knownColumns = undefined
+    }
     const statements = rows
-      .map((row) => insertStatementFor(table, row))
+      .map((row) => insertStatementFor(table, row, knownColumns))
       .filter((statement): statement is { sql: string; binds: (string | number | null)[] } => statement !== null)
     for (let index = 0; index < statements.length; index += RESTORE_CHUNK) {
       const chunk = statements.slice(index, index + RESTORE_CHUNK)

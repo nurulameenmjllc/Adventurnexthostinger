@@ -9,12 +9,16 @@ import { PUBLIC_PAGE_PATHS, servePage, serveRobots, serveShellNotFound, serveSit
 import { sqliteD1 } from './test-d1'
 
 /**
- * A shared link and a crawler both get the shell the browser gets, so the page's
- * own name, summary, canonical address and card have to be in that HTML — not
- * painted by the app afterwards.
+ * A member's shared link gets the shell with the page's own name, summary and
+ * card in the HTML — a signed-out request never gets a named page at all, and
+ * the sitemap and robots.txt close the site to crawlers (members only).
  */
 
-const ORIGIN = 'https://adventurnext.freebuff.site'
+// Loopback on purpose: the meta tests run as the development member, whom the
+// gate only honours on a local address with a local origin. The signed-out
+// redirect test below uses a public host instead.
+const ORIGIN = 'http://localhost'
+const PUBLIC_ORIGIN = 'https://adventurnext.freebuff.site'
 const SHELL = [
   '<!doctype html>',
   '<html lang="en">',
@@ -36,11 +40,14 @@ function publicApp() {
   app.get('/sitemap.xml', serveSitemap)
   for (const path of PUBLIC_PAGE_PATHS) app.get(path, servePage)
   app.get('/schedule/:id', servePage)
-  app.get('/discover/hikes/:id', servePage)
-  app.get('/discover/trails/:id', servePage)
   app.get('/achievements/:id', servePage)
   return app
 }
+
+// Members only: the meta tests run as the loopback development member, so
+// the gate lets them through and the shell still gets its named head. The
+// sitemap and robots tests below assert the closed side of that change.
+const LOOPBACK = 'http://localhost'
 
 async function seeded(): Promise<D1Database> {
   const sqlite = new DatabaseSync(':memory:')
@@ -87,7 +94,7 @@ async function seeded(): Promise<D1Database> {
 describe('the public page meta', () => {
   it('names a hike in the shell, with the address and the card', async () => {
     const db = await seeded()
-    const response = await publicApp().request('/schedule/trip-next', {}, env(db))
+    const response = await publicApp().request(`${LOOPBACK}/schedule/trip-next`, {}, env(db))
 
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('no-cache, must-revalidate')
@@ -107,18 +114,10 @@ describe('the public page meta', () => {
     expect(html.match(/<meta name="description"/g)).toHaveLength(1)
   })
 
-  it('names a trail from the library', async () => {
-    const db = await seeded()
-    const html = await (await publicApp().request('/discover/trails/trail-1', {}, env(db))).text()
-
-    expect(html).toContain('<title>Wadi Shawka &amp; Stairway · RAK trail · Adventur Next</title>')
-    expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/discover/trails/trail-1" />`)
-    expect(html).toContain('A loop from the dam')
-  })
 
   it('names the archive page it is on, and keeps its address', async () => {
     const db = await seeded()
-    const html = await (await publicApp().request('/schedule?scope=past&year=2021&page=2', {}, env(db))).text()
+    const html = await (await publicApp().request(`${LOOPBACK}/schedule?scope=past&year=2021&page=2`, {}, env(db))).text()
 
     expect(html).toContain('<title>Past hikes · 2021 · page 2 · Adventur Next</title>')
     expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/schedule?scope=past&amp;year=2021&amp;page=2" />`)
@@ -127,7 +126,7 @@ describe('the public page meta', () => {
 
   it('answers a missing hike with a 404 and noindex, inside the shell', async () => {
     const db = await seeded()
-    const response = await publicApp().request('/schedule/not-a-hike', {}, env(db))
+    const response = await publicApp().request(`${LOOPBACK}/schedule/not-a-hike`, {}, env(db))
 
     expect(response.status).toBe(404)
     expect(response.headers.get('content-type')).toContain('text/html')
@@ -140,34 +139,23 @@ describe('the public page meta', () => {
     expect(html).toContain('<div id="root"></div>')
   })
 
-  it('answers a missing trail with a 404 and noindex too', async () => {
-    const db = await seeded()
-    const response = await publicApp().request('/discover/trails/not-a-trail', {}, env(db))
 
-    expect(response.status).toBe(404)
-    expect(response.headers.get('cache-control')).toBe('no-store')
-    const html = await response.text()
-    expect(html).toContain('<title>Adventur Next · a hiking community</title>')
-    expect(html).toContain('<meta name="robots" content="noindex">')
-    expect(html).toContain('<div id="root"></div>')
-  })
-
-  it('names a public page that is neither a hike nor a trail', async () => {
+  it('names a stable page', async () => {
     const db = await seeded()
-    const html = await (await publicApp().request('/news', {}, env(db))).text()
+    const html = await (await publicApp().request(`${LOOPBACK}/news`, {}, env(db))).text()
     expect(html).toContain('<title>News &amp; updates · Adventur Next</title>')
   })
 
   it('names the achievements wall', async () => {
     const db = await seeded()
-    const response = await publicApp().request('/achievements', {}, env(db))
+    const response = await publicApp().request(`${LOOPBACK}/achievements`, {}, env(db))
     expect(response.status).toBe(200)
     expect(await response.text()).toContain("<title>Hikers' achievements · Adventur Next</title>")
   })
 
   it('names a shared achievement with its own card', async () => {
     const db = await seeded()
-    const response = await publicApp().request('/achievements/ach-1', {}, env(db))
+    const response = await publicApp().request(`${LOOPBACK}/achievements/ach-1`, {}, env(db))
 
     expect(response.status).toBe(200)
     const html = await response.text()
@@ -181,11 +169,11 @@ describe('the public page meta', () => {
 
   it('answers an unpublished or unknown achievement with a 404 and noindex', async () => {
     const db = await seeded()
-    const pending = await publicApp().request('/achievements/ach-pending', {}, env(db))
+    const pending = await publicApp().request(`${LOOPBACK}/achievements/ach-pending`, {}, env(db))
     expect(pending.status).toBe(404)
     expect(await pending.text()).toContain('<meta name="robots" content="noindex">')
 
-    const missing = await publicApp().request('/achievements/not-an-achievement', {}, env(db))
+    const missing = await publicApp().request(`${LOOPBACK}/achievements/not-an-achievement`, {}, env(db))
     expect(missing.status).toBe(404)
     expect(await missing.text()).toContain('<meta name="robots" content="noindex">')
   })
@@ -213,33 +201,33 @@ describe('the sign-in page', () => {
   })
 })
 
+describe('a signed-out request', () => {
+  it('is redirected to sign-in, with the page it asked for kept', async () => {
+    const db = await seeded()
+    const response = await publicApp().request(`${PUBLIC_ORIGIN}/schedule/trip-next`, {}, env(db))
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe('/signin?returnTo=%2Fschedule%2Ftrip-next')
+  })
+})
+
 describe('the sitemap', () => {
-  it('lists the open hikes, the library and every copied record', async () => {
+  it('is empty: a crawler gets no hike titles, trail names or archive years', async () => {
     const db = await seeded()
     const response = await publicApp().request('/sitemap.xml', {}, env(db))
 
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('application/xml')
+    expect(response.headers.get('cache-control')).toBe('private, max-age=3600')
     const xml = await response.text()
     expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
-    expect(xml).toContain(`<loc>${ORIGIN}/schedule/trip-next</loc>`)
-    expect(xml).toContain(`<loc>${ORIGIN}/schedule/trip-past</loc>`)
-    expect(xml).toContain(`<loc>${ORIGIN}/discover/trails/trail-1</loc>`)
-    expect(xml).toContain(`<loc>${ORIGIN}/news</loc>`)
-    expect(xml).toContain(`${ORIGIN}/schedule?scope=past</loc>`)
-    // One archive page holds both entries, so no second page is listed; the years are.
-    expect(xml).not.toContain('scope=past&amp;page=2')
-    expect(xml).toContain(`${ORIGIN}/schedule?scope=past&amp;year=2022`)
-    expect(xml).toContain(`${ORIGIN}/schedule?scope=past&amp;year=2021`)
-    expect(xml).toContain('<lastmod>')
-    // A copied record is an editable hike, so it gets a page of its own too.
-    expect(xml).toContain(`<loc>${ORIGIN}/schedule/trip-generated</loc>`)
+    expect(xml).not.toContain('<loc>')
+    expect(xml).not.toContain('Wadi Shawka')
   })
 
-  it('still names the stable pages when the database is not attached', async () => {
+  it('is empty with no database attached too', async () => {
     const response = await publicApp().request('/sitemap.xml', {}, { ASSETS: assets(), APP_ORIGIN: ORIGIN } as unknown as Env)
     expect(response.status).toBe(200)
-    expect(await response.text()).toContain(`<loc>${ORIGIN}/schedule</loc>`)
+    expect(await response.text()).not.toContain('<loc>')
   })
 })
 
@@ -261,14 +249,13 @@ describe('an unknown path', () => {
 })
 
 describe('robots.txt', () => {
-  it('opens the public window, closes the signed-in shell and points at the sitemap', async () => {
+  it('closes the whole site, with nothing left to index', async () => {
     const db = await seeded()
     const body = await (await publicApp().request('/robots.txt', {}, env(db))).text()
 
     expect(body).toContain('User-agent: *')
-    expect(body).toContain('Allow: /')
-    expect(body).toContain('Disallow: /admin')
-    expect(body).toContain('Disallow: /api/')
-    expect(body).toContain(`Sitemap: ${ORIGIN}/sitemap.xml`)
+    expect(body).toContain('Disallow: /')
+    expect(body).not.toContain('Allow:')
+    expect(body).not.toContain('Sitemap:')
   })
 })

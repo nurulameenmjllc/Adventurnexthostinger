@@ -103,7 +103,7 @@ export function Home() {
   const { data: brand } = useBrand()
   // The band shows at most eight, so the page asks for eight instead of reading
   // every uploaded photo.
-  const { data: gallery } = useGallery(false, 8)
+  const { data: gallery } = useGallery(8)
   // The band mixes the brand's chosen photos with the newest gallery ones, and a
   // photo chosen for the band can also be among those newest ones. The same src
   // twice was the same React key twice — the duplicate-key warning Home logged.

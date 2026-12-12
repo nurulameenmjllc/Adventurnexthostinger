@@ -6,7 +6,6 @@ import { Link } from 'react-router'
 import { LEVEL_LABEL, type HikerLevel } from '../../shared/types'
 import { Button, Field, Select } from '../components/ui'
 import { adminUpdateHiker, useHikers, useMe } from '../lib/api'
-import { usePublicView } from '../lib/publicView'
 
 // The four leadership ranks, in order. Labels come from LEVEL_LABEL so the rank
 // cards and the leader cards below cannot drift apart.
@@ -26,8 +25,7 @@ const LEVEL_DESCRIPTIONS: Record<LeadershipLevel, string> = {
 }
 
 export function Leadership() {
-  const publicView = usePublicView()
-  const { data: hikers, isLoading } = useHikers('', publicView)
+  const { data: hikers, isLoading } = useHikers('')
   const { data: me } = useMe()
   const queryClient = useQueryClient()
   const [hikerSub, setHikerSub] = useState('')

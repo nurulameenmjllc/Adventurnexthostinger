@@ -4,7 +4,6 @@ import { Link } from 'react-router'
 
 import { Button, Card, EmptyState, PageHeader, Skeleton, useToast } from '../components/ui'
 import { removeGalleryPhoto, restoreGalleryPhoto, uploadGalleryPhotos, useGallery, useInvalidate, useMe, useSiteContent } from '../lib/api'
-import { usePublicView } from '../lib/publicView'
 import { DEFAULT_SITE_CONTENT } from '../../shared/site-content'
 import { galleryThumb } from '../lib/images'
 import type { GalleryPhoto } from '../../shared/types'
@@ -81,8 +80,7 @@ function Lightbox({
 }
 
 export function PhotoGallery() {
-  const publicView = usePublicView()
-  const { data, isLoading } = useGallery(publicView)
+  const { data, isLoading } = useGallery()
   const { data: me } = useMe()
   const { data: site } = useSiteContent()
   const c = site ?? DEFAULT_SITE_CONTENT

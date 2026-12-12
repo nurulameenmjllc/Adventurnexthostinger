@@ -26,15 +26,17 @@ function addRoute(path: string) {
 for (const match of APP_SOURCE.matchAll(/^\s*'(\/[^']*)':\s*loaders\./gm)) addRoute(match[1])
 /** The detail-page prefixes: `['/hikes/', loaders.trailDetail],` */
 for (const match of APP_SOURCE.matchAll(/^\s*\['(\/[^']*)',\s*loaders\./gm)) addRoute(match[1])
-/** The `<Route path="...">` entries of both the member shell and the public window. */
+/** The `<Route path="...">` entries of the member shell. */
 for (const match of APP_SOURCE.matchAll(/<Route\b[^>]*\bpath="([^"]+)"/g)) {
   if (match[1] !== '*') addRoute(match[1].replace(/\/\*$/, ''))
 }
-/** The pages the signed-out window answers, which the gate must let through. */
-const publicAt = APP_SOURCE.indexOf('const PUBLIC_PATHS')
-if (publicAt < 0) throw new Error('App.tsx no longer declares PUBLIC_PATHS')
-const PUBLIC_BLOCK = APP_SOURCE.slice(publicAt, APP_SOURCE.indexOf('])', publicAt))
-const publicPaths = new Set([...PUBLIC_BLOCK.matchAll(/'(\/[^']*)'/g)].map((match) => match[1]))
+/** The account screens the gate answers directly, outside the Route table. */
+addRoute('/signin')
+addRoute('/reset-password')
+
+/** The only paths a signed-out visitor may open: the two account screens. */
+const SIGNIN_BLOCK = APP_SOURCE.slice(APP_SOURCE.indexOf('function Gate()'))
+const ACCOUNT_PATHS = new Set([...SIGNIN_BLOCK.matchAll(/location\.pathname === '([^']+)'/g)].map((m) => m[1]))
 
 function answers(path: string): boolean {
   for (const route of routes) {
@@ -89,7 +91,7 @@ const links = [
     .flatMap(([file, source]) =>
       targetsIn(source).map((target) => ({ target, file: file.replace(/^\.\//, '') })),
     ),
-  // The sidebar is drawn by both the member shell and the public header.
+  // The sidebar/menu targets.
   ...targetsIn(NAV_SOURCE).map((target) => ({ target, file: '../shared/navigation.ts' })),
 ]
 
@@ -108,7 +110,8 @@ describe('internal links', () => {
     expect(routes.has('/signin')).toBe(true)
     // Signed out, the gate has to treat it as a page too, or the visitor still
     // gets the not-found screen instead of the sign-in form.
-    expect(publicPaths.has('/signin')).toBe(true)
+    expect(ACCOUNT_PATHS.has('/signin')).toBe(true)
+    expect(ACCOUNT_PATHS.has('/reset-password')).toBe(true)
     expect(resolves('/signin')).toBe(true)
   })
 })
