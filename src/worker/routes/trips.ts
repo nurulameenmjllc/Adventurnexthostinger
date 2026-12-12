@@ -221,6 +221,57 @@ async function expirePastRsvps(db: D1Database, tripId: string) {
     .run()
 }
 
+/**
+ * Free the carpool seats a person was holding and those a driver was offering.
+ * A rider leaving the hike (or losing their place) must not stay assigned to a
+ * car, and a driver who leaves must not stay the driver of riders who still
+ * need a seat. Both cleanups also clear the person's own offer and need, so a
+ * cancelled or departed row cannot keep appearing in the carpool lists.
+ */
+async function clearCarpoolForLeaving(db: D1Database, tripId: string, sub: string) {
+  await db
+    .prepare(
+      `UPDATE rsvps SET ride_driver_sub = NULL
+        WHERE trip_id = ? AND ride_driver_sub = ? AND hiker_sub != ?`,
+    )
+    .bind(tripId, sub, sub)
+    .run()
+  await db
+    .prepare(
+      `UPDATE rsvps SET offer_ride = NULL, ride_seats = 0, need_ride = 0,
+         ride_pickup = NULL, ride_driver_sub = NULL
+        WHERE trip_id = ? AND hiker_sub = ?`,
+    )
+    .bind(tripId, sub)
+    .run()
+}
+
+/** Take one rider out of a car (or off a driver who is leaving the list). */
+async function clearRideAssignment(db: D1Database, tripId: string, riderSub: string) {
+  await db
+    .prepare(`UPDATE rsvps SET ride_driver_sub = NULL WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, riderSub)
+    .run()
+}
+
+/** Tell a rider in the app when a seat decision changes for them. Best effort. */
+async function notifyCarpoolSeat(db: D1Database, tripId: string, riderSub: string, driverSub: string | null, driverName?: string | null) {
+  const trip = await db
+    .prepare(`SELECT title FROM trips WHERE id = ?`)
+    .bind(tripId)
+    .first<{ title: string | null }>()
+  const title = trip?.title ?? 'the hike'
+  await createNotification(db, {
+    recipientSub: riderSub,
+    recipientRole: 'hiker',
+    type: driverSub ? 'ride_assigned' : 'ride_unassigned',
+    title: driverSub ? 'You have a ride' : 'Ride change',
+    body: driverSub
+      ? `You are riding with ${driverName ?? 'your driver'} to ${title}. Check the Carpooling section on the hike page for details.`
+      : `You no longer have a driver assigned for ${title}. Check the Carpooling section on the hike page.`,
+    link: `/schedule/${encodeURIComponent(tripId)}`,
+  })
+}
 
 trips.get('/', async (c) => {
   const db = c.get('db')
@@ -1658,6 +1709,9 @@ trips.get('/:id/ride-offers', async (c) => {
     )
     .bind(tripId)
     .all()
+  const driverSubs = new Set(
+    (rows.results ?? []).filter((r: any) => Number(r.ride_seats ?? 0) > 0).map((r: any) => r.hiker_sub),
+  )
   const offers = (rows.results ?? []).map((r: any) => ({
     sub: r.hiker_sub,
     name: r.name ?? 'Hiker',
@@ -1668,7 +1722,7 @@ trips.get('/:id/ride-offers', async (c) => {
     seats: Number(r.ride_seats ?? 0),
     needRide: Number(r.need_ride ?? 0),
     pickup: r.ride_pickup || null,
-    driverSub: r.ride_driver_sub || null,
+    driverSub: r.ride_driver_sub && driverSubs.has(r.ride_driver_sub) ? r.ride_driver_sub : null,
     createdAt: r.created_at,
   }))
   // The viewer's own row is in `offers` when they have an offer or a need, so the
@@ -1703,15 +1757,23 @@ trips.post('/:id/ride-offer', async (c) => {
     .bind(tripId, user.sub)
     .first<{ status: string; ride_driver_sub: string | null }>()
   if (!holdsPlaceStatus(existing?.status)) {
-    if (!isAdminUser(c.env, user)) return c.json({ error: 'You must have joined the hike before offering a ride.' }, 403)
+    return c.json(
+      {
+        error: 'not_going',
+        message: existing
+          ? 'You are no longer going on this hike, so your carpool details cannot be saved.'
+          : 'Join this hike first, then you can offer or ask for a ride.',
+      },
+      403,
+    )
   }
   // A driver cannot shrink the car below the people already assigned to it.
   const assigned = await db
     .prepare(
       `SELECT COALESCE(SUM(need_ride), 0) AS n FROM rsvps
-       WHERE trip_id = ? AND ride_driver_sub = ? AND status IN ('accepted', 'checked_in')`,
+       WHERE trip_id = ? AND ride_driver_sub = ? AND hiker_sub != ? AND status IN ('accepted', 'checked_in')`,
     )
-    .bind(tripId, user.sub)
+    .bind(tripId, user.sub, user.sub)
     .first<{ n: number }>()
   if (seats < Number(assigned?.n ?? 0)) {
     return c.json(
@@ -1722,8 +1784,11 @@ trips.post('/:id/ride-offer', async (c) => {
       409,
     )
   }
+  // One way at a time: a person either drives or needs a ride, so switching
+  // to driving drops any old driver. The notice below covers only a dead car.
+  if (seats > 0 && existing?.ride_driver_sub) await clearRideAssignment(db, tripId, user.sub)
   // A rider changing their seat count cannot overflow the car they are in.
-  if (needRide > 0 && existing?.ride_driver_sub) {
+  if (needRide > 0 && seats === 0 && existing?.ride_driver_sub) {
     const driver = await db
       .prepare(`SELECT ride_seats FROM rsvps WHERE trip_id = ? AND hiker_sub = ? AND status IN ('accepted', 'checked_in')`)
       .bind(tripId, existing.ride_driver_sub)
@@ -1735,7 +1800,12 @@ trips.post('/:id/ride-offer', async (c) => {
       )
       .bind(tripId, existing.ride_driver_sub, user.sub)
       .first<{ n: number }>()
-    if (!driver || needRide + Number(others?.n ?? 0) > Number(driver.ride_seats ?? 0)) {
+    if (!driver || Number(driver.ride_seats ?? 0) < 1) {
+      // The driver is gone or withdrew every seat: this rider becomes
+      // unassigned instead of being kept on a car that no longer exists.
+      await clearRideAssignment(db, tripId, user.sub)
+      notifyLater(c, notifyCarpoolSeat(db, tripId, user.sub, null))
+    } else if (needRide + Number(others?.n ?? 0) > Number(driver.ride_seats ?? 0)) {
       return c.json(
         { error: 'seats_full', message: 'That car does not have enough spare seats for this change. Ask the organiser to reassign you.' },
         409,
@@ -1785,10 +1855,8 @@ trips.patch('/:id/ride-assignment', async (c) => {
   }
   const driverSub = body.driverSub?.trim() || null
   if (!driverSub) {
-    await db
-      .prepare(`UPDATE rsvps SET ride_driver_sub = NULL WHERE trip_id = ? AND hiker_sub = ?`)
-      .bind(tripId, riderSub)
-      .run()
+    await clearRideAssignment(db, tripId, riderSub)
+    notifyLater(c, notifyCarpoolSeat(db, tripId, riderSub, null))
     return privateJson(c, { ok: true, driverSub: null })
   }
   if (driverSub === riderSub) {
@@ -1824,6 +1892,7 @@ trips.patch('/:id/ride-assignment', async (c) => {
     .prepare(`UPDATE rsvps SET ride_driver_sub = ? WHERE trip_id = ? AND hiker_sub = ?`)
     .bind(driverSub, tripId, riderSub)
     .run()
+  notifyLater(c, notifyCarpoolSeat(db, tripId, riderSub, driverSub, driver.name))
   return privateJson(c, { ok: true, driverSub })
 })
 
@@ -1859,7 +1928,11 @@ trips.patch('/:id/attendees/:sub', async (c) => {
     .prepare(`UPDATE rsvps SET status = ?, offer_expires_at = NULL WHERE trip_id = ? AND hiker_sub = ?`)
     .bind(nextStatus, tripId, target)
     .run()
+  // Losing the place frees the person's seats too: a cancelled, rejected,
+  // no-show or waiting rider must not stay assigned, and a driver who loses
+  // their place stops being a driver for the riders still going.
   if (Number(result.meta.changes ?? 0) === 0) return c.json({ error: 'That hiker has not joined this hike.' }, 404)
+  if (!holdsPlaceStatus(nextStatus)) await clearCarpoolForLeaving(db, tripId, target)
   // The hiker asked to join and the organiser has answered. One email per
   // decision, including an approval that lands on the waitlist because the hike
   // filled up in the meantime.
@@ -1917,6 +1990,7 @@ trips.delete('/:id/join', async (c) => {
     .prepare(`DELETE FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
     .bind(tripId, viewer)
     .run()
+  if (Number(removed.meta.changes ?? 0) > 0) await clearCarpoolForLeaving(db, tripId, viewer)
   // Dropping out frees a place; the first hiker on the waitlist is offered it
   // with a claim window rather than being promoted silently.
   if (Number(removed.meta.changes ?? 0) > 0) {

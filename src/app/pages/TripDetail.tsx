@@ -8,7 +8,7 @@ import { TripForecast } from '../components/trip-forecast'
 import { DifficultyChip, ElevationProfile, MountainScene, Under18Chip } from '../components/trail'
 import { GearConfirmDialog, GearGlyph } from '../components/gear'
 import { GEAR_ITEMS, type GearKey } from '../../shared/gear'
-import { Avatar, Button, Card, ConfirmDialog, Dialog, EmptyState, Menu, Skeleton, useToast } from '../components/ui'
+import { Avatar, Button, Card, ConfirmDialog, Dialog, EmptyState, Menu, Skeleton, inputClass, useToast } from '../components/ui'
 import {
   ApiError,
   api,
@@ -95,10 +95,11 @@ export function TripDetail() {
   // Ride offer/need form state: the driver's pickup and spare seats, and the
   // rider's pickup and seats needed.
   const [rideOfferFormOpen, setRideOfferFormOpen] = useState(false)
-  const [rideOfferText, setRideOfferText] = useState('')
-  const [rideSeats, setRideSeats] = useState('')
   const [ridePickup, setRidePickup] = useState('')
+  const [rideSeats, setRideSeats] = useState('')
   const [rideNeedCount, setRideNeedCount] = useState('')
+  // One way at a time: a person either drives or needs a ride on this hike.
+  const [rideMode, setRideMode] = useState<'drive' | 'need'>('drive')
 
   // Review submission state — declared before the early returns so the hook
   // order stays stable across the loading -> loaded transition.
@@ -400,6 +401,8 @@ export function TripDetail() {
   const rideDriverSubs = new Set(rideDrivers.map((o) => o.sub))
   const rideUnassigned = rideRiders.filter((r) => !r.driverSub || !rideDriverSubs.has(r.driverSub))
   const myDriver = myRide?.driverSub ? rideData.offers.find((o) => o.sub === myRide.driverSub) : undefined
+  const seatsUsedBy = (driverSub: string) =>
+    rideRiders.filter((r) => r.driverSub === driverSub).reduce((sum, r) => sum + r.needRide, 0)
 
   const acceptedCount = roster.filter((a) => a.rsvpStatus === 'accepted').length
   const checkedInCount = roster.filter((a) => a.rsvpStatus === 'checked_in').length
@@ -1382,7 +1385,9 @@ export function TripDetail() {
                               <div className="flex-1 min-w-0">
                                 <p className="text-[12px] font-medium">{o.name}</p>
                                 <p className="text-[11px] text-faint">
-                                  {o.seats > 0 ? `${o.seats} seat${o.seats === 1 ? '' : 's'} available` : 'Seats not set'}
+                                  {o.seats > 0
+                                    ? `${Math.max(0, o.seats - seatsUsedBy(o.sub))} of ${o.seats} seat${o.seats === 1 ? '' : 's'} left`
+                                    : 'Seats not set'}
                                   {' · '}{o.offerRide || 'Pickup not set'}
                                 </p>
                               </div>
@@ -1410,7 +1415,11 @@ export function TripDetail() {
                                   Needs {o.needRide} seat{o.needRide === 1 ? '' : 's'}
                                   {' · '}{o.pickup || 'Pickup not set'}
                                 </p>
-                                {driver && <p className="text-[11px] text-accent">Riding with {driver.name}</p>}
+                                {driver ? (
+                                  <p className="text-[11px] text-accent">Riding with {driver.name}</p>
+                                ) : (
+                                  <p className="text-[11px] text-warning">Waiting for a driver</p>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -1436,12 +1445,12 @@ export function TripDetail() {
             {rideDrivers.length === 0 ? (
               <p className="mt-3 text-[12px] text-muted">No one has offered seats yet.</p>
             ) : (
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 [grid-template-columns:minmax(0,1fr)] sm:[grid-template-columns:repeat(2,minmax(0,1fr))]">
                 {rideDrivers.map((driver) => {
                   const assigned = rideRiders.filter((r) => r.driverSub === driver.sub)
                   const used = assigned.reduce((sum, r) => sum + r.needRide, 0)
                   return (
-                    <div key={driver.sub} className="rounded-tile border border-line bg-surface p-3">
+                    <div key={driver.sub} className="min-w-0 rounded-tile border border-line bg-surface p-3">
                       <div className="flex items-center gap-2">
                         <Avatar name={driver.name} hue={driver.hue} src={avatarUrl(driver) ?? driver.picture} size={28} />
                         <div className="min-w-0 flex-1">
@@ -1463,7 +1472,7 @@ export function TripDetail() {
                               </span>
                               <button
                                 type="button"
-                                className="shrink-0 text-[10.5px] font-medium text-muted hover:text-danger"
+                                className="inline-flex h-8 shrink-0 items-center rounded-[7px] px-2 text-[11.5px] font-medium text-muted transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
                                 disabled={assignRide.isPending}
                                 onClick={() => assignRide.mutate({ riderSub: rider.sub, driverSub: null })}
                               >
@@ -1488,7 +1497,7 @@ export function TripDetail() {
                         {rider.name} · {rider.needRide} seat{rider.needRide === 1 ? '' : 's'} · {rider.pickup || 'Pickup not set'}
                       </span>
                       <select
-                        className="input-bordered h-8 text-[12px]"
+                        className={inputClass + ' h-9 w-full max-w-full sm:w-auto sm:min-w-[180px] text-[12px]'}
                         value=""
                         disabled={assignRide.isPending || rideDrivers.filter((d) => d.sub !== rider.sub).length === 0}
                         onChange={(e) => {
@@ -1516,71 +1525,109 @@ export function TripDetail() {
             {rideOfferFormOpen
               ? (
                 <div className="space-y-2">
-                  <p className="text-[11px] font-semibold text-muted">I can drive</p>
-                  <input
-                    placeholder="Pickup point where you can collect riders"
-                    value={rideOfferText}
-                    onChange={(e) => setRideOfferText(e.target.value)}
-                    className="input-bordered w-full"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    max={8}
-                    placeholder="Spare seats you can offer"
-                    value={rideSeats}
-                    onChange={(e) => setRideSeats(e.target.value)}
-                    className="input-bordered w-full"
-                  />
-                  <p className="pt-1 text-[11px] font-semibold text-muted">I need a ride</p>
-                  <input
-                    placeholder="Your pickup point"
-                    value={ridePickup}
-                    onChange={(e) => setRidePickup(e.target.value)}
-                    className="input-bordered w-full"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    max={8}
-                    placeholder="Seats you need"
-                    value={rideNeedCount}
-                    onChange={(e) => setRideNeedCount(e.target.value)}
-                    className="input-bordered w-full"
-                  />
-                  <div className="flex gap-2">
-                    <button
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        ['drive', 'I can drive'],
+                        ['need', 'I need a ride'],
+                      ] as const
+                    ).map(([mode, label]) => (
+                      <Button
+                        key={mode}
+                        variant={rideMode === mode ? 'primary' : 'secondary'}
+                        onClick={() => setRideMode(mode)}
+                        aria-pressed={rideMode === mode}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                  {rideMode === 'drive' ? (
+                    <>
+                      <input
+                        placeholder="Pickup point where you can collect riders"
+                        value={ridePickup}
+                        onChange={(e) => setRidePickup(e.target.value)}
+                        className={inputClass}
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        max={8}
+                        placeholder="Spare seats you can offer"
+                        value={rideSeats}
+                        onChange={(e) => setRideSeats(e.target.value)}
+                        className={inputClass}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <input
+                        placeholder="Your pickup point"
+                        value={ridePickup}
+                        onChange={(e) => setRidePickup(e.target.value)}
+                        className={inputClass}
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        max={8}
+                        placeholder="Seats you need"
+                        value={rideNeedCount}
+                        onChange={(e) => setRideNeedCount(e.target.value)}
+                        className={inputClass}
+                      />
+                    </>
+                  )}
+                  {submitRideOffer.error && (
+                    <p className="text-[12px] text-danger">{submitRideOffer.error.message}</p>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="primary"
+                      loading={submitRideOffer.isPending}
                       onClick={() => {
-                        submitRideOffer.mutate({
-                          offer_ride: rideOfferText || undefined,
-                          seats: rideSeats ? Number(rideSeats) : undefined,
-                          need_ride: rideNeedCount ? Number(rideNeedCount) : undefined,
-                          pickup: ridePickup || undefined,
-                        })
-                        setRideOfferFormOpen(false)
+                        submitRideOffer.mutate(
+                          rideMode === 'drive'
+                            ? {
+                                offer_ride: ridePickup.trim() || undefined,
+                                seats: rideSeats ? Number(rideSeats) : 0,
+                                need_ride: 0,
+                                pickup: undefined,
+                              }
+                            : {
+                                offer_ride: undefined,
+                                seats: 0,
+                                need_ride: rideNeedCount ? Number(rideNeedCount) : 0,
+                                pickup: ridePickup.trim() || undefined,
+                              },
+                          {
+                            onSuccess: () => setRideOfferFormOpen(false),
+                            onError: () => setRideOfferFormOpen(true),
+                          },
+                        )
                       }}
-                      disabled={!(rideOfferText.trim() || rideSeats || ridePickup.trim() || rideNeedCount)}
-                      className="btn-primary"
+                      disabled={(rideMode === 'drive'
+                        ? !(ridePickup.trim() || rideSeats)
+                        : !(ridePickup.trim() || rideNeedCount))}
                     >
-                      Submit
-                    </button>
-                    <button
-                      onClick={() => setRideOfferFormOpen(false)}
-                      className="btn-ghost"
-                    >Cancel</button>
+                      {submitRideOffer.isPending ? 'Saving…' : 'Save'}
+                    </Button>
+                    <Button variant="secondary" onClick={() => setRideOfferFormOpen(false)}>Cancel</Button>
                   </div>
                 </div>
               )
               : (
                 <button
                   onClick={() => {
-                    setRideOfferText(myRide?.offerRide ?? '')
+                    setRidePickup(myRide?.offerRide ?? myRide?.pickup ?? '')
                     setRideSeats(myRide?.seats ? String(myRide.seats) : '')
-                    setRidePickup(myRide?.pickup ?? '')
                     setRideNeedCount(myRide?.needRide ? String(myRide.needRide) : '')
+                    setRideMode(myRide && myRide.seats <= 0 && myRide.needRide > 0 ? 'need' : 'drive')
+                    submitRideOffer.reset()
                     setRideOfferFormOpen(true)
                   }}
-                  className="text-[11px] text-pink hover:underline"
+                  className="inline-flex h-8 items-center rounded-tile px-2 -ml-2 text-[12px] font-medium text-accent transition-colors hover:bg-surface-2 hover:underline"
                 >Offer/Need a ride</button>
               )}
             {myRide?.offerRide && (
