@@ -78,6 +78,8 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/admin/site': loaders.adminSite,
   '/admin/dashboard': loaders.adminDashboard,
   '/admin/import-export': loaders.adminImportExport,
+  '/admin/analytics': loaders.analyticsDashboard,
+  '/admin/registration-form': loaders.adminRegistrationForm,
 }
 const PREFIX_LOADERS: [string, PageLoader][] = [
   ['/hikes/', loaders.trailDetail],

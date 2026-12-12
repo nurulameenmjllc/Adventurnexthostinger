@@ -655,6 +655,157 @@ export const useAnalyticsHikers = (enabled = true) =>
     staleTime: 60_000,
   })
 
+// Master admin: the stored admin allowlist (promotions live in site_settings,
+// so a grant survives a redeploy). The list itself is admin-readable; the
+// promote/demote writes are master-only and enforced by the server.
+export interface AdminEmailsResponse {
+  adminEmails: string[]
+}
+
+export const useAdminEmails = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['admin', 'admin-emails'],
+    queryFn: () => api<AdminEmailsResponse>('/admin/list'),
+    enabled,
+    retry: false,
+  })
+
+export const promoteAdmin = (email: string) =>
+  api<{ ok: true; promoted: string; adminCount: number }>('/admin/promote', {
+    method: 'POST',
+    json: { email },
+  })
+
+export const demoteAdmin = (email: string) =>
+  api<{ ok: true; demoted: string; adminCount: number }>('/admin/demote', {
+    method: 'POST',
+    json: { email },
+  })
+
+// Master-only: rows whose hiker column points at no profile. Invisible on the
+// site (every read INNER JOINs hikers) but still counted in stats, so the
+// master cleans them from here instead of guessing.
+export interface OrphanGroup {
+  sub: string
+  rows: number
+}
+
+export interface OrphanTable {
+  table: string
+  column: string
+  clean: boolean
+  total: number
+  subs: OrphanGroup[]
+}
+
+export interface OrphansResponse {
+  ok: boolean
+  orphaned: number
+  tables: OrphanTable[]
+}
+
+export const useOrphans = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['admin', 'orphans'],
+    queryFn: () => api<OrphansResponse>('/admin/orphans'),
+    enabled,
+    retry: false,
+  })
+
+export const cleanOrphans = () =>
+  api<{ ok: true; before: number; cleaned: { table: string; column: string; rows: number }[]; filesDeleted: number; remaining: OrphanTable[] }>(
+    '/admin/orphans/clean',
+    { method: 'POST', json: {} },
+  )
+
+// Master-only demo profiles: the seeded starter members, counted before removal.
+export interface DemoProfile {
+  sub: string
+  name: string
+  logs: number
+  rsvps: number
+  photos: number
+  trips: number
+  trails: number
+}
+
+export const useDemoProfiles = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['admin', 'demo-profiles'],
+    queryFn: () => api<{ ok: boolean; profiles: DemoProfile[] }>('/admin/demo-profiles'),
+    enabled,
+    retry: false,
+  })
+
+export const removeDemoProfiles = () =>
+  api<{
+    ok: true
+    removed: number
+    logsRemoved: number
+    profiles: { sub: string; name: string; logs: number; rsvps: number; photos: number }[]
+    skipped: { sub: string; name: string; reason: string }[]
+    remaining: DemoProfile[]
+  }>('/admin/demo-profiles/remove', { method: 'POST', json: {} })
+
+// Master-only profile merge: moves everything one profile owns onto another,
+// then deletes the source. The signed-in (master) profile must survive.
+export const mergeHikerProfile = (source: string, target: string) =>
+  api<{
+    ok: true
+    moved: {
+      logs: number
+      trails: number
+      trips: number
+      rsvps: number
+      photos: number
+      gallery: number
+      duplicateLogsSkipped: number
+      logsKept: number
+    }
+    target: { sub: string; name: string }
+  }>(`/admin/hikers/${encodeURIComponent(source)}/merge-into/${encodeURIComponent(target)}`, {
+    method: 'POST',
+    json: {},
+  })
+
+// Master-only sign-in funnel: starts, completions and abandonments by day.
+export interface SigninFunnelSplit {
+  login: number
+  register: number
+}
+
+export interface SigninFunnelDay {
+  day: string
+  starts: SigninFunnelSplit
+  completions: SigninFunnelSplit
+  abandonments: SigninFunnelSplit
+  completionRate: number | null
+  abandonmentRate: number | null
+}
+
+export interface SigninFunnel {
+  days: number
+  daily: SigninFunnelDay[]
+  totals: {
+    counts: Record<string, SigninFunnelSplit>
+    starts: SigninFunnelSplit
+    completions: SigninFunnelSplit
+    abandonments: SigninFunnelSplit
+    reportedAbandonments: SigninFunnelSplit
+    completionRate: number | null
+    abandonmentRate: number | null
+  }
+}
+
+export const useSigninFunnel = (enabled = true) =>
+  useQuery({
+    queryKey: ['analytics', 'signin-funnel'],
+    queryFn: () => api<SigninFunnel>('/analytics/signin-funnel'),
+    enabled,
+    retry: false,
+    staleTime: 60_000,
+  })
+
 /** Admin-only: what the Google reviews sync last did, and whether it can run. */
 export const useReviewsDiagnostics = (enabled = true) =>
   useQuery({

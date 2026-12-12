@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import type { DuplicateGroup } from '../../shared/trip-duplicates'
 import { AdminBackupPanel } from '../components/AdminBackupPanel'
 import { AdminLogRepairPanel, type RepairSelection } from '../components/AdminLogRepairPanel'
+import { AdminMasterPanel } from '../components/AdminMasterPanel'
 import { Button, Card, ConfirmDialog, PageHeader, Skeleton } from '../components/ui'
 import {
   mergeDuplicateTrip,
@@ -339,6 +340,8 @@ export function AdminDashboard() {
 
       <AdminBackupPanel master={master} />
 
+      <AdminMasterPanel master={master} ownEmail={me?.user.email ?? ''} hikerList={hikers.data?.items ?? []} />
+
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Reconciliation</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -519,6 +522,8 @@ export function AdminDashboard() {
             { to: '/hikers', label: 'Manage hikers', hint: 'Profiles, safety details and badges.' },
             { to: '/schedule', label: 'Manage hikes', hint: 'Plan, edit or cancel a scheduled hike.' },
             { to: '/admin/site', label: 'Customize site', hint: 'Copy, colours and menu toggles.' },
+            { to: '/admin/analytics', label: 'Analytics', hint: 'Hikers, hikes, RSVPs and trail popularity.' },
+            { to: '/admin/import-export', label: 'Hikes import and export', hint: 'Add many hikes from a CSV file, or download the schedule.' },
             { to: '/admin/registration-form', label: 'Hiker Registration Form', hint: 'Add, hide and reorder registration fields. Draft, preview and publish.' },
           ].map((action) => (
             <Link

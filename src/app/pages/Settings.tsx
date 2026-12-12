@@ -32,6 +32,7 @@ import {
   useBrand,
   useInvalidate,
   uploadRegistrationFile,
+  removeDemoProfiles,
   useMe,
   useRegistrationForm,
   useSiteContent,
@@ -635,10 +636,7 @@ export function Settings() {
   // the logbook entries/RSVPs that belong to them. The response says what went
   // and what was deliberately kept.
   const demoProfiles = useApiMutation(
-    () =>
-      api<{ removed: number; logsRemoved: number; skipped: { name: string }[] }>('/admin/demo-profiles/remove', {
-        method: 'POST',
-      }),
+    () => removeDemoProfiles(),
     [],
     {
       onSuccess: async (result) => {
