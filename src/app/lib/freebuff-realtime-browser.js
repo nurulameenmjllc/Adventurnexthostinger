@@ -34,7 +34,7 @@ export function connectRealtime({ ticketUrl = '/api/realtime/ticket', room, onMe
     try {
       const response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room }), signal: controller.signal });
       if (stopped) return;
-      if (response.status === 401 || response.status === 403) { stopped = true; onStatus('unauthorized'); return; }
+      if (response.status === 401 || response.status === 403 || response.status === 503) { stopped = true; onStatus(response.status === 503 ? 'unavailable' : 'unauthorized'); return; }
       if (!response.ok) throw new Error('Ticket request failed.');
       const ticket = await response.json();
       if (stopped) return;

@@ -21,6 +21,13 @@ realtime.use('*', requireDb)
  *  callers and manual checks use the query string.
  */
 const createTicket = async (c: Context<AppContext>) => {
+  // No live-update service on this host (the Hostinger copy and the local
+  // preview have no REALTIME binding). Answer 503 once, quietly: the browser
+  // helper stops retrying on 401/403 only, so a plain 500 looped forever.
+  // The site works without live updates; the schedule still loads.
+  if (!c.env.REALTIME) {
+    return c.json({ error: 'realtime_unavailable' }, 503, { 'Cache-Control': 'private, no-store' })
+  }
   const body = c.req.method === 'POST'
     ? await c.req.json().catch(() => ({}))
     : undefined
