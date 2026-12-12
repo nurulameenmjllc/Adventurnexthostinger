@@ -1384,7 +1384,7 @@ export function TripDetail() {
                               <Avatar name={o.name} hue={o.hue} src={avatarUrl(o) ?? o.picture} size={32} />
                               <div className="flex-1 min-w-0">
                                 <p className="text-[12px] font-medium">{o.name}</p>
-                                <p className="text-[11px] text-faint">
+                                <p className="text-[11px] text-muted">
                                   {o.seats > 0
                                     ? `${Math.max(0, o.seats - seatsUsedBy(o.sub))} of ${o.seats} seat${o.seats === 1 ? '' : 's'} left`
                                     : 'Seats not set'}
@@ -1411,7 +1411,7 @@ export function TripDetail() {
                               <Avatar name={o.name} hue={o.hue} src={avatarUrl(o) ?? o.picture} size={32} />
                               <div className="flex-1 min-w-0">
                                 <p className="text-[12px] font-medium">{o.name}</p>
-                                <p className="text-[11px] text-faint">
+                                <p className="text-[11px] text-muted">
                                   Needs {o.needRide} seat{o.needRide === 1 ? '' : 's'}
                                   {' · '}{o.pickup || 'Pickup not set'}
                                 </p>
@@ -1445,39 +1445,40 @@ export function TripDetail() {
             {rideDrivers.length === 0 ? (
               <p className="mt-3 text-[12px] text-muted">No one has offered seats yet.</p>
             ) : (
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 [grid-template-columns:minmax(0,1fr)] sm:[grid-template-columns:repeat(2,minmax(0,1fr))]">
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {rideDrivers.map((driver) => {
                   const assigned = rideRiders.filter((r) => r.driverSub === driver.sub)
                   const used = assigned.reduce((sum, r) => sum + r.needRide, 0)
                   return (
-                    <div key={driver.sub} className="min-w-0 rounded-tile border border-line bg-surface p-3">
+                    <div key={driver.sub} className="w-full min-w-0 max-w-full overflow-hidden rounded-tile border border-line bg-surface p-3">
                       <div className="flex items-center gap-2">
                         <Avatar name={driver.name} hue={driver.hue} src={avatarUrl(driver) ?? driver.picture} size={28} />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[12.5px] font-medium">{driver.name}</p>
-                          <p className="truncate text-[11px] text-faint">
+                          <p className="truncate text-[11px] text-muted">
                             {driver.seats} seat{driver.seats === 1 ? '' : 's'} · {driver.offerRide || 'Pickup not set'}
                           </p>
                         </div>
-                        <span className="shrink-0 text-[10.5px] font-semibold tabular-nums text-faint">{used}/{driver.seats}</span>
+                        <span className="shrink-0 text-[10.5px] font-semibold tabular-nums text-muted">{used}/{driver.seats}</span>
                       </div>
                       <div className="mt-2 space-y-1.5">
                         {assigned.length === 0 ? (
-                          <p className="text-[11.5px] text-faint">No riders assigned.</p>
+                          <p className="text-[11.5px] text-muted">No riders assigned.</p>
                         ) : (
                           assigned.map((rider) => (
                             <div key={rider.sub} className="flex items-center gap-2 rounded-[7px] bg-surface-2 px-2 py-1.5">
                               <span className="min-w-0 flex-1 truncate text-[11.5px]">
                                 {rider.name} · {rider.needRide} seat{rider.needRide === 1 ? '' : 's'} · {rider.pickup || 'Pickup not set'}
                               </span>
-                              <button
-                                type="button"
-                                className="inline-flex h-8 shrink-0 items-center rounded-[7px] px-2 text-[11.5px] font-medium text-muted transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="shrink-0 hover:bg-danger-soft hover:text-danger"
                                 disabled={assignRide.isPending}
                                 onClick={() => assignRide.mutate({ riderSub: rider.sub, driverSub: null })}
                               >
                                 Remove
-                              </button>
+                              </Button>
                             </div>
                           ))
                         )}
@@ -1497,7 +1498,7 @@ export function TripDetail() {
                         {rider.name} · {rider.needRide} seat{rider.needRide === 1 ? '' : 's'} · {rider.pickup || 'Pickup not set'}
                       </span>
                       <select
-                        className={inputClass + ' h-9 w-full max-w-full sm:w-auto sm:min-w-[180px] text-[12px]'}
+                        className={inputClass + ' w-full max-w-full sm:w-auto sm:min-w-[180px] text-[12px]'}
                         value=""
                         disabled={assignRide.isPending || rideDrivers.filter((d) => d.sub !== rider.sub).length === 0}
                         onChange={(e) => {
@@ -1618,7 +1619,10 @@ export function TripDetail() {
                 </div>
               )
               : (
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2 text-accent hover:text-accent"
                   onClick={() => {
                     setRidePickup(myRide?.offerRide ?? myRide?.pickup ?? '')
                     setRideSeats(myRide?.seats ? String(myRide.seats) : '')
@@ -1627,8 +1631,9 @@ export function TripDetail() {
                     submitRideOffer.reset()
                     setRideOfferFormOpen(true)
                   }}
-                  className="inline-flex h-8 items-center rounded-tile px-2 -ml-2 text-[12px] font-medium text-accent transition-colors hover:bg-surface-2 hover:underline"
-                >Offer/Need a ride</button>
+                >
+                  Offer/Need a ride
+                </Button>
               )}
             {myRide?.offerRide && (
               <p className="text-[11px] text-muted mt-1">
