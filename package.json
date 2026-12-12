@@ -25,7 +25,7 @@
     "storage:check": "node scripts/storage-check.mjs",
     "reset:check": "node scripts/reset-flow-check.mjs",
     "test": "vitest run",
-    "test:integration": "vitest run --include src/worker/db.integration.test.ts",
+    "test:integration": "node scripts/test-integration.mjs",
     "test:smoke": "vitest run --config vitest.smoke.config.ts",
     "predeploy": "npm test && npm run build",
     "deploy": "npm run check:build -- --strict"
