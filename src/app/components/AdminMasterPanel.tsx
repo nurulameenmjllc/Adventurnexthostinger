@@ -63,31 +63,29 @@ export function AdminMasterPanel({
   const funnel = useSigninFunnel(master)
 
   const [promoteEmail, setPromoteEmail] = useState('')
-  const [promoteNotice, setPromoteNotice] = useState<NoticeState>(null)
+  const [adminNotice, setAdminNotice] = useState<NoticeState>(null)
   const promote = useMutation({
     mutationFn: (email: string) => promoteAdmin(email),
     onSuccess: async (data) => {
       setPromoteEmail('')
-      setPromoteNotice({ tone: 'ok', text: `${data.promoted} is now an admin.` })
+      setAdminNotice({ tone: 'ok', text: `${data.promoted} is now an admin.` })
       await queryClient.invalidateQueries({ queryKey: ['admin', 'admin-emails'] })
     },
     onError: (error) =>
-      setPromoteNotice({ tone: 'error', text: errorText(error, 'Could not promote that email.') }),
+      setAdminNotice({ tone: 'error', text: errorText(error, 'Could not promote that email.') }),
   })
 
   const [demoting, setDemoting] = useState<string | null>(null)
-  const [demoteNotice, setDemoteNotice] = useState<NoticeState>(null)
   const demote = useMutation({
     mutationFn: (email: string) => demoteAdmin(email),
     onSuccess: async (data) => {
       setDemoting(null)
-      setPromoteNotice(null)
-      setDemoteNotice({ tone: 'ok', text: `${data.demoted} is no longer an admin.` })
+      setAdminNotice({ tone: 'ok', text: `${data.demoted} is no longer an admin.` })
       await queryClient.invalidateQueries({ queryKey: ['admin', 'admin-emails'] })
     },
     onError: (error) => {
       setDemoting(null)
-      setDemoteNotice({ tone: 'error', text: errorText(error, 'Could not remove that admin.') })
+      setAdminNotice({ tone: 'error', text: errorText(error, 'Could not remove that admin.') })
     },
   })
 
@@ -213,7 +211,7 @@ export function AdminMasterPanel({
             <UserPlus /> Make admin
           </Button>
         </form>
-        <Notice notice={promoteNotice} />
+        <Notice notice={adminNotice} />
 
         {admins.isLoading ? (
           <Skeleton className="mt-3 h-[72px] rounded-card" />
@@ -240,7 +238,6 @@ export function AdminMasterPanel({
             ))}
           </ul>
         )}
-        <Notice notice={demoteNotice} />
       </section>
 
       {/* Duplicate profiles ----------------------------------------------- */}
