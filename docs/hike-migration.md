@@ -46,8 +46,9 @@ the live site. Those files are broken at the source, so they were not copied.
 ## To finish the copy
 
 The owner signs in to the live site as master admin and downloads the backup:
-`Admin` → `Import / export` → download the backup JSON and the hike CSV.
-That export carries the descriptions, participants and the private fields.
+Master Administration (`/admin/dashboard`) → Records backup → Export everything now → Download. The JSON alone is not enough: also copy the whole `backups/` folder from the live file storage (`FILES`), because the JSON holds only the records and `backups/media/` holds the photo copies. That export carries the descriptions, participants and the private fields.
+
+The full steps, with the checks before and after the restore, are in `docs/live-backup-restore-steps.md`.
 
 Then run the restore into a clean data folder:
 
@@ -57,6 +58,8 @@ node dist-server/restore.mjs <backup.json> --data-dir <dir> --media-dir <media>
 
 ## Rows not on the live schedule
 
-21 past hikes from 2022 to 2024 are in this copy but are not on the live
-schedule today. They come from an earlier AllEvents import. They were kept, not
-deleted, because they are real records.
+21 past hikes from 2022 to 2024 came from an earlier AllEvents import.
+They are not on the live schedule. They were removed on 2026-12-12, so the
+copy count matches the live site exactly: 445 hikes, 9 urban hikes and
+7 social events (461 in total). A backup of the database was saved before
+the delete, so the 21 rows can be brought back if needed.

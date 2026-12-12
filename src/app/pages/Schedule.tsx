@@ -563,8 +563,8 @@ export function Schedule() {
                       // show the trail when it adds something.
                       const repeatsTrailName = trip.trail.name.trim().toLowerCase() === trip.title.trim().toLowerCase()
                       return (
-                        <li key={trip.id} className="flex items-center gap-3 px-4 py-3.5">
-                          <DateBlock ts={trip.meetAt} past={isPast} timeZone={trip.timezone} />
+                        <li key={trip.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 sm:flex-nowrap">
+                          <DateBlock ts={trip.meetAt} past={isPast} timeZone={trip.timezone} className="self-start sm:self-center" />
                           <Link to={`/schedule/${trip.id}`} className="group min-w-0 flex-1">
                             <p className="flex items-center gap-2 text-[14px] font-medium group-hover:underline">
                               <span className="line-clamp-2">{trip.title}</span>
@@ -622,6 +622,7 @@ export function Schedule() {
                               {!isPast && <span>· {untilLabel(trip.meetAt)}</span>}
                             </p>
                           </Link>
+                          <div className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto">
                           <div className="hidden shrink-0 items-center gap-2 sm:flex">
                             <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={24} />
                             {trip.category !== 'social' && <DifficultyChip difficulty={trip.trail.difficulty} />}
@@ -728,6 +729,7 @@ export function Schedule() {
                               I Was on This Hike
                             </Button>
                           ))}
+                          </div>
                         </li>
 
                       )
