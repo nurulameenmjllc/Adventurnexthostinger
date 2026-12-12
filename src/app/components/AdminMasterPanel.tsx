@@ -91,17 +91,29 @@ export function AdminMasterPanel({
   })
 
   const [cleanConfirm, setCleanConfirm] = useState(false)
+  const [cleanNotice, setCleanNotice] = useState<NoticeState>(null)
   const clean = useMutation({
     mutationFn: cleanOrphans,
-    onSuccess: async () => {
+    onSuccess: async (data) => {
       setCleanConfirm(false)
+      const rows = data.cleaned.reduce((sum, c) => sum + c.rows, 0)
+      setCleanNotice({
+        tone: 'ok',
+        text: `Cleaned ${rows} row${rows === 1 ? '' : 's'} and ${data.filesDeleted} file${data.filesDeleted === 1 ? '' : 's'}. History rows stay.`,
+      })
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin', 'orphans'] }),
         queryClient.invalidateQueries({ queryKey: ['admin', 'reconciliation'] }),
         queryClient.invalidateQueries({ queryKey: ['hikers'] }),
       ])
     },
-    onError: () => setCleanConfirm(false),
+    onError: (error) => {
+      setCleanConfirm(false)
+      setCleanNotice({
+        tone: 'error',
+        text: errorText(error, 'The cleanup did not finish.'),
+      })
+    },
   })
 
   const [mergeSource, setMergeSource] = useState('')
@@ -351,27 +363,15 @@ export function AdminMasterPanel({
               ))}
             </ul>
             {cleanableOrphans > 0 && (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="mt-3">
                 <Button variant="danger" loading={clean.isPending} onClick={() => setCleanConfirm(true)}>
                   Clean {cleanableOrphans} leftover row{cleanableOrphans === 1 ? '' : 's'}
                 </Button>
-                {clean.data && (
-                  <span className="text-[12px] text-muted">
-                    Cleaned {clean.data.cleaned.reduce((sum, c) => sum + c.rows, 0)} rows and {clean.data.filesDeleted} files.
-                    History rows stay.
-                  </span>
-                )}
               </div>
             )}
-            <Notice
-              notice={
-                clean.error
-                  ? { tone: 'error', text: errorText(clean.error, 'The cleanup did not finish.') }
-                  : null
-              }
-            />
           </>
         )}
+        <Notice notice={cleanNotice} />
       </section>
 
       {/* Sign-in funnel ---------------------------------------------------- */}

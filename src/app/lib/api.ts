@@ -671,13 +671,13 @@ export const useAdminEmails = (enabled: boolean) =>
   })
 
 export const promoteAdmin = (email: string) =>
-  api<{ ok: true; promoted: string; adminCount: number }>('/admin/promote', {
+  api<{ ok: true; promoted: string }>('/admin/promote', {
     method: 'POST',
     json: { email },
   })
 
 export const demoteAdmin = (email: string) =>
-  api<{ ok: true; demoted: string; adminCount: number }>('/admin/demote', {
+  api<{ ok: true; demoted: string }>('/admin/demote', {
     method: 'POST',
     json: { email },
   })
@@ -699,7 +699,6 @@ export interface OrphanTable {
 }
 
 export interface OrphansResponse {
-  ok: boolean
   orphaned: number
   tables: OrphanTable[]
 }
@@ -713,7 +712,7 @@ export const useOrphans = (enabled: boolean) =>
   })
 
 export const cleanOrphans = () =>
-  api<{ ok: true; before: number; cleaned: { table: string; column: string; rows: number }[]; filesDeleted: number; remaining: OrphanTable[] }>(
+  api<{ ok: true; cleaned: { table: string; column: string; rows: number }[]; filesDeleted: number }>(
     '/admin/orphans/clean',
     { method: 'POST', json: {} },
   )
@@ -732,7 +731,7 @@ export interface DemoProfile {
 export const useDemoProfiles = (enabled: boolean) =>
   useQuery({
     queryKey: ['admin', 'demo-profiles'],
-    queryFn: () => api<{ ok: boolean; profiles: DemoProfile[] }>('/admin/demo-profiles'),
+    queryFn: () => api<{ profiles: DemoProfile[] }>('/admin/demo-profiles'),
     enabled,
     retry: false,
   })
@@ -742,9 +741,7 @@ export const removeDemoProfiles = () =>
     ok: true
     removed: number
     logsRemoved: number
-    profiles: { sub: string; name: string; logs: number; rsvps: number; photos: number }[]
     skipped: { sub: string; name: string; reason: string }[]
-    remaining: DemoProfile[]
   }>('/admin/demo-profiles/remove', { method: 'POST', json: {} })
 
 // Master-only profile merge: moves everything one profile owns onto another,
@@ -753,16 +750,12 @@ export const mergeHikerProfile = (source: string, target: string) =>
   api<{
     ok: true
     moved: {
-      logs: number
-      trails: number
       trips: number
       rsvps: number
       photos: number
-      gallery: number
-      duplicateLogsSkipped: number
       logsKept: number
     }
-    target: { sub: string; name: string }
+    target: { name: string }
   }>(`/admin/hikers/${encodeURIComponent(source)}/merge-into/${encodeURIComponent(target)}`, {
     method: 'POST',
     json: {},
@@ -787,11 +780,9 @@ export interface SigninFunnel {
   days: number
   daily: SigninFunnelDay[]
   totals: {
-    counts: Record<string, SigninFunnelSplit>
     starts: SigninFunnelSplit
     completions: SigninFunnelSplit
     abandonments: SigninFunnelSplit
-    reportedAbandonments: SigninFunnelSplit
     completionRate: number | null
     abandonmentRate: number | null
   }

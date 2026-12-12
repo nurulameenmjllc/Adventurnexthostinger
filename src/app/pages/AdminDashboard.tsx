@@ -44,6 +44,7 @@ function Stat({ label, value, icon }: { label: string; value: string; icon: Reac
 }
 
 export function AdminDashboard() {
+  const queryClient = useQueryClient()
   const { data: me } = useMe()
   const master = Boolean(me?.user.isMasterAdmin)
 
@@ -66,7 +67,6 @@ export function AdminDashboard() {
       ])
     },
   })
-  const queryClient = useQueryClient()
 
   // Which member the repair controls are pointed at. A drift row sets it here so
   // the master does not have to search for the same hiker again.
