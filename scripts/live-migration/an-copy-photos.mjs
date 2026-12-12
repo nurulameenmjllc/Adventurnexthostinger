@@ -14,8 +14,13 @@ import { dirname } from 'node:path'
 import { memberFetch, requireMemberCookie } from '../member-session.mjs'
 
 const LIVE = 'https://www.adventurnext.com'
-const DB = 'C:/Users/NURUL/AppData/Local/Temp/an-hostinger-preview/adventurnext.db'
-const FILES = 'C:/Users/NURUL/AppData/Local/Temp/an-hostinger-preview/files'
+const DATA_DIR = 'C:/Users/NURUL/Documents/AdventurNext-Backups/live-restored-data'
+const DB = `${DATA_DIR}/adventurnext.db`
+const FILES = `${DATA_DIR}/files`
+
+console.log(`Data folder: ${DATA_DIR}`)
+console.log(`Database: ${DB}`)
+console.log(`Files folder: ${FILES}`)
 
 requireMemberCookie(LIVE)
 

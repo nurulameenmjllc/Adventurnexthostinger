@@ -8,8 +8,13 @@ import { DatabaseSync } from 'node:sqlite'
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const BASE = 'C:/Users/NURUL/Documents/AdventurNext-Backups/live-schedule-2026-12-11'
-const DB = 'C:/Users/NURUL/AppData/Local/Temp/an-hostinger-preview/adventurnext.db'
+const DATA_DIR = 'C:/Users/NURUL/Documents/AdventurNext-Backups/live-restored-data'
+const DB = `${DATA_DIR}/adventurnext.db`
 const LIVE = 'https://www.adventurnext.com'
+
+console.log(`Data folder: ${DATA_DIR}`)
+console.log(`Database: ${DB}`)
+console.log(`Source JSON: ${BASE}`)
 
 const trips = JSON.parse(readFileSync(`${BASE}/trips.json`, 'utf8'))
 const trailLibrary = JSON.parse(readFileSync(`${BASE}/trails.json`, 'utf8')).items ?? []
