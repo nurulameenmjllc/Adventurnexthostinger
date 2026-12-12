@@ -10,15 +10,27 @@
 //   npm run dev                          # in one terminal
 //   npm run screenshots                  # writes qa/<page>-<width>.png
 //   npm run screenshots -- http://127.0.0.1:5173/
+//
+// Members-only since 2026-12-12: every page needs a signed-in finished
+// member, so this script signs in through the real form first. Run it
+// against a local server (the default) with MEMBER_EMAIL and
+// MEMBER_PASSWORD set, or against the live site with MEMBER_COOKIE (a
+// saved browser session cookie; see scripts/member-session.mjs). Without
+// either, the first page lands on /signin and every shot fails.
 import { existsSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
 import { chromium } from 'playwright-core'
 
+import { memberFetch } from './member-session.mjs'
+
 const root = fileURLToPath(new URL('..', import.meta.url))
 const outDir = join(root, 'qa')
 const base = (process.argv[2] ?? process.env.SCREENSHOT_BASE ?? 'http://127.0.0.1:5173').replace(/\/$/, '')
+const MEMBER_EMAIL = process.env.MEMBER_EMAIL?.trim()
+const MEMBER_PASSWORD = process.env.MEMBER_PASSWORD
+const MEMBER_COOKIE = process.env.MEMBER_COOKIE?.trim()
 
 /** Phone, tablet portrait, desktop. The heights are the usual screen heights. */
 const VIEWPORTS = [
@@ -51,7 +63,7 @@ function findBrowser() {
 async function detailPaths() {
   const get = async (path) => {
     try {
-      const response = await fetch(`${base}${path}`)
+      const response = await memberFetch(`${base}${path}`)
       if (!response.ok) return null
       return (await response.json())
     } catch {
@@ -100,6 +112,40 @@ async function settle(page) {
   await page.waitForTimeout(400)
 }
 
+/** "name=value; name2=value2" -> [{ name, value }], for context.addCookies. */
+function parseCookies(header) {
+  return header.split(';').map((part) => {
+    const eq = part.indexOf('=')
+    if (eq < 0) return null
+    const name = part.slice(0, eq).trim()
+    return name ? { name, value: part.slice(eq + 1).trim(), domain: new URL(base).hostname, path: '/' } : null
+  }).filter(Boolean)
+}
+
+/**
+ * Signs the context in as a finished member before any page is shot.
+ * Email + password goes through the real form (local preview / Hostinger
+ * copy). MEMBER_COOKIE is a saved browser session (live site).
+ */
+async function signIn(context) {
+  if (MEMBER_COOKIE) {
+    await context.addCookies(parseCookies(MEMBER_COOKIE))
+    return true
+  }
+  if (!MEMBER_EMAIL || !MEMBER_PASSWORD) return false
+  const page = await context.newPage()
+  try {
+    await page.goto(`${base}/signin?returnTo=%2Fschedule`, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await page.getByLabel('Email', { exact: true }).fill(MEMBER_EMAIL)
+    await page.getByLabel('Password', { exact: true }).fill(MEMBER_PASSWORD)
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await page.waitForURL('**/schedule**', { timeout: 30_000 }).catch(() => {})
+    return page.url().includes('/schedule')
+  } finally {
+    await page.close()
+  }
+}
+
 mkdirSync(outDir, { recursive: true })
 
 const browser = await chromium.launch({ executablePath: findBrowser(), headless: true })
@@ -108,10 +154,18 @@ let tripPath = null
 let detail = {}
 let pages = []
 try {
-  // A hike page needs a hike. The public list can be empty on a fresh dev
-  // database while the signed-in schedule still has one, so the link is read
-  // from the schedule itself.
+  // A hike page needs a hike. The member list can be empty on a fresh dev
+  // database while the schedule still has one, so the link is read from
+  // the schedule itself.
+  const signedIn = Boolean(MEMBER_COOKIE || (MEMBER_EMAIL && MEMBER_PASSWORD))
+  if (!signedIn) {
+    throw new Error(
+      'No member sign-in is set, so every page will land on /signin. ' +
+      'Set MEMBER_EMAIL + MEMBER_PASSWORD (local preview / Hostinger copy), or MEMBER_COOKIE (live site). See scripts/member-session.mjs.',
+    )
+  }
   const scout = await browser.newContext({ viewport: VIEWPORTS[0] })
+  if (!(await signIn(scout))) throw new Error('Member sign-in did not reach /schedule. Check MEMBER_EMAIL and MEMBER_PASSWORD, and that the account finished registration.')
   const scoutPage = await scout.newPage()
   const links = await (async () => {
     try {
@@ -136,6 +190,7 @@ try {
 
   for (const viewport of VIEWPORTS) {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1 })
+    if (!(await signIn(context))) throw new Error(`Member sign-in did not reach /schedule at ${viewport.width}px.`)
     for (const page of pages) {
       const tab = await context.newPage()
       const errors = []
@@ -165,7 +220,7 @@ try {
 }
 
 if (!tripPath) console.warn('No hike found on the schedule, so the hike detail page was skipped.')
-if (!detail.trail) console.warn('No public trail found, so the trail detail page was skipped.')
+if (!detail.trail) console.warn('No member trail found, so the trail detail page was skipped.')
 
 if (failures.length) {
   console.error(`\n${failures.length} screenshot(s) failed:`)

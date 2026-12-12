@@ -1,5 +1,9 @@
 name: Uptime
 
+# MEMBERS-ONLY (2026-12-12): the probe signs in as a member with the
+# MEMBER_COOKIE secret. Set it before the first run after the members-only
+# deploy, or the member checks fail by design. See scripts/uptime-probe.sh.
+#
 # SCHEDULE OFF UNTIL CUTOVER (this Hostinger copy only).
 # The scheduled probe is commented out below on purpose. The old repo's
 # uptime workflow still probes the live site, so this copy running on a
@@ -44,7 +48,7 @@ jobs:
       # A manual run can probe any address, so the alert path itself can be
       # tested; a scheduled run always probes the live site.
       SITE: ${{ inputs.url || 'https://www.adventurnext.com' }}
-    # The public library query takes about 15s on its own, so the three probes
+    # The member library query takes about 15s on its own, so the three probes
     # with their retries need room; a stuck run still cannot hold the
     # concurrency group past this.
     timeout-minutes: 10
@@ -55,8 +59,13 @@ jobs:
         with:
           sparse-checkout: scripts
 
-      - name: Probe the site, its health endpoint and one public query
+      - name: Probe the site, its health endpoint and one member query
         id: probe
+        env:
+          # Saved member session cookie (see scripts/uptime-probe.sh). Expires
+          # with the session; save a fresh one when the probe starts failing
+          # only on the member checks.
+          MEMBER_COOKIE: ${{ secrets.MEMBER_COOKIE }}
         run: bash scripts/uptime-probe.sh "$SITE"
 
       # Runs on both outcomes: one issue per outage, and it closes when the site

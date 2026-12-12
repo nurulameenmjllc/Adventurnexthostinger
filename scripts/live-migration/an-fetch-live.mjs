@@ -1,11 +1,27 @@
+// Fetches the live schedule and trail library into local JSON files.
+//
+// Members-only since 2026-12-12: the /api/public/* reads need a signed-in
+// finished member (a signed-out fetch gets 401). Sign in first; see
+// scripts/member-session.mjs for how (MEMBER_EMAIL + MEMBER_PASSWORD on
+// the Hostinger copy / local preview, MEMBER_COOKIE from your browser on
+// the live site).
 import { mkdir, writeFile } from 'node:fs/promises'
+
+import { hasMemberSignIn, memberFetch } from '../member-session.mjs'
 
 const BASE = 'https://www.adventurnext.com'
 const OUT = 'C:/Users/NURUL/Documents/AdventurNext-Backups/live-schedule-2026-12-11'
 await mkdir(OUT, { recursive: true })
 
+if (!hasMemberSignIn()) {
+  throw new Error(
+    'No member sign-in is set, so the members-only reads will be refused (401). ' +
+    'Set MEMBER_EMAIL + MEMBER_PASSWORD (Hostinger copy / local preview), or MEMBER_COOKIE (live site). See scripts/member-session.mjs.',
+  )
+}
+
 const getJson = async (path) => {
-  const res = await fetch(BASE + path, { headers: { accept: 'application/json' } })
+  const res = await memberFetch(BASE + path, { headers: { accept: 'application/json' } })
   if (!res.ok) throw new Error(`${path} -> ${res.status}`)
   return res.json()
 }

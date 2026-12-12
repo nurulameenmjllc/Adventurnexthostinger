@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
 # Probes the live site from the outside: the backend health endpoint, the home
-# page and the bundle it points at, and one public API query. It installs
-# nothing, so a run costs at most one GitHub Actions minute.
+# page and the bundle it points at, and one member API query (signed in).
+# It installs nothing, so a run costs at most one GitHub Actions minute.
+#
+# Members-only since 2026-12-12: pages and /api/public/* need a signed-in
+# finished member; a signed-out probe gets a redirect to sign-in. The probe
+# passes MEMBER_COOKIE (a saved browser session cookie) when it is set, and
+# fails with a clear message when it is not, so set the repository secret
+# MEMBER_COOKIE before the first run after the members-only deploy. See
+# scripts/member-session.mjs. /api/health stays open by design, so the
+# health check works with no cookie at all.
 #
 # Usage: bash scripts/uptime-probe.sh [base-url]
 # Default base: https://www.adventurnext.com
@@ -10,6 +18,13 @@ set -uo pipefail
 site=${1:-https://www.adventurnext.com}
 site=${site%/}
 failures=0
+member_cookie=${MEMBER_COOKIE:-}
+
+# curl arguments for a member request: the session cookie, when set.
+auth_args=()
+if [ -n "$member_cookie" ]; then
+  auth_args=(-H "Cookie: $member_cookie")
+fi
 
 fail() {
   printf 'FAIL: %s\n' "$*"
@@ -26,6 +41,10 @@ headers=$(mktemp)
 page=$(mktemp)
 trails=$(mktemp)
 trap 'rm -f "$headers" "$page" "$trails"' EXIT
+
+if [ -z "$member_cookie" ]; then
+  echo "note: MEMBER_COOKIE is not set, so the member checks below will be refused (expected on a members-only site)"
+fi
 
 echo "Probing $site"
 
@@ -60,16 +79,18 @@ else
   fail "health endpoint did not answer"
 fi
 
-# 2. The page people load. A Worker that answers 200 with an empty or broken
-#    shell is down for every visitor, so the head, the mount point and the first
-#    bundle are checked, and the bundle has to come back as JavaScript.
-code=$(curl_site -D "$headers" -o "$page" -w '%{http_code}' "$site/") || code=000
+# 2. The page a member loads, with the session cookie. A Worker that answers
+#    200 with an empty or broken shell is down for every visitor, so the head,
+#    the mount point and the first bundle are checked, and the bundle has to
+#    come back as JavaScript. Without the cookie the gate redirects to
+#    /signin, which this check reports as a failure.
+code=$(curl_site "${auth_args[@]+"${auth_args[@]}"}" -D "$headers" -o "$page" -w '%{http_code}' "$site/") || code=000
 echo "home HTTP $code"
 if [ "$code" = "200" ] && grep -qi '^content-type: text/html' "$headers" && grep -q 'id="root"' "$page"; then
   bundle=$(grep -oE '/assets/[^"]*\.js' "$page" | head -n 1)
   if [ -n "$bundle" ]; then
     echo "bundle $bundle"
-    type=$(curl_site -o /dev/null -w '%{content_type}' "$site$bundle") || type=""
+    type=$(curl_site "${auth_args[@]+"${auth_args[@]}"}" -o /dev/null -w '%{content_type}' "$site$bundle") || type=""
     echo "bundle content-type $type"
     if grep -qi 'javascript' <<<"$type"; then
       pass "home page and its bundle"
@@ -83,10 +104,12 @@ else
   fail "home page did not return the app shell"
 fi
 
-# 3. One public query, so a 200 whose body is an error page or an SPA fallback
+# 3. One member query, so a 200 whose body is an error page or an SPA fallback
 #    still fails the run. It reads the whole library and takes about 15s live, so
 #    it gets its own longer limit instead of being called an outage.
-if curl_site --max-time 60 -f "$site/api/public/trails" -o "$trails" 2>/dev/null; then
+if [ -z "$member_cookie" ]; then
+  fail "MEMBER_COOKIE is not set, so the members-only query was refused by design (set the repository secret)"
+elif curl_site "${auth_args[@]+"${auth_args[@]}"}" --max-time 60 -f "$site/api/public/trails" -o "$trails" 2>/dev/null; then
   head -c 300 "$trails"
   echo
   if python3 - "$trails" <<'PY'
@@ -107,12 +130,12 @@ assert data["items"], "no trails returned"
 print(len(data["items"]), "trails in", len(data["regions"]), "regions")
 PY
   then
-    pass "public trails query"
+    pass "member trails query"
   else
-    fail "public trails query returned an unexpected body"
+    fail "member trails query returned an unexpected body"
   fi
 else
-  fail "public trails query did not answer"
+  fail "member trails query did not answer"
 fi
 
 if [ "$failures" -ne 0 ]; then

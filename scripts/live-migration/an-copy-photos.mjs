@@ -1,10 +1,24 @@
+// Copies gallery, trip and trail photos from the live site into the local
+// Hostinger preview database and files folder.
+//
+// Members-only since 2026-12-12: the /api/public/* reads need a signed-in
+// finished member. Sign in first; see scripts/member-session.mjs.
 import { DatabaseSync } from 'node:sqlite'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
+import { hasMemberSignIn, memberFetch } from '../member-session.mjs'
+
 const LIVE = 'https://www.adventurnext.com'
 const DB = 'C:/Users/NURUL/AppData/Local/Temp/an-hostinger-preview/adventurnext.db'
 const FILES = 'C:/Users/NURUL/AppData/Local/Temp/an-hostinger-preview/files'
+
+if (!hasMemberSignIn()) {
+  throw new Error(
+    'No member sign-in is set, so the members-only reads will be refused (401). ' +
+    'Set MEMBER_EMAIL + MEMBER_PASSWORD (Hostinger copy / local preview), or MEMBER_COOKIE (live site). See scripts/member-session.mjs.',
+  )
+}
 
 const db = new DatabaseSync(DB)
 db.exec('PRAGMA journal_mode=WAL')
@@ -20,7 +34,7 @@ async function saveObject(key, bytes, type) {
 const statuses = {}
 async function download(url) {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(url)
+    const res = await memberFetch(url)
     statuses[res.status] = (statuses[res.status] ?? 0) + 1
     if (res.ok) return { bytes: Buffer.from(await res.arrayBuffer()), type: res.headers.get('content-type') || 'image/jpeg' }
     if (res.status !== 429 && res.status !== 503) return null
@@ -30,7 +44,7 @@ async function download(url) {
 }
 
 // Gallery photos.
-const gallery = await (await fetch(`${LIVE}/api/public/gallery`)).json()
+const gallery = await (await memberFetch(`${LIVE}/api/public/gallery`)).json()
 const tripIds = new Set(db.prepare('SELECT id FROM trips').all().map((r) => r.id))
 const galleryIds = new Set(db.prepare('SELECT id FROM gallery_photos').all().map((r) => r.id))
 const tripPhotoIds = new Set(db.prepare('SELECT id FROM trip_photos').all().map((r) => r.id))
@@ -61,7 +75,7 @@ for (const item of gallery.items ?? []) {
 }
 
 // Trail photos.
-const trails = await (await fetch(`${LIVE}/api/public/trails`)).json()
+const trails = await (await memberFetch(`${LIVE}/api/public/trails`)).json()
 let trailPhotos = 0
 for (const trail of trails.items ?? []) {
   if (!trail.photoUrl) continue

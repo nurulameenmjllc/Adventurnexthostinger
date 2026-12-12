@@ -44,8 +44,9 @@ fi
 gh issue create --title "$title" --body "$(cat <<EOF
 The uptime probe failed at $(date -u '+%Y-%m-%d %H:%M UTC').
 
-What it checks: \`/api/health?deep=1\`, the home page and its bundle, and
-\`/api/public/trails\`.
+What it checks: \`/api/health?deep=1\`, the member home page and its bundle,
+and the member trails query. The probe signs in as a member with the
+MEMBER_COOKIE secret (see scripts/uptime-probe.sh).
 
 Run with the failing step and its output: $run
 

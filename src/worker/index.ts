@@ -68,6 +68,9 @@ app.get('/robots.txt', serveRobots)
 app.get('/sitemap.xml', serveSitemap)
 for (const path of PUBLIC_PAGE_PATHS) app.get(path, servePage)
 app.get('/schedule/:id', servePage)
+// A trail page is often opened from a shared link or a bookmark, not in-app
+// navigation, so its address must serve the shell with a 200 like a hike does.
+app.get('/hikes/:id', servePage)
 app.get('/achievements/:id', servePage)
 app.get('/admin/registration-form', servePage)
 // The achievements wall and a profile prompt send a visitor here, so it is a
