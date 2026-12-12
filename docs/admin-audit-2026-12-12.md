@@ -8,7 +8,7 @@ admin screens to copy.
 
 The real live site is `https://www.adventurnext.com/`. Its health check reports
 commit `e0f5590` (11 December 2026). That commit is not in this repository, so
-the live build is ahead of the local Hostinger copy (`1b3071d` on `main` and
+the live build is ahead of the local Hostinger copy (`5f8d568` on `main` and
 `hostinger`). The admin routes return 401/404 without a master sign-in, so the
 audit compares the code that is here with the public surface of the live site.
 Nothing on the live site was changed.
@@ -71,9 +71,8 @@ was unreachable:
    to the master panel.
 6. **Analytics unreachable** — `/admin/analytics` had a route and a page but no
    link anywhere, and no prefetch loader entry. Linked from the master
-   dashboard quick actions and from Settings (Master Administration section),
-   and added `/admin/analytics` and `/admin/registration-form` to the prefetch
-   map in `App.tsx`.
+   dashboard quick actions, and added `/admin/analytics` and
+   `/admin/registration-form` to the prefetch map in `App.tsx`.
 
 ## Settings compared
 
@@ -134,21 +133,46 @@ every master route.
 ## Checks run
 
 - `npm run typecheck` — passes.
+- `npm run build:hostinger` — passes. The build is stamped `b744fe6` and
+  reports build time `2026-12-12T07:03:47Z`.
 - `npx vitest run` on `admin-guards`, `admin.master`, `admin.stored`,
   `admin-promote` — 50 tests pass. (One expected log line from the stored-admin
   read-failure test.)
+- The local preview was re-run against the new screens, signed in with the
+  master test account (`MASTER_ADMIN_EMAIL=nurulameen.mjllc@gmail.com`). All
+  five master sections load. Promote and demote, profile merge, demo-profile
+  removal, leftover-record cleanup, and the sign-in funnel were exercised
+  through the screen. The cleanup confirmation stays visible after the
+  cleanable count reaches zero. All temporary test data was then removed by
+  restoring the preview database from its backup.
 - Live site (`https://www.adventurnext.com/api/health`) — 200, commit
   `e0f5590`. Public site-content matches the local defaults apart from saved
   copy. Admin routes return 401 unauthenticated, as expected.
-- The local preview was not re-run against the new screens; the master panel
-  needs a master sign-in to exercise, and the preview account is not one.
+
+## Commit and push state
+
+- The audit fixes are committed on `main` as `b744fe6` ("Add master admin
+  panel and admin audit notes"). A follow-up commit, `5f8d568` ("Keep cleanup
+  result visible and trim unused admin types"), holds the result-message fix
+  and the unused-type trims, on top of it. The local `hostinger` branch
+  points at the same commit, `5f8d568`.
+- `main` and `hostinger` were pushed to the private `origin` at `b744fe6`;
+  both remote branches stand at `b744fe6`. The follow-up commit `5f8d568` is
+  committed locally only and is not pushed yet.
+- Hostinger sign-in is done: the Hostinger CLI reports "OAuth sign-in: signed
+  in, access token valid until Sat, 12 Dec 2026 11:56:47 +04". The account as
+  signed in has no hosting plan, so no test app could be created yet. No app
+  was created and nothing was deployed.
 
 ## Still open
 
 - The live build (`e0f5590`) is ahead of this copy. Any admin change made on
   the live site after `1b3071d` is not in this repository and cannot be
   audited from here — it needs the live code or a master sign-in on the live
-  site to compare screen by screen.
+  site to compare screen by screen. This gap is unchanged by the commits
+  above.
 - Hostinger is not deployed yet (no app created, `DATA_DIR` persistence not
-  proven), so none of this is live on Hostinger. The fixes above are in the
-  local `main` branch only, not committed or pushed.
+  proven), so none of this is live on Hostinger. The fixes above are
+  committed locally and on `origin` at `b744fe6`; `5f8d568` is local only.
+  A test app on the temporary URL still needs a sign-in with the account
+  that owns a hosting plan, or a new plan on this account.
