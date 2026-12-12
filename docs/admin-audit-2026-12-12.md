@@ -148,6 +148,21 @@ every master route.
 - Live site (`https://www.adventurnext.com/api/health`) — 200, commit
   `e0f5590`. Public site-content matches the local defaults apart from saved
   copy. Admin routes return 401 unauthenticated, as expected.
+- 40-address live-versus-local probe (no sign-in, read-only): every admin
+  and technical address in the local server code was requested from both
+  the live site and the local preview. Admin addresses: audit, backups
+  and backup dry-run, demo profiles, duplicate hikes, hidden trails,
+  hike export / import-history / import-template, admin list, leftover
+  records, reconciliation, registration-form admin, reviews admin,
+  analytics (hikers, overview, sign-in funnel, trails, trip stats),
+  brand images (galleries, hero, hero photo, home photos, info, lockup,
+  logo), missing emergency contacts, missing gender, RSS feeds, social
+  admin, and site settings. Public addresses: auth status, health,
+  site content, registration form, reviews, public trails and trips,
+  `robots.txt`, and the sitemap. Result: all 40 matched — admin
+  addresses 401 on both sites, public addresses 200 on both, 0
+  differences. This does not rule out a live-only address with no local
+  counterpart, or screens visible only after sign-in.
 
 ## Commit and push state
 
