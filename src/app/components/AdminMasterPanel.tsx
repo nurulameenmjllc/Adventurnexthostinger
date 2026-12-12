@@ -81,6 +81,7 @@ export function AdminMasterPanel({
     mutationFn: (email: string) => demoteAdmin(email),
     onSuccess: async (data) => {
       setDemoting(null)
+      setPromoteNotice(null)
       setDemoteNotice({ tone: 'ok', text: `${data.demoted} is no longer an admin.` })
       await queryClient.invalidateQueries({ queryKey: ['admin', 'admin-emails'] })
     },
