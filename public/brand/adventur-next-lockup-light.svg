@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" role="img" aria-label="Adventur Next">
+<g transform="translate(6,30) scale(0.5000)"><defs>
+  <clipPath id="badgeClip"><rect x="24" y="24" width="552" height="552" rx="118"/></clipPath>
+</defs>
+<rect x="24" y="24" width="552" height="552" rx="118" fill="#0A3248"/>
+<g clip-path="url(#badgeClip)">
+  <circle cx="398" cy="198" r="60" fill="#E9A23B"/>
+  <polygon points="318,472 452,252 576,472" fill="#3C7F94"/>
+  <polygon points="64,472 248,206 432,472" fill="#2E7A8E"/>
+  <polygon points="248,206 432,472 248,472" fill="#3C7F94"/>
+  <polygon points="248,206 288,252 264,264 248,246 232,264 208,252" fill="#FFFFFF"/>
+  <polygon points="24,482 168,392 316,458 462,378 576,446 576,576 24,576" fill="#082B3D"/>
+  <path d="M252 562 C 242 506, 304 486, 288 434 C 276 396, 240 380, 250 338" fill="none" stroke="#DA6F4D" stroke-width="20" stroke-linecap="round"/>
+  <g fill="#BFE3EA">
+    <polygon points="150,452 168,404 186,452"/>
+    <rect x="163" y="448" width="10" height="18"/>
+    <polygon points="478,440 494,398 510,440"/>
+    <rect x="489" y="436" width="10" height="18"/>
+  </g>
+</g></g><text x="338" y="176" textLength="596" lengthAdjust="spacingAndGlyphs" font-family="'Arial Black','Arial Bold',Arial,Helvetica,sans-serif" font-size="78" font-weight="900" letter-spacing="1" fill="#FFFFFF">ADVENTUR<tspan fill="#E9A23B"> NEXT</tspan></text>
+<line x1="342" y1="212" x2="430" y2="212" stroke="#DA6F4D" stroke-width="6" stroke-linecap="round"/>
+<text x="448" y="224" font-family="Arial,Helvetica,sans-serif" font-size="29" font-weight="700" letter-spacing="5" fill="#BFE3EA">LIVE • LOVE • HIKE</text>
+</svg>
