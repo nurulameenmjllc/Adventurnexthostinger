@@ -4,7 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 
 import { Shell } from './components/Shell'
 import { Spinner, ToastProvider } from './components/ui'
-import { ApiError, useMe, useSiteContent } from './lib/api'
+import { ApiError, useBrand, useMe, useSiteContent } from './lib/api'
 import { reportClientError } from './lib/monitoring'
 import { applyTheme } from './lib/theme'
 import { watchForNewBuild } from './lib/version-check'
@@ -194,6 +194,23 @@ function ThemeVars() {
   return null
 }
 
+/** Points the browser-tab icon at the published favicon (or the main logo). */
+function FaviconIcon() {
+  const { data } = useBrand()
+  useEffect(() => {
+    const url = data?.faviconUrl
+    if (!url) return
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (!link) {
+      link = document.createElement('link')
+      link.rel = 'icon'
+      document.head.appendChild(link)
+    }
+    link.href = url
+  }, [data?.faviconUrl])
+  return null
+}
+
 /** Reloads once when a deploy lands under this tab, so the new page shows without a hard reload. */
 function BuildRefresh() {
   useEffect(() => watchForNewBuild(), [])
@@ -340,6 +357,7 @@ export function App() {
       <PrefetchRoutes />
       <BuildRefresh />
       <ThemeVars />
+      <FaviconIcon />
       <ToastProvider>
         <ErrorBoundary>
           <BrowserRouter>

@@ -20,10 +20,13 @@ import { trips } from './trips'
 /** An R2 bucket small enough to see: keys in, keys out, content type kept. */
 function bucket() {
   const objects = new Map<string, string | undefined>()
+  const bodies = new Map<string, unknown>()
   return {
     objects,
-    async put(key: string, _value: unknown, options?: { httpMetadata?: { contentType?: string } }) {
+    bodies,
+    async put(key: string, value: unknown, options?: { httpMetadata?: { contentType?: string } }) {
       objects.set(key, options?.httpMetadata?.contentType)
+      bodies.set(key, value)
       return null
     },
     async delete(key: string) {
@@ -31,13 +34,26 @@ function bucket() {
     },
     async get(key: string) {
       if (!objects.has(key)) return null
-      return { body: new Blob([]), httpMetadata: { contentType: objects.get(key) } }
+      const value = bodies.get(key)
+      const toBytes = async (): Promise<ArrayBuffer> => {
+        if (value instanceof ArrayBuffer) return value
+        if (value instanceof Uint8Array) return value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) as ArrayBuffer
+        if (typeof value === 'string') return new TextEncoder().encode(value).buffer as ArrayBuffer
+        return new ArrayBuffer(0)
+      }
+      return {
+        body: new Blob([]),
+        httpMetadata: { contentType: objects.get(key) },
+        arrayBuffer: toBytes,
+        text: async () => new TextDecoder().decode(await toBytes()),
+      }
     },
   }
 }
 
 const db = new DatabaseSync(':memory:')
 const ADMIN = 'admin@example.com'
+const MASTER = 'master@example.com'
 
 function app(email: string, files: ReturnType<typeof bucket>) {
   const hono = new Hono<AppContext>()
@@ -52,7 +68,7 @@ function app(email: string, files: ReturnType<typeof bucket>) {
   hono.route('/brand', brandAdmin)
   return {
     request: (path: string, init?: RequestInit) =>
-      hono.request(path, init, { ADMIN_EMAILS: ADMIN, APP_ORIGIN: 'http://localhost', FILES: files } as never),
+      hono.request(path, init, { ADMIN_EMAILS: ADMIN, MASTER_ADMIN_EMAIL: MASTER, APP_ORIGIN: 'http://localhost', FILES: files } as never),
   }
 }
 
@@ -66,8 +82,9 @@ function image(type = 'image/png') {
 /** Rows in a table, so a refusal can be checked without depending on another test. */
 const rows = (table: string) => Number((db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n)
 
+/** A separate non-admin user that can be promoted later; the header names the app origin, which the master-only logo routes require. */
 const upload = (email: string, files: ReturnType<typeof bucket>, path: string, form: FormData, method = 'POST') =>
-  app(email, files).request(path, { method, body: form })
+  app(email, files).request(path, { method, body: form, headers: { Origin: 'http://localhost' } })
 
 beforeAll(async () => {
   await ensureSchema(sqliteD1(db))
@@ -166,24 +183,34 @@ describe('trip poster', () => {
 })
 
 describe('brand images', () => {
-  it('stores the logo and hero at their fixed keys and records both settings', async () => {
+  it('stages the main logo for the master admin and stores the hero at its fixed key', async () => {
     const files = bucket()
 
-    const logo = await upload(ADMIN, files, '/brand/logo', image('image/svg+xml'), 'PUT')
+    // The main logo is branding now: staging records a staged file and leaves
+    // the live setting without a real logo until Publish. A real PNG signature
+    // is used because logo uploads are checked by their bytes.
+    const png = new FormData()
+    png.set('file', new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])], 'logo.png', { type: 'image/png' }))
+    const logo = await upload(MASTER, files, '/brand/logo', png, 'PUT')
     expect(logo.status).toBe(200)
     const hero = await upload(ADMIN, files, '/brand/hero', image('image/webp'), 'PUT')
     expect(hero.status).toBe(200)
 
-    expect(files.objects.get('brand/logo')).toBe('image/svg+xml')
     expect(files.objects.get('brand/hero')).toBe('image/webp')
+    const stagedKey = [...files.objects.keys()].find((key) => key.startsWith('brand/staged/'))
+    expect(stagedKey).toBeDefined()
+    expect(files.objects.get(stagedKey!)).toBe('image/png')
 
     const rows = db.prepare(`SELECT key, value FROM site_settings WHERE key IN ('brand_logo', 'brand_hero')`).all() as {
       key: string
       value: string
     }[]
-    const saved = Object.fromEntries(rows.map((row) => [row.key, JSON.parse(row.value) as { key: string; contentType: string }]))
-    expect(saved.brand_logo).toMatchObject({ key: 'brand/logo', contentType: 'image/svg+xml' })
+    const saved = Object.fromEntries(rows.map((row) => [row.key, JSON.parse(row.value) as { key: string; contentType: string; stagedKey?: string }]))
+    expect(saved.brand_logo.stagedKey).toBe(stagedKey)
     expect(saved.brand_hero).toMatchObject({ key: 'brand/hero', contentType: 'image/webp' })
+    // A regular admin may not stage the logo at all.
+    const refused = await upload(ADMIN, bucket(), '/brand/logo', png, 'PUT')
+    expect(refused.status).toBe(403)
   })
 })
 

@@ -11,13 +11,13 @@ import { formatDmyDate } from '../../shared/date'
 import { UndertakingDialog, UndertakingSections } from '../components/undertaking'
 import { Avatar, Badge, Button, ConfirmDialog, Field, Input, PageHeader, Select, Textarea, useToast } from '../components/ui'
 import { InternationalPhoneInput } from '../components/phone-input'
+import { LogoManager } from '../components/LogoManager'
 import { cx } from '../lib/cx'
 import { BLOOD_TYPES, RELATIONSHIPS, optionsWith } from '../lib/profile-options'
 import { DISCLAIMER_SECTIONS, DISCLAIMER_VERSION } from '../../shared/disclaimer'
 import { galleryThumb } from '../lib/images'
 import {
   api,
-  removeBrandLogo,
   removeHeroImage,
   saveGalleries,
   saveHomeLockup,
@@ -26,7 +26,6 @@ import {
   sendWhatsAppTest,
   setHeroPhoto,
   uploadAvatar,
-  uploadBrandLogo,
   uploadHeroImage,
   useApiMutation,
   useBrand,
@@ -547,8 +546,6 @@ export function Settings() {
   const [confirm, setConfirm] = useState<'restore' | 'clear' | 'demo' | null>(null)
   const { data: brand } = useBrand()
   const invalidate = useInvalidate()
-  const logoInput = useRef<HTMLInputElement>(null)
-  const [logoBusy, setLogoBusy] = useState(false)
   const heroInput = useRef<HTMLInputElement>(null)
   const [heroBusy, setHeroBusy] = useState(false)
   const [galleryBusy, setGalleryBusy] = useState(false)
@@ -654,35 +651,6 @@ export function Settings() {
     },
   )
 
-
-  async function onLogoUpload(files: FileList | null) {
-    const file = files?.[0]
-    if (!file) return
-    setLogoBusy(true)
-    try {
-      await uploadBrandLogo(file)
-      await invalidate('brand')
-      toast('Logo updated')
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not update logo', 'danger')
-    } finally {
-      setLogoBusy(false)
-      if (logoInput.current) logoInput.current.value = ''
-    }
-  }
-  async function onLogoRemove() {
-    if (!window.confirm('Remove the custom ADVENTUR NEXT logo and use the default?')) return
-    setLogoBusy(true)
-    try {
-      await removeBrandLogo()
-      await invalidate('brand')
-      toast('Logo removed — default restored')
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not remove logo', 'danger')
-    } finally {
-      setLogoBusy(false)
-    }
-  }
 
   function onHeroUpload(files: FileList | null) {
     const file = files?.[0]
@@ -1335,32 +1303,11 @@ export function Settings() {
           <p className="mt-0.5 text-[12.5px] text-muted">
             Manage the logo and the homepage hero image (admin only).
           </p>
-          <div className="mt-3 rounded-card bg-surface p-4 shadow-card">
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="grid h-[64px] min-w-[120px] place-items-center rounded-tile border border-line bg-surface-2 px-4">
-                {brand?.logoUrl ? (
-                  <img src={brand.logoUrl} alt="Current ADVENTUR NEXT logo" className="max-h-[48px] w-auto max-w-[220px] object-contain" />
-                ) : (
-                  <span className="text-[12px] text-faint">Default logo</span>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13.5px] font-medium">ADVENTUR NEXT logo image</p>
-                <p className="mt-0.5 text-[12.5px] text-muted">Upload a logo image (SVG, PNG, JPG, WebP, max 4 MB) or remove the custom logo to restore the default.</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <input ref={logoInput} type="file" accept="image/*,.svg" className="hidden" onChange={(e) => onLogoUpload(e.target.files)} />
-                <Button type="button" variant="secondary" className="gap-1.5" disabled={logoBusy} onClick={() => logoInput.current?.click()}>
-                  <ImagePlus className="size-4" /> {logoBusy ? 'Working…' : brand?.logoUrl ? 'Replace' : 'Add logo'}
-                </Button>
-                {brand?.logoUrl && (
-                  <Button type="button" variant="danger" className="gap-1.5" disabled={logoBusy} onClick={onLogoRemove}>
-                    <Trash2 className="size-4" /> Remove
-                  </Button>
-                )}
-              </div>
-            </div>
-          </div>
+          {me.user.isMasterAdmin && (
+            <p className="mt-3 text-[12.5px] text-muted">
+              Logos are managed in <a href="#logo-branding" className="font-medium text-pine underline">Logo &amp; Branding</a> below — master admin only.
+            </p>
+          )}
 
           <div className="mt-2.5 rounded-card bg-surface p-4 shadow-card">
             <div className="flex flex-wrap items-center gap-4">
@@ -1689,6 +1636,18 @@ export function Settings() {
             </span>
             <span className="text-[12.5px] font-semibold text-accent">Customize</span>
           </Link>
+        </section>
+      )}
+      {me.user.isMasterAdmin && (
+        <section className="mt-7 scroll-mt-4" id="logo-branding">
+          <h2 className="text-[14px] font-semibold">Logo &amp; Branding</h2>
+          <p className="mt-0.5 text-[12.5px] text-muted">
+            Master admin only. Upload a logo, check the preview, then publish. The live logo does not change until you
+            publish, and the logo it replaces is kept so you can restore it.
+          </p>
+          <div className="mt-3">
+            <LogoManager />
+          </div>
         </section>
       )}
       {me.user.isMasterAdmin && (

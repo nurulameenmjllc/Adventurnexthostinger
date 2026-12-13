@@ -1084,8 +1084,30 @@ export async function resetRegistrationDraft(): Promise<RegistrationFormState> {
   return api<RegistrationFormState>('/admin/registration-form/draft', { method: 'DELETE' })
 }
 
+export type LogoSlotKey = 'main' | 'mobile' | 'favicon' | 'login'
+
+export type LogoSlotState = {
+  slot: LogoSlotKey
+  path: string
+  url: string | null
+  contentType: string | null
+  updatedAt: number | null
+  hasCustom: boolean
+  stagedUrl: string | null
+  stagedContentType: string | null
+  hasStaged: boolean
+  hasPrevious: boolean
+  previousUrl: string | null
+}
+
 export type BrandInfo = {
   logoUrl: string | null
+  /** Mobile header logo; already falls back to the main logo on the server. */
+  mobileLogoUrl: string | null
+  /** Browser-tab icon; already falls back to the main logo on the server. */
+  faviconUrl: string | null
+  /** Sign-in logo; already falls back to the main logo on the server. */
+  loginLogoUrl: string | null
   heroUrl: string | null
   heroPhoto: string | null
   /** null means the shipped homepage strip; a list is the admin's pick. */
@@ -1112,6 +1134,9 @@ export const useBrand = () =>
       if (!r.ok)
         return {
           logoUrl: null,
+          mobileLogoUrl: null,
+          faviconUrl: null,
+          loginLogoUrl: null,
           heroUrl: null,
           heroPhoto: null,
           photoBand: null,
@@ -1131,6 +1156,30 @@ export async function uploadBrandLogo(file: File): Promise<{ logoUrl: string | n
   const form = new FormData()
   form.set('file', file)
   return api<{ logoUrl: string | null }>('/brand/logo', { method: 'PUT', body: form })
+}
+
+/** Master-admin logo management: stage, publish, restore and remove, per slot. */
+export async function fetchLogoSlots(): Promise<LogoSlotState[]> {
+  const result = await api<{ ok: boolean; slots: LogoSlotState[] }>('/brand/logos')
+  return result.slots
+}
+
+export async function stageLogo(slot: LogoSlotKey, file: File): Promise<{ stagedUrl: string | null; slots: LogoSlotState[] }> {
+  const form = new FormData()
+  form.set('file', file)
+  return api(`/brand/logos/${slot}/stage`, { method: 'PUT', body: form })
+}
+
+export async function publishLogo(slot: LogoSlotKey): Promise<{ url: string | null; slots: LogoSlotState[] }> {
+  return api(`/brand/logos/${slot}/publish`, { method: 'POST' })
+}
+
+export async function restoreLogo(slot: LogoSlotKey): Promise<{ url: string | null; slots: LogoSlotState[] }> {
+  return api(`/brand/logos/${slot}/restore`, { method: 'POST' })
+}
+
+export async function removeLogoSlot(slot: LogoSlotKey): Promise<{ url: string | null; slots: LogoSlotState[] }> {
+  return api(`/brand/logos/${slot}`, { method: 'DELETE' })
 }
 
 export async function removeBrandLogo(): Promise<{ logoUrl: string | null }> {

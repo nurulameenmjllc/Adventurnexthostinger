@@ -93,11 +93,29 @@ function GenderPrompt({ sub }: { sub: string }) {
   )
 }
 
-function Wordmark({ name }: { name: string }) {
+/**
+ * The top-left brand: badge, ADVENTUR NEXT and the LIVE • LOVE • HIKE
+ * tagline. The name is set a step larger than the controls beside it so
+ * the brand reads first; the tagline stays small and muted. On a phone
+ * the tagline hides, because the wordmark and the menu button need the
+ * width more.
+ */
+function Wordmark({ name, slot = 'main' }: { name: string; slot?: 'main' | 'mobile' }) {
+  const [firstWord, ...restWords] = name.split(' ')
+  const rest = restWords.join(' ')
   return (
-    <Link to="/" className="flex min-w-0 items-center gap-2.5">
-      <BrandMark size={32} className="shrink-0" />
-      <span className="display truncate text-[17px] font-semibold tracking-[-0.02em]">{name}</span>
+    <Link to="/" className="group flex min-w-0 items-center gap-3" aria-label="Adventur Next home">
+      <BrandMark size={40} slot={slot} className="shrink-0 shadow-card transition-transform group-hover:scale-[1.05]" />
+      <span className="min-w-0 flex-1 leading-none">
+        <span className="display block text-[18px] font-bold tracking-[-0.02em] text-pine sm:text-[19px] dark:text-white">
+          {firstWord.toUpperCase()}
+          {rest && <span className="text-cta"> {rest.toUpperCase()}</span>}
+        </span>
+        <span className="mt-1.5 hidden items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.24em] text-muted sm:flex">
+          <span className="h-px w-3.5 bg-cta" aria-hidden />
+          Live • Love • Hike
+        </span>
+      </span>
     </Link>
   )
 }
@@ -242,7 +260,7 @@ export function Shell() {
           <MenuIcon className="size-5" />
         </button>
         <div className="flex min-w-0 flex-1 justify-center px-1">
-          <Wordmark name={siteName} />
+          <Wordmark name={siteName} slot="mobile" />
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {(me?.user.isAdmin || me?.user.isMasterAdmin) && <NotificationBell />}

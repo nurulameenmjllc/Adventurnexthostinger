@@ -193,7 +193,17 @@ export async function dumpAll(db: D1Database): Promise<BackupFile> {
 }
 
 /** The settings that hold an uploaded image, saved as JSON with its object key. */
-export const BRAND_IMAGE_SETTINGS = new Set(['brand_logo', 'brand_hero'])
+export const BRAND_IMAGE_SETTINGS = new Set([
+  'brand_logo',
+  'brand_hero',
+  'brand_logo_mobile',
+  'brand_favicon',
+  'brand_logo_login',
+  'brand_logo_previous',
+  'brand_logo_mobile_previous',
+  'brand_favicon_previous',
+  'brand_logo_login_previous',
+])
 
 /** The object key inside a brand image setting; null when nothing is saved. */
 export function storedImageKey(value: unknown): string | null {
@@ -261,11 +271,19 @@ export async function referencedImageKeys(db: D1Database): Promise<string[]> {
   const keys = new Set((rows.results ?? []).map((row) => row.key).filter((key) => Boolean(key)))
   // The logo and hero are rows in site_settings, not columns of their own.
   const brand = await db
-    .prepare(`SELECT value FROM site_settings WHERE key IN ('brand_logo', 'brand_hero')`)
+    .prepare(`SELECT value FROM site_settings WHERE key IN ('brand_logo', 'brand_hero', 'brand_logo_mobile', 'brand_favicon', 'brand_logo_login', 'brand_logo_previous', 'brand_logo_mobile_previous', 'brand_favicon_previous', 'brand_logo_login_previous')`)
     .all<{ value: string | null }>()
   for (const row of brand.results ?? []) {
     const key = storedImageKey(row.value)
     if (key) keys.add(key)
+    // A staged (unpublished) logo is not live yet, but it is still the master
+    // admin's work in progress, so its bytes travel with the backup too.
+    try {
+      const parsed = JSON.parse(row.value ?? '') as { stagedKey?: unknown }
+      if (typeof parsed?.stagedKey === 'string' && parsed.stagedKey) keys.add(parsed.stagedKey)
+    } catch {
+      // No staged file recorded in this row.
+    }
   }
   // Registration uploads live inside the custom_fields JSON, not a column of
   // their own, so they are read out of the bag here. A database (or test stub)

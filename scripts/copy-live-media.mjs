@@ -88,7 +88,7 @@ function storedKeys(db) {
      UNION SELECT object_key FROM achievement_media WHERE object_key IS NOT NULL AND object_key <> ''`,
     (r) => add(r.key),
   )
-  for (const setting of ['brand_logo', 'brand_hero']) {
+  for (const setting of ['brand_logo', 'brand_hero', 'brand_logo_mobile', 'brand_favicon', 'brand_logo_login', 'brand_logo_previous', 'brand_logo_mobile_previous', 'brand_favicon_previous', 'brand_logo_login_previous']) {
     try {
       const row = db.prepare('SELECT value FROM site_settings WHERE key = ?').get(setting)
       if (row && typeof row.value === 'string') {
