@@ -11,6 +11,7 @@ import { UndertakingSections } from '../components/undertaking'
 import { api, uploadAvatar, uploadRegistrationFile, useMe, useRegistrationForm } from '../lib/api'
 import { avatarUrl } from '../lib/format'
 import { DISCLAIMER_REVIEW_NOTE, DISCLAIMER_SECTIONS, DISCLAIMER_TITLE, DISCLAIMER_VERSION } from '../../shared/disclaimer'
+import { JUNIOR_REGISTER_MESSAGE, JUNIOR_STATUS_LABELS, ageYearsAt, isUnder18, type JuniorStatus } from '../../shared/junior'
 import { hikingYearsOptionForStored, storedNumberForPickedRange } from '../../shared/hiking-years'
 import type { HikerLevel } from '../../shared/types'
 import { GEAR_ITEMS, type GearKey } from '../../shared/gear'
@@ -46,6 +47,10 @@ type Form = {
   gear: GearKey[]
   parentEmail: string
   parentSub: string | null
+  guardianName: string
+  guardianRelationship: string
+  guardianEmail: string
+  guardianMobile: string
   customFields: Record<string, string | number | boolean | string[] | null>
 }
 
@@ -105,6 +110,10 @@ export function Register() {
         gear: me.hiker.gear ?? [],
         parentEmail: '',
         parentSub: me.hiker.parentSub ?? null,
+        guardianName: me.hiker.guardianName ?? '',
+        guardianRelationship: me.hiker.guardianRelationship ?? '',
+        guardianEmail: me.hiker.guardianEmail ?? '',
+        guardianMobile: me.hiker.guardianMobile ?? '',
       })
     }
   }, [me, form])
@@ -126,11 +135,21 @@ export function Register() {
           customFields: input.customFields,
           completeRegistration: true,
           acceptUndertaking: true,
-          parentEmail: input.parentEmail,
+          parentEmail: input.parentEmail || undefined,
+          guardianName: input.guardianName || undefined,
+          guardianRelationship: input.guardianRelationship || undefined,
+          guardianEmail: input.guardianEmail || undefined,
+          guardianMobile: input.guardianMobile || undefined,
         },
       }),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await client.invalidateQueries()
+      const status = (result as { hiker?: { juniorStatus?: string | null } })?.hiker?.juniorStatus
+      if (status && status !== 'adult' && status !== 'approved') {
+        toast('Junior Hiker registration submitted — parent approval pending')
+        navigate('/settings', { replace: true })
+        return
+      }
       toast('Registration complete')
       navigate('/', { replace: true })
     },
@@ -192,6 +211,15 @@ export function Register() {
       return isEmptyValue(values[f.key])
     })
     .map((f) => f.label.toLowerCase())
+
+  const isJunior = isUnder18(form.dateOfBirth)
+  const juniorStatus = (me.hiker.juniorStatus ?? (isJunior ? 'pending_parent_approval' : 'adult')) as JuniorStatus
+  if (isJunior && !me.hiker.registrationComplete) {
+    if (!required(form.guardianName)) missingFromConfig.push('parent/guardian full name')
+    if (!required(form.guardianRelationship)) missingFromConfig.push('parent/guardian relationship')
+    if (!required(form.guardianEmail)) missingFromConfig.push('parent/guardian email')
+    if (!required(form.guardianMobile)) missingFromConfig.push('parent/guardian mobile number')
+  }
 
   const missing = [...missingFromConfig]
   if (me.capabilities.files && enabledByKey.has('profilePhoto') && !photo && !missing.includes('profile photo')) missing.push('profile photo')
@@ -339,22 +367,43 @@ export function Register() {
           }}
         >
           <DynamicRegistrationFields fields={formConfig.fields} values={values} onChange={setValue} renderCore={renderCore} />
-          {(() => {
-            if (!form.dateOfBirth) return null
-            const dob = new Date(form.dateOfBirth)
-            const today = new Date()
-            let age = today.getFullYear() - dob.getFullYear()
-            const m = today.getMonth() - dob.getMonth()
-            if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--
-            if (age < 10 || age > 17 || !enabledByKey.has('dateOfBirth')) return null
-            return (
-              <div className="mt-3">
-                <Field label="Parent or guardian email" hint="Required for hikers under 18. Your parent must already be a registered member.">
-                  <Input type="email" value={form.parentEmail} placeholder="parent@example.com" onChange={(e) => setForm({ ...form, parentEmail: e.target.value, parentSub: null })} />
+          {isJunior && (
+            <section className="mt-3 space-y-4 rounded-tile border border-warning bg-warning-soft/60 p-4">
+              <div>
+                <p className="text-[13.5px] font-semibold">Junior Hiker registration</p>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{JUNIOR_REGISTER_MESSAGE}</p>
+                <p className="mt-2 text-[12.5px] leading-relaxed">
+                  You will be shown as <span className="font-semibold">{form.name.trim() || 'your name'} Jr.</span> Age: {ageYearsAt(form.dateOfBirth) ?? 'under 18'}.
+                  Status: <span className="font-semibold">{JUNIOR_STATUS_LABELS[juniorStatus] ?? juniorStatus}</span>
+                </p>
+                <p className="mt-1 text-[12px] leading-relaxed text-muted">
+                  Your parent or legal guardian must independently review and sign the consent form from the email we send them.
+                  Nothing is approved until they sign it. Opening the email link alone is not consent, and you cannot approve your own registration.
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Parent/legal guardian full name *">
+                  <Input value={form.guardianName} maxLength={120} placeholder="Full legal name" onChange={(e) => setForm({ ...form, guardianName: e.target.value })} />
+                </Field>
+                <Field label="Relationship to you *">
+                  <Input value={form.guardianRelationship} maxLength={60} placeholder="Mother, father, legal guardian…" onChange={(e) => setForm({ ...form, guardianRelationship: e.target.value })} />
+                </Field>
+                <Field label="Parent/guardian email *">
+                  <Input type="email" value={form.guardianEmail} placeholder="parent@example.com" onChange={(e) => setForm({ ...form, guardianEmail: e.target.value })} />
+                </Field>
+                <Field label="Parent/guardian mobile *">
+                  <Input value={form.guardianMobile} placeholder="+971…" onChange={(e) => setForm({ ...form, guardianMobile: e.target.value })} />
                 </Field>
               </div>
-            )
-          })()}
+              <p className="text-[12px] leading-relaxed text-muted">
+                We send the approval link to the email above. If that email is also a registered member, we link your profiles so your
+                parent can sign in and manage or withdraw consent in Settings.
+              </p>
+              <Field label="Parent email (registered member, optional link)">
+                <Input type="email" value={form.parentEmail} placeholder="parent@example.com" onChange={(e) => setForm({ ...form, parentEmail: e.target.value, parentSub: null })} />
+              </Field>
+            </section>
+          )}
           <section className="rounded-tile border border-line bg-surface-2/40 p-4">
             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
               <h2 className="text-[14px] font-semibold">{DISCLAIMER_TITLE}</h2>

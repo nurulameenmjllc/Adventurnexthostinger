@@ -37,6 +37,14 @@ import { tripReadiness } from '../readiness'
 import { alertLeaderOfMissingEmergency } from '../safety'
 import { ensureAlleventsPastHikes } from '../seed'
 import { purgeHomeCache } from './community'
+import { effectiveJuniorStatus, hasSignedJuniorConsent, loadFreshJunior } from '../junior'
+import {
+  JUNIOR_ADULTS_ONLY_MESSAGE,
+  JUNIOR_GUARDIAN_ACCOMPANY_MESSAGE,
+  JUNIOR_NOT_APPROVED_MESSAGE,
+  ageYearsAt,
+  isUnder18,
+} from '../../shared/junior'
 import { advanceWaitlist } from '../waitlist'
 import { loadTripHeat } from '../heat'
 import { createNotification } from '../notifications-helper'
@@ -228,6 +236,55 @@ async function expirePastRsvps(db: D1Database, tripId: string) {
  * need a seat. Both cleanups also clear the person's own offer and need, so a
  * cancelled or departed row cannot keep appearing in the carpool lists.
  */
+
+/** Server-side Junior Hiker gate. Returns an error payload or null when the
+ *  hiker may join. Applied before every place is held: join, waitlist claim,
+ *  and organiser promotion. A direct API call gets the same answer. */
+export async function juniorJoinBlock(
+  db: D1Database,
+  hikerSub: string,
+  trip: { id: string; under_18?: string | null; min_age?: number | null; max_age?: number | null },
+): Promise<{ error: string; message: string; status: number } | null> {
+  const fresh = await loadFreshJunior(db, hikerSub)
+  if (!fresh) return { error: 'registration_incomplete', message: 'Complete your member registration before joining a hike.', status: 403 }
+  const age = ageYearsAt(fresh.date_of_birth)
+  const policy = trip.under_18 ?? null
+  const under18 = isUnder18(fresh.date_of_birth)
+
+  // Age limits apply to adults as well as to Junior Hikers.
+  if (trip.min_age != null && age !== null && age < Number(trip.min_age)) {
+    return { error: 'age_restriction', message: `This hike is for participants aged ${Number(trip.min_age)} and above.`, status: 403 }
+  }
+  if (trip.max_age != null && age !== null && age > Number(trip.max_age)) {
+    return { error: 'age_restriction', message: `This hike is for participants aged ${Number(trip.max_age)} and under.`, status: 403 }
+  }
+
+  if (!under18) return null
+
+  if (!policy || policy === 'not_allowed') {
+    return { error: 'adults_only', message: JUNIOR_ADULTS_ONLY_MESSAGE, status: 403 }
+  }
+
+  if (effectiveJuniorStatus(fresh) !== 'approved' || !(await hasSignedJuniorConsent(db, fresh.sub))) {
+    return { error: 'junior_not_approved', message: JUNIOR_NOT_APPROVED_MESSAGE, status: 403 }
+  }
+
+  if (policy === 'parent_accompanying') {
+    const guardianSub = fresh.parent_sub
+    if (!guardianSub) {
+      return { error: 'guardian_not_accompanying', message: JUNIOR_GUARDIAN_ACCOMPANY_MESSAGE, status: 403 }
+    }
+    const rsvp = await db
+      .prepare(`SELECT status FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
+      .bind(trip.id, guardianSub)
+      .first<{ status: string }>()
+    if (!holdsPlaceStatus(rsvp?.status)) {
+      return { error: 'guardian_not_accompanying', message: JUNIOR_GUARDIAN_ACCOMPANY_MESSAGE, status: 403 }
+    }
+  }
+  return null
+}
+
 async function clearCarpoolForLeaving(db: D1Database, tripId: string, sub: string) {
   await db
     .prepare(
@@ -927,6 +984,8 @@ export type TripInput = {
   pace?: string
   capacity?: number | string | null
   under18?: string | null
+  minAge?: number | string | null
+  maxAge?: number | string | null
   approvalRequired?: boolean
   requiredGear?: string[]
   details?: string | null
@@ -1014,6 +1073,13 @@ function endOfDay(value: unknown): number | null {
  * empty value instead of being written as adults-only behind the organiser's back.
  * New plans (no argument) still default to adults-only.
  */
+function ageLimit(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const n = Number(value)
+  if (!Number.isFinite(n)) return null
+  return Math.max(0, Math.min(120, Math.round(n)))
+}
+
 export function cleanTrip(input: TripInput, { allowUnset = false }: { allowUnset?: boolean } = {}) {
   const pace: Pace = PACES.some((p) => p.key === input.pace) ? (input.pace as Pace) : 'steady'
   const recurrence: TripRecurrence = RECURRENCES.some((r) => r.key === input.recurrence) ? (input.recurrence as TripRecurrence) : 'none'
@@ -1033,7 +1099,14 @@ export function cleanTrip(input: TripInput, { allowUnset = false }: { allowUnset
     capacity: input.capacity === null || input.capacity === undefined || Number(input.capacity) <= 0 ? null : Math.round(clampNum(input.capacity, 200)),
     // Adults only unless the organiser explicitly opted in. A missing or
     // unrecognised value must never be stored as "welcome".
-    under18: input.under18 === 'allowed' ? 'allowed' : input.under18 === 'not_allowed' || !allowUnset ? 'not_allowed' : null,
+    under18:
+      input.under18 === 'allowed' || input.under18 === 'parent_accompanying' || input.under18 === 'supervised'
+        ? input.under18
+        : input.under18 === 'not_allowed' || !allowUnset
+          ? 'not_allowed'
+          : null,
+    minAge: ageLimit(input.minAge),
+    maxAge: ageLimit(input.maxAge),
     requiredGear: JSON.stringify(normalizeGear(input.requiredGear)),
     // Approval is a hike-only policy. The form hides the choice elsewhere, but a
     // direct API write must not turn it on for an urban hike or a social event.
@@ -1068,6 +1141,7 @@ trips.post('/', async (c) => {
   if (typeof raw.whatsappUrl === 'string' && raw.whatsappUrl.trim() && !body.whatsappUrl) {
     return c.json({ error: 'Paste the WhatsApp group invite link, e.g. https://chat.whatsapp.com/…' }, 400)
   }
+  if (body.minAge !== null && body.maxAge !== null && body.minAge > body.maxAge) return c.json({ error: 'Minimum age cannot be above maximum age.' }, 400)
   if (!body.title) return c.json({ error: 'Give your hike a title.' }, 400)
   if (!body.trailId) return c.json({ error: 'Choose the trail you are hiking.' }, 400)
   if (!body.meetAt) return c.json({ error: 'Choose a date and time.' }, 400)
@@ -1089,8 +1163,8 @@ trips.post('/', async (c) => {
     created.map((trip) =>
       db
         .prepare(
-          `INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, whatsapp_url, meeting_point, pace, capacity, under_18, approval_required, required_gear, details, status, timezone, series_id, recurrence, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)`,
+          `INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, whatsapp_url, meeting_point, pace, capacity, under_18, min_age, max_age, approval_required, required_gear, details, status, timezone, series_id, recurrence, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)`,
         )
         .bind(
           trip.id,
@@ -1105,6 +1179,8 @@ trips.post('/', async (c) => {
           body.pace,
           body.capacity,
           body.under18,
+          body.minAge,
+          body.maxAge,
           body.approvalRequired,
           body.requiredGear,
           body.details,
@@ -1274,11 +1350,14 @@ trips.patch('/:id', async (c) => {
     pace: input.pace ?? (existing.pace as string),
     capacity: input.capacity === undefined ? (existing.capacity as number | null) : input.capacity,
     under18: input.under18 === undefined ? (existing.under_18 as string | null) : input.under18,
+    minAge: input.minAge === undefined ? (existing.min_age as number | null) : input.minAge,
+    maxAge: input.maxAge === undefined ? (existing.max_age as number | null) : input.maxAge,
     approvalRequired: input.approvalRequired === undefined ? Boolean(existing.approval_required) : input.approvalRequired,
     requiredGear: input.requiredGear === undefined ? parseGear(existing.required_gear) : input.requiredGear,
     details: input.details === undefined ? (existing.details as string | null) : input.details,
     timezone: input.timezone === undefined ? (existing.timezone as string | null) : input.timezone,
   }, { allowUnset: true })
+  if (merged.minAge !== null && merged.maxAge !== null && merged.minAge > merged.maxAge) return c.json({ error: 'Minimum age cannot be above maximum age.' }, 400)
   if (!merged.title || !merged.meetAt || !merged.endsAt) return c.json({ error: 'Title, date, and end time are required.' }, 400)
   if (merged.endsAt && merged.endsAt <= merged.meetAt) return c.json({ error: 'The hike should end after it starts.' }, 400)
   if (!merged.trailId) return c.json({ error: 'Choose the trail you are hiking.' }, 400)
@@ -1296,8 +1375,8 @@ trips.patch('/:id', async (c) => {
   const scheduleChanged =
     merged.meetAt !== Number(existing.meet_at) || merged.endsAt !== Number(existing.ends_at ?? 0)
   await db
-    .prepare(`UPDATE trips SET trail_id = ?, title = ?, category = ?, meet_at = ?, ends_at = ?, whatsapp_url = ?, meeting_point = ?, pace = ?, capacity = ?, under_18 = ?, approval_required = ?, required_gear = ?, details = ?, timezone = ?, safe_at = ?, overdue_alerted_at = ?, updated_at = ? WHERE id = ?`)
-    .bind(merged.trailId, merged.title, merged.category, merged.meetAt, merged.endsAt, merged.whatsappUrl, merged.meetingPoint, merged.pace, merged.capacity, merged.under18, merged.approvalRequired, merged.requiredGear, merged.details, merged.timezone, scheduleChanged ? null : (existing.safe_at ?? null), scheduleChanged ? null : (existing.overdue_alerted_at ?? null), now(), tripId)
+    .prepare(`UPDATE trips SET trail_id = ?, title = ?, category = ?, meet_at = ?, ends_at = ?, whatsapp_url = ?, meeting_point = ?, pace = ?, capacity = ?, under_18 = ?, min_age = ?, max_age = ?, approval_required = ?, required_gear = ?, details = ?, timezone = ?, safe_at = ?, overdue_alerted_at = ?, updated_at = ? WHERE id = ?`)
+    .bind(merged.trailId, merged.title, merged.category, merged.meetAt, merged.endsAt, merged.whatsappUrl, merged.meetingPoint, merged.pace, merged.capacity, merged.under18, merged.minAge, merged.maxAge, merged.approvalRequired, merged.requiredGear, merged.details, merged.timezone, scheduleChanged ? null : (existing.safe_at ?? null), scheduleChanged ? null : (existing.overdue_alerted_at ?? null), now(), tripId)
     .run()
   // Turning approval off must not strand the people who already asked: answer
   // each of them now, and tell them, so no request waits on a prompt that will
@@ -1566,28 +1645,12 @@ trips.post('/:id/join', async (c) => {
     )
   }
   
-  // Check parent-approval for under-18 hikers
-  const hikerProfile = await db
-    .prepare(`SELECT date_of_birth, parent_sub FROM hikers WHERE sub = ?`)
-    .bind(viewer)
-    .first<{ date_of_birth: string | null; parent_sub: string | null }>()
-  
-  const parentSub = hikerProfile?.parent_sub ?? null
-
-  if (parentSub) {
-    // Verify the parent is attending this trip
-    const parentRsvp = await db
-      .prepare(`SELECT status FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
-      .bind(tripId, parentSub)
-      .first<{ status: string }>()
-    const parentIsAttending = holdsPlaceStatus(parentRsvp?.status)
-
-    if (!parentIsAttending) {
-      return c.json({
-        error: 'parent_not_attending',
-        message: 'Your parent must be attending this hike for you to join.',
-      }, 403)
-    }
+  // Junior Hiker gate: age eligibility, signed parental consent, and the
+  // hike's accompaniment rule. This runs on the server for every join, so a
+  // direct API call cannot bypass it.
+  const juniorBlock = await juniorJoinBlock(db, viewer, { id: String(trip.id), under_18: (trip.under_18 as string | null) ?? null, min_age: (trip.min_age as number | null) ?? null, max_age: (trip.max_age as number | null) ?? null })
+  if (juniorBlock) {
+    return c.json({ error: juniorBlock.error, message: juniorBlock.message }, juniorBlock.status as 403)
   }
 
   const existing = await db
@@ -1903,9 +1966,9 @@ trips.patch('/:id/attendees/:sub', async (c) => {
   const tripId = c.req.param('id')
   const target = c.req.param('sub')
   const trip = await db
-    .prepare(`SELECT organizer_sub, capacity FROM trips WHERE id = ?`)
+    .prepare(`SELECT organizer_sub, capacity, under_18, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ organizer_sub: string; capacity: number | null }>()
+    .first<{ organizer_sub: string; capacity: number | null; under_18: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
   if (trip.organizer_sub !== user.sub && !isAdminUser(c.env, user)) {
     return c.json({ error: 'forbidden', message: 'Only the organiser or an admin can change attendance.' }, 403)
@@ -2044,11 +2107,15 @@ trips.post('/:id/waitlist/claim', async (c) => {
     return c.json({ error: 'offer_expired', message: 'That offer has expired. The next hiker has been offered the place.' }, 409)
   }
   const trip = await db
-    .prepare(`SELECT capacity, status, meet_at FROM trips WHERE id = ?`)
+    .prepare(`SELECT id, capacity, status, meet_at, under_18, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ capacity: number | null; status: string; meet_at: number }>()
+    .first<{ id: string; capacity: number | null; status: string; meet_at: number; under_18: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip || trip.status !== 'open' || Number(trip.meet_at) <= at) {
     return c.json({ error: 'closed', message: 'This hike is no longer taking hikers.' }, 409)
+  }
+  const claimBlock = await juniorJoinBlock(db, viewer, trip)
+  if (claimBlock) {
+    return c.json({ error: claimBlock.error, message: claimBlock.message }, claimBlock.status as 403)
   }
   const capacity = capacityOf(trip.capacity)
   if (capacity) {
@@ -2256,9 +2323,9 @@ adminManager.post('/:tripId/promote-waiting', async (c) => {
   if (!hikerSub) return c.json({ error: 'hikerSub is required.' }, 400)
 
   const trip = await db
-    .prepare(`SELECT organizer_sub, capacity FROM trips WHERE id = ?`)
+    .prepare(`SELECT organizer_sub, capacity, under_18, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ organizer_sub: string; capacity: number | null }>()
+    .first<{ organizer_sub: string; capacity: number | null; under_18: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
   if (trip.organizer_sub !== user.sub && !isAdminUser(c.env, user)) {
     return c.json({ error: 'forbidden', message: 'Only the organiser can promote from waiting.' }, 403)
@@ -2271,6 +2338,11 @@ adminManager.post('/:tripId/promote-waiting', async (c) => {
     .bind(tripId, hikerSub)
     .first<{ hiker_sub: string }>()
   if (!waiting) return c.json({ error: 'not_waiting', message: 'That hiker is not on the waitlist.' }, 409)
+
+  const promoteBlock = await juniorJoinBlock(db, hikerSub, { id: tripId, under_18: trip.under_18, min_age: trip.min_age, max_age: trip.max_age })
+  if (promoteBlock) {
+    return c.json({ error: promoteBlock.error, message: promoteBlock.message }, promoteBlock.status as 403)
+  }
 
   // Promotion never overfills the hike. Other hikers' live offers hold their
   // places too, but this hiker's own offer is not a reason to block them.

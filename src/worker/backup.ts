@@ -39,6 +39,8 @@ export const BACKUP_TABLES = [
   'push_subscriptions',
   'heat_alerts',
   'waiver_acceptances',
+  'junior_consents',
+  'junior_approval_tokens',
   'whatsapp_consent_events',
   'logs',
   'hike_reviews',

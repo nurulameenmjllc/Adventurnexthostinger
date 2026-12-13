@@ -13,6 +13,9 @@ import { DISCLAIMER_VERSION } from '../../shared/disclaimer'
 import { REGISTRATION_FORM_KEY, parseRegistrationState } from '../../shared/registration-form'
 import { formatHikerName } from '../../shared/hiker-name'
 import { hikingYearsStoredForLabel } from '../../shared/hiking-years'
+import { isUnder18 } from '../../shared/junior'
+import { loadJunior, notifyJuniorSubmitted, reclassifyIfAdult, sendJuniorApprovalEmail } from '../junior'
+import { recordAudit } from '../audit'
 import { normalizePhone, internationalPhone } from '../../shared/phone'
 
 export const me = new Hono<AppContext>()
@@ -149,6 +152,10 @@ export type ProfileInput = {
   acceptUndertaking?: boolean
   parentSub?: string | null
   parentEmail?: string | null
+  guardianName?: string | null
+  guardianRelationship?: string | null
+  guardianEmail?: string | null
+  guardianMobile?: string | null
 }
 
 function pickField(input: unknown, existing: unknown, max: number): string | null {
@@ -387,6 +394,14 @@ export function validateAndBuildProfile(
   }
   if (dateOfBirth && !dobLike(dateOfBirth)) return { error: 'Enter a valid date of birth (YYYY-MM-DD).' }
   if (email && !emailLike(email)) return { error: 'Enter a valid email address.' }
+  const guardianName = pickField(input.guardianName, existing.guardian_name, 120)
+  const guardianRelationship = pickField(input.guardianRelationship, existing.guardian_relationship, 60)
+  const guardianEmailRaw = pickField(input.guardianEmail, existing.guardian_email, 160)
+  const guardianEmail = guardianEmailRaw ? guardianEmailRaw.toLowerCase() : null
+  const guardianMobile = normalizePhone(pickField(input.guardianMobile, existing.guardian_mobile, 40))
+  if (guardianEmail && !emailLike(guardianEmail)) return { error: 'Enter a valid parent/guardian email address.' }
+  if (guardianMobile && !internationalPhone(guardianMobile)) return { error: 'Enter the parent/guardian mobile number in international format, for example +971500000000.' }
+  const juniorByDob = isUnder18(dateOfBirth)
 
   const completing = Boolean(input.completeRegistration)
   const alreadyComplete = Boolean(existing.registration_complete)
@@ -462,17 +477,24 @@ export function validateAndBuildProfile(
 
   const registrationComplete = completing || alreadyComplete ? 1 : 0
 
-  // isMinor is determined by presence of parent_sub (under-18 hikers need parent linkage)
-  let isMinor = false
-  if (parentSub) {
-    isMinor = true
-  }
-
-  // For under-18 hikers completing registration, require parent linkage
-  if (completing && isMinor) {
-    if (!parentSub) {
-      return { error: 'A parent or guardian who is already a registered member is required for hikers under 18.' }
+  // A date of birth under 18 makes the member a Junior Hiker, whatever the
+  // form tried to select. Registration completes, but the status stays
+  // pending_parent_approval until a parent/guardian signs the consent.
+  // Guardian details are required at completion; the invitation email is sent
+  // by the PATCH handler after the profile is saved.
+  let juniorStatus = (existing.junior_status as string | null) ?? null
+  if (juniorByDob) {
+    if (juniorStatus !== 'approved' && juniorStatus !== 'suspended' && juniorStatus !== 'admin_override' && juniorStatus !== 'consent_withdrawn' && juniorStatus !== 'rejected') {
+      juniorStatus = 'pending_parent_approval'
     }
+    if (completing && !alreadyComplete) {
+      if (!guardianEmail) return { error: 'Enter the parent/guardian email address for a Junior Hiker.' }
+      if (!guardianName) return { error: 'Enter the parent/guardian full name for a Junior Hiker.' }
+      if (!guardianRelationship) return { error: 'Enter your relationship to the Junior Hiker.' }
+      if (!guardianMobile) return { error: 'Enter the parent/guardian mobile number in international format, for example +971500000000.' }
+    }
+  } else if (dateOfBirth) {
+    juniorStatus = 'adult'
   }
 
   let undertakingVersion = (existing.undertaking_version as string | null) ?? null
@@ -504,7 +526,7 @@ export function validateAndBuildProfile(
       fitnessNotes, address, customFields, dateOfBirth, email, nationality, gender, whatsappOptIn, gear,
       registrationComplete, registeredAt,
       undertakingVersion, undertakingAcceptedAt,
-      parentSub,
+      parentSub, juniorStatus, guardianName, guardianRelationship, guardianEmail, guardianMobile,
     },
   }
 }
@@ -586,7 +608,7 @@ export async function applyProfileUpdate(db: D1Database, sub: string, values: Re
            fitness_notes = ?, date_of_birth = ?, email = ?, nationality = ?, gender = ?, whatsapp_opt_in = ?, gear = ?,
            registration_complete = ?, registered_at = ?,
            undertaking_version = ?, undertaking_accepted_at = ?,
-           parent_sub = ?, updated_at = ?
+           parent_sub = ?, junior_status = ?, guardian_name = ?, guardian_relationship = ?, guardian_email = ?, guardian_mobile = ?, updated_at = ?
        WHERE sub = ?`,
     )
     .bind(
@@ -598,7 +620,7 @@ export async function applyProfileUpdate(db: D1Database, sub: string, values: Re
       values.fitnessNotes, values.dateOfBirth, values.email, values.nationality, values.gender, values.whatsappOptIn, values.gear,
       values.registrationComplete, values.registeredAt,
       values.undertakingVersion, values.undertakingAcceptedAt,
-      values.parentSub, now(), sub,
+      values.parentSub, values.juniorStatus ?? null, values.guardianName ?? null, values.guardianRelationship ?? null, values.guardianEmail ?? null, values.guardianMobile ?? null, now(), sub,
     )
     .run()
 }
@@ -646,6 +668,34 @@ me.patch('/', async (c) => {
   } catch (error) {
     if (isMembershipNumberConflict(error)) return c.json({ error: MEMBERSHIP_NUMBER_TAKEN }, 400)
     throw error
+  }
+  // Junior Hiker invitation: sent once when a first registration completes
+  // with a date of birth under 18. A resend from Settings/Admin mints a fresh
+  // token; this path never re-sends on plain profile edits.
+  try {
+    const freshJunior = await loadJunior(db, sub)
+    if (freshJunior) {
+      await reclassifyIfAdult(db, freshJunior)
+      const current = (await loadJunior(db, sub)) ?? freshJunior
+      const justCompleted = Boolean(input.completeRegistration) && !Number(existing.registration_complete ?? 0)
+      const guardianChanged = input.guardianEmail !== undefined || input.parentEmail !== undefined
+      if (isUnder18(current.date_of_birth) && justCompleted) {
+        await notifyJuniorSubmitted(c, db, current)
+        const sent = await sendJuniorApprovalEmail(c, db, current)
+        await recordAudit(db, {
+          actor: user,
+          action: 'junior.registered',
+          targetType: 'hiker',
+          targetId: sub,
+          targetLabel: current.name,
+          details: { emailed: sent.sent },
+        })
+      } else if (isUnder18(current.date_of_birth) && guardianChanged && current.junior_status === 'pending_parent_approval') {
+        await sendJuniorApprovalEmail(c, db, current)
+      }
+    }
+  } catch (error) {
+    console.error('[junior] registration invitation failed', error)
   }
   const wasOptedIn = Number(existing.whatsapp_opt_in ?? 0) === 1
   const isOptedIn = Number(built.values!.whatsappOptIn) === 1

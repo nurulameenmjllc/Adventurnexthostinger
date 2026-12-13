@@ -30,6 +30,7 @@ import {
   useTripManifest,
   useRideOffers,
 } from '../lib/api'
+import { JUNIOR_ADULTS_ONLY_MESSAGE, JUNIOR_NOT_APPROVED_MESSAGE, ageYearsAt, isUnder18 } from '../../shared/junior'
 import { manifestText, type ManifestPerson } from '../../shared/manifest'
 import { readCachedManifest, writeCachedManifest } from '../lib/manifest-cache'
 import { mapsHref, mapsLabel } from '../../shared/maps'
@@ -379,6 +380,24 @@ export function TripDetail() {
   const canManageAttendance = isMine || isAdmin
   // Joining needs the emergency and medical details from member registration.
   const registered = Boolean(me?.hiker.registrationComplete)
+
+  const viewerDob = me?.hiker.dateOfBirth ?? null
+  const viewerJunior = ageYearsAt(viewerDob) !== null && isUnder18(viewerDob)
+  const juniorApproved = me?.hiker.juniorStatus === 'approved'
+  const juniorPolicy = trip?.under18 ?? null
+  const juniorAgeBlock: string | null = !viewerJunior
+    ? null
+    : !juniorPolicy || juniorPolicy === 'not_allowed'
+      ? JUNIOR_ADULTS_ONLY_MESSAGE
+      : !juniorApproved
+        ? JUNIOR_NOT_APPROVED_MESSAGE
+        : juniorPolicy === 'parent_accompanying'
+          ? 'This hike allows Junior Hikers only with their parent or legal guardian accompanying. Your parent/guardian must join this hike first.'
+          : (trip?.minAge != null && ageYearsAt(viewerDob)! < trip.minAge)
+            ? `This hike is for participants aged ${trip.minAge} and above.`
+            : (trip?.maxAge != null && ageYearsAt(viewerDob)! > trip.maxAge)
+              ? `This hike is for participants aged ${trip.maxAge} and under.`
+              : null
   const noteFor = (sub: string) => notes.find((n) => n.sub === sub)?.note
 
   // Compute attendance counts
@@ -530,6 +549,10 @@ export function TripDetail() {
                   <Link to="/register">
                     <Button variant="primary">Complete registration to join</Button>
                   </Link>
+                ) : juniorAgeBlock ? (
+                  <Button variant="secondary" disabled title={juniorAgeBlock}>
+                    {juniorPolicy === 'parent_accompanying' && juniorApproved ? 'Parent/guardian joins first' : 'Not available for Junior Hikers'}
+                  </Button>
                 ) : (
                   <Button
                     variant="primary"
@@ -636,19 +659,28 @@ export function TripDetail() {
             {/* The same chip the list rows show, so the policy reads identically
                 everywhere; a plan with no answer keeps its own quiet label, since
                 the chip draws nothing rather than claiming a policy. */}
-            {trip.under18 === 'allowed' || trip.under18 === 'not_allowed' ? (
+            {trip.under18 === 'allowed' || trip.under18 === 'not_allowed' || trip.under18 === 'parent_accompanying' || trip.under18 === 'supervised' || trip.minAge != null || trip.maxAge != null ? (
               <div className="mt-3">
-                <Under18Chip policy={trip.under18} />
+                <Under18Chip policy={trip.under18} minAge={trip.minAge} maxAge={trip.maxAge} />
               </div>
             ) : (
               <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-[11.5px] font-medium text-fg">
-                Under 18s not stated
+                Adults only – 18+ (not stated)
               </p>
             )}
-            {trip.under18 !== 'allowed' && (
-              <p className="mt-2 text-[11.5px] leading-relaxed text-faint">
-                The organiser can opt in to under-18s when planning the hike. There is no guardian consent step
-                yet, so ask them before bringing a child.
+            {juniorAgeBlock && (
+              <p className="mt-2 rounded-tile border border-warning bg-warning-soft px-3 py-2 text-[12px] font-medium leading-relaxed text-fg">
+                {juniorAgeBlock}
+              </p>
+            )}
+            {!juniorAgeBlock && viewerJunior && juniorPolicy === 'supervised' && (
+              <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
+                Junior Hikers may join this hike with approved alternative supervision. The organiser confirms the arrangement for each hike.
+              </p>
+            )}
+            {!juniorAgeBlock && viewerJunior && juniorPolicy === 'parent_accompanying' && (
+              <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
+                A parent or legal guardian must accompany you on this hike. Your parent/guardian needs to join first.
               </p>
             )}
             <dl className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">

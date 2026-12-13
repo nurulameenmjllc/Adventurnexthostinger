@@ -479,6 +479,9 @@ export type TripFormState = {
   approvalRequired: boolean
   /** '' means the organiser has not said, as on plans that predate the choice. */
   under18: Under18Policy | ''
+  /** Optional age limits in years; blank means no extra limit. */
+  minAge: string
+  maxAge: string
   /** Gear every joiner has to confirm they carry. Empty means no requirement. */
   requiredGear: GearKey[]
   details: string
@@ -517,6 +520,8 @@ function blankTrip(initial?: Trip, defaultTrailId?: string, defaultCategory?: Tr
     // already says, including nothing, so renaming a hike cannot change its
     // under-18 policy.
     under18: initial ? (initial.under18 ?? '') : 'not_allowed',
+    minAge: initial?.minAge != null ? String(initial.minAge) : '',
+    maxAge: initial?.maxAge != null ? String(initial.maxAge) : '',
     requiredGear: initial?.requiredGear ?? [],
     details: initial?.details ?? '',
   }
@@ -542,7 +547,7 @@ const blankNewTrail = (): NewTrailDraft => ({
 })
 
 type TripErrors = Partial<
-  Record<'trailId' | 'newTrailName' | 'newTrailRegion' | 'newTrailDistance' | 'title' | 'when' | 'ends' | 'repeatUntil' | 'capacity', string>
+  Record<'trailId' | 'newTrailName' | 'newTrailRegion' | 'newTrailDistance' | 'title' | 'when' | 'ends' | 'repeatUntil' | 'capacity' | 'minAge' | 'maxAge', string>
 >
 
 /**
@@ -579,6 +584,11 @@ export function validateTrip(state: TripFormState, newTrail: NewTrailDraft): Tri
   if (state.capacity.trim() && !(Number.isInteger(num(state.capacity)) && num(state.capacity) >= 1 && num(state.capacity) <= 200)) {
     errors.capacity = 'Choose between 1 and 200, or leave it blank.'
   }
+  const minAgeN = state.minAge.trim() ? num(state.minAge) : null
+  const maxAgeN = state.maxAge.trim() ? num(state.maxAge) : null
+  if (minAgeN !== null && !(Number.isInteger(minAgeN) && minAgeN >= 0 && minAgeN <= 120)) errors.minAge = 'Choose an age from 0 to 120, or leave it blank.'
+  if (maxAgeN !== null && !(Number.isInteger(maxAgeN) && maxAgeN >= 0 && maxAgeN <= 120)) errors.maxAge = 'Choose an age from 0 to 120, or leave it blank.'
+  if (minAgeN !== null && maxAgeN !== null && minAgeN > maxAgeN) errors.maxAge = 'Maximum age cannot be below minimum age.'
   return errors
 }
 
@@ -707,6 +717,8 @@ export function TripForm({
         capacity: input.capacity ? Number(input.capacity) : null,
         // '' is "not stated": send null so an edit leaves a legacy plan unset.
         under18: input.under18 || null,
+        minAge: input.minAge ? Number(input.minAge) : null,
+        maxAge: input.maxAge ? Number(input.maxAge) : null,
         // The server keeps approval a hike-only policy, so this needs no
         // category check of its own.
         approvalRequired: input.approvalRequired === true,
@@ -979,19 +991,45 @@ export function TripForm({
           </Field>
         </div>
         <Field
-          label="Under 18s"
-          hint="Adults only by default. Opt in only when you can supervise minors directly — there is no guardian consent step yet."
+          label="Age eligibility (18+ and Junior Hikers)"
+          hint="Adults only – 18+ is the default. Junior Hikers need signed parental consent before they can register, and the server checks it on every join."
         >
           <FieldSelect
             value={form.under18}
             onChange={(e) => setForm({ ...form, under18: e.target.value as Under18Policy | '' })}
           >
-            <option value="not_allowed">Not allowed — adults only</option>
-            <option value="allowed">Allowed — under 18s can join</option>
+            <option value="not_allowed">Adults only – 18+</option>
+            <option value="allowed">Junior Hikers allowed – under 18</option>
+            <option value="parent_accompanying">Junior Hikers allowed only with parent/legal guardian accompanying</option>
+            <option value="supervised">Junior Hikers allowed with approved alternative supervision</option>
             {/* Only an existing plan can be undecided; a new one must choose. */}
             {initial && <option value="">Not stated — decide later</option>}
           </FieldSelect>
         </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Minimum age (optional)" hint="Leave blank for no minimum." error={errors.minAge}>
+            <FieldInput
+              type="number"
+              min={0}
+              max={120}
+              name="minAge"
+              value={form.minAge}
+              onChange={(e) => setForm({ ...form, minAge: e.target.value })}
+              placeholder="e.g. 12"
+            />
+          </Field>
+          <Field label="Maximum age (optional)" hint="Leave blank for no maximum." error={errors.maxAge}>
+            <FieldInput
+              type="number"
+              min={0}
+              max={120}
+              name="maxAge"
+              value={form.maxAge}
+              onChange={(e) => setForm({ ...form, maxAge: e.target.value })}
+              placeholder="e.g. 17"
+            />
+          </Field>
+        </div>
         {form.category !== 'social' && (
           <Field
             label="Mandatory gear"

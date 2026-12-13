@@ -7,7 +7,7 @@ import type { DuplicateGroup } from '../../shared/trip-duplicates'
 import { AdminBackupPanel } from '../components/AdminBackupPanel'
 import { AdminLogRepairPanel, type RepairSelection } from '../components/AdminLogRepairPanel'
 import { AdminMasterPanel } from '../components/AdminMasterPanel'
-import { Button, Card, ConfirmDialog, PageHeader, Skeleton } from '../components/ui'
+import { Button, Card, ConfirmDialog, Field, Input, PageHeader, Skeleton, useToast } from '../components/ui'
 import {
   mergeDuplicateTrip,
   useDuplicateTrips,
@@ -21,6 +21,11 @@ import {
   useTrails,
   useTrips,
   restoreTrailToLibrary,
+  useAdminJuniors,
+  resendJuniorApproval,
+  juniorAdminConsentPdfUrl,
+  type JuniorRecord,
+  api,
 } from '../lib/api'
 
 const slotLabel = (ms: number) =>
@@ -40,6 +45,189 @@ function Stat({ label, value, icon }: { label: string; value: string; icon: Reac
       <p className="display mt-2 text-[20px] font-semibold leading-none tabular-nums">{value}</p>
       <p className="mt-1 text-[11px] uppercase tracking-[0.08em] text-faint">{label}</p>
     </div>
+  )
+}
+
+function JuniorManagementPanel({ master }: { master: boolean }) {
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const juniors = useAdminJuniors(true)
+  const [overrideFor, setOverrideFor] = useState<string | null>(null)
+  const [overrideReason, setOverrideReason] = useState('')
+  const [guardianFor, setGuardianFor] = useState<string | null>(null)
+  const [guardianDraft, setGuardianDraft] = useState({ name: '', relationship: '', email: '', mobile: '' })
+  const [confirmAction, setConfirmAction] = useState<{ sub: string; action: 'suspend' | 'reinstate' } | null>(null)
+
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['admin', 'juniors'] })
+    await queryClient.invalidateQueries({ queryKey: ['me'] })
+  }
+
+  const act = useMutation({
+    mutationFn: async (input: { sub: string; kind: string; reason?: string }) => {
+      if (input.kind === 'resend') return resendJuniorApproval(input.sub, true)
+      if (input.kind === 'override') {
+        return api(`/admin/juniors/${encodeURIComponent(input.sub)}/status`, { method: 'PATCH', json: { action: 'override', reason: input.reason } })
+      }
+      if (input.kind === 'guardian') {
+        return api(`/admin/juniors/${encodeURIComponent(input.sub)}/guardian`, {
+          method: 'PATCH',
+          json: {
+            guardianName: guardianDraft.name || undefined,
+            relationship: guardianDraft.relationship || undefined,
+            guardianEmail: guardianDraft.email || undefined,
+            guardianMobile: guardianDraft.mobile || undefined,
+          },
+        })
+      }
+      return api(`/admin/juniors/${encodeURIComponent(input.sub)}/status`, { method: 'PATCH', json: { action: input.kind } })
+    },
+    onSuccess: async (_result, input) => {
+      await invalidate()
+      setOverrideFor(null)
+      setOverrideReason('')
+      setGuardianFor(null)
+      setConfirmAction(null)
+      toast(
+        input.kind === 'resend'
+          ? 'Approval link resent'
+          : input.kind === 'suspend'
+            ? 'Junior Hiker suspended'
+            : input.kind === 'reinstate'
+              ? 'Junior Hiker reinstated'
+              : input.kind === 'override'
+                ? 'Override recorded (not parental consent)'
+                : 'Guardian details updated',
+      )
+    },
+    onError: (e: Error) => toast(e.message, 'danger'),
+  })
+
+  const items = juniors.data?.items ?? []
+  const fmtDate = (ms: number | null | undefined) =>
+    ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
+
+  return (
+    <section className="mt-6" id="junior-hikers">
+      <h2 className="text-[15px] font-semibold">Junior Hiker Management</h2>
+      <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+        Only an Approved Junior Hiker with a signed consent record can join eligible hikes. No admin action here substitutes for
+        parental consent. Overrides are master-admin only, need a reason, and are recorded.
+      </p>
+      {juniors.isLoading ? (
+        <div className="mt-3"><Skeleton className="h-24 w-full" /></div>
+      ) : juniors.isError ? (
+        <p className="mt-3 text-[13px] text-danger">Could not load Junior Hikers.</p>
+      ) : items.length === 0 ? (
+        <p className="mt-3 rounded-card border border-line p-4 text-[13px] text-muted">No Junior Hikers under 18 are currently registered.</p>
+      ) : (
+        <div className="mt-3 space-y-3">
+          {items.map((j: JuniorRecord) => (
+            <Card key={j.sub} className="p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[14px] font-semibold">
+                    {j.name}{' '}
+                    <span className="ml-1 inline-flex rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted">
+                      {j.statusLabel}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-muted">
+                    Legal name {j.legalName} · Date of birth {j.dateOfBirth ?? '—'} · Age {j.age ?? '—'} · Registered {fmtDate(j.registeredAt)}
+                  </p>
+                  <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
+                    Consent version {j.consentVersion ?? '—'} · Approved {fmtDate(j.approvedAt)}
+                    {j.withdrawnAt ? ` · Withdrawn ${fmtDate(j.withdrawnAt)}` : ''}
+                    {j.parentName ? ` · Parent member ${j.parentName}` : ''}
+                  </p>
+                  {master && (
+                    <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
+                      Guardian {j.guardianName ?? '—'} ({j.guardianRelationship ?? '—'}) · {j.guardianEmail ?? '—'} · {j.guardianMobile ?? '—'}
+                    </p>
+                  )}
+                  {j.upcoming && j.upcoming.length > 0 && (
+                    <p className="mt-1 text-[12px] text-muted">
+                      Upcoming: {j.upcoming.map((u) => `${u.title} (${fmtDate(u.meetAt)})`).join(', ')}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(j.status === 'pending_parent_approval' || j.status === 'pending_verification' || j.status === 'rejected') && (
+                  <Button size="sm" variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ sub: j.sub, kind: 'resend' })}>
+                    Resend approval link
+                  </Button>
+                )}
+                {master && j.hasConsent && (
+                  <a href={juniorAdminConsentPdfUrl(j.sub)} className="inline-flex h-9 items-center rounded-control border border-line bg-surface px-3 text-[12.5px] font-medium">
+                    Download signed consent (PDF)
+                  </a>
+                )}
+                {master && (
+                  <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => { setGuardianFor(j.sub); setGuardianDraft({ name: j.guardianName ?? '', relationship: j.guardianRelationship ?? '', email: j.guardianEmail ?? '', mobile: j.guardianMobile ?? '' }) }}>
+                    Update guardian contacts
+                  </Button>
+                )}
+                {j.status !== 'suspended' ? (
+                  <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => setConfirmAction({ sub: j.sub, action: 'suspend' })}>
+                    Suspend
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="secondary" disabled={act.isPending} onClick={() => setConfirmAction({ sub: j.sub, action: 'reinstate' })}>
+                    Reinstate
+                  </Button>
+                )}
+                {master && j.status !== 'approved' && j.status !== 'suspended' && (
+                  <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => setOverrideFor(j.sub)}>
+                    Record override…
+                  </Button>
+                )}
+              </div>
+              {guardianFor === j.sub && (
+                <div className="mt-3 grid gap-2 rounded-tile border border-line p-3 sm:grid-cols-2">
+                  <Field label="Guardian full name"><Input value={guardianDraft.name} maxLength={120} onChange={(e) => setGuardianDraft({ ...guardianDraft, name: e.target.value })} /></Field>
+                  <Field label="Relationship"><Input value={guardianDraft.relationship} maxLength={60} onChange={(e) => setGuardianDraft({ ...guardianDraft, relationship: e.target.value })} /></Field>
+                  <Field label="Guardian email"><Input type="email" value={guardianDraft.email} onChange={(e) => setGuardianDraft({ ...guardianDraft, email: e.target.value })} /></Field>
+                  <Field label="Guardian mobile"><Input value={guardianDraft.mobile} onChange={(e) => setGuardianDraft({ ...guardianDraft, mobile: e.target.value })} /></Field>
+                  <div className="flex gap-2 sm:col-span-2">
+                    <Button size="sm" variant="primary" disabled={act.isPending} onClick={() => act.mutate({ sub: j.sub, kind: 'guardian' })}>Save and resend link if pending</Button>
+                    <Button size="sm" variant="secondary" disabled={act.isPending} onClick={() => setGuardianFor(null)}>Cancel</Button>
+                  </div>
+                </div>
+              )}
+              {overrideFor === j.sub && (
+                <div className="mt-3 rounded-tile border border-warning bg-warning-soft/60 p-3">
+                  <p className="text-[12.5px] leading-relaxed">
+                    This records an administrative override. It does <strong>not</strong> replace parental consent, and the Junior Hiker
+                    still cannot join protected hikes until a parent signs. A reason is required.
+                  </p>
+                  <Field label="Reason *">
+                    <Input value={overrideReason} maxLength={500} placeholder="Why is this override needed?" onChange={(e) => setOverrideReason(e.target.value)} />
+                  </Field>
+                  <div className="mt-2 flex gap-2">
+                    <Button size="sm" variant="primary" disabled={act.isPending || !overrideReason.trim()} onClick={() => act.mutate({ sub: j.sub, kind: 'override', reason: overrideReason.trim() })}>Record override</Button>
+                    <Button size="sm" variant="secondary" disabled={act.isPending} onClick={() => setOverrideFor(null)}>Cancel</Button>
+                  </div>
+                </div>
+              )}
+            </Card>
+          ))}
+        </div>
+      )}
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction?.action === 'suspend' ? 'Suspend this Junior Hiker?' : 'Reinstate this Junior Hiker?'}
+        description={
+          confirmAction?.action === 'suspend'
+            ? 'Future hike places will be cancelled. This is recorded in the audit trail.'
+            : 'The Junior Hiker returns to their last consent state (approved only if a signed consent exists).'
+        }
+        confirmLabel={confirmAction?.action === 'suspend' ? 'Suspend' : 'Reinstate'}
+        loading={act.isPending}
+        onConfirm={() => { if (confirmAction) act.mutate({ sub: confirmAction.sub, kind: confirmAction.action }) }}
+      />
+    </section>
   )
 }
 
@@ -337,6 +525,8 @@ export function AdminDashboard() {
           loading={merge.isPending}
         />
       </section>
+
+      <JuniorManagementPanel master={master} />
 
       <AdminBackupPanel master={master} />
 

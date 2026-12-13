@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 
-import { authMode, getAuth, requireUser, sessionCookiesFor, withSessionCookies } from './auth'
+import { authMode, currentUser, getAuth, requireUser, sessionCookiesFor, withSessionCookies } from './auth'
 import { requireFinishedRegistration, requireRegisteredMember } from './access'
 import { requireDb } from './db'
 import type { AppContext, Env } from './env'
@@ -39,6 +39,7 @@ import { changeAlerts } from './whatsapp'
 import { realtime } from './routes/realtime'
 import { socialAdmin, socialFeed } from './routes/social'
 import { notifications } from './routes/notifications'
+import { juniorAdmin, juniorApproval } from './routes/junior'
 import { localAuthRoutes } from './local-auth'
 export const app = new Hono<AppContext>()
 
@@ -77,6 +78,9 @@ app.get('/admin/registration-form', servePage)
 // page of the shell, not a missing path. It stays out of the sitemap.
 app.get('/signin', servePage)
 app.get('/reset-password', servePage)
+// The parental approval page is public-but-tokenised: a signed-out parent
+// opens it from the email link, and the token alone authorises the review.
+app.get('/junior-approve', servePage)
 // The door an unfinished member is sent to: the registration form. It stays
 // a guarded page, so a signed-out visitor is still sent to sign in first.
 app.get('/register', servePage)
@@ -150,6 +154,17 @@ app.route('/api/registration-form', registrationForm)
 // Members only and read-only, registered before the authenticated API: a
 // registered member can look at the upcoming hikes and the trail library.
 app.route('/api/public', publicRoutes)
+// The tokenised parental approval routes are public-but-tokenised: a
+// signed-out parent opens them from the email link, and the token alone
+// authorises the review. The member-only junior actions are guarded
+// inside their handlers.
+app.use('/api/junior/*', requireDb)
+app.use('/api/junior/*', async (c, next) => {
+  const user = await currentUser(c.env, c.req.raw)
+  if (user) c.set('user', user)
+  await next()
+})
+app.route('/api/junior', juniorApproval)
 app.route('/brand', brandPublic)
 
 /**
@@ -397,6 +412,7 @@ api.route('/admin', hikeTransferRoutes)
 api.route('/admin', adminManager)
 api.route('/admin', backupRoutes)
 api.route('/admin', logRepairRoutes)
+api.route('/admin', juniorAdmin)
 api.route('/notifications', notifications)
 app.route('/api', api)
 

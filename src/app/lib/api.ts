@@ -1495,6 +1495,60 @@ export const deleteAchievements = (ids: string[]) => api<{ ok: boolean }>(`/achi
  * This is a placeholder - in production, integrate with preferred trail database API.
  * Returns trail metadata including official distance, elevation, difficulty, and description.
  */
+// --- Junior Hiker management ------------------------------------------------
+
+export interface JuniorRecord {
+  sub: string
+  name: string
+  legalName: string
+  dateOfBirth: string | null
+  age: number | null
+  status: string
+  statusLabel: string
+  parentName?: string | null
+  guardianName?: string | null
+  guardianRelationship?: string | null
+  guardianEmail?: string | null
+  guardianMobile?: string | null
+  registeredAt?: number | null
+  approvedAt?: number | null
+  consentVersion?: string | null
+  withdrawnAt?: number | null
+  hasConsent?: boolean
+  consentId?: string | null
+  upcoming?: { id: string; title: string; meetAt: number }[]
+}
+
+export interface JuniorMine {
+  self: JuniorRecord | null
+  children: JuniorRecord[]
+}
+
+export function useJuniorMine(enabled = true) {
+  return useQuery({
+    queryKey: ['junior', 'mine'],
+    queryFn: () => api<JuniorMine>('/junior/my-junior'),
+    enabled,
+    staleTime: 30_000,
+  })
+}
+
+export function useAdminJuniors(enabled = false) {
+  return useQuery({
+    queryKey: ['admin', 'juniors'],
+    queryFn: () => api<{ items: JuniorRecord[]; isMasterAdmin: boolean }>('/admin/juniors'),
+    enabled,
+    staleTime: 15_000,
+  })
+}
+
+export const resendJuniorApproval = (sub: string, viaAdmin = false) =>
+  viaAdmin
+    ? api<{ ok: boolean; sent: boolean }>(`/admin/juniors/${encodeURIComponent(sub)}/resend`, { method: 'POST', json: {} })
+    : api<{ ok: boolean; sent: boolean }>('/junior/resend', { method: 'POST', json: { hikerSub: sub } })
+
+export const juniorAdminConsentPdfUrl = (sub: string) => `/api/admin/juniors/${encodeURIComponent(sub)}/consent`
+
 export async function fetchTrailEnrichment(_trailId: string): Promise<{ distanceKm: number; elevationM: number; difficulty: string; description: string | null }> {
   // Placeholder: return basic data from the existing trail record
   // In production, this would call external trail databases

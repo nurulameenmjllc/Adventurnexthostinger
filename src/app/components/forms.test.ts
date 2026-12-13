@@ -32,6 +32,8 @@ function trip(overrides: Partial<TripFormState> = {}): TripFormState {
     capacity: '',
     approvalRequired: false,
     under18: 'allowed',
+    minAge: '',
+    maxAge: '',
     requiredGear: [],
     details: '',
     ...overrides,

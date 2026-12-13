@@ -29,7 +29,7 @@ const HOUR = 60 * 60 * 1000
 function fixture() {
   const db = new DatabaseSync(':memory:')
   db.exec(`
-    CREATE TABLE hikers (sub TEXT PRIMARY KEY, name TEXT NOT NULL, hue INTEGER, picture TEXT, avatar_key TEXT);
+    CREATE TABLE hikers (sub TEXT PRIMARY KEY, name TEXT NOT NULL, hue INTEGER, picture TEXT, avatar_key TEXT, date_of_birth TEXT, junior_status TEXT);
     CREATE TABLE trails (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, region TEXT, distance_km REAL, elevation_m INTEGER,
       duration_min INTEGER, difficulty TEXT, wikiloc_url TEXT, parking_url TEXT, four_by_four TEXT,

@@ -253,6 +253,8 @@ export interface HikerRef {
   avatarKey: string | null
   picture: string | null
   dateOfBirth?: string | null
+  /** Junior status for the Jr. display suffix; absent on older payloads. */
+  juniorStatus?: string | null
 }
 
 export interface Hiker extends HikerRef {
@@ -298,6 +300,13 @@ export interface Hiker extends HikerRef {
   registrationComplete: boolean
   /** Parent sub for under-18 hikers who need approval. */
   parentSub?: string | null
+  /** Junior Hiker status; 'adult' once the member turns 18 (or was never a junior). */
+  juniorStatus?: string | null
+  /** Guardian details supplied at junior registration; admin/master only. */
+  guardianName?: string | null
+  guardianRelationship?: string | null
+  guardianEmail?: string | null
+  guardianMobile?: string | null
   registeredAt: number | null
   /** Version of the participant undertaking this member accepted, and when. */
   undertakingVersion: string | null
@@ -415,7 +424,16 @@ export interface TrailReport {
 export type TripProvenance = 'member' | 'seed' | 'imported' | 'generated'
 
 /** Whether a plan welcomes under-18s; null when the organiser has not said. */
-export type Under18Policy = 'allowed' | 'not_allowed'
+/**
+ * Who may join a hike, by age:
+ * - 'not_allowed' / null: Adults only – 18+ (the default for every hike).
+ * - 'allowed': Junior Hikers allowed – under 18.
+ * - 'parent_accompanying': Junior Hikers allowed only with a parent/legal
+ *   guardian accompanying (the consenting guardian must be on the hike).
+ * - 'supervised': Junior Hikers allowed with approved alternative supervision.
+ * Older rows carry only 'allowed'/'not_allowed', and NULL reads as adults-only.
+ */
+export type Under18Policy = 'allowed' | 'not_allowed' | 'parent_accompanying' | 'supervised'
 
 export interface Trip {
   id: string
@@ -434,6 +452,9 @@ export interface Trip {
   capacity: number | null
   /** Under-18 policy for this hike; null on plans that predate the choice. */
   under18?: Under18Policy | null
+  /** Optional hike age limits in years; checked for every joiner when set. */
+  minAge?: number | null
+  maxAge?: number | null
   /** Gear a joiner has to confirm before taking a place on this hike. */
   requiredGear: GearKey[]
   /** Set to true when APPROVAL is required before hikers can join. Defaults to false for hikes. */

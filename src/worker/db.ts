@@ -19,11 +19,42 @@ import type {
 import { UAE_EMIRATES } from '../shared/types'
 import { parseGear } from '../shared/gear'
 import { formatHikerName } from '../shared/hiker-name'
+import { displayNameWithJr, isUnder18 } from '../shared/junior'
 
 // Schema lives with the Worker: D1 has no migration tool on Freebuff Sites, so
 // tables are created on the first request of each isolate (cheap: one batch of
 // IF NOT EXISTS statements). Append new statements for new tables or columns.
 const SCHEMA = [
+  // Junior Hiker parental consent: one signed record per approval. The PDF
+  // copy lives in FILES under consent_file_key; this row is the evidence.
+  `CREATE TABLE IF NOT EXISTS junior_consents (
+    id TEXT PRIMARY KEY,
+    hiker_sub TEXT NOT NULL,
+    parent_sub TEXT,
+    guardian_name TEXT NOT NULL,
+    guardian_email TEXT NOT NULL,
+    guardian_mobile TEXT,
+    relationship TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    document_version TEXT NOT NULL,
+    consent_file_key TEXT,
+    consented_at INTEGER NOT NULL,
+    source TEXT NOT NULL DEFAULT 'parent_link'
+  )`,
+  `CREATE INDEX IF NOT EXISTS junior_consents_hiker ON junior_consents(hiker_sub, consented_at)`,
+  // Single-use, hashed, expiring parental approval links. Only the hash is
+  // stored, so a database copy cannot be used to approve a child.
+  `CREATE TABLE IF NOT EXISTS junior_approval_tokens (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    hiker_sub TEXT NOT NULL,
+    parent_sub TEXT,
+    guardian_email TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_at INTEGER,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS junior_tokens_hiker ON junior_approval_tokens(hiker_sub, created_at)`,
   `CREATE TABLE IF NOT EXISTS community_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -593,6 +624,17 @@ const HIKER_ALTERS = [
   `ALTER TABLE hikers ADD COLUMN registration_approval_status TEXT`,
   `ALTER TABLE hikers ADD COLUMN email_opt_in INTEGER`,
   `ALTER TABLE hikers ADD COLUMN in_app_opt_in INTEGER`,
+  // Junior Hiker system: status plus the guardian details given at junior
+  // registration. junior_approved_at / junior_consent_version copy the latest
+  // signed consent for quick reads; junior_consents stays the evidence.
+  `ALTER TABLE hikers ADD COLUMN junior_status TEXT`,
+  `ALTER TABLE hikers ADD COLUMN guardian_name TEXT`,
+  `ALTER TABLE hikers ADD COLUMN guardian_relationship TEXT`,
+  `ALTER TABLE hikers ADD COLUMN guardian_email TEXT`,
+  `ALTER TABLE hikers ADD COLUMN guardian_mobile TEXT`,
+  `ALTER TABLE hikers ADD COLUMN junior_approved_at INTEGER`,
+  `ALTER TABLE hikers ADD COLUMN junior_consent_version TEXT`,
+  `ALTER TABLE hikers ADD COLUMN junior_withdrawn_at INTEGER`,
 ]
 
 const LOG_ALTERS = [
@@ -662,6 +704,10 @@ const TRIP_ALTERS = [
   `ALTER TABLE trips ADD COLUMN safe_at INTEGER`,
   // One-time overdue escalation, so cron and traffic cannot both alert.
   `ALTER TABLE trips ADD COLUMN overdue_alerted_at INTEGER`,
+  // Optional hike age limits in years. NULL means no extra limit beyond the
+  // under-18 policy above.
+  `ALTER TABLE trips ADD COLUMN min_age INTEGER`,
+  `ALTER TABLE trips ADD COLUMN max_age INTEGER`,
 ]
 
 const TRAIL_ALTERS = [
@@ -1072,9 +1118,13 @@ function parseCustomFields(value: unknown): Record<string, string | number | boo
 }
 
 export function mapHiker(r: Row) {
+  const storedName = formatHikerName(r.name as string)
+  const dob = (r.date_of_birth as string | null) ?? null
+  const juniorStatus = (r.junior_status as string | null) ?? null
   return {
     sub: r.sub as string,
-    name: formatHikerName(r.name as string),
+    // The Jr. suffix is a display label only; the stored legal name is untouched.
+    name: displayNameWithJr(storedName, dob, juniorStatus),
     bio: (r.bio as string | null) ?? null,
     homeBase: (r.home_base as string | null) ?? null,
     level: ((r.level as string | null) ?? 'curious') as HikerLevel,
@@ -1112,6 +1162,11 @@ export function mapHiker(r: Row) {
     hue: Number(r.hue ?? 140),
     createdAt: Number(r.created_at),
     parentSub: (r.parent_sub as string | null) ?? null,
+    juniorStatus: juniorStatus ?? (isUnder18(dob) ? 'pending_parent_approval' : 'adult'),
+    guardianName: (r.guardian_name as string | null) ?? null,
+    guardianRelationship: (r.guardian_relationship as string | null) ?? null,
+    guardianEmail: (r.guardian_email as string | null) ?? null,
+    guardianMobile: (r.guardian_mobile as string | null) ?? null,
   }
 }
 
@@ -1139,6 +1194,11 @@ export function mapHikerPublic(r: Row) {
     // they leave the record under the same rule.
     fitnessNotes: null,
     membershipNumber: null,
+    parentSub: null,
+    guardianName: null,
+    guardianRelationship: null,
+    guardianEmail: null,
+    guardianMobile: null,
     dateOfBirth: null,
     email: null,
     gender: null,
@@ -1152,7 +1212,11 @@ export function mapHikerPublic(r: Row) {
 export function mapRef(r: Row) {
   return {
     sub: r.sub as string,
-    name: formatHikerName(r.name as string),
+    name: displayNameWithJr(
+      formatHikerName(r.name as string),
+      (r.date_of_birth as string | null) ?? null,
+      (r.junior_status as string | null) ?? null,
+    ),
     hue: Number(r.hue ?? 140),
     avatarKey: (r.avatar_key as string | null) ?? null,
     picture: (r.picture as string | null) ?? null,
@@ -1246,7 +1310,12 @@ export function mapTrip(r: Row) {
     meetingPoint: (r.meeting_point as string | null) ?? null,
     pace: ((r.pace as string | null) ?? 'steady') as Pace,
     capacity,
-    under18: r.under_18 === 'allowed' || r.under_18 === 'not_allowed' ? (r.under_18 as Under18Policy) : null,
+    under18:
+      r.under_18 === 'allowed' || r.under_18 === 'not_allowed' || r.under_18 === 'parent_accompanying' || r.under_18 === 'supervised'
+        ? (r.under_18 as Under18Policy)
+        : null,
+    minAge: r.min_age == null ? null : Number(r.min_age),
+    maxAge: r.max_age == null ? null : Number(r.max_age),
     approvalRequired: Boolean(r.approval_required),
     requiredGear: parseGear(r.required_gear),
     details: (r.details as string | null) ?? null,
@@ -1278,7 +1347,7 @@ export function mapTrip(r: Row) {
     },
     organizer: {
       sub: r.organizer_sub as string,
-      name: r.organizer_name == null ? 'Organiser' : formatHikerName(r.organizer_name as string),
+      name: r.organizer_name == null ? 'Organiser' : displayNameWithJr(formatHikerName(r.organizer_name as string), (r.organizer_date_of_birth as string | null) ?? null, (r.organizer_junior_status as string | null) ?? null),
       hue: Number(r.organizer_hue ?? 140),
       avatarKey: (r.organizer_avatar as string | null) ?? null,
       picture: (r.organizer_picture as string | null) ?? null,
@@ -1290,7 +1359,7 @@ export function mapLog(r: Row) {
   return {
     id: r.id as string,
     hikerSub: r.hiker_sub as string,
-    hikerName: r.hiker_name == null ? 'A hiker' : formatHikerName(r.hiker_name as string),
+    hikerName: r.hiker_name == null ? 'A hiker' : displayNameWithJr(formatHikerName(r.hiker_name as string), (r.hiker_date_of_birth as string | null) ?? null, (r.hiker_junior_status as string | null) ?? null),
     hikerHue: Number(r.hiker_hue ?? 140),
     hikerPicture: (r.hiker_picture as string | null) ?? null,
     hikerAvatarKey: (r.hiker_avatar as string | null) ?? null,
@@ -1322,7 +1391,7 @@ export function mapReview(r: Row) {
     tripId: (r.trip_id as string | null) ?? null,
     trailId: (r.trail_id as string | null) ?? null,
     hikerSub: r.hiker_sub as string,
-    hikerName: r.hiker_name == null ? 'A hiker' : formatHikerName(r.hiker_name as string),
+    hikerName: r.hiker_name == null ? 'A hiker' : displayNameWithJr(formatHikerName(r.hiker_name as string), (r.hiker_date_of_birth as string | null) ?? null, (r.hiker_junior_status as string | null) ?? null),
     hikerHue: Number(r.hiker_hue ?? 140),
     hikerPicture: (r.hiker_picture as string | null) ?? null,
     hikerAvatarKey: (r.hiker_avatar as string | null) ?? null,
@@ -1645,7 +1714,7 @@ export const TRIP_SELECT = `
     t.photo_key AS trail_photo_key, t.updated_at AS trail_updated_at,
     t.four_by_four AS trail_four_by_four, t.family_friendly AS trail_family_friendly,
     t.hue AS trail_hue,
-    h.name AS organizer_name, h.hue AS organizer_hue, h.avatar_key AS organizer_avatar, h.picture AS organizer_picture,
+    h.name AS organizer_name, h.date_of_birth AS organizer_date_of_birth, h.junior_status AS organizer_junior_status, h.hue AS organizer_hue, h.avatar_key AS organizer_avatar, h.picture AS organizer_picture,
     COALESCE(gc.going_count, 0) AS going_count,
     EXISTS(SELECT 1 FROM rsvps r WHERE r.trip_id = p.id AND r.hiker_sub = ? AND r.status IN ('accepted', 'checked_in')) AS is_going,
     (p.organizer_sub = ?) AS is_organizer
@@ -1665,7 +1734,7 @@ export const HIKES_SELECT = `SELECT h.*, t.name AS trail_name, t.region AS trail
   t.photo_key AS trail_photo_key, t.updated_at AS trail_updated_at,
   t.four_by_four AS trail_four_by_four, t.family_friendly AS trail_family_friendly,
   t.hue AS trail_hue,
-  organ.name AS organizer_name, organ.hue AS organizer_hue, organ.avatar_key AS organizer_avatar, organ.picture AS organizer_picture,
+  organ.name AS organizer_name, organ.date_of_birth AS organizer_date_of_birth, organ.junior_status AS organizer_junior_status, organ.hue AS organizer_hue, organ.avatar_key AS organizer_avatar, organ.picture AS organizer_picture,
   COALESCE(hc.going_count, 0) AS going_count,
   EXISTS(SELECT 1 FROM rsvps r WHERE r.trip_id = h.id AND r.hiker_sub = ? AND r.status IN ('accepted', 'checked_in')) AS is_going,
   (h.organizer_sub = ?) AS is_organizer
@@ -1686,7 +1755,7 @@ export const URBAN_HIKES_SELECT = `SELECT uh.*, t.name AS trail_name, t.region A
   t.photo_key AS trail_photo_key, t.updated_at AS trail_updated_at,
   t.four_by_four AS trail_four_by_four, t.family_friendly AS trail_family_friendly,
   t.hue AS trail_hue,
-  organ.name AS organizer_name, organ.hue AS organizer_hue, organ.avatar_key AS organizer_avatar, organ.picture AS organizer_picture,
+  organ.name AS organizer_name, organ.date_of_birth AS organizer_date_of_birth, organ.junior_status AS organizer_junior_status, organ.hue AS organizer_hue, organ.avatar_key AS organizer_avatar, organ.picture AS organizer_picture,
   COALESCE(uhc.going_count, 0) AS going_count,
   EXISTS(SELECT 1 FROM rsvps r WHERE r.trip_id = uh.id AND r.hiker_sub = ? AND r.status IN ('accepted', 'checked_in')) AS is_going,
   (uh.organizer_sub = ?) AS is_organizer
@@ -1702,7 +1771,7 @@ export const URBAN_HIKES_SELECT = `SELECT uh.*, t.name AS trail_name, t.region A
 `
 
 export const LOG_SELECT = `
-  SELECT l.*, h.name AS hiker_name, h.hue AS hiker_hue, h.picture AS hiker_picture, h.avatar_key AS hiker_avatar,
+  SELECT l.*, h.name AS hiker_name, h.date_of_birth AS hiker_date_of_birth, h.junior_status AS hiker_junior_status, h.hue AS hiker_hue, h.picture AS hiker_picture, h.avatar_key AS hiker_avatar,
     t.difficulty AS trail_difficulty, t.hue AS trail_hue,
     p.meet_at AS trip_meet_at, p.timezone AS trip_timezone
   FROM logs l
