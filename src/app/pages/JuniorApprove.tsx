@@ -236,7 +236,7 @@ export function JuniorApprove() {
           </p>
         </form>
       </div>
-      <p className="mt-4 text-center text-[11.5px] text-faint">Document version {documentVersion}</p>
+      <p className="mt-4 text-center text-[11.5px] text-muted">Document version {documentVersion}</p>
     </div>
   )
 }

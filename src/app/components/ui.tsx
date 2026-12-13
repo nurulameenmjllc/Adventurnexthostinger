@@ -115,7 +115,7 @@ export function Field({
     <label htmlFor={id} className={cx('flex min-w-0 flex-col gap-1.5', className)}>
       <span className="text-[13px] font-medium text-fg">{label}</span>
       <FieldIdContext.Provider value={id}>{children}</FieldIdContext.Provider>
-      {error ? <span className="text-[12px] text-danger">{error}</span> : hint && <span className="text-[12px] text-faint">{hint}</span>}
+      {error ? <span className="text-[12px] text-danger">{error}</span> : hint && <span className="text-[12px] text-muted">{hint}</span>}
     </label>
   )
 }

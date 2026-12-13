@@ -213,7 +213,15 @@ export function Register() {
     .map((f) => f.label.toLowerCase())
 
   const isJunior = isUnder18(form.dateOfBirth)
-  const juniorStatus = (me.hiker.juniorStatus ?? (isJunior ? 'pending_parent_approval' : 'adult')) as JuniorStatus
+  // The typed date of birth decides while the form is open: a saved 'adult'
+  // must not show over a young date, and a saved junior status must not show
+  // once the date is 18 or over. The server recomputes the same way on save.
+  const savedStatus = me.hiker.juniorStatus as JuniorStatus | null | undefined
+  const juniorStatus: JuniorStatus = isJunior
+    ? savedStatus && savedStatus !== 'adult'
+      ? savedStatus
+      : 'pending_parent_approval'
+    : 'adult'
   if (isJunior && !me.hiker.registrationComplete) {
     if (!required(form.guardianName)) missingFromConfig.push('parent/guardian full name')
     if (!required(form.guardianRelationship)) missingFromConfig.push('parent/guardian relationship')
