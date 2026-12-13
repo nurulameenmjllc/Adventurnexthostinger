@@ -117,7 +117,7 @@ function LevelCard({ level }: { level: HikingLevel }) {
           ['Time', level.time],
         ].map(([label, value]) => (
           <div key={label} className="rounded-tile bg-surface-2 px-2 py-1.5 text-center">
-            <dt className="text-[9.5px] uppercase tracking-[0.08em] text-faint">{label}</dt>
+            <dt className="text-[9.5px] uppercase tracking-[0.08em] text-muted">{label}</dt>
             <dd className="mt-0.5 text-[11.5px] font-semibold leading-tight">{value}</dd>
           </div>
         ))}

@@ -572,7 +572,7 @@ export function Social() {
               }`}
             >
               {entry.label}
-              <span className={category === entry.key ? 'text-white/70' : 'text-faint'}>{entry.count}</span>
+              <span className={category === entry.key ? 'text-white/70' : 'text-muted'}>{entry.count}</span>
             </button>
           ))}
           <span className="mx-1 h-5 w-px bg-line" />
