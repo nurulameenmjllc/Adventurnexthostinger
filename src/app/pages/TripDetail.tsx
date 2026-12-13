@@ -1361,7 +1361,7 @@ export function TripDetail() {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[13px] font-medium text-muted">Carpooling</h2>
           {rideData.offers.length > 0 && (
-            <span className="text-[11.5px] text-faint">
+            <span className="text-[11.5px] text-muted">
               {rideDrivers.length} driver{rideDrivers.length === 1 ? '' : 's'} · {rideRiders.length} rider{rideRiders.length === 1 ? '' : 's'}
             </span>
           )}
@@ -1450,7 +1450,7 @@ export function TripDetail() {
                   const assigned = rideRiders.filter((r) => r.driverSub === driver.sub)
                   const used = assigned.reduce((sum, r) => sum + r.needRide, 0)
                   return (
-                    <div key={driver.sub} className="w-full min-w-0 max-w-full overflow-hidden rounded-tile border border-line bg-surface p-3">
+                    <div key={driver.sub} className="min-w-0 overflow-hidden rounded-tile border border-line bg-surface p-3">
                       <div className="flex items-center gap-2">
                         <Avatar name={driver.name} hue={driver.hue} src={avatarUrl(driver) ?? driver.picture} size={28} />
                         <div className="min-w-0 flex-1">
@@ -1498,7 +1498,7 @@ export function TripDetail() {
                         {rider.name} · {rider.needRide} seat{rider.needRide === 1 ? '' : 's'} · {rider.pickup || 'Pickup not set'}
                       </span>
                       <select
-                        className={inputClass + ' w-full max-w-full sm:w-auto sm:min-w-[180px] text-[12px]'}
+                        className={inputClass + ' sm:w-auto sm:min-w-[180px]'}
                         value=""
                         disabled={assignRide.isPending || rideDrivers.filter((d) => d.sub !== rider.sub).length === 0}
                         onChange={(e) => {
