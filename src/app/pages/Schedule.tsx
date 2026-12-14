@@ -8,7 +8,7 @@ import { DateBlock, DifficultyChip, Under18Chip } from '../components/trail'
 import { GearConfirmDialog } from '../components/gear'
 import { TripForecast } from '../components/trip-forecast'
 import { Avatar, Button, Card, EmptyState, PageHeader, Skeleton, useToast } from '../components/ui'
-import { api, claimPastHike, markAttendance, useApiMutation, useMe, useSiteContent, useTrips } from '../lib/api'
+import { api, claimPastHike, markAttendance, unmarkAttendance, useApiMutation, useMe, useSiteContent, useTrips } from '../lib/api'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { connectRealtime } from '../lib/freebuff-realtime-browser'
@@ -41,6 +41,41 @@ function paceLabel(trip: Trip) {
 /** "5:00 AM GMT+4" — every date on the schedule shows its time the same way. */
 function timeLabel(trip: Pick<Trip, 'meetAt' | 'timezone'>) {
   return `${timeOfDayIn(trip.meetAt, trip.timezone)}${trip.timezone ? ` ${zoneLabel(trip.timezone, trip.meetAt)}` : ''}`
+}
+
+/**
+ * The "I Was on This Hike" action for one row. Marking stays behind the
+ * completed-only gate; a mark that already exists always offers undo, so a
+ * mistaken tap (or a reopened hike) never strands it.
+ */
+function AttendanceControl({
+  marked,
+  open,
+  markBusy,
+  undoBusy,
+  onMark,
+  onUndo,
+}: {
+  marked: boolean
+  open: boolean
+  markBusy: boolean
+  undoBusy: boolean
+  onMark: () => void
+  onUndo: () => void
+}) {
+  if (marked) {
+    return (
+      <Button size="sm" variant="secondary" className="shrink-0 whitespace-nowrap" loading={undoBusy} onClick={onUndo}>
+        <Check className="size-3" /> Marked — undo
+      </Button>
+    )
+  }
+  if (!open) return null
+  return (
+    <Button size="sm" variant="secondary" className="shrink-0 whitespace-nowrap" loading={markBusy} onClick={onMark}>
+      I Was on This Hike
+    </Button>
+  )
 }
 
 export function Schedule() {
@@ -260,6 +295,12 @@ export function Schedule() {
     onSuccess: () => toast('Marked — you were on this hike'),
     onError: (error) => toast(error.message),
   })
+  // A mistaken tap must never be permanent: undo is offered while the mark
+  // exists, even after the organiser reopens the hike.
+  const unmark = useApiMutation((tripId: string) => unmarkAttendance(tripId), ['trip', 'trips'], {
+    onSuccess: () => toast('Mark removed — you are no longer counted'),
+    onError: (error) => toast(error.message),
+  })
   const remove = useApiMutation((tripId: string) => api(`/trips/${encodeURIComponent(tripId)}`, { method: 'DELETE' }), ['trips', 'trip', 'home', 'trail', 'hiker', 'hikers'], {
     onSuccess: () => toast('Hike deleted'),
   })
@@ -394,21 +435,14 @@ export function Schedule() {
                         {full ? 'Full' : trip.approvalRequired ? 'Request' : 'Join'}
                       </Button>
                     ))}
-                  {attendanceOpen && (trip.myAttendance ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                      <Check className="size-3" /> You attended this hike
-                    </span>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="shrink-0 whitespace-nowrap"
-                      loading={mark.isPending && mark.variables === trip.id}
-                      onClick={() => mark.mutate(trip.id)}
-                    >
-                      I Was on This Hike
-                    </Button>
-                  ))}
+                  <AttendanceControl
+                    marked={Boolean(trip.myAttendance)}
+                    open={attendanceOpen}
+                    markBusy={mark.isPending && mark.variables === trip.id}
+                    undoBusy={unmark.isPending && unmark.variables === trip.id}
+                    onMark={() => mark.mutate(trip.id)}
+                    onUndo={() => unmark.mutate(trip.id)}
+                  />
                   </div>
                 </li>
               )
@@ -651,11 +685,21 @@ export function Schedule() {
                             </span>
                           )}
                           {isPast ? (
+                            // The credit request is not gated on completion: imported
+                            // past hikes are never completed. It follows the server
+                            // rule instead — past, not cancelled, not the organiser,
+                            // and no mark yet.
                             !trip.isOrganizer &&
+                            trip.status === 'open' &&
                             (trip.myAttendance ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                                <Check className="size-3.5" /> Marked
-                              </span>
+                              <AttendanceControl
+                                marked
+                                open={attendanceOpen}
+                                markBusy={mark.isPending && mark.variables === trip.id}
+                                undoBusy={unmark.isPending && unmark.variables === trip.id}
+                                onMark={() => mark.mutate(trip.id)}
+                                onUndo={() => unmark.mutate(trip.id)}
+                              />
                             ) : trip.myClaim === 'pending' ? (
                               <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">
                                 Request pending
@@ -703,21 +747,14 @@ export function Schedule() {
                               </Button>
                             )
                           )}
-                          {attendanceOpen && (trip.myAttendance ? (
-                            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                              <Check className="size-3.5" /> You attended this hike
-                            </span>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              className="shrink-0 whitespace-nowrap"
-                              loading={mark.isPending && mark.variables === trip.id}
-                              onClick={() => mark.mutate(trip.id)}
-                            >
-                              I Was on This Hike
-                            </Button>
-                          ))}
+                          <AttendanceControl
+                            marked={Boolean(trip.myAttendance)}
+                            open={attendanceOpen}
+                            markBusy={mark.isPending && mark.variables === trip.id}
+                            undoBusy={unmark.isPending && unmark.variables === trip.id}
+                            onMark={() => mark.mutate(trip.id)}
+                            onUndo={() => unmark.mutate(trip.id)}
+                          />
                           </div>
                         </li>
 
