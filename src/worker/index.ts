@@ -74,6 +74,9 @@ app.get('/schedule/:id', servePage)
 app.get('/hikes/:id', servePage)
 app.get('/achievements/:id', servePage)
 app.get('/admin/registration-form', servePage)
+// The master admin dashboard is reached by a shared link or a bookmark too,
+// so its address must serve the shell like the other admin pages.
+app.get('/admin/dashboard', servePage)
 // The achievements wall and a profile prompt send a visitor here, so it is a
 // page of the shell, not a missing path. It stays out of the sitemap.
 app.get('/signin', servePage)

@@ -11,7 +11,7 @@ import { UndertakingSections } from '../components/undertaking'
 import { api, uploadAvatar, uploadRegistrationFile, useMe, useRegistrationForm } from '../lib/api'
 import { avatarUrl } from '../lib/format'
 import { DISCLAIMER_REVIEW_NOTE, DISCLAIMER_SECTIONS, DISCLAIMER_TITLE, DISCLAIMER_VERSION } from '../../shared/disclaimer'
-import { JUNIOR_REGISTER_MESSAGE, JUNIOR_STATUS_LABELS, ageYearsAt, isUnder18, type JuniorStatus } from '../../shared/junior'
+import { JUNIOR_REGISTER_MESSAGE, JUNIOR_STATUS_LABELS, ageYearsAt, displayNameWithJr, isUnder18, type JuniorStatus } from '../../shared/junior'
 import { hikingYearsOptionForStored, storedNumberForPickedRange } from '../../shared/hiking-years'
 import type { HikerLevel } from '../../shared/types'
 import { GEAR_ITEMS, type GearKey } from '../../shared/gear'
@@ -381,7 +381,7 @@ export function Register() {
                 <p className="text-[13.5px] font-semibold">Junior Hiker registration</p>
                 <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{JUNIOR_REGISTER_MESSAGE}</p>
                 <p className="mt-2 text-[12.5px] leading-relaxed">
-                  You will be shown as <span className="font-semibold">{form.name.trim() || 'your name'} Jr.</span> Age: {ageYearsAt(form.dateOfBirth) ?? 'under 18'}.
+                  You will be shown as <span className="font-semibold">{displayNameWithJr(form.name.trim() || me.hiker.name || 'your name', form.dateOfBirth) || 'your name'}</span> Age: {ageYearsAt(form.dateOfBirth) ?? 'under 18'}.
                   Status: <span className="font-semibold">{JUNIOR_STATUS_LABELS[juniorStatus] ?? juniorStatus}</span>
                 </p>
                 <p className="mt-1 text-[12px] leading-relaxed text-muted">
