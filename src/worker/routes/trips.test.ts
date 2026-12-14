@@ -13,7 +13,12 @@ import { trips } from './trips'
 const TRIP_ID = 'trip-1'
 const LEADER_SUB = 'leader-1'
 const VIEWER = { sub: 'hiker-viewer', email: 'ravi@example.com' }
-const MEET_AT = Date.UTC(2026, 11, 15, 5)
+// A fixed date stops working once that day passes, so the test hike is
+// always seven days from today at 05:00 UTC (09:00 in Dubai).
+const MEET_AT = (() => {
+  const d = new Date(Date.now() + 7 * 86_400_000)
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 5)
+})()
 
 const env = (overrides: Partial<Env> = {}) =>
   ({ RESEND_API_KEY: 'test-key', APP_ORIGIN: 'https://hikes.example', ...overrides }) as unknown as Env
@@ -198,8 +203,11 @@ describe('opening a hike with an incomplete emergency contact', () => {
     const body = emailBody(fetchMock)
     expect(body.to).toEqual(['layla@example.com'])
     expect(body.subject).toBe('Safety alert: Ravi Kumar has no complete emergency contact')
-    // 05:00 UTC on 15 Dec is 09:00 in Dubai, matching the RSVP emails.
-    expect(body.text).toContain('has joined "Wadi Shawka loop" (15/12/2026 09:00)')
+    // 05:00 UTC is 09:00 in Dubai, matching the RSVP emails.
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const m = new Date(MEET_AT + 4 * 3_600_000)
+    const when = `${pad(m.getUTCDate())}/${pad(m.getUTCMonth() + 1)}/${m.getUTCFullYear()} ${pad(m.getUTCHours())}:${pad(m.getUTCMinutes())}`
+    expect(body.text).toContain(`has joined "Wadi Shawka loop" (${when})`)
     expect(body.text).toContain('missing phone number')
     expect(body.text).toContain('https://hikes.example/schedule/trip-1')
   })
