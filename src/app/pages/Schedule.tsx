@@ -8,7 +8,7 @@ import { DateBlock, DifficultyChip, Under18Chip } from '../components/trail'
 import { GearConfirmDialog } from '../components/gear'
 import { TripForecast } from '../components/trip-forecast'
 import { Avatar, Button, Card, EmptyState, PageHeader, Skeleton, useToast } from '../components/ui'
-import { api, claimPastHike, markAttendance, unmarkAttendance, useApiMutation, useMe, useSiteContent, useTrips } from '../lib/api'
+import { api, claimPastHike, markAttendance, useApiMutation, useMe, useSiteContent, useTrips } from '../lib/api'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { connectRealtime } from '../lib/freebuff-realtime-browser'
@@ -260,11 +260,6 @@ export function Schedule() {
     onSuccess: () => toast('Marked — you were on this hike'),
     onError: (error) => toast(error.message),
   })
-  const unmark = useApiMutation((tripId: string) => unmarkAttendance(tripId), ['trip', 'trips'], {
-    onSuccess: () => toast('Your mark was removed'),
-    onError: (error) => toast(error.message),
-  })
-
   const remove = useApiMutation((tripId: string) => api(`/trips/${encodeURIComponent(tripId)}`, { method: 'DELETE' }), ['trips', 'trip', 'home', 'trail', 'hiker', 'hikers'], {
     onSuccess: () => toast('Hike deleted'),
   })
@@ -356,6 +351,8 @@ export function Schedule() {
               const full = trip.spotsLeft !== null && trip.spotsLeft === 0
               const canJoin = !trip.isGoing && trip.myRsvpStatus !== 'pending' && !trip.isOrganizer && trip.status === 'open' && !full
               const past = trip.meetAt < Date.now()
+              const attendanceOpen =
+                trip.status === 'open' && trip.completedAt != null && (trip.endsAt ?? trip.meetAt) <= Date.now()
               return (
                 <li key={trip.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:flex-nowrap">
                   <DateBlock ts={trip.meetAt} past={past} timeZone={trip.timezone} />
@@ -368,7 +365,7 @@ export function Schedule() {
                   </Link>
                   <div className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto">
                   {!past &&
-                    (trip.under18 === 'allowed' || trip.under18 === 'not_allowed' ? (
+                    (trip.under18 === 'allowed' || trip.under18 === 'not_allowed' || trip.under18 === 'parent_accompanying' || trip.under18 === 'supervised' ? (
                       <Under18Chip policy={trip.under18} className="h-5 px-2 text-[10px]" />
                     ) : null)}
                   {!past &&
@@ -397,16 +394,10 @@ export function Schedule() {
                         {full ? 'Full' : trip.approvalRequired ? 'Request' : 'Join'}
                       </Button>
                     ))}
-                  {trip.status !== 'cancelled' && (trip.myAttendance ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="shrink-0 whitespace-nowrap"
-                      loading={unmark.isPending && unmark.variables === trip.id}
-                      onClick={() => unmark.mutate(trip.id)}
-                    >
-                      <Check className="size-3" /> Marked — undo
-                    </Button>
+                  {attendanceOpen && (trip.myAttendance ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                      <Check className="size-3" /> You attended this hike
+                    </span>
                   ) : (
                     <Button
                       size="sm"
@@ -561,6 +552,8 @@ export function Schedule() {
                       const full = trip.spotsLeft !== null && trip.spotsLeft === 0
                       const canJoin = !trip.isGoing && trip.myRsvpStatus !== 'pending' && !trip.isOrganizer && trip.status === 'open' && !full
                       const isPast = trip.meetAt < Date.now()
+                      const attendanceOpen =
+                        trip.status === 'open' && trip.completedAt != null && (trip.endsAt ?? trip.meetAt) <= Date.now()
                       // Imported past hikes are titled after their trail, so only
                       // show the trail when it adds something.
                       const repeatsTrailName = trip.trail.name.trim().toLowerCase() === trip.title.trim().toLowerCase()
@@ -710,16 +703,10 @@ export function Schedule() {
                               </Button>
                             )
                           )}
-                          {(!isPast || trip.isOrganizer) && trip.status !== 'cancelled' && (trip.myAttendance ? (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              className="shrink-0 whitespace-nowrap"
-                              loading={unmark.isPending && unmark.variables === trip.id}
-                              onClick={() => unmark.mutate(trip.id)}
-                            >
-                              <Check className="size-3.5" /> Marked — undo
-                            </Button>
+                          {attendanceOpen && (trip.myAttendance ? (
+                            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                              <Check className="size-3.5" /> You attended this hike
+                            </span>
                           ) : (
                             <Button
                               size="sm"

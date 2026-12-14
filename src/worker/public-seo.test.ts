@@ -51,6 +51,13 @@ function publicApp() {
 // sitemap and robots tests below assert the closed side of that change.
 const LOOPBACK = 'http://localhost'
 
+// The fixture hike meets a week from today, so the "coming up" page does not
+// turn into a past one when a fixed calendar date passes.
+const NEXT_AT = (() => {
+  const d = new Date(Date.now() + 7 * 86_400_000)
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 5)
+})()
+
 async function seeded(): Promise<D1Database> {
   const sqlite = new DatabaseSync(':memory:')
   await ensureSchema(sqliteD1(sqlite))
@@ -75,7 +82,7 @@ async function seeded(): Promise<D1Database> {
       meetAt,
       meetAt,
     )
-  trip('trip-next', Date.UTC(2026, 11, 15, 5))
+  trip('trip-next', NEXT_AT)
   trip('trip-past', Date.UTC(2022, 2, 8, 4))
   trip('trip-generated', Date.UTC(2021, 5, 4, 4), 'generated')
   run(
@@ -107,8 +114,12 @@ describe('the public page meta', () => {
     expect(html).toContain('<meta property="og:type" content="article" />')
     expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/schedule/trip-next" />`)
     expect(html).toContain(`<meta property="og:image" content="${ORIGIN}/brand/og-card.jpg" />`)
-    // The description carries the day, the route and its numbers.
-    expect(html).toContain('Tuesday, 15/12/2026')
+    // The description carries the day, the route and its numbers. The day is
+    // built from the fixture, so it stays right whenever the suite runs.
+    const day = new Date(NEXT_AT)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][day.getUTCDay()]
+    expect(html).toContain(`${weekday}, ${pad(day.getUTCDate())}/${pad(day.getUTCMonth() + 1)}/${day.getUTCFullYear()}`)
     expect(html).toContain('Wadi Shawka &amp; Stairway, RAK')
     expect(html).toContain('9.11 km')
     // The shell's generic line and title are gone, and only one description remains.
@@ -141,6 +152,16 @@ describe('the public page meta', () => {
     expect(html).toContain('<div id="root"></div>')
   })
 
+
+  it('serves the shell for a bookmarked admin dashboard link', async () => {
+    const db = await seeded()
+    const response = await app.request(`${LOOPBACK}/admin/dashboard`, {}, env(db))
+
+    // A direct visit or a bookmark must reach the page, not a 404.
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('text/html')
+    expect(await response.text()).toContain('<div id="root"></div>')
+  })
 
   it('names a stable page', async () => {
     const db = await seeded()

@@ -117,7 +117,24 @@ async function settingsMap(db: Awaited<ReturnType<typeof getDb>>, keys: string[]
   return map
 }
 
-brandPublic.use('*', requireRegisteredMember)
+// Members only, except /info: signed-out pages (sign-in, the parental
+// approval link) show the shipped mark, so the info route answers for them
+// with empty logos instead of a sign-in refusal the client must swallow.
+// The custom logo URLs /brand/logo etc. stay members-only.
+brandPublic.use('*', async (c, next) => {
+  if (c.req.method === 'GET' && c.req.path.endsWith('/info')) {
+    return next()
+  }
+  // Signed-out pages only ever load the shipped mark file itself; every
+  // other path here stays a registered-member route.
+  const name = c.req.path.split('/').pop() ?? ''
+  if (c.req.method === 'GET' && name === 'adventur-next-mark.svg') {
+    const asset = await c.env.ASSETS.fetch(c.req.raw)
+    if ((asset.headers.get('content-type') ?? '').includes('image/svg+xml')) return asset
+    return c.text('Not found', 404)
+  }
+  return requireRegisteredMember(c, next)
+})
 
 brandPublic.get('/info', async (c) => {
   try {

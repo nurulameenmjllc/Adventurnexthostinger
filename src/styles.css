@@ -32,6 +32,10 @@
   --color-pine-2: #082b3d;
   --color-cta: #da6f4d;
   --color-cta-2: #c25e3e;
+  /* Text on a solid cta (orange) fill. White in light mode; near-black in
+     dark mode, where white on the orange fails contrast (3.3:1) and the
+     dark ink passes (5.3:1) on the same fill. */
+  --color-cta-ink: #ffffff;
   --color-sand: #e9a23b;
   --color-success: #2f7d6b;
   --color-success-soft: #dcede8;
@@ -75,7 +79,8 @@
     --color-pine: #2e7a8e;
     --color-pine-2: #256575;
     --color-cta: #da6f4d;
-    --color-cta-2: #c25e3e;
+    --color-cta-2: #cc6747;
+    --color-cta-ink: #221803;
     --color-sand: #e9a23b;
     --color-success: #6fbfaa;
     --color-success-soft: #102f2a;

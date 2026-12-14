@@ -10,6 +10,7 @@ import { applyTheme } from './lib/theme'
 import { watchForNewBuild } from './lib/version-check'
 import { ResetPassword, SetupNeeded, SignIn } from './pages/SignIn'
 import { JuniorApprove } from './pages/JuniorApprove'
+import { JuniorAlternativeApprove } from './pages/JuniorAlternativeApprove'
 type PageModule = { default: ComponentType<Record<string, never>> }
 type PageLoader = () => Promise<PageModule>
 
@@ -272,11 +273,12 @@ function Gate() {
   const location = useLocation()
   const onSigninPage = location.pathname === '/signin'
   const onResetPage = location.pathname === '/reset-password'
-  const onJuniorApprove = location.pathname === '/junior-approve'
+  const onJuniorApprove = location.pathname === '/junior-approve' || location.pathname === '/junior-alternative-approve'
   // Members only: a signed-in member whose registration is still open has one
   // door, the form. The server refuses every other call from such a member,
   // so the gate sends them there instead of painting pages that can only fail.
   const needsRegistration = Boolean(me.data?.user && !me.data.hiker.registrationComplete)
+  if (location.pathname === '/junior-alternative-approve') return <JuniorAlternativeApprove />
   if (onJuniorApprove) return <JuniorApprove />
   if (me.data && needsRegistration && location.pathname !== '/register') {
     return <Navigate to="/register" replace />

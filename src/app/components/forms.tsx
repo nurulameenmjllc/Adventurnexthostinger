@@ -462,6 +462,8 @@ const ALL_ZONES: string[] = (() => {
 
 const zoneOptionLabel = (zone: string) => `${zone.replace(/_/g, ' ')} · ${zoneLabel(zone)}`
 
+export type JuniorSupervisionChoice = '' | 'parent_mandatory' | 'alternative_supervision'
+
 export type TripFormState = {
   trailId: string
   category: TripCategory
@@ -479,6 +481,8 @@ export type TripFormState = {
   approvalRequired: boolean
   /** '' means the organiser has not said, as on plans that predate the choice. */
   under18: Under18Policy | ''
+  /** Junior Hiker supervision rule paired with under18. */
+  supervision: JuniorSupervisionChoice
   /** Optional age limits in years; blank means no extra limit. */
   minAge: string
   maxAge: string
@@ -520,6 +524,7 @@ function blankTrip(initial?: Trip, defaultTrailId?: string, defaultCategory?: Tr
     // already says, including nothing, so renaming a hike cannot change its
     // under-18 policy.
     under18: initial ? (initial.under18 ?? '') : 'not_allowed',
+    supervision: !initial ? 'parent_mandatory' : initial.supervision === 'alternative_supervision' || initial.under18 === 'supervised' ? 'alternative_supervision' : 'parent_mandatory',
     minAge: initial?.minAge != null ? String(initial.minAge) : '',
     maxAge: initial?.maxAge != null ? String(initial.maxAge) : '',
     requiredGear: initial?.requiredGear ?? [],
@@ -716,7 +721,8 @@ export function TripForm({
         pace: input.pace,
         capacity: input.capacity ? Number(input.capacity) : null,
         // '' is "not stated": send null so an edit leaves a legacy plan unset.
-        under18: input.under18 || null,
+        under18: input.under18 === 'supervised' ? 'supervised' : input.under18 === 'parent_accompanying' ? 'parent_accompanying' : input.under18 || null,
+    supervision: !input.under18 || input.under18 === 'not_allowed' ? null : input.supervision === 'alternative_supervision' ? 'alternative_supervision' : 'parent_mandatory',
         minAge: input.minAge ? Number(input.minAge) : null,
         maxAge: input.maxAge ? Number(input.maxAge) : null,
         // The server keeps approval a hike-only policy, so this needs no
@@ -995,17 +1001,61 @@ export function TripForm({
           hint="Adults only – 18+ is the default. Junior Hikers need signed parental consent before they can register, and the server checks it on every join."
         >
           <FieldSelect
-            value={form.under18}
-            onChange={(e) => setForm({ ...form, under18: e.target.value as Under18Policy | '' })}
+            value={form.under18 === 'supervised' ? 'supervised' : form.under18 === 'parent_accompanying' ? 'parent_accompanying' : form.under18}
+            onChange={(e) => {
+              const value = e.target.value as Under18Policy | ''
+              setForm({
+                ...form,
+                under18: value,
+                supervision:
+                  value === 'supervised'
+                    ? 'alternative_supervision'
+                    : value === 'parent_accompanying'
+                      ? 'parent_mandatory'
+                      : form.supervision,
+              })
+            }}
           >
             <option value="not_allowed">Adults only – 18+</option>
-            <option value="allowed">Junior Hikers allowed – under 18</option>
-            <option value="parent_accompanying">Junior Hikers allowed only with parent/legal guardian accompanying</option>
-            <option value="supervised">Junior Hikers allowed with approved alternative supervision</option>
+            <option value="parent_accompanying">Junior Hikers — parent/legal guardian must accompany</option>
+            <option value="supervised" disabled={!isAdmin}>
+              Junior Hikers — alternative supervision arrangement (approval required)
+            </option>
             {/* Only an existing plan can be undecided; a new one must choose. */}
             {initial && <option value="">Not stated — decide later</option>}
           </FieldSelect>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+            {form.under18 === 'not_allowed' || !form.under18
+              ? 'No one under 18 may join this hike.'
+              : form.under18 === 'supervised'
+                ? 'Alternative supervision is hike-specific: record the reason, the designated responsible adult, and get the parent/guardian’s signed consent for this hike plus organiser approval before any Junior Hiker can register.'
+                : 'Every Junior Hiker must be accompanied by their parent or legal guardian, registered for this same hike. General consent alone never allows attendance alone.'}
+            {!isAdmin && form.under18 === 'supervised' ? ' This hike already uses an alternative arrangement; only an authorised organiser can change it.' : ''}
+          </p>
         </Field>
+        {form.under18 !== 'not_allowed' && form.under18 && (
+          <Field
+            label="Junior Hiker supervision"
+            hint="The alternative option is for authorised organisers only and needs a recorded reason, a designated responsible adult, the parent/guardian’s signed consent for this hike, and organiser approval."
+          >
+            <FieldSelect
+              value={form.supervision === 'alternative_supervision' ? 'alternative_supervision' : 'parent_mandatory'}
+              onChange={(e) => {
+                const value = e.target.value as JuniorSupervisionChoice
+                setForm({
+                  ...form,
+                  supervision: value,
+                  under18: value === 'alternative_supervision' ? 'supervised' : 'parent_accompanying',
+                })
+              }}
+            >
+              <option value="parent_mandatory">Parent/Legal Guardian Accompaniment Mandatory</option>
+              <option value="alternative_supervision" disabled={!isAdmin}>
+                Alternative Supervision Arrangement – Approval Required
+              </option>
+            </FieldSelect>
+          </Field>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Minimum age (optional)" hint="Leave blank for no minimum." error={errors.minAge}>
             <FieldInput

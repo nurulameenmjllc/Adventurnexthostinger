@@ -27,7 +27,7 @@ const buttonBase =
   'inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] active:duration-75 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0'
 const buttonVariants: Record<ButtonVariant, string> = {
   // Safety orange is reserved for the primary action on a screen.
-  primary: 'bg-cta text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_8px_18px_-12px_rgb(234_88_12/0.9)] hover:bg-cta-2',
+  primary: 'bg-cta text-cta-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_8px_18px_-12px_rgb(234_88_12/0.9)] hover:bg-cta-2',
   secondary: 'border border-line-strong bg-surface text-fg shadow-[0_1px_1px_rgb(20_20_24/0.04)] hover:bg-surface-2',
   ghost: 'text-muted hover:bg-surface-2 hover:text-fg',
       danger: 'bg-danger text-danger-ink hover:opacity-90',

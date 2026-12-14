@@ -194,7 +194,7 @@ export function Home() {
             <div className="mt-6 flex flex-wrap items-center gap-2.5">
               <Link
                 to="/schedule"
-                className="inline-flex h-11 items-center gap-2 rounded-control bg-cta px-5 text-[13.5px] font-semibold text-white shadow-[0_14px_34px_-16px_rgba(234,88,12,0.95)] transition-all hover:-translate-y-px hover:bg-cta-2"
+                className="inline-flex h-11 items-center gap-2 rounded-control bg-cta px-5 text-[13.5px] font-semibold text-cta-ink shadow-[0_14px_34px_-16px_rgba(234,88,12,0.95)] transition-all hover:-translate-y-px hover:bg-cta-2"
               >
                 <Compass className="size-4" /> {c.heroPrimaryLabel}
               </Link>
@@ -315,7 +315,7 @@ export function Home() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#071f2b]/75 via-[#071f2b]/15 to-transparent sm:bg-gradient-to-r sm:from-transparent sm:to-[#071f2b]/10" />
                 <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-full bg-cta px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
+                  <span className="rounded-full bg-cta px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-cta-ink">
                     {TRIP_CATEGORY_LABEL[featured.category]}
                   </span>
                   <span className="rounded-full bg-white/15 px-2.5 py-1 text-[10.5px] font-semibold text-white backdrop-blur-sm">
@@ -635,7 +635,7 @@ export function Home() {
           <div className="mt-6 flex flex-wrap justify-center gap-2.5">
             <Link
               to="/schedule"
-              className="inline-flex h-11 items-center gap-2 rounded-control bg-cta px-5 text-[13.5px] font-semibold text-white shadow-[0_14px_34px_-18px_rgba(234,88,12,0.95)] transition-colors hover:bg-cta-2"
+              className="inline-flex h-11 items-center gap-2 rounded-control bg-cta px-5 text-[13.5px] font-semibold text-cta-ink shadow-[0_14px_34px_-18px_rgba(234,88,12,0.95)] transition-colors hover:bg-cta-2"
             >
               Join the next hike <ArrowRight className="size-4" />
             </Link>

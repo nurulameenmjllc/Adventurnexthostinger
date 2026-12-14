@@ -115,7 +115,7 @@ export function Trails() {
               onClick={() => setDifficulty(difficulty === d ? '' : d)}
               className={cx(
                 'h-7 rounded-full px-3 text-[12px] font-semibold transition-colors',
-                difficulty === d ? 'bg-cta text-white' : 'bg-surface-2 text-muted hover:text-fg',
+                difficulty === d ? 'bg-cta text-cta-ink' : 'bg-surface-2 text-muted hover:text-fg',
               )}
             >
               {DIFFICULTY_LABEL[d]}

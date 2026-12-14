@@ -211,6 +211,9 @@ describe('statement budget regression', () => {
    *   7. series events (if seriesId)
    *   8. ascent claims
    *   9. hike_attendance marks ("I Was on This Hike")
+   *   10. Junior supervision summary (viewer junior load + consent + guardian
+   *       place + alternative lookup) and, for the organiser/admin, the
+   *       junior participants list.
    *
    * Measured budget: the hot path without photos, series or claims is the
    * minimum; the full path with all optional sections is the ceiling.
@@ -223,7 +226,7 @@ describe('statement budget regression', () => {
     // With photos and no series/claims (viewer, not admin): 1 + 1 + 2 + 1 + 1 = 6 statements
     // The photos queries are wrapped in try/catch so they always run
     expect(statements.length).toBeGreaterThanOrEqual(5)
-    expect(statements.length).toBeLessThanOrEqual(9)
+    expect(statements.length).toBeLessThanOrEqual(14)
   })
 
   /**

@@ -57,9 +57,9 @@ export async function offerNextWaiting(
   at = Date.now(),
 ): Promise<WaitlistOffer | null> {
   const trip = await db
-    .prepare(`SELECT capacity, meet_at, status, under_18, min_age, max_age FROM trips WHERE id = ?`)
+    .prepare(`SELECT capacity, meet_at, status, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ capacity: number | null; meet_at: number; status: string; under_18: string | null; min_age: number | null; max_age: number | null }>()
+    .first<{ capacity: number | null; meet_at: number; status: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip || trip.status !== 'open') return null
   const capacity = trip.capacity == null ? null : Number(trip.capacity)
   if (!capacity) return null
@@ -94,7 +94,7 @@ export async function offerNextWaiting(
   for (const candidate of waiting) {
     // A junior whose consent is missing, withdrawn or suspended (or whose
     // hike no longer allows juniors) is skipped, never offered the place.
-    if (!(await juniorJoinBlock(db, candidate.hiker_sub, { id: tripId, under_18: trip.under_18, min_age: trip.min_age, max_age: trip.max_age }))) {
+    if (!(await juniorJoinBlock(db, candidate.hiker_sub, { id: tripId, under_18: trip.under_18, supervision: trip.supervision, min_age: trip.min_age, max_age: trip.max_age }))) {
       next = candidate
       break
     }

@@ -9,7 +9,7 @@ import { juniorJoinBlock } from './routes/trips'
 import { juniorAdmin, juniorApproval } from './routes/junior'
 import type { AppContext } from './env'
 import { sqliteD1 } from './test-d1'
-import { ageYearsAt } from '../shared/junior'
+import { ageYearsAt, displayNameWithJr } from '../shared/junior'
 
 /**
  * Junior Hiker safety gates. These tests press the real join check and the
@@ -73,6 +73,9 @@ async function fixture() {
   trip('trip-parent', 'parent_accompanying')
   trip('trip-min12', 'allowed', 12, null)
   trip('trip-max14', 'allowed', null, 14)
+  // Hike-specific alternative supervision, organiser adult-1.
+  db.prepare(`UPDATE trips SET supervision = 'alternative_supervision' WHERE id = 'trip-parent'`).run()
+  db.prepare(`UPDATE trips SET under_18 = 'supervised', supervision = 'alternative_supervision' WHERE id = 'trip-allowed'`).run()
   return db
 }
 
@@ -157,16 +160,71 @@ describe('junior join gate (direct server check, no UI bypass)', () => {
     expect(block?.message).toBe('This hike is restricted to participants aged 18 and above. Junior Hikers cannot register for this activity.')
   })
 
-  it('treats a hike with no stated policy as adults only', async () => {
+  it('treats a hike with no stated policy as parent-mandatory (legacy rows never open attendance alone)', async () => {
     const db = await fixture()
     const block = await juniorJoinBlock(sqliteD1(db), 'junior-approved', { id: 'trip-default', under_18: null })
-    expect(block?.error).toBe('adults_only')
+    expect(block?.error).toBe('guardian_not_accompanying')
   })
 
-  it('lets an approved junior join an allowed hike', async () => {
+  it('blocks an approved junior on a supervised hike until the alternative is approved for that hike', async () => {
     const db = await fixture()
-    const block = await juniorJoinBlock(sqliteD1(db), 'junior-approved', { id: 'trip-allowed', under_18: 'allowed' })
+    const block = await juniorJoinBlock(sqliteD1(db), 'junior-approved', { id: 'trip-allowed', under_18: 'supervised', supervision: 'alternative_supervision' })
+    expect(block?.error).toBe('supervision_not_approved')
+  })
+
+  it('lets an approved junior join when the parent holds a place on the same hike', async () => {
+    const db = await fixture()
+    const t = Date.now()
+    db.prepare(
+      `INSERT INTO rsvps (id, trip_id, hiker_sub, status, created_at) VALUES (?, 'trip-allowed', 'parent-1', 'accepted', ?)`,
+    ).run(crypto.randomUUID(), t)
+    const block = await juniorJoinBlock(sqliteD1(db), 'junior-approved', { id: 'trip-allowed', under_18: 'supervised', supervision: 'alternative_supervision' })
     expect(block).toBeNull()
+  })
+
+  it('lets an approved junior join with an approved hike-specific alternative, and never on another hike', async () => {
+    const db = await fixture()
+    const t = Date.now()
+    const arrangementId = crypto.randomUUID()
+    db.prepare(
+      `INSERT INTO junior_alternative_supervision (id, trip_id, reason, supervisor_name, age_appropriateness, status, proposed_by, created_at, updated_at)
+       VALUES (?, 'trip-allowed', 'School group hike', 'Adult Organiser', 'Age-appropriate with named supervisor', 'approved', 'adult-1', ?, ?)`,
+    ).run(arrangementId, t, t)
+    db.prepare(
+      `INSERT INTO junior_alternative_consents (id, trip_id, arrangement_id, hiker_sub, parent_sub, guardian_name, guardian_email, relationship, signature, document_version, arrangement_version, consented_at)
+       VALUES (?, 'trip-allowed', ?, 'junior-approved', 'parent-1', 'Priya Parent', 'priya@example.com', 'Mother', 'Priya Parent', '1.0', 0, ?)`,
+    ).run(crypto.randomUUID(), arrangementId, t)
+    const here = await juniorJoinBlock(sqliteD1(db), 'junior-approved', { id: 'trip-allowed', under_18: 'supervised', supervision: 'alternative_supervision' })
+    expect(here).toBeNull()
+    // The same record must not open another hike.
+    db.prepare(`UPDATE trips SET under_18 = 'supervised', supervision = 'alternative_supervision' WHERE id = 'trip-parent'`).run()
+    const other = await juniorJoinBlock(sqliteD1(db), 'junior-approved', { id: 'trip-parent', under_18: 'supervised', supervision: 'alternative_supervision' })
+    expect(other?.error).toBe('supervision_not_approved')
+    // Withdrawing the specific consent closes this hike again.
+    db.prepare(`UPDATE junior_alternative_consents SET withdrawn_at = ? WHERE trip_id = 'trip-allowed'`).run(t + 1)
+    const withdrawn = await juniorJoinBlock(sqliteD1(db), 'junior-approved', { id: 'trip-allowed', under_18: 'supervised', supervision: 'alternative_supervision' })
+    expect(withdrawn?.error).toBe('supervision_not_approved')
+  })
+
+  it('general consent withdrawal also withdraws hike-specific alternative consents', async () => {
+    const db = await fixture()
+    const t = Date.now()
+    const arrangementId = crypto.randomUUID()
+    db.prepare(
+      `INSERT INTO junior_alternative_supervision (id, trip_id, reason, supervisor_name, age_appropriateness, status, proposed_by, created_at, updated_at)
+       VALUES (?, 'trip-allowed', 'Reason', 'Adult Organiser', 'Appropriate', 'approved', 'adult-1', ?, ?)`,
+    ).run(arrangementId, t, t)
+    db.prepare(
+      `INSERT INTO junior_alternative_consents (id, trip_id, arrangement_id, hiker_sub, parent_sub, guardian_name, guardian_email, relationship, signature, document_version, arrangement_version, consented_at)
+       VALUES (?, 'trip-allowed', ?, 'junior-approved', 'parent-1', 'Priya Parent', 'priya@example.com', 'Mother', 'Priya Parent', '1.0', 0, ?)`,
+    ).run(crypto.randomUUID(), arrangementId, t)
+    const token = await mintToken(db, 'junior-approved')
+    const res = await postApprove(db, { token, action: 'withdraw' })
+    expect(res.status).toBe(200)
+    const alt = db.prepare(`SELECT withdrawn_at FROM junior_alternative_consents WHERE trip_id = 'trip-allowed'`).get() as { withdrawn_at: number }
+    expect(alt.withdrawn_at).toBeGreaterThan(0)
+    const block = await juniorJoinBlock(sqliteD1(db), 'junior-approved', { id: 'trip-allowed', under_18: 'supervised', supervision: 'alternative_supervision' })
+    expect(block?.error).toBe('junior_not_approved')
   })
 
   it('still refuses when the status says approved but no consent row exists', async () => {
@@ -227,7 +285,7 @@ describe('parental approval link', () => {
     const consent = db.prepare(`SELECT * FROM junior_consents WHERE hiker_sub = 'junior-17'`).get() as Record<string, unknown>
     expect(consent.guardian_name).toBe('Priya Parent')
     expect(consent.relationship).toBe('Mother')
-    expect(consent.document_version).toBe('1.0')
+    expect(consent.document_version).toBe('1.1')
     expect(Number(consent.consented_at)).toBeGreaterThan(0)
 
     const row = db.prepare(`SELECT junior_status, junior_approved_at FROM hikers WHERE sub = 'junior-17'`).get() as { junior_status: string; junior_approved_at: number }
@@ -245,8 +303,12 @@ describe('parental approval link', () => {
     })
     expect(reuse.status).toBe(400)
 
-    // And the approved junior can now pass the join gate for allowed hikes.
-    const block = await juniorJoinBlock(sqliteD1(db), 'junior-17', { id: 'trip-allowed', under_18: 'allowed' })
+    // And the approved junior can now pass the join gate once the parent holds a place.
+    const t2 = Date.now()
+    db.prepare(
+      `INSERT INTO rsvps (id, trip_id, hiker_sub, status, created_at) VALUES (?, 'trip-allowed', 'parent-1', 'accepted', ?)`,
+    ).run(crypto.randomUUID(), t2)
+    const block = await juniorJoinBlock(sqliteD1(db), 'junior-17', { id: 'trip-allowed', under_18: 'supervised', supervision: 'alternative_supervision' })
     expect(block).toBeNull()
   })
 
@@ -345,8 +407,11 @@ describe('review clean-up: one join gate and private fields', () => {
     const t = Date.now()
     db.prepare(
       `INSERT INTO trips (id, trail_id, organizer_sub, title, meet_at, under_18, min_age, max_age, created_at, updated_at)
-       VALUES ('trip-max14-id', 'trail-1', 'adult-1', 'trip-max14-id', ?, 'allowed', NULL, 20, ?, ?)`,
+       VALUES ('trip-max14-id', 'trail-1', 'adult-1', 'trip-max14-id', ?, 'parent_accompanying', NULL, 20, ?, ?)`,
     ).run(t + DAY, t, t)
+    db.prepare(
+      `INSERT INTO rsvps (id, trip_id, hiker_sub, status, created_at) VALUES (?, 'trip-max14-id', 'parent-1', 'accepted', ?)`,
+    ).run(crypto.randomUUID(), t)
     const probes = [
       ['junior-approved', 'trip-max14-id'],
       ['adult-1', 'trip-max14-id'],
@@ -362,6 +427,18 @@ describe('review clean-up: one join gate and private fields', () => {
       if (sub === 'junior-approved') expect(block).toBeNull()
       else expect(block?.error).toBe('age_restriction')
     }
+  })
+
+  it('never adds a second Jr. to a name that already ends in one', () => {
+    const dob = dobYearsAgo(15)
+    // The Register screen used to append " Jr." to a name that already carried
+    // it, so the same child showed as "Rahul Kumar Jr. Jr.".
+    expect(displayNameWithJr('Rahul Kumar Jr.', dob)).toBe('Rahul Kumar Jr.')
+    expect(displayNameWithJr('Rahul Kumar Jr', dob)).toBe('Rahul Kumar Jr')
+    expect(displayNameWithJr('Rahul Kumar', dob)).toBe('Rahul Kumar Jr.')
+    expect(
+      juniorDisplayName({ name: 'Rahul Kumar Jr.', date_of_birth: dob, junior_status: 'approved' }),
+    ).toBe('Rahul Kumar Jr.')
   })
 
   it('keeps Jr. off a person who is 18 or older, by date of birth alone', () => {

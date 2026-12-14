@@ -17,7 +17,8 @@ Do not use your admin account for these checks.
 
 ## Member-view check
 
-1. Open a past hike.
+1. Open a past hike that the organiser has marked Completed (a past hike with no
+   Completed marker shows no `I Was on This Hike` button).
 2. Confirm `I Was on This Hike` is visible.
 3. Tap `I Was on This Hike`.
 4. Reload the page.

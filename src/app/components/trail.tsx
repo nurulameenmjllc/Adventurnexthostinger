@@ -22,7 +22,7 @@ export const difficultyStyle: Record<Difficulty, string> = {
   easy: 'bg-[#fff7ed] text-[#c2410c] ring-1 ring-inset ring-[#fdba74]/60',
   moderate: 'bg-[#ffedd5] text-[#9a3412] ring-1 ring-inset ring-[#fdba74]/70',
   hard: 'bg-[#fed7aa] text-[#7c2d12] ring-1 ring-inset ring-[#fb923c]/70',
-  expert: 'bg-cta text-white ring-1 ring-inset ring-white/20',
+  expert: 'bg-cta text-cta-ink ring-1 ring-inset ring-white/20',
 }
 
 export function DifficultyChip({ difficulty, className }: { difficulty: Difficulty; className?: string }) {
@@ -246,7 +246,7 @@ export function TrailCard({ trail, to }: { trail: Trail; to?: string }) {
             )}
           </div>
           {trail.upcoming > 0 && (
-            <span className="inline-flex h-6 items-center gap-1 rounded-full bg-cta px-2.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-white shadow-sm">
+            <span className="inline-flex h-6 items-center gap-1 rounded-full bg-cta px-2.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-cta-ink shadow-sm">
               {trail.upcoming} scheduled
             </span>
           )}

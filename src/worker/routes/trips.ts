@@ -14,11 +14,17 @@ import {
   type AscentClaimStatus,
   type Pace,
   type RsvpStatus,
+  type GateStatus,
+  type HikeClosing,
+  type HikeOutcome,
   type TripStatus,
   type Trip,
   type TripCategory,
   type TripRecurrence,
   type TripScope,
+  type TripJuniorSupervision,
+  type TripJuniorParticipant,
+  type Under18Policy,
 } from '../../shared/types'
 import {
   acceptedRecipients,
@@ -34,14 +40,17 @@ import {
   type TripChangeLine,
 } from '../notify'
 import { tripReadiness } from '../readiness'
+import { tripChecklist, type ChecklistRow } from '../checklist'
 import { alertLeaderOfMissingEmergency } from '../safety'
 import { ensureAlleventsPastHikes } from '../seed'
 import { purgeHomeCache } from './community'
-import { effectiveJuniorStatus, hasSignedJuniorConsent, loadFreshJunior } from '../junior'
+import { approvedAlternativeFor, effectiveJuniorStatus, hasSignedJuniorConsent, loadFreshJunior, loadJunior, mintAlternativeToken, juniorDisplayName, notifyParentOfJuniorJoin, originOf, sendAlternativeConsentEmail } from '../junior'
+import { sendEmail } from '../email'
 import {
   JUNIOR_ADULTS_ONLY_MESSAGE,
-  JUNIOR_GUARDIAN_ACCOMPANY_MESSAGE,
   JUNIOR_NOT_APPROVED_MESSAGE,
+  JUNIOR_PARENT_ACCOMPANY_MESSAGE,
+  JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE,
   ageYearsAt,
   isUnder18,
 } from '../../shared/junior'
@@ -49,6 +58,7 @@ import { advanceWaitlist } from '../waitlist'
 import { loadTripHeat } from '../heat'
 import { createNotification } from '../notifications-helper'
 import { publishRealtime } from '../freebuff-realtime-server'
+import type { Env } from '../env'
 export const trips = new Hono<AppContext>()
 
 /** Dropouts closer to the start than this are emailed to the organiser at once. */
@@ -213,6 +223,36 @@ async function markedTripIds(db: D1Database, viewer: string): Promise<Set<string
 }
 
 /**
+ * The scheduled end used to decide whether a hike can be marked attended:
+ * the stored end, or the same backfill the lists apply (trail duration,
+ * defaulting to two hours). Passing this time alone never completes a hike;
+ * the organiser or an admin still has to mark it completed by hand.
+ */
+async function attendanceEndAt(db: D1Database, tripId: string, meetAt: number, endsAt: number | null): Promise<number> {
+  if (endsAt != null) return endsAt
+  const row = await db
+    .prepare(`SELECT t.duration_min FROM trips p JOIN trails t ON t.id = p.trail_id WHERE p.id = ?`)
+    .bind(tripId)
+    .first<{ duration_min: number | null }>()
+  const durationMs = row?.duration_min ? Number(row.duration_min) * 60_000 : 7_200_000
+  return meetAt + durationMs
+}
+
+/**
+ * Whether "I Was on This Hike" is open for a hike: officially completed by
+ * the organiser or an admin, scheduled end now past, and not cancelled or
+ * postponed. The frontend hides the button on the same fields; this check is
+ * what actually gates the API.
+ */
+function isAttendanceOpen(trip: { status: string; completed_at: number | null | undefined; endAt: number }, at = now()): boolean {
+  return (
+    trip.status === 'open' &&
+    trip.completed_at != null &&
+    trip.endAt <= at
+  )
+}
+
+/**
  * Delete the RSVPs that stop meaning anything once the hike has started: a
  * waitlist place nobody can be promoted into, and unanswered join requests the
  * organiser can no longer act on. Running it on every hike read also clears
@@ -237,53 +277,463 @@ async function expirePastRsvps(db: D1Database, tripId: string) {
  * cancelled or departed row cannot keep appearing in the carpool lists.
  */
 
+/** The child-safety supervision mode stored on a hike, with the legacy
+ *  under_18 policy read through it. NULL and 'allowed' are legacy-unknown:
+ *  they can never mean "a Junior Hiker may attend alone". */
+export type JuniorSupervisionMode = 'parent_mandatory' | 'alternative_supervision' | 'adults_only' | 'legacy_unknown' | 'pending_approval'
+
+export function juniorSupervisionMode(trip: { under_18?: string | null; supervision?: string | null }): JuniorSupervisionMode {
+  // Adults-only wins over everything: a hike that says no Junior Hikers
+  // never becomes open to them because a supervision value was also sent.
+  if (trip.under_18 === 'not_allowed') return 'adults_only'
+  const stored = trip.supervision ?? null
+  if (stored === 'parent_mandatory' || stored === 'alternative_supervision') return stored
+  const policy = trip.under_18 ?? null
+  if (policy === 'parent_accompanying') return 'parent_mandatory'
+  if (policy === 'supervised') return 'alternative_supervision'
+  if (policy === 'allowed') return 'legacy_unknown'
+  return 'legacy_unknown'
+}
+
+async function guardianHoldsPlace(db: D1Database, tripId: string, guardianSub: string | null): Promise<boolean> {
+  if (!guardianSub) return false
+  const rsvp = await db
+    .prepare(`SELECT status FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, guardianSub)
+    .first<{ status: string }>()
+  return holdsPlaceStatus(rsvp?.status)
+}
+
 /** Server-side Junior Hiker gate. Returns an error payload or null when the
  *  hiker may join. Applied before every place is held: join, waitlist claim,
- *  and organiser promotion. A direct API call gets the same answer. */
+ *  organiser promotion and organiser roster acceptance. A direct API call
+ *  gets the same answer.
+ *
+ *  Order matters: age limits, then the hike's child-safety mode, then
+ *  approved status with signed general consent, then supervision — a parent
+ *  or guardian registered for the same hike, or a fully approved hike-specific
+ *  alternative with specific parent consent. Signed consent alone never
+ *  allows a Junior Hiker to attend without a parent or guardian. */
+
+/** When a parent/guardian leaves a hike, any Junior Hiker on that hike whose
+ *  only supervision route was that guardian loses the place at once. A junior
+ *  with an approved hike-specific alternative keeps theirs. */
+export async function cancelDependentJuniors(db: D1Database, tripId: string, guardianSub: string): Promise<void> {
+  const juniors = (
+    await db
+      .prepare(
+        `SELECT h.sub AS sub FROM hikers h
+         JOIN rsvps r ON r.hiker_sub = h.sub AND r.trip_id = ?
+         WHERE h.parent_sub = ? AND r.status IN ('accepted','checked_in','pending','waiting')`,
+      )
+      .bind(tripId, guardianSub)
+      .all<{ sub: string }>()
+  ).results ?? []
+  for (const junior of juniors) {
+    const fresh = await loadFreshJunior(db, junior.sub)
+    if (!fresh || !isUnder18(fresh.date_of_birth)) continue
+    if (await approvedAlternativeFor(db, tripId, junior.sub)) continue
+    await db
+      .prepare(
+        `UPDATE rsvps SET status = 'cancelled', offer_expires_at = NULL
+         WHERE trip_id = ? AND hiker_sub = ? AND status IN ('accepted','checked_in','pending','waiting')`,
+      )
+      .bind(tripId, junior.sub)
+      .run()
+    await recordAudit(db, {
+      actor: { sub: guardianSub } as never,
+      action: 'junior.supervision_lost',
+      targetType: 'trip',
+      targetId: tripId,
+      targetLabel: String(tripId),
+      details: { juniorSub: junior.sub, reason: 'accompanying_parent_left' },
+    })
+  }
+}
+
 export async function juniorJoinBlock(
   db: D1Database,
   hikerSub: string,
-  trip: { id: string; under_18?: string | null; min_age?: number | null; max_age?: number | null },
+  trip: { id: string; under_18?: string | null; supervision?: string | null; min_age?: number | null; max_age?: number | null },
 ): Promise<{ error: string; message: string; status: number } | null> {
   const fresh = await loadFreshJunior(db, hikerSub)
   if (!fresh) return { error: 'registration_incomplete', message: 'Complete your member registration before joining a hike.', status: 403 }
   const age = ageYearsAt(fresh.date_of_birth)
-  const policy = trip.under_18 ?? null
   const under18 = isUnder18(fresh.date_of_birth)
 
-  // Age limits apply to adults as well as to Junior Hikers.
   if (trip.min_age != null && age !== null && age < Number(trip.min_age)) {
     return { error: 'age_restriction', message: `This hike is for participants aged ${Number(trip.min_age)} and above.`, status: 403 }
   }
   if (trip.max_age != null && age !== null && age > Number(trip.max_age)) {
     return { error: 'age_restriction', message: `This hike is for participants aged ${Number(trip.max_age)} and under.`, status: 403 }
   }
-
   if (!under18) return null
 
-  if (!policy || policy === 'not_allowed') {
+  const mode = juniorSupervisionMode(trip)
+  if (mode === 'adults_only') {
     return { error: 'adults_only', message: JUNIOR_ADULTS_ONLY_MESSAGE, status: 403 }
   }
-
   if (effectiveJuniorStatus(fresh) !== 'approved' || !(await hasSignedJuniorConsent(db, fresh.sub))) {
     return { error: 'junior_not_approved', message: JUNIOR_NOT_APPROVED_MESSAGE, status: 403 }
   }
-
-  if (policy === 'parent_accompanying') {
-    const guardianSub = fresh.parent_sub
-    if (!guardianSub) {
-      return { error: 'guardian_not_accompanying', message: JUNIOR_GUARDIAN_ACCOMPANY_MESSAGE, status: 403 }
+  if (mode === 'legacy_unknown' || mode === 'parent_mandatory') {
+    if (!(await guardianHoldsPlace(db, trip.id, fresh.parent_sub))) {
+      return { error: 'guardian_not_accompanying', message: JUNIOR_PARENT_ACCOMPANY_MESSAGE, status: 403 }
     }
-    const rsvp = await db
-      .prepare(`SELECT status FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
-      .bind(trip.id, guardianSub)
-      .first<{ status: string }>()
-    if (!holdsPlaceStatus(rsvp?.status)) {
-      return { error: 'guardian_not_accompanying', message: JUNIOR_GUARDIAN_ACCOMPANY_MESSAGE, status: 403 }
-    }
+    return null
+  }
+  // alternative_supervision: the standard route stays open when the parent
+  // is registered (checked first, so it never depends on the record), and
+  // the exception needs all parts of the hike-specific record.
+  if (await guardianHoldsPlace(db, trip.id, fresh.parent_sub)) return null
+  const approved = await approvedAlternativeFor(db, trip.id, fresh.sub)
+  if (!approved) {
+    return { error: 'supervision_not_approved', message: JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE, status: 403 }
   }
   return null
 }
+
+/** The supervision wording an organiser sees: what the hike asks for and what is missing. */
+export function juniorSupervisionSummary(trip: { under_18?: string | null; supervision?: string | null }): {
+  mode: JuniorSupervisionMode
+  effectiveRoute: 'parent_accompanying' | 'alternative' | 'blocked'
+  blockReason: string | null
+} {
+  const mode = juniorSupervisionMode(trip)
+  if (mode === 'adults_only') return { mode, effectiveRoute: 'blocked', blockReason: JUNIOR_ADULTS_ONLY_MESSAGE }
+  if (mode === 'alternative_supervision') {
+    return { mode, effectiveRoute: 'blocked', blockReason: JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE }
+  }
+  return { mode, effectiveRoute: 'parent_accompanying', blockReason: JUNIOR_PARENT_ACCOMPANY_MESSAGE }
+}
+
+
+type AltSupervisionRow = {
+  id: string; trip_id: string; reason: string; supervisor_name: string; supervisor_role: string | null
+  age_appropriateness: string; status: string; proposed_by: string; organiser_approved_by: string | null
+  organiser_approved_at: number | null; created_at: number; updated_at: number; expires_at: number | null
+}
+
+function altStatusOf(row: AltSupervisionRow | null, at = now()): 'none' | 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'revoked' | 'expired' {
+  if (!row) return 'none'
+  if (row.status === 'approved' && row.expires_at != null && Number(row.expires_at) <= at) return 'expired'
+  const known = ['pending', 'approved', 'rejected', 'withdrawn', 'revoked'] as const
+  return (known as readonly string[]).includes(row.status) ? (row.status as typeof known[number]) : 'pending'
+}
+
+async function loadAlternative(db: D1Database, tripId: string): Promise<AltSupervisionRow | null> {
+  return db.prepare(`SELECT * FROM junior_alternative_supervision WHERE trip_id = ?`).bind(tripId).first<AltSupervisionRow>()
+}
+
+async function buildJuniorSupervision(
+  db: D1Database,
+  tripId: string,
+  tripRow: Record<string, unknown>,
+  viewer: string,
+  env: Env,
+  viewerUser: { sub: string; email?: string | null } | null,
+) {
+  const mode = juniorSupervisionMode({ under_18: (tripRow.under_18 as string | null) ?? null, supervision: (tripRow.supervision as string | null) ?? null })
+  const privileged = String(tripRow.organizer_sub) === viewer || isAdminUser(env, viewerUser as never)
+  const arrangement = privileged ? await loadAlternative(db, tripId) : null
+  const status = altStatusOf(arrangement)
+  const organiserApproved = status === 'approved'
+  const consentRow = privileged && arrangement
+    ? await db.prepare(`SELECT hiker_sub FROM junior_alternative_consents WHERE trip_id = ? AND withdrawn_at IS NULL`).bind(tripId).all<{ hiker_sub: string }>()
+    : null
+  const juniorCount = consentRow ? new Set((consentRow.results ?? []).map((r) => String(r.hiker_sub))).size : 0
+  const summary = juniorSupervisionSummary({ under_18: (tripRow.under_18 as string | null) ?? null, supervision: (tripRow.supervision as string | null) ?? null })
+  // Viewer-is-junior state is safe for anyone: it is only about the viewer.
+  const viewerRow = await loadFreshJunior(db, viewer)
+  let mine: TripJuniorSupervision['mine'] = null
+  if (viewerRow && isUnder18(viewerRow.date_of_birth)) {
+    const approved = effectiveJuniorStatus(viewerRow) === 'approved'
+    const consentValid = approved && (await hasSignedJuniorConsent(db, viewer))
+    const parentRegistered = await guardianHoldsPlace(db, tripId, viewerRow.parent_sub)
+    const alt = viewerRow ? await approvedAlternativeFor(db, tripId, viewer) : null
+    let blockReason: string | null = null
+    if (mode === 'adults_only') blockReason = JUNIOR_ADULTS_ONLY_MESSAGE
+    else if (!consentValid) blockReason = JUNIOR_NOT_APPROVED_MESSAGE
+    else if (mode === 'legacy_unknown' || mode === 'parent_mandatory') blockReason = parentRegistered ? null : JUNIOR_PARENT_ACCOMPANY_MESSAGE
+    else if (mode === 'alternative_supervision') blockReason = (parentRegistered || alt) ? null : JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE
+    mine = { isJunior: true, approved, consentValid, parentRegistered, alternativeApproved: Boolean(alt), blockReason }
+  }
+  return {
+    mode,
+    policy: ((tripRow.under_18 as string | null) ?? null) as Under18Policy | null,
+    effectiveRoute: mine?.blockReason ? 'blocked' : summary.effectiveRoute,
+    blockReason: mine ? mine.blockReason : summary.blockReason,
+    alternative: {
+      id: arrangement?.id ?? null,
+      status,
+      supervisorName: arrangement?.supervisor_name ?? null,
+      parentConsentSigned: juniorCount > 0,
+      organiserApproved,
+      juniorCount,
+      expiresAt: arrangement?.expires_at == null ? null : Number(arrangement.expires_at),
+    },
+    mine,
+    alternativeRecord: arrangement
+      ? {
+          id: arrangement.id,
+          tripId,
+          status,
+          reason: arrangement.reason,
+          supervisorName: arrangement.supervisor_name,
+          supervisorRole: arrangement.supervisor_role,
+          ageAppropriateness: arrangement.age_appropriateness,
+          parentConsentSigned: juniorCount > 0,
+          organiserApproved,
+          proposedBy: arrangement.proposed_by,
+          createdAt: Number(arrangement.created_at),
+          updatedAt: Number(arrangement.updated_at),
+          expiresAt: arrangement.expires_at == null ? null : Number(arrangement.expires_at),
+          juniorCount,
+        }
+      : null,
+  }
+}
+
+async function buildJuniorParticipants(db: D1Database, tripId: string, tripRow: Record<string, unknown>) {
+  const rows = (
+    await db
+      .prepare(
+        `SELECT h.sub, h.name, h.date_of_birth, h.junior_status, h.parent_sub, h.guardian_name, r.status AS rsvp_status
+         FROM rsvps r JOIN hikers h ON h.sub = r.hiker_sub
+         WHERE r.trip_id = ? AND r.status IN ('accepted','checked_in','pending','waiting')`,
+      )
+      .bind(tripId)
+      .all<Record<string, unknown>>()
+  ).results ?? []
+  const out: TripJuniorParticipant[] = []
+  for (const row of rows) {
+    if (!isUnder18((row.date_of_birth as string | null) ?? null)) continue
+    const sub = String(row.sub)
+    const fresh = (await loadFreshJunior(db, sub)) ?? (row as never)
+    const status = effectiveJuniorStatus(fresh as never)
+    const consentValid = status === 'approved' && (await hasSignedJuniorConsent(db, sub))
+    const parentRegistered = await guardianHoldsPlace(db, tripId, (row.parent_sub as string | null) ?? null)
+    const alt = await approvedAlternativeFor(db, tripId, sub)
+    const mode = juniorSupervisionMode({ under_18: (tripRow.under_18 as string | null) ?? null, supervision: (tripRow.supervision as string | null) ?? null })
+    let route: TripJuniorParticipant['route'] = 'blocked'
+    let blockReason: string | null = JUNIOR_PARENT_ACCOMPANY_MESSAGE
+    if (mode === 'adults_only') blockReason = JUNIOR_ADULTS_ONLY_MESSAGE
+    else if (!consentValid) blockReason = JUNIOR_NOT_APPROVED_MESSAGE
+    else if (parentRegistered) { route = 'parent_accompanying'; blockReason = null }
+    else if (alt) { route = 'alternative'; blockReason = null }
+    else if (mode === 'alternative_supervision') blockReason = JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE
+    out.push({
+      sub,
+      name: juniorDisplayName(fresh as never),
+      status,
+      parentName: (row.guardian_name as string | null) ?? null,
+      parentRegistered,
+      route,
+      blockReason,
+    })
+  }
+  return out
+}
+
+function altText(value: unknown, max: number): string | null {
+  if (value == null) return null
+  const textValue = String(value).trim().slice(0, max)
+  return textValue || null
+}
+
+async function requireTripManager(db: D1Database, env: Env, viewerSub: string, viewerUser: unknown, tripId: string) {
+  const trip = await db.prepare(`SELECT * FROM trips WHERE id = ?`).bind(tripId).first<Record<string, unknown>>()
+  if (!trip) return null
+  if (String(trip.organizer_sub) !== viewerSub && !isAdminUser(env, viewerUser as never)) return null
+  return trip
+}
+
+
+/** Organiser/admin: propose or replace the hike-specific alternative record. */
+trips.post('/:id/alternative-supervision', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  const tripId = c.req.param('id')
+  const trip = await requireTripManager(db, c.env, user.sub, user, tripId)
+  if (!trip) return c.json({ error: 'Not found.' }, 404)
+  if (!isSameOriginForAlt(c)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
+  const mode = juniorSupervisionMode({ under_18: (trip.under_18 as string | null) ?? null, supervision: (trip.supervision as string | null) ?? null })
+  if (mode !== 'alternative_supervision') {
+    return c.json({ error: 'supervision_mode', message: 'This hike is set to Parent/Legal Guardian Accompaniment Mandatory. Change the supervision setting before proposing an alternative.' }, 409)
+  }
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+  const reason = altText(body.reason, 1000)
+  const supervisorName = altText(body.supervisorName, 120)
+  const supervisorRole = altText(body.supervisorRole, 120)
+  const ageAppropriateness = altText(body.ageAppropriateness, 1000)
+  const supervisorSub = altText(body.supervisorSub, 120)
+  const confirmAppropriate = body.confirmAppropriate === true
+  if (!reason) return c.json({ error: 'A clear reason is required.' }, 400)
+  if (!supervisorName) return c.json({ error: 'Name the designated responsible adult.' }, 400)
+  if (!ageAppropriateness) return c.json({ error: 'Confirm why the arrangement is appropriate for the age and activity.' }, 400)
+  if (!confirmAppropriate) return c.json({ error: 'Confirm the arrangement is appropriate for the child age and this activity.' }, 400)
+  const t = now()
+  const existing = await loadAlternative(db, tripId)
+  const version = Number(trip.supervision_version ?? 0) + 1
+  if (existing) {
+    await db.prepare(`UPDATE trips SET supervision_version = ?, updated_at = ? WHERE id = ?`).bind(version, t, tripId).run()
+    await db.prepare(
+      `UPDATE junior_alternative_supervision SET reason = ?, supervisor_sub = ?, supervisor_name = ?, supervisor_role = ?, age_appropriateness = ?, status = 'pending', proposed_by = ?, organiser_approved_by = NULL, organiser_approved_at = NULL, updated_at = ? WHERE id = ?`,
+    ).bind(reason, supervisorSub, supervisorName, supervisorRole, ageAppropriateness, user.sub, t, existing.id).run()
+    await db.prepare(`UPDATE junior_alternative_consents SET withdrawn_at = ? WHERE trip_id = ? AND withdrawn_at IS NULL`).bind(t, tripId).run()
+  } else {
+    const arrangementId = id()
+    await db.prepare(`UPDATE trips SET supervision_version = ?, updated_at = ? WHERE id = ?`).bind(version, t, tripId).run()
+    await db.prepare(
+      `INSERT INTO junior_alternative_supervision (id, trip_id, reason, supervisor_sub, supervisor_name, supervisor_role, age_appropriateness, status, proposed_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+    ).bind(arrangementId, tripId, reason, supervisorSub, supervisorName, supervisorRole, ageAppropriateness, user.sub, t, t).run()
+  }
+  // Tokens go to every approved Junior Hiker who could use this route on
+  // this hike: those with an RSVP row here, and any approved junior whose
+  // guardian has asked this organiser before is covered by the explicit
+  // consent-link resend. RSVP juniors are the ready audience.
+  const juniorSubs = (
+    await db.prepare(`SELECT h.sub FROM hikers h JOIN rsvps r ON r.hiker_sub = h.sub WHERE r.trip_id = ?`).bind(tripId).all<{ sub: string }>()
+  ).results ?? []
+  for (const { sub } of juniorSubs) {
+    const junior = await loadFreshJunior(db, sub)
+    if (!junior || !isUnder18(junior.date_of_birth) || !junior.guardian_email) continue
+    await sendAlternativeConsentEmail(c as never, db, { tripId, tripTitle: String(trip.title ?? ''), junior })
+  }
+  await recordAudit(db, {
+    actor: user,
+    action: 'junior.alternative_proposed',
+    targetType: 'trip',
+    targetId: tripId,
+    targetLabel: String(trip.title ?? ''),
+    details: { supervisorName, supervisorSub, reason, supervisionVersion: version },
+  })
+  notifyLater(c, notifyAlternativeParents(c, db, tripId, String(trip.title ?? ''), juniorSubs.map((r) => r.sub)))
+  return privateJson(c, { ok: true, status: 'pending', supervisionVersion: version })
+})
+
+function isSameOriginForAlt(c: { req: { raw: Request }; env: Env }): boolean {
+  // Same-origin check without importing auth helpers here: compare Origin host to APP_ORIGIN/request origin.
+  try {
+    const origin = c.req.raw.headers.get('origin')
+    if (!origin) return true
+    const expected = c.env.APP_ORIGIN?.trim() || new URL(c.req.raw.url).origin
+    return new URL(origin).origin === new URL(expected).origin
+  } catch { return false }
+}
+
+async function notifyAlternativeParents(
+  c: { env: Env; req: { url: string } },
+  db: D1Database,
+  tripId: string,
+  tripTitle: string,
+  juniorSubs: string[],
+) {
+  for (const sub of juniorSubs) {
+    const junior = await loadFreshJunior(db, sub)
+    if (!junior || !isUnder18(junior.date_of_birth)) continue
+    const name = juniorDisplayName(junior)
+    if (junior.parent_sub) {
+      await createNotification(db, {
+        recipientSub: junior.parent_sub, recipientRole: 'member', type: 'junior_alternative_proposed',
+        title: 'Alternative supervision proposed for this hike',
+        body: `An alternative supervision arrangement was proposed for ${name} on "${tripTitle}". It is not approved until you sign specific consent for this hike and the organiser approves it.`,
+        link: `/schedule/${encodeURIComponent(tripId)}`,
+      })
+    }
+    const email = (junior.guardian_email ?? '').trim().toLowerCase()
+    if (email) {
+      const row = await db.prepare(`SELECT token_hash FROM junior_alternative_tokens WHERE trip_id = ? AND hiker_sub = ? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1`).bind(tripId, sub).first<{ token_hash: string }>()
+      void row
+      await sendEmail(c.env, {
+        to: email,
+        subject: `Alternative supervision for ${name}: "${tripTitle}"`,
+        text: [
+          `Dear parent or legal guardian of ${name},`,
+          '',
+          `The organiser of "${tripTitle}" has proposed an alternative supervision arrangement for this specific hike.`,
+          'This is not approved yet. It becomes valid only after the organiser approves the record and you sign specific consent for this one hike. General Junior Hiker consent alone does not allow a Junior Hiker to attend without a parent or legal guardian.',
+          '',
+          'Open the hike page for details, or contact ADVENTUR NEXT. A secure consent link will be sent for this hike if you need to sign.',
+        ].join('\n'),
+      }).catch(() => undefined)
+    }
+  }
+}
+
+/** Organiser/admin: approve (after parent consent) or reject/revoke the record. */
+trips.patch('/:id/alternative-supervision', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  const tripId = c.req.param('id')
+  const trip = await requireTripManager(db, c.env, user.sub, user, tripId)
+  if (!trip) return c.json({ error: 'Not found.' }, 404)
+  if (!isSameOriginForAlt(c)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+  const action = String(body.action ?? '')
+  const arrangement = await loadAlternative(db, tripId)
+  if (!arrangement) return c.json({ error: 'No alternative supervision record for this hike.' }, 404)
+  const t = now()
+  if (action === 'approve') {
+    const consent = await db.prepare(`SELECT id FROM junior_alternative_consents WHERE trip_id = ? AND withdrawn_at IS NULL LIMIT 1`).bind(tripId).first()
+    if (!consent) return c.json({ error: 'parent_consent_required', message: 'A parent or legal guardian must sign specific consent for this hike before the organiser can approve the arrangement.' }, 409)
+    await db.prepare(`UPDATE junior_alternative_supervision SET status = 'approved', organiser_approved_by = ?, organiser_approved_at = ?, updated_at = ? WHERE id = ?`).bind(user.sub, t, t, arrangement.id).run()
+    await recordAudit(db, { actor: user, action: 'junior.alternative_approved', targetType: 'trip', targetId: tripId, targetLabel: String(trip.title ?? ''), details: { supervisorName: arrangement.supervisor_name } })
+    // notify parents with consent
+    const consents = (await db.prepare(`SELECT hiker_sub, parent_sub FROM junior_alternative_consents WHERE trip_id = ? AND withdrawn_at IS NULL`).bind(tripId).all<{ hiker_sub: string; parent_sub: string | null }>()).results ?? []
+    for (const row of consents) {
+      if (!row.parent_sub) continue
+      const junior = await loadJunior(db, row.hiker_sub)
+      await createNotification(db, { recipientSub: row.parent_sub, recipientRole: 'member', type: 'junior_alternative_approved', title: 'Alternative supervision approved', body: `The alternative supervision arrangement for ${junior ? juniorDisplayName(junior) : 'your Junior Hiker'} on "${String(trip.title ?? '')}" is approved for this hike only.`, link: `/schedule/${encodeURIComponent(tripId)}` })
+    }
+    return privateJson(c, { ok: true, status: 'approved' })
+  }
+  if (action === 'reject' || action === 'revoke') {
+    const status = action === 'reject' ? 'rejected' : 'revoked'
+    await db.prepare(`UPDATE junior_alternative_supervision SET status = ?, updated_at = ? WHERE id = ?`).bind(status, t, arrangement.id).run()
+    await db.prepare(`UPDATE junior_alternative_consents SET withdrawn_at = ? WHERE trip_id = ? AND withdrawn_at IS NULL`).bind(t, tripId).run()
+    await recordAudit(db, { actor: user, action: action === 'reject' ? 'junior.alternative_rejected' : 'junior.alternative_revoked', targetType: 'trip', targetId: tripId, targetLabel: String(trip.title ?? ''), details: {} })
+    return privateJson(c, { ok: true, status })
+  }
+  return c.json({ error: 'Unknown action.' }, 400)
+})
+
+/** Organiser/admin: (re)send the hike-specific parent consent link for one junior. */
+trips.post('/:id/alternative-supervision/consent-link', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  const tripId = c.req.param('id')
+  const trip = await requireTripManager(db, c.env, user.sub, user, tripId)
+  if (!trip) return c.json({ error: 'Not found.' }, 404)
+  if (!isSameOriginForAlt(c)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+  const juniorSub = altText(body.hikerSub, 120)
+  if (!juniorSub) return c.json({ error: 'hikerSub is required.' }, 400)
+  const arrangement = await loadAlternative(db, tripId)
+  if (!arrangement) return c.json({ error: 'No alternative supervision record for this hike.' }, 404)
+  const junior = await loadFreshJunior(db, juniorSub)
+  if (!junior || !isUnder18(junior.date_of_birth) || !junior.guardian_email) return c.json({ error: 'That Junior Hiker has no guardian email on record.' }, 400)
+  const token = await mintAlternativeToken(db, { tripId, arrangementId: arrangement.id, arrangementVersion: Number(trip.supervision_version ?? 0), hikerSub: juniorSub, parentSub: junior.parent_sub, guardianEmail: junior.guardian_email })
+  const link = `${originOf(c as never)}/junior-alternative-approve?token=${token}`
+  const name = juniorDisplayName(junior)
+  const result = await sendEmail(c.env, {
+    to: junior.guardian_email,
+    subject: `Please review the alternative supervision consent for ${name}`,
+    text: [
+      `Dear parent or legal guardian of ${name},`,
+      '',
+      `The organiser of "${String(trip.title ?? '')}" has proposed an alternative supervision arrangement for this specific hike only.`,
+      'Please review and, only if you agree, sign the hike-specific consent on this secure page (valid for 7 days, single use):',
+      link,
+      '',
+      'Opening the link does not consent on your behalf. Nothing is approved until you sign, and the organiser must still approve the record.',
+    ].join('\n'),
+  })
+  if (junior.parent_sub) {
+    await createNotification(db, { recipientSub: junior.parent_sub, recipientRole: 'member', type: 'junior_alternative_consent_requested', title: 'Alternative supervision consent requested', body: `Please sign the hike-specific alternative supervision consent for ${name} on "${String(trip.title ?? '')}" if you agree.`, link: `/schedule/${encodeURIComponent(tripId)}` })
+  }
+  return privateJson(c, { ok: true, sent: result.ok })
+})
 
 async function clearCarpoolForLeaving(db: D1Database, tripId: string, sub: string) {
   await db
@@ -571,7 +1021,7 @@ trips.get('/:id', async (c) => {
     db.prepare(`${TRIP_SELECT} WHERE p.id = ?`).bind(viewer, viewer, tripId),
     db
       .prepare(
-        `SELECT h.*, r.note AS rsvp_note, r.status AS rsvp_status, r.offer_expires_at
+        `SELECT h.*, r.note AS rsvp_note, r.status AS rsvp_status, r.offer_expires_at, r.gate_status
          FROM rsvps r JOIN hikers h ON h.sub = r.hiker_sub
          WHERE r.trip_id = ? ORDER BY r.created_at ASC`,
       )
@@ -584,7 +1034,7 @@ trips.get('/:id', async (c) => {
     await advanceWaitlist(c.env, db, tripId, (promise) => notifyLater(c, promise))
     const refreshed = await db
       .prepare(
-        `SELECT h.*, r.note AS rsvp_note, r.status AS rsvp_status, r.offer_expires_at
+        `SELECT h.*, r.note AS rsvp_note, r.status AS rsvp_status, r.offer_expires_at, r.gate_status
          FROM rsvps r JOIN hikers h ON h.sub = r.hiker_sub
          WHERE r.trip_id = ? ORDER BY r.created_at ASC`,
       )
@@ -741,6 +1191,18 @@ trips.get('/:id', async (c) => {
   const readiness = trip.isOrganizer || isMasterAdmin(c.env, c.get('user'))
     ? tripReadiness(readinessRows)
     : null
+  // The pre-hike checklist an organiser works through before the group sets off.
+  // It reuses the rows already loaded, and carries names and missing items only.
+  const juniorParticipants = trip.isOrganizer || admin
+    ? await buildJuniorParticipants(db, tripId, tripRow as Record<string, unknown>)
+    : null
+  const checklistRows = [
+    ...(organizer ? [{ ...organizer, rsvp_status: 'accepted' }] : []),
+    ...visibleAttendees.filter((r) => r.sub !== trip.organizer.sub),
+  ] as unknown as ChecklistRow[]
+  const checklist = trip.isOrganizer || admin
+    ? tripChecklist(checklistRows, { requiredGear: trip.requiredGear, supervision: juniorParticipants ?? undefined })
+    : null
 
   return privateJson(c, {
     trip,
@@ -754,9 +1216,19 @@ trips.get('/:id', async (c) => {
         rsvpStatus: rsvpStatus(r.rsvp_status),
         note: (r.rsvp_note as string | null) ?? null,
         offerExpiresAt: r.offer_expires_at == null ? null : Number(r.offer_expires_at),
+        gateStatus: (r.gate_status as GateStatus | null | undefined) ?? null,
       })),
     ],
     myRsvpStatus: myRsvpRow ? rsvpStatus(myRsvpRow.rsvp_status) : null,
+    juniorSupervision: await buildJuniorSupervision(db, tripId, tripRow as Record<string, unknown>, viewer, c.env, c.get('user')),
+    juniorParticipants,
+    checklist,
+    closing: (trip.isOrganizer || admin)
+      ? await (async () => {
+          const closingRow = await db.prepare(`SELECT * FROM hike_closings WHERE trip_id = ?`).bind(tripId).first<Record<string, unknown>>()
+          return closingRow ? mapClosing(closingRow) : null
+        })()
+      : null,
     myWaitlistPosition,
     myWaitlistOfferExpiresAt,
     notes: visibleAttendees.map((r) => ({ sub: r.sub as string, note: (r.rsvp_note as string | null) ?? '' })),
@@ -984,6 +1456,9 @@ export type TripInput = {
   pace?: string
   capacity?: number | string | null
   under18?: string | null
+  /** 'parent_mandatory' (default) or 'alternative_supervision'. The legacy
+   *  `under18` value, when also sent, must agree with this choice. */
+  supervision?: string | null
   minAge?: number | string | null
   maxAge?: number | string | null
   approvalRequired?: boolean
@@ -1097,14 +1572,17 @@ export function cleanTrip(input: TripInput, { allowUnset = false }: { allowUnset
     meetingPoint: input.meetingPoint?.trim().slice(0, 160) || null,
     pace,
     capacity: input.capacity === null || input.capacity === undefined || Number(input.capacity) <= 0 ? null : Math.round(clampNum(input.capacity, 200)),
-    // Adults only unless the organiser explicitly opted in. A missing or
-    // unrecognised value must never be stored as "welcome".
+    // Adults only unless the organiser explicitly opted in.
+    // The legacy 'allowed' value never means a Junior Hiker may attend alone,
+    // so it is never stored as a welcome: it reads as unset (or adults only
+    // on a new plan). The supervision choice below is the real rule.
     under18:
-      input.under18 === 'allowed' || input.under18 === 'parent_accompanying' || input.under18 === 'supervised'
+      input.under18 === 'parent_accompanying' || input.under18 === 'supervised'
         ? input.under18
         : input.under18 === 'not_allowed' || !allowUnset
           ? 'not_allowed'
           : null,
+    supervision: supervisionValue(input.supervision, input.under18, allowUnset),
     minAge: ageLimit(input.minAge),
     maxAge: ageLimit(input.maxAge),
     requiredGear: JSON.stringify(normalizeGear(input.requiredGear)),
@@ -1123,9 +1601,22 @@ export function cleanTrip(input: TripInput, { allowUnset = false }: { allowUnset
  * one repair that touches only that stale default. Rows that already say
  * "allowed" or "not_allowed" are left alone.
  */
+/** Normalises the organiser's supervision choice. A missing or unrecognised
+ *  value falls back to 'parent_mandatory' on a new plan, and stays unset on
+ *  an edit so renaming a hike cannot change its child-safety rule. The legacy
+ *  value is read through it only when nothing clearer was sent. */
+export function supervisionValue(value: unknown, legacyPolicy: unknown, allowUnset: boolean): string | null {
+  if (value === 'alternative_supervision') return 'alternative_supervision'
+  if (value === 'parent_mandatory') return 'parent_mandatory'
+  if (legacyPolicy === 'supervised') return 'alternative_supervision'
+  if (legacyPolicy === 'parent_accompanying') return 'parent_mandatory'
+  if (legacyPolicy === 'not_allowed') return null
+  return allowUnset ? null : 'parent_mandatory'
+}
+
 export async function resetStaleUnder18Defaults(db: D1Database): Promise<number> {
   const result = await db
-    .prepare(`UPDATE trips SET under_18 = NULL, updated_at = ? WHERE under_18 = 'allowed'`)
+    .prepare(`UPDATE trips SET under_18 = 'parent_accompanying', supervision = 'parent_mandatory', updated_at = ? WHERE under_18 = 'allowed'`)
     .bind(now())
     .run()
   return Number(result.meta.changes ?? 0)
@@ -1142,6 +1633,10 @@ trips.post('/', async (c) => {
     return c.json({ error: 'Paste the WhatsApp group invite link, e.g. https://chat.whatsapp.com/…' }, 400)
   }
   if (body.minAge !== null && body.maxAge !== null && body.minAge > body.maxAge) return c.json({ error: 'Minimum age cannot be above maximum age.' }, 400)
+  if ((body.supervision === 'parent_mandatory' && (raw.under18 === 'supervised' || raw.supervision === 'adults_only')) ||
+      (body.supervision === 'alternative_supervision' && raw.under18 === 'parent_accompanying')) {
+    return c.json({ error: 'Choose one supervision rule only: parent/guardian mandatory, or alternative supervision with approval.', message: 'The under-18 policy and the supervision setting disagree.' }, 400)
+  }
   if (!body.title) return c.json({ error: 'Give your hike a title.' }, 400)
   if (!body.trailId) return c.json({ error: 'Choose the trail you are hiking.' }, 400)
   if (!body.meetAt) return c.json({ error: 'Choose a date and time.' }, 400)
@@ -1163,8 +1658,8 @@ trips.post('/', async (c) => {
     created.map((trip) =>
       db
         .prepare(
-          `INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, whatsapp_url, meeting_point, pace, capacity, under_18, min_age, max_age, approval_required, required_gear, details, status, timezone, series_id, recurrence, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)`,
+          `INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, whatsapp_url, meeting_point, pace, capacity, under_18, supervision, supervision_version, min_age, max_age, approval_required, required_gear, details, status, timezone, series_id, recurrence, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)`,
         )
         .bind(
           trip.id,
@@ -1179,6 +1674,7 @@ trips.post('/', async (c) => {
           body.pace,
           body.capacity,
           body.under18,
+          body.supervision,
           body.minAge,
           body.maxAge,
           body.approvalRequired,
@@ -1350,6 +1846,7 @@ trips.patch('/:id', async (c) => {
     pace: input.pace ?? (existing.pace as string),
     capacity: input.capacity === undefined ? (existing.capacity as number | null) : input.capacity,
     under18: input.under18 === undefined ? (existing.under_18 as string | null) : input.under18,
+    supervision: input.supervision === undefined ? (existing.supervision as string | null) : input.supervision,
     minAge: input.minAge === undefined ? (existing.min_age as number | null) : input.minAge,
     maxAge: input.maxAge === undefined ? (existing.max_age as number | null) : input.maxAge,
     approvalRequired: input.approvalRequired === undefined ? Boolean(existing.approval_required) : input.approvalRequired,
@@ -1358,6 +1855,37 @@ trips.patch('/:id', async (c) => {
     timezone: input.timezone === undefined ? (existing.timezone as string | null) : input.timezone,
   }, { allowUnset: true })
   if (merged.minAge !== null && merged.maxAge !== null && merged.minAge > merged.maxAge) return c.json({ error: 'Minimum age cannot be above maximum age.' }, 400)
+  // The supervision rule and the legacy under-18 value must not disagree.
+  if ((merged.supervision === 'parent_mandatory' && merged.under18 === 'supervised') ||
+      (merged.supervision === 'alternative_supervision' && merged.under18 === 'parent_accompanying')) {
+    return c.json({ error: 'Choose one supervision rule only: parent/guardian mandatory, or alternative supervision with approval.', message: 'The under-18 policy and the supervision setting disagree.' }, 400)
+  }
+  const supervisionChanged =
+    (merged.supervision ?? null) !== ((existing.supervision as string | null) ?? null) ||
+    (merged.under18 ?? null) !== ((existing.under_18 as string | null) ?? null)
+  const nextSupervisionVersion = supervisionChanged
+    ? Number(existing.supervision_version ?? 0) + 1
+    : Number(existing.supervision_version ?? 0)
+  const scheduleChanged =
+    merged.meetAt !== Number(existing.meet_at) || merged.endsAt !== Number(existing.ends_at ?? 0)
+  const materialChanged =
+    supervisionChanged || scheduleChanged || merged.trailId !== (existing.trail_id as string)
+  if (materialChanged) {
+    // A new date, trail or supervision rule must not inherit consents signed
+    // for the old arrangement: the approved record is revoked and specific
+    // consents are withdrawn until re-done for this hike as changed.
+    const revokedAlt = await db.prepare(`SELECT id FROM junior_alternative_supervision WHERE trip_id = ? AND status = 'approved'`).bind(tripId).first<{ id: string }>()
+    if (revokedAlt) {
+      await db.prepare(`UPDATE junior_alternative_supervision SET status = 'revoked', updated_at = ? WHERE trip_id = ? AND status = 'approved'`).bind(now(), tripId).run()
+      await db.prepare(`UPDATE junior_alternative_consents SET withdrawn_at = ? WHERE trip_id = ? AND withdrawn_at IS NULL`).bind(now(), tripId).run()
+      await recordAudit(db, {
+        actor: c.get('user'),
+        action: 'junior.alternative_revoked',
+        targetType: 'trip', targetId: tripId, targetLabel: String(existing.title ?? ''),
+        details: { reason: 'material_change' },
+      })
+    }
+  }
   if (!merged.title || !merged.meetAt || !merged.endsAt) return c.json({ error: 'Title, date, and end time are required.' }, 400)
   if (merged.endsAt && merged.endsAt <= merged.meetAt) return c.json({ error: 'The hike should end after it starts.' }, 400)
   if (!merged.trailId) return c.json({ error: 'Choose the trail you are hiking.' }, 400)
@@ -1370,13 +1898,10 @@ trips.patch('/:id', async (c) => {
   if (typeof input.whatsappUrl === 'string' && input.whatsappUrl.trim() && !merged.whatsappUrl) {
     return c.json({ error: 'Paste the WhatsApp group invite link, e.g. https://chat.whatsapp.com/…' }, 400)
   }
-  // Moving a hike starts a fresh safety cycle: an old safe check-in or overdue
-  // alert must not cover the new date.
-  const scheduleChanged =
-    merged.meetAt !== Number(existing.meet_at) || merged.endsAt !== Number(existing.ends_at ?? 0)
+  // Moving a hike starts a fresh safety cycle (scheduleChanged above): an old safe check-in, overdue alert or completed marker must not cover the new date.
   await db
-    .prepare(`UPDATE trips SET trail_id = ?, title = ?, category = ?, meet_at = ?, ends_at = ?, whatsapp_url = ?, meeting_point = ?, pace = ?, capacity = ?, under_18 = ?, min_age = ?, max_age = ?, approval_required = ?, required_gear = ?, details = ?, timezone = ?, safe_at = ?, overdue_alerted_at = ?, updated_at = ? WHERE id = ?`)
-    .bind(merged.trailId, merged.title, merged.category, merged.meetAt, merged.endsAt, merged.whatsappUrl, merged.meetingPoint, merged.pace, merged.capacity, merged.under18, merged.minAge, merged.maxAge, merged.approvalRequired, merged.requiredGear, merged.details, merged.timezone, scheduleChanged ? null : (existing.safe_at ?? null), scheduleChanged ? null : (existing.overdue_alerted_at ?? null), now(), tripId)
+    .prepare(`UPDATE trips SET trail_id = ?, title = ?, category = ?, meet_at = ?, ends_at = ?, whatsapp_url = ?, meeting_point = ?, pace = ?, capacity = ?, under_18 = ?, supervision = ?, supervision_version = ?, min_age = ?, max_age = ?, approval_required = ?, required_gear = ?, details = ?, timezone = ?, safe_at = ?, overdue_alerted_at = ?, completed_at = ?, updated_at = ? WHERE id = ?`)
+    .bind(merged.trailId, merged.title, merged.category, merged.meetAt, merged.endsAt, merged.whatsappUrl, merged.meetingPoint, merged.pace, merged.capacity, merged.under18, merged.supervision, nextSupervisionVersion, merged.minAge, merged.maxAge, merged.approvalRequired, merged.requiredGear, merged.details, merged.timezone, scheduleChanged ? null : (existing.safe_at ?? null), scheduleChanged ? null : (existing.overdue_alerted_at ?? null), scheduleChanged ? null : (existing.completed_at ?? null), now(), tripId)
     .run()
   // Turning approval off must not strand the people who already asked: answer
   // each of them now, and tell them, so no request waits on a prompt that will
@@ -1421,6 +1946,7 @@ trips.patch('/:id', async (c) => {
   if (merged.pace !== existing.pace) editedFields.push('pace')
   if ((merged.capacity ?? null) !== ((existing.capacity as number | null) ?? null)) editedFields.push('capacity')
   if ((merged.under18 ?? null) !== ((existing.under_18 as string | null) ?? null)) editedFields.push('under18')
+  if ((merged.supervision ?? null) !== ((existing.supervision as string | null) ?? null)) editedFields.push('supervision')
   if (Boolean(merged.approvalRequired) !== Boolean(existing.approval_required)) editedFields.push('approvalRequired')
   const mergedGear = [...merged.requiredGear].sort().join('\u0000')
   const existingGear = [...parseGear(existing.required_gear)].sort().join('\u0000')
@@ -1444,6 +1970,23 @@ trips.patch('/:id', async (c) => {
     notifyLater(c, broadcastTripChanged(c.env, db, { tripId, changes }))
   } else {
     notifyLater(c, broadcastTripChanged(c.env, db, { tripId, changes }))
+  }
+  if (materialChanged || changes.length) {
+    // Parents/guardians of Junior Hikers on this hike are told of a material change too;
+    // an alternative consent signed for the old plan no longer applies.
+    notifyLater(c, (async () => {
+      const juniors = (await db.prepare(`SELECT h.sub FROM hikers h JOIN rsvps r ON r.hiker_sub = h.sub WHERE r.trip_id = ? AND h.parent_sub IS NOT NULL`).bind(tripId).all<{ sub: string }>()).results ?? []
+      for (const { sub } of juniors) {
+        const junior = await loadFreshJunior(db, sub)
+        if (!junior || !isUnder18(junior.date_of_birth) || !junior.parent_sub) continue
+        await createNotification(db, {
+          recipientSub: junior.parent_sub, recipientRole: 'member', type: 'junior_trip_changed',
+          title: 'Junior Hiker hike changed',
+          body: `${juniorDisplayName(junior)} is on "${String(merged.title ?? existing.title ?? '')}", which was materially changed. Please check the supervision arrangement for ${juniorDisplayName(junior)} still applies.`,
+          link: `/schedule/${encodeURIComponent(tripId)}`,
+        })
+      }
+    })())
   }
   const row = await db.prepare(`${TRIP_SELECT} WHERE p.id = ?`).bind(owner, owner, tripId).first()
   return privateJson(c, { trip: mapTrip(row as Record<string, unknown>) })
@@ -1497,20 +2040,26 @@ trips.post('/:id/claim', async (c) => {
 })
 
 /**
- * "I Was on This Hike": an immediate mark on any hike. It is separate from
- * the claim above (which asks the master admin to credit a past hike to a
- * profile) and from RSVP: joining never marks it, and marking it never joins.
- * One row per member per hike, so a second tap keeps the first time.
+ * "I Was on This Hike": an immediate mark, but only on a hike that is
+ * officially completed and whose scheduled end has passed. It is separate
+ * from the claim above (which asks the master admin to credit a past hike to
+ * a profile) and from RSVP: joining never marks it, and marking it never
+ * joins. One row per member per hike, so a second tap keeps the first time.
  */
 trips.post('/:id/attendance', async (c) => {
   const db = c.get('db')
   const viewer = c.get('user').sub
   const tripId = c.req.param('id')
-  const trip = await db.prepare(`SELECT id, status FROM trips WHERE id = ?`).bind(tripId).first<{ id: string; status: string }>()
+  const trip = await db
+    .prepare(`SELECT id, status, meet_at, ends_at, completed_at FROM trips WHERE id = ?`)
+    .bind(tripId)
+    .first<{ id: string; status: string; meet_at: number; ends_at: number | null; completed_at: number | null }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
-  // Any hike but a cancelled one can be marked: past hikes in the archive
-  // keep the 'open' status, and a postponed hike still happened to someone.
-  if (trip.status === 'cancelled') return c.json({ error: 'This hike was cancelled.' }, 409)
+  if (trip.status !== 'open') return c.json({ error: 'This hike was cancelled.' }, 409)
+  const endAt = await attendanceEndAt(db, tripId, Number(trip.meet_at), trip.ends_at == null ? null : Number(trip.ends_at))
+  if (!isAttendanceOpen({ status: trip.status, completed_at: trip.completed_at, endAt })) {
+    return c.json({ error: 'Attendance opens once the organiser marks this hike completed.' }, 409)
+  }
   const at = now()
   await db
     .prepare(`INSERT OR IGNORE INTO hike_attendance (id, trip_id, hiker_sub, created_at) VALUES (?, ?, ?, ?)`)
@@ -1521,6 +2070,48 @@ trips.post('/:id/attendance', async (c) => {
     .bind(tripId, viewer)
     .first<{ created_at: number }>()
   return privateJson(c, { ok: true, myAttendance: true, createdAt: row ? Number(row.created_at) : at })
+})
+
+/**
+ * Mark a hike completed, or reopen it. Only the organiser or an admin. A hike
+ * cannot be completed before its scheduled end has passed, and completing
+ * never happens on its own just because time passed. Reopening clears only
+ * the completed marker: attendance rows are kept, so nobody's mark is lost,
+ * and the button simply hides again until the hike is completed once more.
+ */
+trips.post('/:id/complete', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  const tripId = c.req.param('id')
+  const body = await c.req.json<{ completed?: boolean }>().catch(() => ({}) as { completed?: boolean })
+  const trip = await db
+    .prepare(`SELECT id, organizer_sub, title, status, meet_at, ends_at, completed_at FROM trips WHERE id = ?`)
+    .bind(tripId)
+    .first<{ id: string; organizer_sub: string; title: string; status: string; meet_at: number; ends_at: number | null; completed_at: number | null }>()
+  if (!trip) return c.json({ error: 'Not found.' }, 404)
+  if (trip.organizer_sub !== user.sub && !isAdminUser(c.env, user)) {
+    return c.json({ error: 'forbidden', message: 'Only the organiser or an admin can mark this hike completed.' }, 403)
+  }
+  if (trip.status !== 'open') return c.json({ error: 'closed', message: 'This hike is no longer active.' }, 409)
+  const at = now()
+  const completed = body.completed !== false
+  if (completed) {
+    const endAt = await attendanceEndAt(db, tripId, Number(trip.meet_at), trip.ends_at == null ? null : Number(trip.ends_at))
+    if (endAt > at) return c.json({ error: 'This hike has not finished yet.' }, 409)
+  }
+  await db
+    .prepare(`UPDATE trips SET completed_at = ?, updated_at = ? WHERE id = ?`)
+    .bind(completed ? (trip.completed_at == null ? at : Number(trip.completed_at)) : null, at, tripId)
+    .run()
+  await recordAudit(db, {
+    actor: user,
+    action: completed ? 'trip.completed' : 'trip.reopened',
+    targetType: 'trip',
+    targetId: tripId,
+    targetLabel: trip.title,
+  })
+  await purgeHomeCache(c.req.raw)
+  return privateJson(c, { ok: true, completedAt: completed ? (trip.completed_at == null ? at : Number(trip.completed_at)) : null })
 })
 
 /** Undo the viewer's own "I Was on This Hike" mark. No existence check: the
@@ -1648,7 +2239,7 @@ trips.post('/:id/join', async (c) => {
   // Junior Hiker gate: age eligibility, signed parental consent, and the
   // hike's accompaniment rule. This runs on the server for every join, so a
   // direct API call cannot bypass it.
-  const juniorBlock = await juniorJoinBlock(db, viewer, { id: String(trip.id), under_18: (trip.under_18 as string | null) ?? null, min_age: (trip.min_age as number | null) ?? null, max_age: (trip.max_age as number | null) ?? null })
+  const juniorBlock = await juniorJoinBlock(db, viewer, { id: String(trip.id), under_18: (trip.under_18 as string | null) ?? null, supervision: (trip.supervision as string | null) ?? null, min_age: (trip.min_age as number | null) ?? null, max_age: (trip.max_age as number | null) ?? null })
   if (juniorBlock) {
     return c.json({ error: juniorBlock.error, message: juniorBlock.message }, juniorBlock.status as 403)
   }
@@ -1712,6 +2303,13 @@ trips.post('/:id/join', async (c) => {
     )
     .bind(id(), tripId, viewer, note, offerRide, needRide, now(), joinStatus)
     .run()
+  // A Junior Hiker's parent/guardian member is told about the request/registration.
+  {
+    const juniorRow = await loadFreshJunior(db, viewer)
+    if (juniorRow && isUnder18(juniorRow.date_of_birth)) {
+      notifyLater(c, notifyParentOfJuniorJoin(db, juniorRow, { kind: joinStatus === 'pending' ? 'requested' : 'registered', tripTitle: String(trip.title ?? ''), tripId }))
+    }
+  }
   // The organiser has to know a request is waiting; the hike page is where they
   // accept or decline it. Only a new request notifies, so re-joining cannot spam.
   if (joinStatus === 'pending' && held !== 'pending') {
@@ -1966,9 +2564,9 @@ trips.patch('/:id/attendees/:sub', async (c) => {
   const tripId = c.req.param('id')
   const target = c.req.param('sub')
   const trip = await db
-    .prepare(`SELECT organizer_sub, capacity, under_18, min_age, max_age FROM trips WHERE id = ?`)
+    .prepare(`SELECT organizer_sub, capacity, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ organizer_sub: string; capacity: number | null; under_18: string | null; min_age: number | null; max_age: number | null }>()
+    .first<{ organizer_sub: string; capacity: number | null; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
   if (trip.organizer_sub !== user.sub && !isAdminUser(c.env, user)) {
     return c.json({ error: 'forbidden', message: 'Only the organiser or an admin can change attendance.' }, 403)
@@ -1985,10 +2583,25 @@ trips.patch('/:id/attendees/:sub', async (c) => {
   // group is already full the hiker joins the waitlist instead.
   const capacity = capacityOf(trip.capacity)
   const holdsPlace = holdsPlaceStatus(current?.status)
+  // An organiser cannot hand a place to a Junior Hiker the gate would refuse:
+  // the direct roster write gets the same server check as a self-service join.
+  if ((body.status === 'accepted' || body.status === 'checked_in') && !holdsPlace) {
+    const rosterBlock = await juniorJoinBlock(db, target, { id: tripId, under_18: trip.under_18, supervision: trip.supervision, min_age: trip.min_age, max_age: trip.max_age })
+    if (rosterBlock) {
+      return c.json({ error: rosterBlock.error, message: rosterBlock.message }, rosterBlock.status as 403)
+    }
+  } else if (body.status === 'checked_in' && holdsPlace) {
+    // A place already held is still re-checked, so a parent who has left or a
+    // consent that was withdrawn cannot be checked in around the gate.
+    const rosterBlock = await juniorJoinBlock(db, target, { id: tripId, under_18: trip.under_18, supervision: trip.supervision, min_age: trip.min_age, max_age: trip.max_age })
+    if (rosterBlock) {
+      return c.json({ error: rosterBlock.error, message: rosterBlock.message }, rosterBlock.status as 403)
+    }
+  }
   let nextStatus = body.status as RsvpStatus
   if (body.status === 'accepted' && !holdsPlace) nextStatus = await newPlaceStatus(db, tripId, capacity, target)
   const result = await db
-    .prepare(`UPDATE rsvps SET status = ?, offer_expires_at = NULL WHERE trip_id = ? AND hiker_sub = ?`)
+    .prepare(`UPDATE rsvps SET status = ?, gate_status = NULL, offer_expires_at = NULL WHERE trip_id = ? AND hiker_sub = ?`)
     .bind(nextStatus, tripId, target)
     .run()
   // Losing the place frees the person's seats too: a cancelled, rejected,
@@ -2044,10 +2657,201 @@ trips.patch('/:id/attendees/:sub', async (c) => {
 })
 
 
+function mapClosing(row: Record<string, unknown>): HikeClosing {
+  return {
+    tripId: String(row.trip_id),
+    allAccounted: Number(row.all_accounted) === 1,
+    outcome: row.outcome === 'stopped_early' ? 'stopped_early' : 'completed',
+    incidents: Number(row.incidents) === 1,
+    incidentNotes: (row.incident_notes as string | null) ?? null,
+    followUp: Number(row.follow_up) === 1,
+    followUpNotes: (row.follow_up_notes as string | null) ?? null,
+    closedAt: Number(row.closed_at),
+    updatedAt: Number(row.updated_at),
+  }
+}
+
+/** The closing checklist, for the leader of this hike and admins. */
+trips.get('/:id/closing', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  const tripId = c.req.param('id')
+  const trip = await db.prepare(`SELECT organizer_sub FROM trips WHERE id = ?`).bind(tripId).first<{ organizer_sub: string }>()
+  if (!trip) return c.json({ error: 'Not found.' }, 404)
+  if (trip.organizer_sub !== user.sub && !isAdminUser(c.env, user)) {
+    return c.json({ error: 'forbidden', message: 'Only the organiser or an admin can see the closing checklist.' }, 403)
+  }
+  const row = await db.prepare(`SELECT * FROM hike_closings WHERE trip_id = ?`).bind(tripId).first<Record<string, unknown>>()
+  return privateJson(c, { closing: row ? mapClosing(row) : null })
+})
+
+/**
+ * The leader confirms how the day ended. Notes are required where the answer
+ * needs an explanation, so a "no" cannot be saved with no record of what
+ * happened or what is still to be done.
+ */
+trips.put('/:id/closing', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  const tripId = c.req.param('id')
+  const trip = await db
+    .prepare(`SELECT organizer_sub, status, meet_at FROM trips WHERE id = ?`)
+    .bind(tripId)
+    .first<{ organizer_sub: string; status: string; meet_at: number }>()
+  if (!trip) return c.json({ error: 'Not found.' }, 404)
+  if (trip.organizer_sub !== user.sub && !isAdminUser(c.env, user)) {
+    return c.json({ error: 'forbidden', message: 'Only the organiser or an admin can close this hike.' }, 403)
+  }
+  if (trip.status !== 'open') {
+    return c.json({ error: 'closed', message: 'This hike is cancelled or postponed, so it cannot be closed.' }, 409)
+  }
+  if (Number(trip.meet_at) > now()) {
+    return c.json({ error: 'too_early', message: 'The closing checklist opens once the hike has started.' }, 409)
+  }
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+  const allAccounted = body.allAccounted === true
+  const outcome: HikeOutcome = body.outcome === 'stopped_early' ? 'stopped_early' : 'completed'
+  if (body.outcome !== 'completed' && body.outcome !== 'stopped_early') {
+    return c.json({ error: 'Say whether the hike was completed or stopped early.' }, 400)
+  }
+  const incidents = body.incidents === true
+  const followUp = body.followUp === true
+  const incidentNotes = String(body.incidentNotes ?? '').trim().slice(0, 2000) || null
+  const followUpNotes = String(body.followUpNotes ?? '').trim().slice(0, 2000) || null
+  const accountedNote = String(body.accountedNote ?? '').trim().slice(0, 2000) || null
+  if (!allAccounted && !accountedNote) {
+    return c.json({ error: 'Explain who is not accounted for and what you did.', field: 'accountedNote' }, 400)
+  }
+  if (incidents && !incidentNotes) {
+    return c.json({ error: 'Write what happened and what you did about it.' }, 400)
+  }
+  if (followUp && !followUpNotes) {
+    return c.json({ error: 'Write the follow-up action that is still needed.' }, 400)
+  }
+  const t = now()
+  const existing = await db.prepare(`SELECT closed_at FROM hike_closings WHERE trip_id = ?`).bind(tripId).first<{ closed_at: number }>()
+  await db
+    .prepare(
+      `INSERT INTO hike_closings (trip_id, leader_sub, all_accounted, outcome, incidents, incident_notes, follow_up, follow_up_notes, closed_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(trip_id) DO UPDATE SET
+         leader_sub = excluded.leader_sub,
+         all_accounted = excluded.all_accounted,
+         outcome = excluded.outcome,
+         incidents = excluded.incidents,
+         incident_notes = excluded.incident_notes,
+         follow_up = excluded.follow_up,
+         follow_up_notes = excluded.follow_up_notes,
+         updated_at = excluded.updated_at`,
+    )
+    .bind(tripId, user.sub, allAccounted ? 1 : 0, outcome, incidents ? 1 : 0, incidentNotes, followUp ? 1 : 0, followUpNotes, existing?.closed_at ?? t, t)
+    .run()
+  await recordAudit(db, {
+    actor: user,
+    action: 'trip.closing_saved',
+    targetType: 'trip',
+    targetId: tripId,
+    targetLabel: String(tripId),
+    details: { allAccounted, outcome, incidents, followUp, accountedNote: accountedNote ?? undefined },
+  })
+  const row = await db.prepare(`SELECT * FROM hike_closings WHERE trip_id = ?`).bind(tripId).first<Record<string, unknown>>()
+  return privateJson(c, { closing: row ? mapClosing(row) : null })
+})
+
+/**
+ * The leader's meeting-point check. One of four results per participant:
+ * present and cleared, present with an equipment issue, not present, or
+ * participation refused for safety reasons. The first two record presence
+ * (`checked_in`); "not present" is `no_show`; a refusal is `rejected`. The
+ * finer result lives in `gate_status`, so existing counts keep working.
+ */
+const GATE_INPUTS = new Set(['cleared', 'equipment_issue', 'absent', 'refused'])
+
+trips.patch('/:id/gate/:sub', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  const tripId = c.req.param('id')
+  const target = c.req.param('sub')
+  const trip = await db
+    .prepare(`SELECT organizer_sub, capacity, status, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
+    .bind(tripId)
+    .first<{
+      organizer_sub: string
+      capacity: number | null
+      status: string
+      under_18: string | null
+      supervision: string | null
+      min_age: number | null
+      max_age: number | null
+    }>()
+  if (!trip) return c.json({ error: 'Not found.' }, 404)
+  if (trip.organizer_sub !== user.sub && !isAdminUser(c.env, user)) {
+    return c.json({ error: 'forbidden', message: 'Only the organiser or an admin can mark the meeting point.' }, 403)
+  }
+  if (trip.status !== 'open') {
+    return c.json({ error: 'closed', message: 'This hike is no longer active, so the meeting-point check is closed.' }, 409)
+  }
+  const body = (await c.req.json().catch(() => ({}))) as { gate?: string }
+  const gate = String(body.gate ?? '')
+  if (!GATE_INPUTS.has(gate)) {
+    return c.json({ error: 'Choose Present and cleared, Present – equipment issue, Not present, or Refused for safety.' }, 400)
+  }
+  const current = await db
+    .prepare(`SELECT status FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, target)
+    .first<{ status: string }>()
+  if (!current) return c.json({ error: 'That hiker has not joined this hike.' }, 404)
+
+  const nextStatus: RsvpStatus = gate === 'refused' ? 'rejected' : gate === 'absent' ? 'no_show' : 'checked_in'
+  const gateStatus: GateStatus | null =
+    gate === 'cleared' || gate === 'equipment_issue' ? gate : gate === 'refused' ? 'refused' : null
+
+  // Presence is a place on the hike, so a Junior Hiker gets the same server
+  // check as a self-service join: no parent or guardian, no entry.
+  if (nextStatus === 'checked_in') {
+    const block = await juniorJoinBlock(db, target, {
+      id: tripId,
+      under_18: trip.under_18,
+      supervision: trip.supervision,
+      min_age: trip.min_age,
+      max_age: trip.max_age,
+    })
+    if (block) return c.json({ error: block.error, message: block.message }, block.status as 403)
+  }
+
+  await db
+    .prepare(`UPDATE rsvps SET status = ?, gate_status = ?, offer_expires_at = NULL WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(nextStatus, gateStatus, tripId, target)
+    .run()
+
+  if (!holdsPlaceStatus(nextStatus)) {
+    await clearCarpoolForLeaving(db, tripId, target)
+    await advanceWaitlist(c.env, db, tripId, (promise) => notifyLater(c, promise))
+  }
+  if (nextStatus === 'checked_in' && target !== user.sub) {
+    notifyLater(c, notifyCheckedIn(c.env, db, { tripId, hikerSub: target }))
+  }
+  const goingCount = await db
+    .prepare(`SELECT COUNT(*) AS n FROM rsvps r WHERE r.trip_id = ? AND ${ACTIVE_RSVP}`)
+    .bind(tripId)
+    .first<{ n: number }>()
+  if (c.env.REALTIME) {
+    await publishRealtime(c.env, {
+      room: `trip:${tripId}`,
+      event: 'rsvp_update',
+      data: { tripId, userId: target, status: nextStatus, goingCount: Number(goingCount?.n ?? 0) },
+    })
+  }
+  await purgeHomeCache(c.req.raw)
+  return privateJson(c, { ok: true, status: nextStatus, gateStatus })
+})
+
+
 trips.delete('/:id/join', async (c) => {
   const db = c.get('db')
   const viewer = c.get('user').sub
   const tripId = c.req.param('id')
+  await cancelDependentJuniors(db, tripId, viewer)
   const trip = await db.prepare(`SELECT meet_at FROM trips WHERE id = ?`).bind(tripId).first<{ meet_at: number }>()
   const removed = await db
     .prepare(`DELETE FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
@@ -2107,9 +2911,9 @@ trips.post('/:id/waitlist/claim', async (c) => {
     return c.json({ error: 'offer_expired', message: 'That offer has expired. The next hiker has been offered the place.' }, 409)
   }
   const trip = await db
-    .prepare(`SELECT id, capacity, status, meet_at, under_18, min_age, max_age FROM trips WHERE id = ?`)
+    .prepare(`SELECT id, capacity, status, meet_at, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ id: string; capacity: number | null; status: string; meet_at: number; under_18: string | null; min_age: number | null; max_age: number | null }>()
+    .first<{ id: string; capacity: number | null; status: string; meet_at: number; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip || trip.status !== 'open' || Number(trip.meet_at) <= at) {
     return c.json({ error: 'closed', message: 'This hike is no longer taking hikers.' }, 409)
   }
@@ -2245,9 +3049,16 @@ trips.delete('/:id', async (c) => {
         }
       : null
   const posterRows = await postersFor(db, tripId)
+  const juniorParentRows = (
+    await db.prepare(`SELECT DISTINCT h.parent_sub AS parent_sub, h.sub AS junior_sub FROM hikers h JOIN rsvps r ON r.hiker_sub = h.sub WHERE r.trip_id = ? AND h.parent_sub IS NOT NULL`).bind(tripId).all()
+  ).results ?? []
   await db.batch([
     db.prepare(`DELETE FROM rsvps WHERE trip_id = ?`).bind(tripId),
     db.prepare(`DELETE FROM hike_attendance WHERE trip_id = ?`).bind(tripId),
+    db.prepare(`DELETE FROM hike_closings WHERE trip_id = ?`).bind(tripId),
+    db.prepare(`DELETE FROM junior_alternative_supervision WHERE trip_id = ?`).bind(tripId),
+    db.prepare(`DELETE FROM junior_alternative_consents WHERE trip_id = ?`).bind(tripId),
+    db.prepare(`DELETE FROM junior_alternative_tokens WHERE trip_id = ?`).bind(tripId),
     ...posterRows.map((row) => db.prepare(`DELETE FROM trip_photos WHERE id = ?`).bind(row.id)),
     db.prepare(`DELETE FROM trips WHERE id = ?`).bind(tripId),
   ])
@@ -2263,6 +3074,15 @@ trips.delete('/:id', async (c) => {
   }
   if (cancelledNotice && cancelledNotice.recipients.length) {
     notifyLater(c, broadcastTripCancelled(c.env, db, cancelledNotice))
+  }
+  for (const row of juniorParentRows as { parent_sub: string; junior_sub: string }[]) {
+    const junior = await loadFreshJunior(db, row.junior_sub)
+    notifyLater(c, createNotification(db, {
+      recipientSub: row.parent_sub, recipientRole: 'member', type: 'junior_trip_cancelled',
+      title: 'Junior Hiker hike cancelled',
+      body: `${junior ? juniorDisplayName(junior) : 'Your Junior Hiker'} will not attend "${existing.title}" because the hike was cancelled.`,
+      link: '/schedule',
+    }))
   }
   // Record audit entry for the trip deletion
   await recordAudit(db, {
@@ -2323,9 +3143,9 @@ adminManager.post('/:tripId/promote-waiting', async (c) => {
   if (!hikerSub) return c.json({ error: 'hikerSub is required.' }, 400)
 
   const trip = await db
-    .prepare(`SELECT organizer_sub, capacity, under_18, min_age, max_age FROM trips WHERE id = ?`)
+    .prepare(`SELECT organizer_sub, capacity, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ organizer_sub: string; capacity: number | null; under_18: string | null; min_age: number | null; max_age: number | null }>()
+    .first<{ organizer_sub: string; capacity: number | null; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
   if (trip.organizer_sub !== user.sub && !isAdminUser(c.env, user)) {
     return c.json({ error: 'forbidden', message: 'Only the organiser can promote from waiting.' }, 403)
@@ -2339,7 +3159,7 @@ adminManager.post('/:tripId/promote-waiting', async (c) => {
     .first<{ hiker_sub: string }>()
   if (!waiting) return c.json({ error: 'not_waiting', message: 'That hiker is not on the waitlist.' }, 409)
 
-  const promoteBlock = await juniorJoinBlock(db, hikerSub, { id: tripId, under_18: trip.under_18, min_age: trip.min_age, max_age: trip.max_age })
+  const promoteBlock = await juniorJoinBlock(db, hikerSub, { id: tripId, under_18: trip.under_18, supervision: trip.supervision, min_age: trip.min_age, max_age: trip.max_age })
   if (promoteBlock) {
     return c.json({ error: promoteBlock.error, message: promoteBlock.message }, promoteBlock.status as 403)
   }

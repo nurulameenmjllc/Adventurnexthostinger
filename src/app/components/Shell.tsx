@@ -171,7 +171,7 @@ export function Shell() {
         <Link
           to="/schedule?plan=1"
           className={cx(
-            'flex items-center justify-center gap-1.5 rounded-control bg-cta text-[13px] font-semibold text-white shadow-[0_8px_18px_-12px_rgb(234_88_12/0.9)] transition-colors hover:bg-cta-2',
+            'flex items-center justify-center gap-1.5 rounded-control bg-cta text-[13px] font-semibold text-cta-ink shadow-[0_8px_18px_-12px_rgb(234_88_12/0.9)] transition-colors hover:bg-cta-2',
             drawer ? 'mt-2.5 h-8' : 'mt-5 h-9',
           )}
         >

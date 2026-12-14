@@ -531,9 +531,54 @@ export async function claimWaitlistPlace(tripId: string): Promise<void> {
   await api(`/trips/${encodeURIComponent(tripId)}/waitlist/claim`, { method: 'POST', json: {} })
 }
 
-/** Organiser: mark the whole group back safely after the hike. */
+/** Organiser or admin: mark the whole group back safely after the hike. */
 export async function markTripSafe(tripId: string): Promise<{ ok: boolean; safeAt: number }> {
   return api(`/trips/${encodeURIComponent(tripId)}/check-in`, { method: 'POST', json: {} })
+}
+
+/** Organiser or admin: mark a finished hike completed, or reopen it. Reopening
+ * hides "I Was on This Hike" again but keeps every attendance mark. */
+export async function setTripCompleted(tripId: string, completed: boolean): Promise<{ ok: boolean; completedAt: number | null }> {
+  return api(`/trips/${encodeURIComponent(tripId)}/complete`, { method: 'POST', json: { completed } })
+}
+
+/** Organiser/admin: save the leader's closing checklist. */
+export function saveHikeClosing(
+  tripId: string,
+  input: {
+    allAccounted: boolean
+    outcome: 'completed' | 'stopped_early'
+    incidents: boolean
+    incidentNotes?: string
+    followUp: boolean
+    followUpNotes?: string
+    accountedNote?: string
+  },
+) {
+  return api<{ closing: unknown }>(`/trips/${encodeURIComponent(tripId)}/closing`, { method: 'PUT', json: input })
+}
+
+/** Organiser/admin: mark one participant at the meeting point. */
+export function setGateStatus(tripId: string, sub: string, gate: 'cleared' | 'equipment_issue' | 'absent' | 'refused') {
+  return api<{ ok: boolean; status: string; gateStatus: string | null }>(
+    `/trips/${encodeURIComponent(tripId)}/gate/${encodeURIComponent(sub)}`,
+    { method: 'PATCH', json: { gate } },
+  )
+}
+
+/** Organiser/admin: propose the hike-specific alternative supervision record. */
+export async function proposeAlternativeSupervision(tripId: string, input: { reason: string; supervisorName: string; supervisorRole?: string | null; supervisorSub?: string | null; ageAppropriateness: string; confirmAppropriate: boolean }): Promise<{ ok: boolean; status: string }> {
+  return api(`/trips/${encodeURIComponent(tripId)}/alternative-supervision`, { method: 'POST', json: input })
+}
+
+/** Organiser/admin: approve (after parent consent), reject or revoke the alternative record. */
+export async function decideAlternativeSupervision(tripId: string, action: 'approve' | 'reject' | 'revoke'): Promise<{ ok: boolean; status: string }> {
+  return api(`/trips/${encodeURIComponent(tripId)}/alternative-supervision`, { method: 'PATCH', json: { action } })
+}
+
+/** Organiser/admin: (re)send the hike-specific parent consent link for one Junior Hiker. */
+export async function sendAlternativeConsentLink(tripId: string, hikerSub: string): Promise<{ ok: boolean; sent: boolean }> {
+  return api(`/trips/${encodeURIComponent(tripId)}/alternative-supervision/consent-link`, { method: 'POST', json: { hikerSub } })
 }
 
 /** Master admin: accept or reject a hiker's past-hike attendance request. */

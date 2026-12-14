@@ -4,11 +4,13 @@ import { isSameOriginRequest } from '@freebuff/auth'
 import { isAdminUser, isMasterAdmin, masterGuard } from '../admin'
 import { recordAudit } from '../audit'
 import { privateJson } from '../auth'
+import { createNotification } from '../notifications-helper'
 import { now } from '../db'
 import type { AppContext } from '../env'
 import { normalizePhone } from '../../shared/phone'
-import { JUNIOR_CONSENT_VERSION, ageYearsAt } from '../../shared/junior'
+import { JUNIOR_ALTERNATIVE_CONSENT_VERSION, JUNIOR_CONSENT_VERSION, ageYearsAt } from '../../shared/junior'
 import {
+  alternativeConsentPdfLines,
   buildConsentPdf,
   canResendJuniorLink,
   consentPdfLines,
@@ -21,6 +23,7 @@ import {
   loadJunior,
   notifyJuniorStatusChange,
   originOf,
+  validAlternativeTokenRow,
   sendJuniorApprovalEmail,
   statusLabel,
   validTokenRow,
@@ -127,6 +130,7 @@ juniorApproval.post('/approve', async (c) => {
     )
       .bind(t, t, junior.sub)
       .run()
+    await db.prepare(`UPDATE junior_alternative_consents SET withdrawn_at = ? WHERE hiker_sub = ? AND withdrawn_at IS NULL`).bind(t, junior.sub).run()
     await cancelFutureJuniorRsvps(db, junior.sub)
     await recordAudit(db, {
       actor: null,
@@ -213,6 +217,184 @@ juniorApproval.post('/approve', async (c) => {
   return privateJson(c, { ok: true, status: 'approved', consentedAt: t, documentVersion: JUNIOR_CONSENT_VERSION })
 })
 
+
+// --- Hike-specific alternative supervision consent --------------------------
+// A separate, single-use token link for ONE hike. Signing it never approves
+// the arrangement on its own: the organiser must still approve the record,
+// and the gate accepts the route only when both parts exist for that hike.
+
+async function loadAlternativeTokenContext(db: D1Database, tokenRow: Record<string, unknown>) {
+  const trip = await db
+    .prepare(`SELECT id, title, meet_at, organizer_sub, supervision_version FROM trips WHERE id = ?`)
+    .bind(String(tokenRow.trip_id))
+    .first<Record<string, unknown>>()
+  const arrangement = await db
+    .prepare(`SELECT * FROM junior_alternative_supervision WHERE trip_id = ?`)
+    .bind(String(tokenRow.trip_id))
+    .first<Record<string, unknown>>()
+  const junior = await loadFreshJunior(db, String(tokenRow.hiker_sub))
+  return { trip, arrangement, junior }
+}
+
+function alternativeReviewPayload(
+  junior: NonNullable<Awaited<ReturnType<typeof loadJunior>>>,
+  trip: Record<string, unknown>,
+  arrangement: Record<string, unknown>,
+  tokenRow: Record<string, unknown>,
+) {
+  return {
+    kind: 'alternative' as const,
+    hiker: {
+      sub: junior.sub,
+      name: juniorDisplayName(junior),
+      legalName: junior.name,
+      age: ageYearsAt(junior.date_of_birth),
+      status: effectiveJuniorStatus(junior),
+      statusLabel: statusLabel(effectiveJuniorStatus(junior)),
+    },
+    guardian: {
+      name: junior.guardian_name,
+      relationship: junior.guardian_relationship,
+      email: String(tokenRow.guardian_email),
+      mobile: junior.guardian_mobile,
+      parentSub: junior.parent_sub,
+    },
+    trip: {
+      id: String(trip.id),
+      title: String(trip.title ?? ''),
+      meetAt: Number(trip.meet_at),
+    },
+    arrangement: {
+      id: String(arrangement.id),
+      reason: String(arrangement.reason ?? ''),
+      supervisorName: String(arrangement.supervisor_name ?? ''),
+      supervisorRole: (arrangement.supervisor_role as string | null) ?? null,
+      ageAppropriateness: String(arrangement.age_appropriateness ?? ''),
+      status: String(arrangement.status ?? 'pending'),
+    },
+    documentVersion: JUNIOR_ALTERNATIVE_CONSENT_VERSION,
+    expiresAt: Number(tokenRow.expires_at),
+  }
+}
+
+// GET /api/junior/alternative-approve?token=… — review screen data. Opening
+// the link is not consent; nothing changes here.
+juniorApproval.get('/alternative-approve', async (c) => {
+  const db = c.get('db')
+  const tokenRow = await validAlternativeTokenRow(db, c.req.query('token') ?? '')
+  if (!tokenRow) {
+    return c.json({ error: 'invalid_link', message: 'This consent link is invalid, expired, or has already been used. Ask ADVENTUR NEXT to resend it.' }, 400)
+  }
+  const { trip, arrangement, junior } = await loadAlternativeTokenContext(db, tokenRow)
+  if (!trip || !arrangement || !junior) return c.json({ error: 'Not found.' }, 404)
+  if (String(tokenRow.arrangement_id) !== String(arrangement.id) || Number(tokenRow.arrangement_version) !== Number(trip.supervision_version ?? 0)) {
+    return c.json({ error: 'invalid_link', message: 'This arrangement has changed since the link was sent. Ask ADVENTUR NEXT for a new link.' }, 400)
+  }
+  return privateJson(c, alternativeReviewPayload(junior, trip, arrangement, tokenRow))
+})
+
+// POST /api/junior/alternative-approve — sign, refuse, or withdraw for this hike.
+juniorApproval.post('/alternative-approve', async (c) => {
+  if (!sameOrigin(c)) return c.json({ error: 'Cross-origin request refused.' }, 403)
+  const db = c.get('db')
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+  const token = typeof body.token === 'string' ? body.token : ''
+  const action = typeof body.action === 'string' ? body.action : 'approve'
+  const tokenRow = await validAlternativeTokenRow(db, token)
+  if (!tokenRow) {
+    return c.json({ error: 'invalid_link', message: 'This consent link is invalid, expired, or has already been used. Ask ADVENTUR NEXT to resend it.' }, 400)
+  }
+  const { trip, arrangement, junior } = await loadAlternativeTokenContext(db, tokenRow)
+  if (!trip || !arrangement || !junior) return c.json({ error: 'Not found.' }, 404)
+  if (String(tokenRow.arrangement_id) !== String(arrangement.id) || Number(tokenRow.arrangement_version) !== Number(trip.supervision_version ?? 0)) {
+    return c.json({ error: 'invalid_link', message: 'This arrangement has changed since the link was sent. Ask ADVENTUR NEXT for a new link.' }, 400)
+  }
+  const t = now()
+  const tripId = String(tokenRow.trip_id)
+  const spend = () => db.prepare(`UPDATE junior_alternative_tokens SET used_at = ? WHERE id = ?`).bind(t, String(tokenRow.id)).run()
+
+  if (action === 'reject' || action === 'withdraw') {
+    await spend()
+    if (action === 'withdraw') {
+      await db.prepare(`UPDATE junior_alternative_consents SET withdrawn_at = ? WHERE trip_id = ? AND hiker_sub = ? AND withdrawn_at IS NULL`).bind(t, tripId, junior.sub).run()
+    }
+    await recordAudit(db, {
+      actor: null,
+      action: action === 'reject' ? 'junior.alternative_consent_rejected' : 'junior.alternative_consent_withdrawn',
+      targetType: 'trip', targetId: tripId, targetLabel: String(trip.title ?? ''),
+      details: { hikerSub: junior.sub, guardianEmail: String(tokenRow.guardian_email) },
+    })
+    if (junior.parent_sub) {
+      await createNotification(db, {
+        recipientSub: junior.parent_sub, recipientRole: 'member',
+        type: action === 'reject' ? 'junior_alternative_consent_rejected' : 'junior_alternative_consent_withdrawn',
+        title: action === 'reject' ? 'Alternative supervision refused' : 'Alternative supervision consent withdrawn',
+        body: action === 'reject'
+          ? `The alternative supervision arrangement for ${juniorDisplayName(junior)} on "${String(trip.title ?? '')}" was refused. The Junior Hiker may join only with a parent or legal guardian on this hike.`
+          : `Consent for the alternative supervision arrangement for ${juniorDisplayName(junior)} on "${String(trip.title ?? '')}" was withdrawn. The Junior Hiker may join only with a parent or legal guardian on this hike.`,
+        link: `/schedule/${encodeURIComponent(tripId)}`,
+      })
+    }
+    return privateJson(c, { ok: true, status: action })
+  }
+
+  const guardianName = text(body.guardianName, 120)
+  const relationship = text(body.relationship, 60)
+  const signature = text(body.signature, 120)
+  const guardianMobile = normalizePhone(text(body.mobile, 40) ?? '')
+  const confirmed = body.confirmed === true
+  if (!guardianName) return c.json({ error: 'Enter your full legal name.' }, 400)
+  if (!relationship) return c.json({ error: 'Enter your relationship to the Junior Hiker.' }, 400)
+  if (!signature) return c.json({ error: 'Type your full legal name as your electronic signature.' }, 400)
+  if (!confirmed) return c.json({ error: 'Tick the confirmation statement to sign the consent.' }, 400)
+
+  const consentId = crypto.randomUUID()
+  const fileKey = `junior-consents/${junior.sub}/alternative-${tripId}-${consentId}.pdf`
+  const pdf = buildConsentPdf(
+    alternativeConsentPdfLines({
+      juniorName: juniorDisplayName(junior),
+      tripTitle: String(trip.title ?? ''),
+      tripMeetAt: Number(trip.meet_at),
+      supervisorName: String(arrangement.supervisor_name ?? ''),
+      reason: String(arrangement.reason ?? ''),
+      ageAppropriateness: String(arrangement.age_appropriateness ?? ''),
+      guardianName,
+      guardianEmail: String(tokenRow.guardian_email),
+      guardianMobile,
+      relationship,
+      signature,
+      consentedAt: t,
+      documentVersion: JUNIOR_ALTERNATIVE_CONSENT_VERSION,
+    }),
+  )
+  if (c.env.FILES) {
+    await c.env.FILES.put(fileKey, pdf, { httpMetadata: { contentType: 'application/pdf' } })
+  }
+  await spend()
+  await db
+    .prepare(
+      `INSERT INTO junior_alternative_consents (id, trip_id, arrangement_id, hiker_sub, parent_sub, guardian_name, guardian_email, guardian_mobile, relationship, signature, document_version, arrangement_version, consented_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(consentId, tripId, String(arrangement.id), junior.sub, junior.parent_sub, guardianName, String(tokenRow.guardian_email), guardianMobile, relationship, signature, JUNIOR_ALTERNATIVE_CONSENT_VERSION, Number(trip.supervision_version ?? 0), t)
+    .run()
+  await recordAudit(db, {
+    actor: null,
+    action: 'junior.alternative_consent_signed',
+    targetType: 'trip', targetId: tripId, targetLabel: String(trip.title ?? ''),
+    details: { hikerSub: junior.sub, guardianEmail: String(tokenRow.guardian_email), relationship, documentVersion: JUNIOR_ALTERNATIVE_CONSENT_VERSION, consentId },
+  })
+  if (junior.parent_sub) {
+    await createNotification(db, {
+      recipientSub: junior.parent_sub, recipientRole: 'member', type: 'junior_alternative_consent_signed',
+      title: 'Alternative supervision consent signed',
+      body: `You signed the hike-specific alternative supervision consent for ${juniorDisplayName(junior)} on "${String(trip.title ?? '')}". It is valid for this hike only, once the organiser approves the record.`,
+      link: `/schedule/${encodeURIComponent(tripId)}`,
+    })
+  }
+  return privateJson(c, { ok: true, status: 'signed', consentedAt: t, documentVersion: JUNIOR_ALTERNATIVE_CONSENT_VERSION })
+})
+
 // POST /api/junior/withdraw — a signed-in parent/guardian withdraws consent.
 juniorApproval.post('/withdraw', async (c) => {
   const db = c.get('db')
@@ -233,6 +415,7 @@ juniorApproval.post('/withdraw', async (c) => {
       .bind(t, t, junior.sub)
       .run()
     await db.prepare(`UPDATE junior_approval_tokens SET used_at = ? WHERE hiker_sub = ? AND used_at IS NULL`).bind(t, junior.sub).run()
+    await db.prepare(`UPDATE junior_alternative_consents SET withdrawn_at = ? WHERE hiker_sub = ? AND withdrawn_at IS NULL`).bind(t, junior.sub).run()
     await cancelFutureJuniorRsvps(db, junior.sub)
     await recordAudit(db, {
       actor: user,
@@ -388,6 +571,53 @@ function adminGuard(c: Parameters<typeof masterGuard>[0]) {
   }
   return null
 }
+
+
+// Master-admin visibility: every hike-specific alternative record and its history.
+juniorAdmin.get('/alternatives', async (c) => {
+  const denied = masterGuard(c, false)
+  if (denied) return denied
+  const db = c.get('db')
+  const rows = (
+    await db
+      .prepare(
+        `SELECT a.*, t.title AS trip_title FROM junior_alternative_supervision a
+         LEFT JOIN trips t ON t.id = a.trip_id
+         ORDER BY a.updated_at DESC LIMIT 200`,
+      )
+      .all<Record<string, unknown>>()
+  ).results ?? []
+  const items = []
+  for (const row of rows) {
+    const consents = (
+      await db
+        .prepare(`SELECT hiker_sub, parent_sub, guardian_name, consented_at, withdrawn_at FROM junior_alternative_consents WHERE trip_id = ? ORDER BY consented_at DESC`).bind(String(row.trip_id)).all<Record<string, unknown>>()
+      ).results ?? []
+    items.push({
+      id: String(row.id),
+      tripId: String(row.trip_id),
+      tripTitle: (row.trip_title as string | null) ?? '',
+      reason: String(row.reason ?? ''),
+      supervisorName: String(row.supervisor_name ?? ''),
+      supervisorSub: (row.supervisor_sub as string | null) ?? null,
+      ageAppropriateness: String(row.age_appropriateness ?? ''),
+      status: String(row.status ?? 'pending'),
+      proposedBy: String(row.proposed_by ?? ''),
+      organiserApprovedBy: (row.organiser_approved_by as string | null) ?? null,
+      organiserApprovedAt: row.organiser_approved_at == null ? null : Number(row.organiser_approved_at),
+      createdAt: Number(row.created_at),
+      updatedAt: Number(row.updated_at),
+      consents: consents.map((r) => ({
+        hikerSub: String(r.hiker_sub),
+        parentSub: (r.parent_sub as string | null) ?? null,
+        guardianName: String(r.guardian_name ?? ''),
+        consentedAt: Number(r.consented_at),
+        withdrawnAt: r.withdrawn_at == null ? null : Number(r.withdrawn_at),
+      })),
+    })
+  }
+  return privateJson(c, { items })
+})
 
 juniorAdmin.get('/juniors', async (c) => {
   const denied = adminGuard(c)

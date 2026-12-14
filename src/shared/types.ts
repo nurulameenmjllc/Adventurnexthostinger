@@ -94,6 +94,26 @@ export const RSVP_STATUS_LABEL: Record<RsvpStatus, string> = {
   no_show: 'No Show',
 }
 
+/**
+ * The leader's meeting-point result for one participant. "Not present" is the
+ * RSVP status `no_show`, so it has no value here.
+ */
+export type GateStatus = 'cleared' | 'equipment_issue' | 'refused'
+
+export const GATE_STATUS_LABEL: Record<GateStatus, string> = {
+  cleared: 'Present and cleared',
+  equipment_issue: 'Present – equipment issue',
+  refused: 'Participation refused for safety reasons',
+}
+
+/** The four choices a leader sets at the meeting point, in that order. */
+export const GATE_CHOICES: { key: GateStatus | 'absent'; label: string }[] = [
+  { key: 'cleared', label: 'Present and cleared' },
+  { key: 'equipment_issue', label: 'Present – equipment issue' },
+  { key: 'absent', label: 'Not present' },
+  { key: 'refused', label: 'Participation refused for safety reasons' },
+]
+
 /** A hiker on a hike, with the organiser's attendance decision. */
 export interface TripAttendee extends HikerRef {
   rsvpStatus: RsvpStatus
@@ -101,6 +121,32 @@ export interface TripAttendee extends HikerRef {
   dateOfBirth: string | null
   /** Set while a freed place is being held for this waiting hiker. */
   offerExpiresAt?: number | null
+  /** The leader's meeting-point result; null until the leader marks it. */
+  gateStatus?: GateStatus | null
+}
+
+/**
+ * The leader's closing checklist for one hike. "Completed" or "stopped early"
+ * describes the day; incidents and follow-up notes are free text the leader
+ * writes on the spot.
+ */
+export type HikeOutcome = 'completed' | 'stopped_early'
+
+export const HIKE_OUTCOME_LABEL: Record<HikeOutcome, string> = {
+  completed: 'Hike completed',
+  stopped_early: 'Stopped early',
+}
+
+export interface HikeClosing {
+  tripId: string
+  allAccounted: boolean
+  outcome: HikeOutcome
+  incidents: boolean
+  incidentNotes: string | null
+  followUp: boolean
+  followUpNotes: string | null
+  closedAt: number
+  updatedAt: number
 }
 
 /**
@@ -113,6 +159,38 @@ export interface TripReadiness {
   missing: number
   /** Names of the attendees who still need to fill something in. */
   missingNames: string[]
+}
+
+/** One participant who still has something to complete before the hike. */
+export interface TripChecklistGap {
+  sub: string
+  name: string
+  /** Plain phrases for what is missing, e.g. "Emergency contact phone". */
+  missing: string[]
+}
+
+/**
+ * The organiser's pre-hike checklist. Counts stay small and private: names and
+ * missing items only, never emergency contact details, which live in the leader
+ * manifest for the leader and master admin alone.
+ */
+export interface TripChecklist {
+  /** Everyone with a live RSVP: accepted, checked in, pending and waiting. */
+  totalRegistered: number
+  /** Accepted plus checked in: the people actually coming. */
+  confirmed: number
+  pendingRequests: number
+  waiting: number
+  /** Confirmed participants who accepted the participant undertaking in force. */
+  safetyAcknowledged: number
+  juniors: number
+  juniorsSupervisionConfirmed: number
+  juniorsSupervisionMissing: number
+  /** Confirmed participants with at least one missing item. */
+  incomplete: number
+  gaps: TripChecklistGap[]
+  emergencyContactsAvailable: number
+  emergencyContactsMissing: number
 }
 
 export type TripRecurrence = 'none' | 'weekly' | 'biweekly' | 'monthly'
@@ -435,6 +513,80 @@ export type TripProvenance = 'member' | 'seed' | 'imported' | 'generated'
  */
 export type Under18Policy = 'allowed' | 'not_allowed' | 'parent_accompanying' | 'supervised'
 
+/**
+ * The child-safety rule for a hike, seen by the page:
+ * - 'parent_mandatory': Junior Hikers may join only with parent/guardian on the hike.
+ * - 'alternative_supervision': an approved alternative may apply, hike by hike.
+ * - 'adults_only': no Junior Hikers.
+ * - 'legacy_unknown': an older setting whose exact rule is unclear; treated as parent_mandatory.
+ * - 'pending_approval': the alternative record is not yet fully approved.
+ */
+export type JuniorSupervisionMode = 'parent_mandatory' | 'alternative_supervision' | 'adults_only' | 'legacy_unknown' | 'pending_approval'
+
+export interface TripJuniorSupervision {
+  mode: JuniorSupervisionMode
+  /** The organiser's child-safety setting for this hike ('allowed' and 'not_allowed' are legacy). */
+  policy: Under18Policy | null
+  /** The exact route a Junior Hiker can use after all checks. */
+  effectiveRoute: 'parent_accompanying' | 'alternative' | 'blocked'
+  /** Why registration is blocked, with what is needed next. */
+  blockReason: string | null
+  alternative: {
+    id: string | null
+    status: 'none' | 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'revoked' | 'expired'
+    /** The designated responsible adult, shown to organisers and admins only. */
+    supervisorName: string | null
+    /** True once a specific parent consent for this hike is signed. */
+    parentConsentSigned: boolean
+    /** True once an organiser has approved the record for this hike. */
+    organiserApproved: boolean
+    /** How many Junior Hikers this approved record covers on this hike. */
+    juniorCount: number
+    /** When a signed consent expires, if it is time-limited. */
+    expiresAt: number | null
+  }
+  /** The viewer's own supervision state, when the viewer is a Junior Hiker. */
+  mine: {
+    isJunior: boolean
+    approved: boolean
+    consentValid: boolean
+    parentRegistered: boolean
+    alternativeApproved: boolean
+    blockReason: string | null
+  } | null
+  /** Organiser/admin only: the full hike-specific alternative record, when one exists. */
+  alternativeRecord?: TripAlternativeSupervision | null
+}
+
+/** One Junior Hiker line in the organiser-only supervision list. No date of birth, contacts or medical detail. */
+export interface TripJuniorParticipant {
+  sub: string
+  name: string
+  status: string
+  parentName: string | null
+  parentRegistered: boolean
+  route: 'parent_accompanying' | 'alternative' | 'blocked'
+  blockReason: string | null
+}
+
+/** The hike-specific alternative supervision record, for organisers and admins. */
+export interface TripAlternativeSupervision {
+  id: string | null
+  tripId: string
+  status: 'none' | 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'revoked' | 'expired'
+  reason: string | null
+  supervisorName: string | null
+  supervisorRole: string | null
+  ageAppropriateness: string | null
+  parentConsentSigned: boolean
+  organiserApproved: boolean
+  proposedBy: string | null
+  createdAt: number | null
+  updatedAt: number | null
+  expiresAt: number | null
+  juniorCount: number
+}
+
 export interface Trip {
   id: string
   trailId: string
@@ -445,6 +597,8 @@ export interface Trip {
   endsAt: number | null
   /** When the organiser marked the whole group back safely; null until then. */
   safeAt?: number | null
+  /** When the organiser officially marked this hike completed; null until then. Attendance opens only after this. */
+  completedAt?: number | null
   /** Invite link to the WhatsApp group that belongs to this one hike. */
   whatsappUrl: string | null
   meetingPoint: string | null
@@ -452,6 +606,10 @@ export interface Trip {
   capacity: number | null
   /** Under-18 policy for this hike; null on plans that predate the choice. */
   under18?: Under18Policy | null
+  /** The child-safety supervision summary for this hike; cleanTrip() also sends `supervision` on writes. */
+  juniorSupervision?: TripJuniorSupervision | null
+  supervision?: 'parent_mandatory' | 'alternative_supervision' | null
+  supervisionVersion?: number
   /** Optional hike age limits in years; checked for every joiner when set. */
   minAge?: number | null
   maxAge?: number | null
@@ -641,6 +799,14 @@ export interface TripDetail {
   canManagePoster: boolean
   /** Every event of this hike's repeating plan, oldest first. Empty for a one-off. */
   seriesEvents: { id: string; meetAt: number; status: TripStatus }[]
+  /** Organiser/admin only: the supervision summary and the alternative record. */
+  supervision?: (TripJuniorSupervision & { alternativeRecord: TripAlternativeSupervision | null }) | null
+  /** Organiser/admin only: each Junior Hiker on this hike and their supervision state. */
+  juniorParticipants?: TripJuniorParticipant[] | null
+  /** Organiser/admin only: the pre-hike checklist counts and gaps. */
+  checklist?: TripChecklist | null
+  /** Organiser/admin only: the leader's closing checklist, once it is saved. */
+  closing?: HikeClosing | null
 }
 
 export interface HikerProfile {

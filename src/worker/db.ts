@@ -55,6 +55,55 @@ const SCHEMA = [
     created_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS junior_tokens_hiker ON junior_approval_tokens(hiker_sub, created_at)`,
+  // One alternative supervision record per hike. It never carries across hikes, and a
+  // Junior Hiker joins through it only after a specific parent consent for that hike.
+  `CREATE TABLE IF NOT EXISTS junior_alternative_supervision (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL UNIQUE,
+    reason TEXT NOT NULL,
+    supervisor_sub TEXT,
+    supervisor_name TEXT NOT NULL,
+    supervisor_role TEXT,
+    age_appropriateness TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    proposed_by TEXT NOT NULL,
+    organiser_approved_by TEXT,
+    organiser_approved_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    expires_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS junior_alternative_consents (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL,
+    arrangement_id TEXT NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    parent_sub TEXT,
+    guardian_name TEXT NOT NULL,
+    guardian_email TEXT NOT NULL,
+    guardian_mobile TEXT,
+    relationship TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    document_version TEXT NOT NULL,
+    arrangement_version INTEGER NOT NULL,
+    consented_at INTEGER NOT NULL,
+    withdrawn_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS junior_alt_consents_hiker ON junior_alternative_consents(hiker_sub, trip_id, consented_at)`,
+  `CREATE TABLE IF NOT EXISTS junior_alternative_tokens (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    trip_id TEXT NOT NULL,
+    arrangement_id TEXT NOT NULL,
+    arrangement_version INTEGER NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    parent_sub TEXT,
+    guardian_email TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_at INTEGER,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS junior_alt_tokens_hiker ON junior_alternative_tokens(hiker_sub, trip_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS community_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -202,6 +251,20 @@ const SCHEMA = [
     created_at INTEGER NOT NULL
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS rsvps_unique ON rsvps(trip_id, hiker_sub)`,
+  // The leader's closing checklist, one row per hike. It is written after the
+  // hike and never feeds the going counts; it is the safety record of the day.
+  `CREATE TABLE IF NOT EXISTS hike_closings (
+    trip_id TEXT PRIMARY KEY,
+    leader_sub TEXT NOT NULL,
+    all_accounted INTEGER NOT NULL DEFAULT 0,
+    outcome TEXT NOT NULL,
+    incidents INTEGER NOT NULL DEFAULT 0,
+    incident_notes TEXT,
+    follow_up INTEGER NOT NULL DEFAULT 0,
+    follow_up_notes TEXT,
+    closed_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS hike_attendance (
     id TEXT PRIMARY KEY,
     trip_id TEXT NOT NULL,
@@ -673,6 +736,9 @@ const RSVP_ALTERS = [`ALTER TABLE rsvps ADD COLUMN status TEXT NOT NULL DEFAULT 
   // the restore skips columns this copy does not know (see backup.ts).
   `ALTER TABLE rsvps ADD COLUMN parent_approval TEXT`,
   `ALTER TABLE rsvps ADD COLUMN invite_status TEXT`,
+  // The leader's meeting-point result: 'cleared', 'equipment_issue' or 'refused'.
+  // NULL means not checked yet; 'no_show' is the RSVP status for not present.
+  `ALTER TABLE rsvps ADD COLUMN gate_status TEXT`,
 ]
 
 // A report's expiry is measured from the last confirmation, so databases that
@@ -708,6 +774,13 @@ const TRIP_ALTERS = [
   // under-18 policy above.
   `ALTER TABLE trips ADD COLUMN min_age INTEGER`,
   `ALTER TABLE trips ADD COLUMN max_age INTEGER`,
+  // Official completion, set by hand by the organiser or an admin. NULL until
+  // then; reopening a hike clears only this marker, never attendance rows.
+  `ALTER TABLE trips ADD COLUMN completed_at INTEGER`,
+  // Child-safety supervision for a hike: 'parent_mandatory' (default) or
+  // 'alternative_supervision'. Legacy rows keep under_18 only and read through it.
+  `ALTER TABLE trips ADD COLUMN supervision TEXT`,
+  `ALTER TABLE trips ADD COLUMN supervision_version INTEGER NOT NULL DEFAULT 0`,
 ]
 
 const TRAIL_ALTERS = [
@@ -1306,6 +1379,7 @@ export function mapTrip(r: Row) {
     meetAt: Number(r.meet_at),
     endsAt: r.ends_at === null || r.ends_at === undefined ? null : Number(r.ends_at),
     safeAt: r.safe_at === null || r.safe_at === undefined ? null : Number(r.safe_at),
+    completedAt: r.completed_at === null || r.completed_at === undefined ? null : Number(r.completed_at),
     whatsappUrl: (r.whatsapp_url as string | null) ?? null,
     meetingPoint: (r.meeting_point as string | null) ?? null,
     pace: ((r.pace as string | null) ?? 'steady') as Pace,
@@ -1314,6 +1388,11 @@ export function mapTrip(r: Row) {
       r.under_18 === 'allowed' || r.under_18 === 'not_allowed' || r.under_18 === 'parent_accompanying' || r.under_18 === 'supervised'
         ? (r.under_18 as Under18Policy)
         : null,
+    supervision:
+      r.supervision === 'parent_mandatory' || r.supervision === 'alternative_supervision'
+        ? (r.supervision as 'parent_mandatory' | 'alternative_supervision')
+        : null,
+    supervisionVersion: Number(r.supervision_version ?? 0),
     minAge: r.min_age == null ? null : Number(r.min_age),
     maxAge: r.max_age == null ? null : Number(r.max_age),
     approvalRequired: Boolean(r.approval_required),

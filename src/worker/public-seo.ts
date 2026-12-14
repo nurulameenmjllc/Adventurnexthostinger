@@ -335,7 +335,7 @@ async function shellWith(c: Context<AppContext>, meta: PageMeta) {
 /** The shell, with this page's own head. */
 export async function servePage(c: Context<AppContext>) {
   const pathname = new URL(c.req.url).pathname
-  const open = pathname === '/signin' || pathname === '/reset-password' || pathname === '/junior-approve'
+  const open = pathname === '/signin' || pathname === '/reset-password' || pathname === '/junior-approve' || pathname === '/junior-alternative-approve'
   if (!open) {
     const { status } = await pageAccess(c.env, c.req.raw, pathname)
     if (status === 'sign_in') {

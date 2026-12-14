@@ -14,9 +14,14 @@ import {
   api,
   claimPastHike,
   markAttendance,
-  unmarkAttendance,
   claimWaitlistPlace,
   markTripSafe,
+  setTripCompleted,
+  setGateStatus,
+  saveHikeClosing,
+  proposeAlternativeSupervision,
+  decideAlternativeSupervision,
+  sendAlternativeConsentLink,
   promoteWaitingHiker,
   removeTripPoster,
   reviewTripClaim,
@@ -30,9 +35,10 @@ import {
   useTripManifest,
   useRideOffers,
 } from '../lib/api'
-import { JUNIOR_ADULTS_ONLY_MESSAGE, JUNIOR_NOT_APPROVED_MESSAGE, ageYearsAt, isUnder18 } from '../../shared/junior'
+import { JUNIOR_ADULTS_ONLY_MESSAGE, JUNIOR_NOT_APPROVED_MESSAGE, JUNIOR_PARENT_ACCOMPANY_MESSAGE, JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE, ageYearsAt, isUnder18 } from '../../shared/junior'
 import { manifestText, type ManifestPerson } from '../../shared/manifest'
 import { readCachedManifest, writeCachedManifest } from '../lib/manifest-cache'
+import { connectRealtime } from '../lib/freebuff-realtime-browser'
 import { mapsHref, mapsLabel } from '../../shared/maps'
 import { avatarUrl, dayNumberIn, duration, fullDateIn, km, metres, monthDayIn, monthShortIn, timeOfDayIn, untilLabel, zoneLabel } from '../lib/format'
 import { formatDmyDate } from '../../shared/date'
@@ -41,11 +47,18 @@ import {
   FOUR_BY_FOUR_LABEL,
   PACES,
   RECURRENCE_LABEL,
+  GATE_CHOICES,
+  GATE_STATUS_LABEL,
+  HIKE_OUTCOME_LABEL,
   RSVP_STATUS_LABEL,
   RSVP_STATUSES,
   TRIP_CATEGORY_LABEL,
   type GalleryPhoto,
   type RsvpStatus,
+  type TripJuniorSupervision,
+  type TripJuniorParticipant,
+  type HikeClosing,
+  type HikeOutcome,
   type Trail,
 } from '../../shared/types'
 
@@ -92,6 +105,24 @@ export function TripDetail() {
   const photoInputRef = useRef<HTMLInputElement | null>(null)
   const posterInputRef = useRef<HTMLInputElement | null>(null)
   const invalidate = useInvalidate()
+  // Keep the latest invalidate without re-opening the socket on every render.
+  const invalidateRef = useRef(invalidate)
+  invalidateRef.current = invalidate
+
+  // Another member joining, leaving or changing attendance reaches this page as
+  // the same rsvp_update message the schedule uses. Refresh this hike and its
+  // carpool list, so seats freed by someone else show here without a reload.
+  useEffect(() => {
+    if (!id) return
+    const connection = connectRealtime({
+      room: `trip:${id}`,
+      onMessage(message) {
+        if (message.type !== 'rsvp_update') return
+        void invalidateRef.current('trip', 'trips', 'ride-offers')
+      },
+    })
+    return () => connection.close()
+  }, [id])
 
   // Ride offer/need form state: the driver's pickup and spare seats, and the
   // rider's pickup and seats needed.
@@ -128,9 +159,6 @@ export function TripDetail() {
   })
   const markOnHike = useApiMutation(() => markAttendance(id ?? ''), ['trip', 'trips'], {
     onSuccess: () => toast('Marked — you were on this hike'),
-  })
-  const unmarkOnHike = useApiMutation(() => unmarkAttendance(id ?? ''), ['trip', 'trips'], {
-    onSuccess: () => toast('Your mark was removed'),
   })
   const reviewClaim = useApiMutation(
     ({ sub, status }: { sub: string; status: 'accepted' | 'rejected' }) => reviewTripClaim(id ?? '', sub, status),
@@ -179,6 +207,38 @@ export function TripDetail() {
     ['trip', 'trips', 'home', 'trail', 'hiker'],
     { onSuccess: () => toast('Place claimed — see you out there.') },
   )
+  const [altReason, setAltReason] = useState('')
+  const [altSupervisor, setAltSupervisor] = useState('')
+  const [altSupervisorRole, setAltSupervisorRole] = useState('')
+  const [altAgeOk, setAltAgeOk] = useState('')
+  const [altConfirm, setAltConfirm] = useState(false)
+  const proposeAlt = useApiMutation(
+    () =>
+      proposeAlternativeSupervision(id ?? '', {
+        reason: altReason.trim(),
+        supervisorName: altSupervisor.trim(),
+        supervisorRole: altSupervisorRole.trim() || null,
+        ageAppropriateness: altAgeOk.trim(),
+        confirmAppropriate: altConfirm,
+      }),
+    ['trip'],
+
+  )
+  const decideAlt = useApiMutation(
+    (action: 'approve' | 'reject' | 'revoke') => decideAlternativeSupervision(id ?? '', action),
+    ['trip'],
+
+  )
+  const sendAltLink = useApiMutation(
+    (hikerSub: string) => sendAlternativeConsentLink(id ?? '', hikerSub),
+    ['trip'],
+
+  )
+  const setGate = useApiMutation(
+    (input: { sub: string; gate: 'cleared' | 'equipment_issue' | 'absent' | 'refused' }) =>
+      setGateStatus(id ?? '', input.sub, input.gate),
+    ['trip', 'trips'],
+  )
   const setAttendance = useApiMutation(
     ({ sub, status }: { sub: string; status: RsvpStatus }) =>
       api<{ ok: boolean; status: RsvpStatus }>(`/trips/${id}/attendees/${encodeURIComponent(sub)}`, { method: 'PATCH', json: { status } }),
@@ -208,6 +268,13 @@ export function TripDetail() {
     () => markTripSafe(id ?? ''),
     ['trip', 'trips', 'home', 'hiker'],
     { onSuccess: () => toast('Group marked safe — no overdue alert will be sent') },
+  )
+  const setCompleted = useApiMutation(
+    (completed: boolean) => setTripCompleted(id ?? '', completed),
+    ['trip', 'trips', 'home', 'hiker'],
+    {
+      onError: (error) => toast(error.message),
+    },
   )
 
 
@@ -353,6 +420,8 @@ export function TripDetail() {
     canManagePoster = false,
     seriesEvents = [],
     readiness = null,
+    checklist = null,
+    closing = null,
   } = data
   const past = trip.meetAt < Date.now()
   const submitReview = async () => {
@@ -385,19 +454,22 @@ export function TripDetail() {
   const viewerJunior = ageYearsAt(viewerDob) !== null && isUnder18(viewerDob)
   const juniorApproved = me?.hiker.juniorStatus === 'approved'
   const juniorPolicy = trip?.under18 ?? null
+  const serverSupervisionMine = (data.trip as { juniorSupervision?: TripJuniorSupervision | null }).juniorSupervision?.mine ?? null
   const juniorAgeBlock: string | null = !viewerJunior
     ? null
-    : !juniorPolicy || juniorPolicy === 'not_allowed'
-      ? JUNIOR_ADULTS_ONLY_MESSAGE
-      : !juniorApproved
-        ? JUNIOR_NOT_APPROVED_MESSAGE
-        : juniorPolicy === 'parent_accompanying'
-          ? 'This hike allows Junior Hikers only with their parent or legal guardian accompanying. Your parent/guardian must join this hike first.'
+    : serverSupervisionMine && serverSupervisionMine.isJunior
+      ? serverSupervisionMine.blockReason
+      : !juniorPolicy || juniorPolicy === 'not_allowed'
+        ? JUNIOR_ADULTS_ONLY_MESSAGE
+        : !juniorApproved
+          ? JUNIOR_NOT_APPROVED_MESSAGE
           : (trip?.minAge != null && ageYearsAt(viewerDob)! < trip.minAge)
             ? `This hike is for participants aged ${trip.minAge} and above.`
             : (trip?.maxAge != null && ageYearsAt(viewerDob)! > trip.maxAge)
               ? `This hike is for participants aged ${trip.maxAge} and under.`
-              : null
+              : juniorPolicy === 'supervised'
+                ? JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE
+                : JUNIOR_PARENT_ACCOMPANY_MESSAGE
   const noteFor = (sub: string) => notes.find((n) => n.sub === sub)?.note
 
   // Compute attendance counts
@@ -407,6 +479,17 @@ export function TripDetail() {
   // Requests in flight are answered in their own card, not shown as if they were
   // part of the group.
   const roster = attendees.filter((a) => a.rsvpStatus !== 'pending')
+  // The organiser can arrive twice (host row plus their own RSVP), so the
+  // meeting-point list keeps one row per person.
+  const gatePeople = roster
+    .filter(
+      (person) =>
+        person.rsvpStatus === 'accepted' ||
+        person.rsvpStatus === 'checked_in' ||
+        person.rsvpStatus === 'no_show' ||
+        (person.gateStatus === 'refused' && person.rsvpStatus === 'rejected'),
+    )
+    .filter((person, index, all) => all.findIndex((other) => other.sub === person.sub) === index)
   const waiting = roster.filter((a) => a.rsvpStatus === 'waiting')
   const isWaiting = myRsvpStatus === 'waiting'
   const isPending = myRsvpStatus === 'pending'
@@ -439,6 +522,13 @@ export function TripDetail() {
     canManageAttendance &&
     trip.status === 'open' &&
     (trip.safeAt != null || (trip.meetAt <= now && recentEnoughForOverdue))
+  // "I Was on This Hike" is open only on a hike the organiser/admin has
+  // officially completed and whose scheduled end has passed. The same fields
+  // gate the API; hiding the button here is only the display half.
+  const attendanceOpen =
+    trip.status === 'open' && trip.completedAt != null && effectiveEndsAt <= now
+  const showCompletedControl =
+    canManageAttendance && trip.status === 'open' && effectiveEndsAt <= now
 
   return (
     <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
@@ -572,14 +662,10 @@ export function TripDetail() {
                   <Plus /> Log this hike
                 </Button>
               )}
-              {past && !isMine && myAttendance && trip.status !== 'cancelled' ? (
+              {attendanceOpen && (myAttendance ? (
                 <span className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent-soft px-3.5 text-[13px] font-medium text-accent">
-                  <Check className="size-4" /> Marked
+                  <Check className="size-4" /> You attended this hike
                 </span>
-              ) : (!past || isMine) && trip.status !== 'cancelled' && (myAttendance ? (
-                <Button variant="secondary" onClick={() => unmarkOnHike.mutate(undefined)} loading={unmarkOnHike.isPending}>
-                  <Check /> You were on this hike — undo
-                </Button>
               ) : (
                 <Button variant="secondary" onClick={() => markOnHike.mutate(undefined)} loading={markOnHike.isPending}>
                   I Was on This Hike
@@ -678,7 +764,7 @@ export function TripDetail() {
                 Junior Hikers may join this hike with approved alternative supervision. The organiser confirms the arrangement for each hike.
               </p>
             )}
-            {!juniorAgeBlock && viewerJunior && juniorPolicy === 'parent_accompanying' && (
+            {!juniorAgeBlock && viewerJunior && (juniorPolicy === 'parent_accompanying' || juniorPolicy === 'allowed') && (
               <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
                 A parent or legal guardian must accompany you on this hike. Your parent/guardian needs to join first.
               </p>
@@ -1174,6 +1260,16 @@ export function TripDetail() {
                           {RSVP_STATUS_LABEL[person.rsvpStatus]}
                         </span>
                       )}
+                      {person.gateStatus === 'equipment_issue' && (
+                        <span className="inline-flex items-center gap-1 rounded-[6px] bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">
+                          <ShieldAlert className="size-3" aria-hidden /> Equipment issue
+                        </span>
+                      )}
+                      {person.gateStatus === 'refused' && (
+                        <span className="inline-flex items-center gap-1 rounded-[6px] bg-danger-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger">
+                          <ShieldAlert className="size-3" aria-hidden /> Refused – safety
+                        </span>
+                      )}
                       {canManageAttendance && person.sub !== trip.organizer.sub && (
                         <select
                           aria-label={`Attendance for ${person.name}`}
@@ -1295,6 +1391,90 @@ export function TripDetail() {
             </Card>
           )}
 
+          {canManageAttendance && data.trip.juniorSupervision && (
+            <JuniorSupervisionPanel
+              supervision={data.trip.juniorSupervision as TripJuniorSupervision}
+              participants={(data as { juniorParticipants?: TripJuniorParticipant[] | null }).juniorParticipants ?? null}
+              canPropose={data.trip.juniorSupervision.mode === 'alternative_supervision'}
+              reason={altReason} supervisor={altSupervisor} supervisorRole={altSupervisorRole} ageOk={altAgeOk} confirm={altConfirm}
+              onReason={setAltReason} onSupervisor={setAltSupervisor} onSupervisorRole={setAltSupervisorRole} onAgeOk={setAltAgeOk} onConfirm={setAltConfirm}
+              onPropose={() => proposeAlt.mutate()}
+              proposing={proposeAlt.isPending}
+              onDecide={(a) => decideAlt.mutate(a)}
+              deciding={decideAlt.isPending}
+              onSendLink={(sub) => sendAltLink.mutate(sub)}
+              sending={sendAltLink.isPending}
+              error={proposeAlt.error?.message ?? decideAlt.error?.message ?? sendAltLink.error?.message ?? null}
+            />
+          )}
+
+          {canManageAttendance && checklist && (
+            <Card className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-[14px] font-semibold">Pre-hike checklist</h2>
+                <span
+                  className={
+                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
+                    (checklist.incomplete ? 'bg-warning-soft text-warning' : 'bg-accent-soft text-pine')
+                  }
+                >
+                  {checklist.incomplete ? <ShieldAlert className="size-3" aria-hidden /> : <Check className="size-3" aria-hidden />}
+                  {checklist.incomplete ? `${checklist.incomplete} need attention` : 'All requirements met'}
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="rounded-tile bg-surface-2 p-2.5">
+                  <p className="text-[17px] font-semibold tabular-nums">{checklist.totalRegistered}</p>
+                  <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">Registered</p>
+                  <p className="mt-0.5 text-[11px] text-faint">
+                    {checklist.confirmed} confirmed
+                    {checklist.pendingRequests ? ` · ${checklist.pendingRequests} pending` : ''}
+                    {checklist.waiting ? ` · ${checklist.waiting} waiting` : ''}
+                  </p>
+                </div>
+                <div className="rounded-tile bg-surface-2 p-2.5">
+                  <p className="text-[17px] font-semibold tabular-nums">
+                    {checklist.safetyAcknowledged}
+                    <span className="text-[12px] font-normal text-faint">/{checklist.confirmed}</span>
+                  </p>
+                  <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">Safety acknowledged</p>
+                  <p className="mt-0.5 text-[11px] text-faint">Current participant undertaking</p>
+                </div>
+                <div className="rounded-tile bg-surface-2 p-2.5">
+                  <p className="text-[17px] font-semibold tabular-nums">
+                    {checklist.juniorsSupervisionConfirmed}
+                    <span className="text-[12px] font-normal text-faint">/{checklist.juniors}</span>
+                  </p>
+                  <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">Junior supervision</p>
+                  <p className="mt-0.5 text-[11px] text-faint">
+                    {checklist.juniors === 0 ? 'No Junior Hikers' : checklist.juniorsSupervisionMissing ? `${checklist.juniorsSupervisionMissing} not confirmed` : 'All confirmed'}
+                  </p>
+                </div>
+                <div className="rounded-tile bg-surface-2 p-2.5">
+                  <p className="text-[17px] font-semibold tabular-nums">{checklist.incomplete}</p>
+                  <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">Incomplete</p>
+                  <p className="mt-0.5 text-[11px] text-faint">Requirements still open</p>
+                </div>
+              </div>
+              {checklist.gaps.length > 0 && (
+                <ul className="mt-3 divide-y divide-line border-t border-line">
+                  {checklist.gaps.map((gap) => (
+                    <li key={gap.sub} className="py-2 text-[12px] leading-relaxed">
+                      <span className="font-medium">{gap.name}</span>
+                      <span className="text-muted"> — {gap.missing.join(' · ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-3 border-t border-line pt-3 text-[11.5px] leading-relaxed text-muted">
+                Emergency contacts on record: <span className="font-semibold text-fg">{checklist.emergencyContactsAvailable}</span> of {checklist.confirmed}
+                {checklist.emergencyContactsMissing > 0
+                  ? `. ${checklist.emergencyContactsMissing} still missing one — ask them to add it in Settings.`
+                  : '. Names and numbers are in the leader manifest below.'}
+              </p>
+            </Card>
+          )}
+
           {canManageAttendance && (
             <Card className="p-5">
               <h2 className="text-[14px] font-semibold">Attendance</h2>
@@ -1318,7 +1498,90 @@ export function TripDetail() {
             </Card>
           )}
 
-          {showGroupCheckIn && (
+          {canManageAttendance && (
+            <Card className="p-5">
+              <h2 className="text-[14px] font-semibold">Meeting point check</h2>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+                Mark each participant when they arrive. “Present” records them as checked in. An equipment issue keeps them present but flagged for the leader. A refusal for safety removes their place.
+              </p>
+              <ul className="mt-3 space-y-2.5">
+                {gatePeople.map((person) => {
+                    const current =
+                      person.gateStatus === 'equipment_issue' || person.gateStatus === 'refused'
+                        ? GATE_STATUS_LABEL[person.gateStatus]
+                        : person.rsvpStatus === 'no_show'
+                          ? 'Not present'
+                          : person.gateStatus === 'cleared'
+                            ? GATE_STATUS_LABEL.cleared
+                            : null
+                    const busy = setGate.isPending && setGate.variables?.sub === person.sub
+                    return (
+                      <li key={person.sub} className="rounded-tile border border-line p-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
+                            <span className="truncate">{person.name}</span>
+                            {person.sub === trip.organizer.sub && (
+                              <span className="rounded-[6px] bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">Host</span>
+                            )}
+                          </span>
+                          <span
+                            className={
+                              'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ' +
+                              (person.gateStatus === 'refused'
+                                ? 'bg-danger-soft text-danger'
+                                : person.gateStatus === 'equipment_issue'
+                                  ? 'bg-warning-soft text-warning'
+                                  : person.gateStatus === 'cleared'
+                                    ? 'bg-accent-soft text-pine'
+                                    : person.rsvpStatus === 'no_show'
+                                      ? 'bg-surface-2 text-muted'
+                                      : 'bg-surface-2 text-faint')
+                            }
+                          >
+                            {current ?? 'Not checked yet'}
+                          </span>
+                        </div>
+                        <div className="mt-2 grid grid-cols-2 gap-1.5">
+                          {GATE_CHOICES.map((choice) => {
+                            const active =
+                              choice.key === 'absent'
+                                ? person.rsvpStatus === 'no_show' && !person.gateStatus
+                                : person.gateStatus === choice.key
+                            return (
+                              <button
+                                key={choice.key}
+                                type="button"
+                                aria-pressed={active}
+                                disabled={busy}
+                                onClick={() => setGate.mutate({ sub: person.sub, gate: choice.key })}
+                                className={
+                                  'h-8 rounded-[7px] border px-2 text-[11px] font-medium leading-tight transition-colors disabled:opacity-60 ' +
+                                  (active
+                                    ? 'border-pine bg-pine text-white'
+                                    : 'border-line bg-surface text-muted hover:border-accent/40 hover:text-fg')
+                                }
+                              >
+                                {choice.label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </li>
+                  )
+                })}
+              </ul>
+              {roster.filter((person) => person.rsvpStatus === 'accepted' || person.rsvpStatus === 'checked_in').length === 0 && (
+                <p className="mt-3 text-[11.5px] text-faint">Nobody is confirmed for this hike yet.</p>
+              )}
+              {setGate.error && <p className="mt-2 text-[12px] text-danger">{setGate.error.message}</p>}
+            </Card>
+          )}
+
+          {canManageAttendance && trip.meetAt <= now && (
+            <ClosingChecklist tripId={trip.id} closing={closing} />
+          )}
+
+          {(showGroupCheckIn || showCompletedControl) && (
             <Card
               className={
                 'p-5 ' +
@@ -1329,6 +1592,8 @@ export function TripDetail() {
                     : '')
               }
             >
+              {showGroupCheckIn && (
+                <>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-[14px] font-semibold">Group check-in</h2>
@@ -1372,6 +1637,47 @@ export function TripDetail() {
                   </Button>
                   {markSafe.error && <p className="mt-2 text-[12px] text-danger">{markSafe.error.message}</p>}
                 </>
+              )}
+                </>
+              )}
+              {showCompletedControl && (
+                <div className="mt-4 border-t border-line pt-4">
+                  {trip.completedAt != null ? (
+                    <>
+                      <p className="text-[12px] font-medium">
+                        Completed on {fullDateIn(trip.completedAt, trip.timezone)} at {timeOfDayIn(trip.completedAt, trip.timezone)}. Members can now mark ‘I Was on This Hike’.
+                      </p>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="mt-3"
+                        onClick={() => setCompleted.mutate(false)}
+                        loading={setCompleted.isPending}
+                      >
+                        Reopen hike
+                      </Button>
+                      <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
+                        Reopening hides the attendance button again. Existing attendance marks are kept.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-[12px] leading-relaxed text-muted">
+                        Mark this hike completed when the hike is finished. The scheduled end has passed; members can record ‘I Was on This Hike’ only after you do this.
+                      </p>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        className="mt-3"
+                        onClick={() => setCompleted.mutate(true)}
+                        loading={setCompleted.isPending}
+                      >
+                        Mark as Completed
+                      </Button>
+                    </>
+                  )}
+                  {setCompleted.error && <p className="mt-2 text-[12px] text-danger">{setCompleted.error.message}</p>}
+                </div>
               )}
             </Card>
           )}
@@ -2017,3 +2323,317 @@ function ManifestRow({ person, requiredGear }: { person: ManifestPerson; require
     </li>
   )
 }
+
+
+function JuniorSupervisionPanel(props: {
+  supervision: TripJuniorSupervision
+  participants: TripJuniorParticipant[] | null
+  canPropose: boolean
+  reason: string
+  supervisor: string
+  supervisorRole: string
+  ageOk: string
+  confirm: boolean
+  onReason: (v: string) => void
+  onSupervisor: (v: string) => void
+  onSupervisorRole: (v: string) => void
+  onAgeOk: (v: string) => void
+  onConfirm: (v: boolean) => void
+  onPropose: () => void
+  proposing: boolean
+  onDecide: (a: 'approve' | 'reject' | 'revoke') => void
+  deciding: boolean
+  onSendLink: (sub: string) => void
+  sending: boolean
+  error: string | null
+}) {
+  const { supervision, participants } = props
+  const alt = supervision.alternative
+  const record = supervision.alternativeRecord ?? null
+  const modeLabel =
+    supervision.mode === 'alternative_supervision'
+      ? 'Alternative Supervision Arrangement – Approval Required'
+      : supervision.mode === 'adults_only'
+        ? 'Adults only (18+)'
+        : 'Parent/Legal Guardian Accompaniment Mandatory'
+  const statusLabel: Record<string, string> = {
+    none: 'No alternative record',
+    pending: 'Pending parent consent / organiser approval',
+    approved: 'Approved for this hike only',
+    rejected: 'Rejected',
+    revoked: 'Revoked',
+    withdrawn: 'Withdrawn',
+    expired: 'Expired',
+  }
+  const canProposeValid = props.reason.trim() && props.supervisor.trim() && props.ageOk.trim() && props.confirm && !props.proposing
+  return (
+    <Card className="p-5">
+      <h2 className="text-[14px] font-semibold">Junior Hiker supervision</h2>
+      <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+        <span className="font-medium text-fg">{modeLabel}.</span>{' '}
+        {supervision.mode === 'alternative_supervision'
+          ? 'A Junior Hiker may join only with a parent/guardian on this hike, or under the approved hike-specific alternative below after the parent/guardian signs for this hike.'
+          : supervision.mode === 'adults_only'
+            ? 'No Junior Hiker may join.'
+            : 'Every Junior Hiker on this hike must have their parent or legal guardian registered for this same hike. General consent alone never allows attendance alone.'}
+      </p>
+
+      {supervision.mode === 'alternative_supervision' && (
+        <div className="mt-3 rounded-tile border border-line bg-surface-2/50 p-3 text-[12px] leading-relaxed">
+          <p>
+            <span className="font-medium">Alternative status:</span> {statusLabel[alt.status] ?? alt.status}
+          </p>
+          {alt.supervisorName && (
+            <p className="mt-0.5">
+              <span className="font-medium">Designated responsible adult:</span> {alt.supervisorName}
+            </p>
+          )}
+          {record && (
+            <>
+              <p className="mt-0.5">
+                <span className="font-medium">Reason:</span> {record.reason}
+              </p>
+              <p className="mt-0.5">
+                <span className="font-medium">Appropriate for age/activity:</span> {record.ageAppropriateness}
+              </p>
+            </>
+          )}
+          <p className="mt-0.5">
+            Parent/guardian consent signed: <span className="font-medium">{alt.parentConsentSigned ? 'yes' : 'not yet'}</span>
+            {' · '}Organiser approved: <span className="font-medium">{alt.organiserApproved ? 'yes' : 'not yet'}</span>
+            {' · '}Junior Hikers covered: <span className="font-medium">{alt.juniorCount}</span>
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Button size="sm" variant="secondary" loading={props.deciding} onClick={() => props.onDecide('approve')}>
+              Approve arrangement
+            </Button>
+            <Button size="sm" variant="secondary" loading={props.deciding} onClick={() => props.onDecide('reject')}>
+              Reject
+            </Button>
+            <Button size="sm" variant="ghost" loading={props.deciding} onClick={() => props.onDecide('revoke')}>
+              Revoke
+            </Button>
+          </div>
+          <p className="mt-1.5 text-[11.5px] text-muted">
+            Approve is blocked until a parent/guardian has signed the hike-specific consent. Approval applies to this hike only.
+          </p>
+        </div>
+      )}
+
+      {props.canPropose && (
+        <div className="mt-3 space-y-2.5 border-t border-line pt-3">
+          <p className="text-[12px] font-semibold">Propose or replace the alternative arrangement</p>
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted">Reason parent/guardian accompaniment is not required</span>
+            <textarea className={inputClass + ' min-h-[64px] w-full'} value={props.reason} onChange={(e) => props.onReason(e.target.value)} placeholder="Why this hike needs an alternative arrangement" />
+          </label>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted">Designated responsible adult (name)</span>
+              <input className={inputClass + ' w-full'} value={props.supervisor} onChange={(e) => props.onSupervisor(e.target.value)} placeholder="Full name" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted">Supervisor role (optional)</span>
+              <input className={inputClass + ' w-full'} value={props.supervisorRole} onChange={(e) => props.onSupervisorRole(e.target.value)} placeholder="e.g. Assistant hike leader" />
+            </label>
+          </div>
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted">Why appropriate for the child’s age and this activity</span>
+            <textarea className={inputClass + ' min-h-[56px] w-full'} value={props.ageOk} onChange={(e) => props.onAgeOk(e.target.value)} placeholder="Age, activity and supervision fit" />
+          </label>
+          <label className="flex items-start gap-2 text-[12px] leading-relaxed">
+            <input type="checkbox" className="mt-0.5" checked={props.confirm} onChange={(e) => props.onConfirm(e.target.checked)} />
+            <span>I confirm this arrangement is appropriate for the Junior Hiker’s age and this activity.</span>
+          </label>
+          <Button size="sm" disabled={!canProposeValid} loading={props.proposing} onClick={props.onPropose}>
+            Propose arrangement
+          </Button>
+          <p className="text-[11.5px] leading-relaxed text-muted">
+            Proposing sends each Junior Hiker’s parent/guardian a secure, single-use link for this hike. Nothing is approved until they sign and you approve the record.
+          </p>
+        </div>
+      )}
+
+      {participants && participants.length > 0 && (
+        <div className="mt-3 border-t border-line pt-3">
+          <p className="text-[12px] font-semibold">Junior Hikers on this hike</p>
+          <ul className="mt-2 space-y-2">
+            {participants.map((p) => (
+              <li key={p.sub} className="rounded-tile border border-line px-3 py-2 text-[12px] leading-relaxed">
+                <p className="font-medium text-fg">
+                  {p.name} <span className="font-normal text-muted">· {p.status}</span>
+                </p>
+                <p className="text-muted">
+                  Parent/guardian: {p.parentName ?? 'on the consent form'} · Registered on this hike:{' '}
+                  <span className="font-medium text-fg">{p.parentRegistered ? 'yes' : 'no'}</span>
+                </p>
+                <p className="text-muted">
+                  Supervision:{' '}
+                  <span className="font-medium text-fg">
+                    {p.route === 'parent_accompanying'
+                      ? 'Confirmed — parent/guardian accompanying'
+                      : p.route === 'alternative'
+                        ? 'Confirmed — approved alternative for this hike'
+                        : 'Not confirmed'}
+                  </span>
+                </p>
+                {p.blockReason && <p className="mt-0.5 text-warning">{p.blockReason}</p>}
+                {supervision.mode === 'alternative_supervision' && p.route === 'blocked' && (
+                  <Button size="sm" variant="secondary" className="mt-1.5" loading={props.sending} onClick={() => props.onSendLink(p.sub)}>
+                    Send consent link to parent/guardian
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[11px] leading-relaxed text-muted">
+            Medical details, date of birth and parent contact details are never shown here.
+          </p>
+        </div>
+      )}
+
+      {props.error && <p className="mt-2 text-[12px] text-danger">{props.error}</p>}
+    </Card>
+  )
+}
+
+
+/**
+ * The leader's closing checklist. It opens once the hike has started, and a
+ * note is required wherever the answer needs one, so the record explains the
+ * day rather than only ticking a box.
+ */
+function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeClosing | null }) {
+  const [allAccounted, setAllAccounted] = useState(closing?.allAccounted ?? false)
+  const [accountedNote, setAccountedNote] = useState('')
+  const [outcome, setOutcome] = useState<HikeOutcome>(closing?.outcome ?? 'completed')
+  const [incidents, setIncidents] = useState(closing?.incidents ?? false)
+  const [incidentNotes, setIncidentNotes] = useState(closing?.incidentNotes ?? '')
+  const [followUp, setFollowUp] = useState(closing?.followUp ?? false)
+  const [followUpNotes, setFollowUpNotes] = useState(closing?.followUpNotes ?? '')
+
+  const save = useApiMutation(
+    () =>
+      saveHikeClosing(tripId, {
+        allAccounted,
+        accountedNote,
+        outcome,
+        incidents,
+        incidentNotes,
+        followUp,
+        followUpNotes,
+      }),
+    ['trip'],
+  )
+
+  return (
+    <Card className={closing ? 'p-5 border-accent/40' : 'p-5'}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[14px] font-semibold">Closing checklist</h2>
+        {closing && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-pine">
+            <Check className="size-3" aria-hidden /> Saved
+          </span>
+        )}
+      </div>
+      <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+        Confirm how the day ended. The record stays with the hike for safety review.
+      </p>
+
+      <form
+        className="mt-3 space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate()
+        }}
+      >
+        <label className="flex items-start gap-2 text-[12.5px] leading-relaxed">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={allAccounted}
+            onChange={(e) => setAllAccounted(e.target.checked)}
+          />
+          <span>All participants accounted for</span>
+        </label>
+        {!allAccounted && (
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted">Who is not accounted for, and what did you do?</span>
+            <textarea
+              className={inputClass + ' min-h-[56px] w-full'}
+              value={accountedNote}
+              onChange={(e) => setAccountedNote(e.target.value)}
+              placeholder="Required when someone is not accounted for"
+            />
+          </label>
+        )}
+
+        <div>
+          <span className="mb-1 block text-[11.5px] font-medium text-muted">How did the hike end?</span>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(['completed', 'stopped_early'] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={outcome === key}
+                onClick={() => setOutcome(key)}
+                className={
+                  'h-9 rounded-[7px] border px-2 text-[11.5px] font-medium transition-colors ' +
+                  (outcome === key
+                    ? 'border-pine bg-pine text-white'
+                    : 'border-line bg-surface text-muted hover:border-accent/40 hover:text-fg')
+                }
+              >
+                {HIKE_OUTCOME_LABEL[key]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label className="flex items-start gap-2 text-[12.5px] leading-relaxed">
+          <input type="checkbox" className="mt-0.5" checked={incidents} onChange={(e) => setIncidents(e.target.checked)} />
+          <span>Incidents or injuries recorded</span>
+        </label>
+        {incidents && (
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted">What happened, and what did you do?</span>
+            <textarea
+              className={inputClass + ' min-h-[56px] w-full'}
+              value={incidentNotes}
+              onChange={(e) => setIncidentNotes(e.target.value)}
+              placeholder="Required when an incident or injury happened"
+            />
+          </label>
+        )}
+
+        <label className="flex items-start gap-2 text-[12.5px] leading-relaxed">
+          <input type="checkbox" className="mt-0.5" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} />
+          <span>Follow-up action required</span>
+        </label>
+        {followUp && (
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted">What follow-up is needed, and by whom?</span>
+            <textarea
+              className={inputClass + ' min-h-[56px] w-full'}
+              value={followUpNotes}
+              onChange={(e) => setFollowUpNotes(e.target.value)}
+              placeholder="Required when follow-up action is needed"
+            />
+          </label>
+        )}
+
+        {closing && (
+          <p className="text-[11.5px] text-faint">
+            {HIKE_OUTCOME_LABEL[closing.outcome]} · Saved{' '}
+            {new Date(closing.updatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+          </p>
+        )}
+        {save.error && <p className="text-[12px] text-danger">{save.error.message}</p>}
+        <Button type="submit" size="sm" loading={save.isPending}>
+          {closing ? 'Update closing checklist' : 'Save closing checklist'}
+        </Button>
+      </form>
+    </Card>
+  )
+}
+

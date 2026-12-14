@@ -7,6 +7,9 @@ import type { Env } from './env'
 import { now } from './db'
 import { formatHikerName } from '../shared/hiker-name'
 import {
+  JUNIOR_ALTERNATIVE_CONSENT_CONFIRMATION,
+  JUNIOR_ALTERNATIVE_CONSENT_SECTIONS,
+  JUNIOR_ALTERNATIVE_CONSENT_TITLE,
   JUNIOR_CONSENT_CONFIRMATION,
   JUNIOR_CONSENT_SECTIONS,
   JUNIOR_CONSENT_TITLE,
@@ -17,6 +20,77 @@ import {
 } from '../shared/junior'
 
 export const JUNIOR_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000
+export const JUNIOR_ALTERNATIVE_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+export interface ApprovedAlternative {
+  arrangementId: string
+  consentId: string
+  consentedAt: number | null
+  expiresAt: number | null
+  tripId: string
+}
+
+/** True when an approved alternative record and a live, unexpired, specific
+ *  parent consent both exist for this exact hike and Junior Hiker. */
+export async function approvedAlternativeFor(db: D1Database, tripId: string, hikerSub: string): Promise<ApprovedAlternative | null> {
+  const arrangement = await db
+    .prepare(`SELECT id, status, expires_at FROM junior_alternative_supervision WHERE trip_id = ?`)
+    .bind(tripId)
+    .first<{ id: string; status: string; expires_at: number | null }>()
+  if (!arrangement || arrangement.status !== 'approved') return null
+  const t = now()
+  if (arrangement.expires_at != null && Number(arrangement.expires_at) <= t) return null
+  const consent = await db
+    .prepare(
+      `SELECT id, consented_at FROM junior_alternative_consents
+        WHERE trip_id = ? AND hiker_sub = ? AND withdrawn_at IS NULL
+        ORDER BY consented_at DESC LIMIT 1`,
+    )
+    .bind(tripId, hikerSub)
+    .first<{ id: string; consented_at: number }>()
+  if (!consent) return null
+  return {
+    arrangementId: String(arrangement.id),
+    consentId: String(consent.id),
+    consentedAt: Number(consent.consented_at),
+    expiresAt: arrangement.expires_at == null ? null : Number(arrangement.expires_at),
+    tripId,
+  }
+}
+
+export async function mintAlternativeToken(
+  db: D1Database,
+  input: { tripId: string; arrangementId: string; arrangementVersion: number; hikerSub: string; parentSub: string | null; guardianEmail: string },
+): Promise<string> {
+  const token = bytesToHex(randomBytes(32))
+  const t = now()
+  await db
+    .prepare(`UPDATE junior_alternative_tokens SET used_at = ? WHERE trip_id = ? AND hiker_sub = ? AND used_at IS NULL`)
+    .bind(t, input.tripId, input.hikerSub)
+    .run()
+  await db
+    .prepare(
+      `INSERT INTO junior_alternative_tokens (id, token_hash, trip_id, arrangement_id, arrangement_version, hiker_sub, parent_sub, guardian_email, expires_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      crypto.randomUUID(), sha256Hex(token), input.tripId, input.arrangementId, input.arrangementVersion,
+      input.hikerSub, input.parentSub, input.guardianEmail.toLowerCase(), t + JUNIOR_ALTERNATIVE_TOKEN_TTL_MS, t,
+    )
+    .run()
+  return token
+}
+
+export async function validAlternativeTokenRow(db: D1Database, token: string) {
+  const clean = String(token ?? '').trim()
+  if (!clean) return null
+  const row = await db
+    .prepare(`SELECT * FROM junior_alternative_tokens WHERE token_hash = ?`)
+    .bind(sha256Hex(clean))
+    .first<Record<string, unknown>>()
+  if (!row || row.used_at != null || Number(row.expires_at) < now()) return null
+  return row
+}
 
 type JuniorRow = {
   sub: string
@@ -187,6 +261,131 @@ export async function sendJuniorApprovalEmail(
     })
   }
   return result.ok ? { sent: true } : { sent: false, reason: result.reason }
+}
+
+
+/** The hike-specific consent PDF lines for an alternative arrangement. */
+export function alternativeConsentPdfLines(input: {
+  juniorName: string
+  tripTitle: string
+  tripMeetAt: number
+  supervisorName: string
+  reason: string
+  ageAppropriateness: string
+  guardianName: string
+  guardianEmail: string
+  guardianMobile: string | null
+  relationship: string
+  signature: string
+  consentedAt: number
+  documentVersion: string
+}): string[] {
+  const lines: string[] = []
+  const push = (text: string) => lines.push(text)
+  push(JUNIOR_ALTERNATIVE_CONSENT_TITLE)
+  push(`Document version ${input.documentVersion}`)
+  push('')
+  push(`Junior Hiker: ${input.juniorName}`)
+  push(`Hike: ${input.tripTitle}`)
+  push(`Hike date: ${new Date(input.tripMeetAt).toISOString()}`)
+  push(`Designated responsible adult: ${input.supervisorName}`)
+  push('')
+  push('Reason parent/guardian accompaniment is not required for this hike:')
+  push(input.reason)
+  push('')
+  push('Why this arrangement is appropriate for the age and activity:')
+  push(input.ageAppropriateness)
+  push('')
+  for (const section of JUNIOR_ALTERNATIVE_CONSENT_SECTIONS) {
+    push(section.heading)
+    for (const paragraph of section.body) push(paragraph)
+    push('')
+  }
+  push('Final confirmation')
+  push(JUNIOR_ALTERNATIVE_CONSENT_CONFIRMATION)
+  push('')
+  push('Signed electronically by the parent/legal guardian:')
+  push(`Full legal name: ${input.guardianName}`)
+  push(`Verified email: ${input.guardianEmail}`)
+  push(`Mobile: ${input.guardianMobile ?? 'not provided'}`)
+  push(`Relationship to Junior Hiker: ${input.relationship}`)
+  push(`Electronic signature: ${input.signature}`)
+  push(`Date and time: ${new Date(input.consentedAt).toISOString()}`)
+  push(`Consent document version: ${input.documentVersion}`)
+  return lines
+}
+
+/** Sends (or re-sends) the hike-specific alternative consent link to the guardian. */
+export async function sendAlternativeConsentEmail(
+  c: { env: Env; req: { url: string } },
+  db: D1Database,
+  input: { tripId: string; tripTitle: string; junior: JuniorRow },
+): Promise<{ sent: boolean; reason?: string }> {
+  const email = (input.junior.guardian_email ?? '').trim().toLowerCase()
+  if (!emailLike(email)) return { sent: false, reason: 'no-email' }
+  const arrangement = await db
+    .prepare(`SELECT id FROM junior_alternative_supervision WHERE trip_id = ?`)
+    .bind(input.tripId)
+    .first<{ id: string }>()
+  if (!arrangement) return { sent: false, reason: 'no-arrangement' }
+  const trip = await db
+    .prepare(`SELECT supervision_version FROM trips WHERE id = ?`)
+    .bind(input.tripId)
+    .first<{ supervision_version: number | null }>()
+  const token = await mintAlternativeToken(db, {
+    tripId: input.tripId,
+    arrangementId: arrangement.id,
+    arrangementVersion: Number(trip?.supervision_version ?? 0),
+    hikerSub: input.junior.sub,
+    parentSub: input.junior.parent_sub,
+    guardianEmail: email,
+  })
+  const link = `${originOf(c as never)}/junior-alternative-approve?token=${token}`
+  const name = juniorDisplayName(input.junior)
+  const result = await sendEmail(c.env, {
+    to: email,
+    subject: `Please review the alternative supervision consent for ${name}`,
+    text: [
+      `Dear parent or legal guardian of ${name},`,
+      '',
+      `The organiser of "${input.tripTitle}" has proposed an alternative supervision arrangement for this specific hike only.`,
+      'Please review and, only if you agree, sign the hike-specific consent on this secure page (valid for 7 days, single use):',
+      link,
+      '',
+      'Opening the link does not consent on your behalf. Nothing is approved until you sign, and the organiser must still approve the record.',
+    ].join('\n'),
+  })
+  if (input.junior.parent_sub) {
+    await createNotification(db, {
+      recipientSub: input.junior.parent_sub,
+      recipientRole: 'member',
+      type: 'junior_alternative_consent_requested',
+      title: 'Alternative supervision consent requested',
+      body: `Please sign the hike-specific alternative supervision consent for ${name} on "${input.tripTitle}" if you agree.`,
+      link: `/schedule/${encodeURIComponent(input.tripId)}`,
+    })
+  }
+  return result.ok ? { sent: true } : { sent: false, reason: result.reason }
+}
+
+/** Tells the parent/guardian member that their child asked to join / joined a hike. */
+export async function notifyParentOfJuniorJoin(
+  db: D1Database,
+  junior: JuniorRow,
+  input: { kind: 'requested' | 'registered'; tripTitle: string; tripId: string },
+): Promise<void> {
+  if (!junior.parent_sub) return
+  const name = juniorDisplayName(junior)
+  await createNotification(db, {
+    recipientSub: junior.parent_sub,
+    recipientRole: 'member',
+    type: input.kind === 'requested' ? 'junior_join_requested' : 'junior_registered',
+    title: input.kind === 'requested' ? 'Your Junior Hiker asked to join a hike' : 'Your Junior Hiker is registered',
+    body: input.kind === 'requested'
+      ? `${name} asked to join "${input.tripTitle}". They are only confirmed once the organiser approves and the supervision rule for this hike is satisfied.`
+      : `${name} is registered for "${input.tripTitle}". Please make sure the supervision arrangement for this hike is in place.`,
+    link: `/schedule/${encodeURIComponent(input.tripId)}`,
+  })
 }
 
 export async function notifyJuniorSubmitted(

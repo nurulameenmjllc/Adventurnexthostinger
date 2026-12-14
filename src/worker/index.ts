@@ -84,6 +84,7 @@ app.get('/reset-password', servePage)
 // The parental approval page is public-but-tokenised: a signed-out parent
 // opens it from the email link, and the token alone authorises the review.
 app.get('/junior-approve', servePage)
+app.get('/junior-alternative-approve', servePage)
 // The door an unfinished member is sent to: the registration form. It stays
 // a guarded page, so a signed-out visitor is still sent to sign in first.
 app.get('/register', servePage)

@@ -8,6 +8,13 @@ Do not switch the system on for real members until every box is ticked.
 - [ ] Send the full consent text to a UAE-qualified lawyer: title
   "ADVENTUR NEXT – JUNIOR HIKER PARENTAL/GUARDIAN CONSENT, PARTICIPATION &
   SAFETY ACKNOWLEDGEMENT", sections A–F, and the confirmation statement.
+- [ ] Also send the hike-specific alternative consent (title
+  "ADVENTUR NEXT – JUNIOR HIKER ALTERNATIVE SUPERVISION CONSENT", sections
+  A–E, version from `JUNIOR_ALTERNATIVE_CONSENT_VERSION`): mandatory
+  accompaniment rule, supervisor duties, specific-consent-only effect, and
+  the no-complete-exemption wording. The general consent is now version
+  `1.1` and already covers mandatory accompaniment, withdrawal of
+  alternative consents, and record-keeping.
 - [ ] Ask the lawyer to check, in particular: the liability wording in
   section E (it must not read as protection against negligence), parental
   authority and electronic signature rules in the UAE, child-protection and
@@ -21,8 +28,9 @@ Do not switch the system on for real members until every box is ticked.
 ## 2. Bump the document version
 
 - [ ] Change `JUNIOR_CONSENT_VERSION` in `src/shared/junior.ts` from its
-  current value `'1.0'` to the next version (for example `'1.1'` for a small
-  change, `'2.0'` for a full rewrite).
+  current value `'1.1'` to the next version (for example `'1.2'` for a small
+  change, `'2.0'` for a full rewrite). Do the same for
+  `JUNIOR_ALTERNATIVE_CONSENT_VERSION` if its wording changes.
 - [ ] Do this before real consents exist, or get fresh consent from every
   junior who signed an older version. Each signed consent stores the
   version it was signed under, so old and new consents stay provable.
@@ -57,7 +65,8 @@ Do not switch the system on for real members until every box is ticked.
 
 ## 5. Final go / no-go
 
-- [ ] Consent wording reviewed for UAE law and version bumped (step 2).
+- [ ] Consent wording (general v1.1 and alternative) reviewed for UAE law and version bumped (step 2).
+- [ ] Mandatory parent/guardian accompaniment verified end to end: junior alone blocked, with parent allowed, approved alternative allowed for that hike only, parent leaving cancels the junior.
 - [ ] Test approval link sent and signed end to end on the live site with
   a test junior, then the test junior removed or suspended.
 - [ ] Backup taken and checked (step 4).
