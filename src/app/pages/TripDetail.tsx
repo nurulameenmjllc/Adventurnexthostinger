@@ -52,7 +52,7 @@ import {
   GATE_STATUS_LABEL,
   HIKE_OUTCOME_LABEL,
   RSVP_STATUS_LABEL,
-  RSVP_STATUSES,
+  RSVP_PLACE_STATUSES,
   TRIP_CATEGORY_LABEL,
   type GalleryPhoto,
   type RsvpStatus,
@@ -68,6 +68,25 @@ import {
  * RSVP state gets its own tone, so someone queued on the waitlist cannot be
  * mistaken for a rejected sign-up.
  */
+/**
+ * What the roster place list shows for a person whose attendance is already
+ * decided. `checked_in` and `no_show` are attendance, not place decisions, so
+ * the list shows the nearest place value and never offers to set them. A
+ * safety refusal stays visible through its own badge and the meeting point
+ * check.
+ */
+const PLACE_SELECT_VALUE: Record<RsvpStatus, RsvpStatus> = {
+  accepted: 'accepted',
+  pending: 'accepted',
+  rejected: 'rejected',
+  waiting: 'waiting',
+  cancelled: 'cancelled',
+  // Present at the meeting point: the place is held.
+  checked_in: 'accepted',
+  // Did not come: no place is held. The meeting point check owns this result.
+  no_show: 'cancelled',
+}
+
 const RSVP_TONE: Record<RsvpStatus, string> = {
   accepted: 'bg-accent-soft text-accent',
   checked_in: 'bg-accent-soft text-accent',
@@ -1295,14 +1314,17 @@ export function TripDetail() {
                         </span>
                       )}
                       {canManageAttendance && person.sub !== trip.organizer.sub && (
+                        // Place only: attendance is set by the buttons in the
+                        // Attendance card, through the same endpoint. This list
+                        // cannot offer it, and a marked result is kept.
                         <select
-                          aria-label={`Attendance for ${person.name}`}
-                          value={person.rsvpStatus}
+                          aria-label={`Place for ${person.name}`}
+                          value={PLACE_SELECT_VALUE[person.rsvpStatus]}
                           disabled={setAttendance.isPending && setAttendance.variables?.sub === person.sub}
                           onChange={(e) => setAttendance.mutate({ sub: person.sub, status: e.target.value as RsvpStatus })}
                           className="h-6 rounded-[6px] border border-line bg-surface px-1.5 text-[11px] font-medium text-muted focus:border-pine focus:outline-none"
                         >
-                          {RSVP_STATUSES.map((option) => (
+                          {RSVP_PLACE_STATUSES.map((option) => (
                             <option key={option.key} value={option.key}>
                               {option.label}
                             </option>
@@ -1576,16 +1598,7 @@ export function TripDetail() {
                 </div>
               </div>
               <p className="mt-2.5 text-[11.5px] leading-relaxed text-muted">
-                Emergency and medical details live on each hiker’s profile. Open a name above to review them before the hike.
-              </p>
-            </Card>
-          )}
-
-          {canManageAttendance && (
-            <Card className="p-5">
-              <h2 className="text-[14px] font-semibold">Meeting point check</h2>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
-                Mark each participant when they arrive. “Present” records them as checked in. An equipment issue keeps them present but flagged for the leader. A refusal for safety removes their place.
+                Mark each participant when they arrive. “Present” records them as checked in. An equipment issue keeps them present but flagged. A refusal for safety removes their place. Emergency and medical details live on each hiker’s profile.
               </p>
               <ul className="mt-3 space-y-2.5">
                 {gatePeople.map((person) => {
@@ -1653,7 +1666,7 @@ export function TripDetail() {
                   )
                 })}
               </ul>
-              {roster.filter((person) => person.rsvpStatus === 'accepted' || person.rsvpStatus === 'checked_in').length === 0 && (
+              {gatePeople.length === 0 && (
                 <p className="mt-3 text-[11.5px] text-faint">Nobody is confirmed for this hike yet.</p>
               )}
               {setGate.error && <p className="mt-2 text-[12px] text-danger">{setGate.error.message}</p>}

@@ -138,6 +138,14 @@ function leaveDb(meetAt = MEET_AT) {
         },
         first: async () => {
           if (sql.includes('SELECT capacity')) return { capacity: null }
+          // The attendees request reads its trip and the current RSVP row.
+          if (sql.includes('SELECT id, organizer_sub, title, capacity, status')) {
+            return { ...trip, id: TRIP_ID, capacity: null, status: 'open', under_18: null, supervision: null, min_age: null, max_age: null }
+          }
+          if (sql.includes('SELECT status, gate_status FROM rsvps')) {
+            return { status: 'accepted', gate_status: null }
+          }
+          if (sql.includes('COUNT(*) AS n FROM rsvps')) return { n: 1 }
           if (sql.includes('FROM hikers')) return people[bound] ?? null
           if (sql.includes('FROM trips p')) return tripRow
           if (sql.includes('FROM trips')) return trip
@@ -486,10 +494,12 @@ describe('dropping out of a hike', () => {
 })
 
 describe('marking a hiker checked in', () => {
-  const mark = (status: string, executionCtx: ExecutionContext) =>
+  // The meeting-point result is one form of the attendees request: it proves
+  // here that the checked-in notice still reaches the hiker.
+  const mark = (gate: string, executionCtx: ExecutionContext) =>
     appFor(leaveDb(), { sub: LEADER_SUB, email: leader.email }).request(
       `/api/trips/${TRIP_ID}/attendees/${VIEWER.sub}`,
-      { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status }) },
+      { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ gate }) },
       env(),
       executionCtx,
     )
@@ -498,7 +508,7 @@ describe('marking a hiker checked in', () => {
     const fetchMock = stubEmail()
     const { pending, executionCtx } = background()
 
-    const response = await mark('checked_in', executionCtx)
+    const response = await mark('cleared', executionCtx)
     expect(response.status).toBe(200)
     await Promise.all(pending)
 
@@ -514,10 +524,22 @@ describe('marking a hiker checked in', () => {
     const fetchMock = stubEmail()
     const { pending, executionCtx } = background()
 
-    const response = await mark('no_show', executionCtx)
+    const response = await mark('absent', executionCtx)
     expect(response.status).toBe(200)
     await Promise.all(pending)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses a bare checked-in status on the roster endpoint', async () => {
+    const { executionCtx } = background()
+
+    const response = await appFor(leaveDb(), { sub: LEADER_SUB, email: leader.email }).request(
+      `/api/trips/${TRIP_ID}/attendees/${VIEWER.sub}`,
+      { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'checked_in' }) },
+      env(),
+      executionCtx,
+    )
+    expect(response.status).toBe(400)
   })
 })
 

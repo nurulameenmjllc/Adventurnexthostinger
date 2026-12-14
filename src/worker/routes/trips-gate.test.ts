@@ -59,7 +59,7 @@ const asUser = (sub: string) => ({ sub, email: `${sub}@example.com` })
 
 async function mark(tripId: string, target: string, gate: string, actor = 'organizer') {
   const response = await tripsApp(db, asUser(actor)).request(
-    `/api/trips/${tripId}/gate/${target}`,
+    `/api/trips/${tripId}/attendees/${target}`,
     { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ gate }) },
     ENV,
     background().executionCtx,
@@ -71,6 +71,25 @@ const rowFor = (tripId: string, sub: string) =>
   db.prepare(`SELECT status, gate_status FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`).get(tripId, sub) as
     | { status: string; gate_status: string | null }
     | undefined
+
+type AuditRow = {
+  action: string
+  actor_sub: string | null
+  actor_email: string
+  created_at: number
+  target_id: string
+  target_label: string | null
+  details: string | null
+}
+
+const auditRows = (tripId: string, actions?: string[]): AuditRow[] => {
+  const all = db
+    .prepare(`SELECT action, actor_sub, actor_email, created_at, target_id, target_label, details FROM audit_log WHERE target_id = ? ORDER BY created_at ASC, rowid ASC`)
+    .all(tripId) as AuditRow[]
+  return actions ? all.filter((row) => actions.includes(row.action)) : all
+}
+
+const detailsOf = (row: AuditRow) => JSON.parse(row.details ?? '{}') as Record<string, unknown>
 
 describe('meeting point check', () => {
   it('records present and cleared as checked in', async () => {
@@ -152,5 +171,123 @@ describe('meeting point check', () => {
     expect(blocked.status).toBe(403)
     expect(((await blocked.json()) as { error: string }).error).toBe('guardian_not_accompanying')
     expect(rowFor('junior-trip', 'junior')?.status).toBe('accepted')
+  })
+})
+
+describe('meeting point audit log', () => {
+  it('records who, when and the previous value for every result', async () => {
+    hike('audit-all')
+    rsvp('audit-all', 'amina')
+    const before = Date.now()
+    expect((await mark('audit-all', 'amina', 'cleared')).status).toBe(200)
+    expect((await mark('audit-all', 'amina', 'equipment_issue')).status).toBe(200)
+    expect((await mark('audit-all', 'amina', 'absent')).status).toBe(200)
+
+    const rows = auditRows('audit-all', ['trip.gate_marked'])
+    expect(rows).toHaveLength(3)
+    for (const row of rows) {
+      expect(row.actor_sub).toBe('organizer')
+      expect(row.actor_email).toBe('organizer@example.com')
+      expect(row.created_at).toBeGreaterThanOrEqual(before)
+      expect(row.target_label).toBe('Hike audit-all')
+    }
+    expect(detailsOf(rows[0])).toMatchObject({
+      hikerSub: 'amina', gate: 'cleared', from: 'accepted', to: 'checked_in', gateFrom: null, gateTo: 'cleared',
+    })
+    expect(detailsOf(rows[1])).toMatchObject({
+      hikerSub: 'amina', gate: 'equipment_issue', from: 'checked_in', to: 'checked_in', gateFrom: 'cleared', gateTo: 'equipment_issue',
+    })
+    expect(detailsOf(rows[2])).toMatchObject({
+      hikerSub: 'amina', gate: 'absent', from: 'checked_in', to: 'no_show', gateFrom: 'equipment_issue', gateTo: null,
+    })
+  })
+
+  it('records a safety refusal with the previous value, so it stays traceable', async () => {
+    hike('audit-refuse')
+    rsvp('audit-refuse', 'amina')
+    expect((await mark('audit-refuse', 'amina', 'cleared')).status).toBe(200)
+    expect((await mark('audit-refuse', 'amina', 'refused', 'bilal')).status).toBe(403)
+    expect((await mark('audit-refuse', 'amina', 'refused')).status).toBe(200)
+
+    const rows = auditRows('audit-refuse', ['trip.gate_marked'])
+    expect(rows).toHaveLength(2)
+    const refusal = rows[rows.length - 1]
+    expect(refusal.actor_sub).toBe('organizer')
+    expect(refusal.actor_email).toBe('organizer@example.com')
+    expect(detailsOf(refusal)).toMatchObject({
+      hikerSub: 'amina', gate: 'refused', from: 'checked_in', to: 'rejected', gateFrom: 'cleared', gateTo: 'refused',
+    })
+    // The refused attempt by a non-organiser left no audit row.
+    expect(rows.some((row) => row.actor_sub === 'bilal')).toBe(false)
+  })
+
+  it('writes no audit row for a refused or blocked mark', async () => {
+    hike('audit-blocked')
+    rsvp('audit-blocked', 'amina')
+    expect((await mark('audit-blocked', 'amina', 'cleared', 'bilal')).status).toBe(403)
+    expect((await mark('audit-blocked', 'amina', 'maybe')).status).toBe(400)
+    expect((await mark('audit-blocked', 'nobody', 'cleared')).status).toBe(404)
+    expect(auditRows('audit-blocked', ['trip.gate_marked'])).toHaveLength(0)
+    expect(rowFor('audit-blocked', 'amina')?.status).toBe('accepted')
+  })
+
+  it('keeps a safety refusal when the place is decided, and refuses bare attendance statuses', async () => {
+    hike('audit-place')
+    rsvp('audit-place', 'amina')
+    expect((await mark('audit-place', 'amina', 'refused')).status).toBe(200)
+    expect(rowFor('audit-place', 'amina')).toMatchObject({ status: 'rejected', gate_status: 'refused' })
+
+    const patchPlace = async (status: string) =>
+      tripsApp(db, asUser('organizer')).request(
+        `/api/trips/audit-place/attendees/amina`,
+        { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status }) },
+        ENV,
+        background().executionCtx,
+      )
+
+    // The bare attendance statuses are no longer a place decision. The list
+    // cannot set them; the meeting-point result can.
+    for (const status of ['checked_in', 'no_show']) {
+      const refused = await patchPlace(status)
+      expect(refused.status).toBe(400)
+      expect(rowFor('audit-place', 'amina')).toMatchObject({ status: 'rejected', gate_status: 'refused' })
+    }
+
+    // A plain rejected place decision keeps the safety refusal. It does not
+    // silently turn "refused for safety" into a simple decline.
+    run(db, `UPDATE rsvps SET status = 'accepted' WHERE trip_id = ? AND hiker_sub = ?`, 'audit-place', 'amina')
+    const rejected = await patchPlace('rejected')
+    expect(rejected.status).toBe(200)
+    expect(rowFor('audit-place', 'amina')).toMatchObject({ status: 'rejected', gate_status: 'refused' })
+
+    const rows = auditRows('audit-place', ['trip.attendee_status'])
+    expect(rows).toHaveLength(1)
+    expect(rows[0].actor_sub).toBe('organizer')
+    expect(detailsOf(rows[0])).toMatchObject({
+      hikerSub: 'amina', from: 'accepted', to: 'rejected', gateFrom: 'refused', gateTo: 'refused',
+    })
+  })
+
+  it('keeps a checked-in result when the roster changes only the place', async () => {
+    hike('audit-present')
+    rsvp('audit-present', 'amina')
+    expect((await mark('audit-present', 'amina', 'cleared')).status).toBe(200)
+
+    const response = await tripsApp(db, asUser('organizer')).request(
+      `/api/trips/audit-present/attendees/amina`,
+      { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'cancelled' }) },
+      ENV,
+      background().executionCtx,
+    )
+    expect(response.status).toBe(200)
+    // The place decision applied, and the meeting-point result is untouched.
+    expect(rowFor('audit-present', 'amina')).toMatchObject({ status: 'cancelled', gate_status: 'cleared' })
+
+    const rows = auditRows('audit-present', ['trip.attendee_status'])
+    expect(rows).toHaveLength(1)
+    expect(detailsOf(rows[0])).toMatchObject({
+      hikerSub: 'amina', from: 'checked_in', to: 'cancelled', gateFrom: 'cleared', gateTo: 'cleared',
+    })
+    expect(auditRows('audit-present', ['trip.gate_marked'])).toHaveLength(1)
   })
 })

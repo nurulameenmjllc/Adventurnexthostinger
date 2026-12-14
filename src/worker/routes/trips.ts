@@ -1,6 +1,7 @@
 import { Hono, type Handler } from 'hono'
 
 import { isAdminUser, isMasterAdmin, masterGuard, adminManager, recordAudit } from '../admin'
+import { leaderRoleFor } from '../leader'
 import { isSameOriginRequest } from '@freebuff/auth'
 import { privateJson } from '../auth'
 import { ARCHIVE_SELECT, archivePage, buildArchive, yearIn, type ArchiveRow } from '../archive'
@@ -57,6 +58,7 @@ import {
 import { advanceWaitlist } from '../waitlist'
 import { loadTripHeat } from '../heat'
 import { createNotification } from '../notifications-helper'
+import { notifyHikeLeaders } from '../leader'
 import { publishRealtime } from '../freebuff-realtime-server'
 import type { Env } from '../env'
 export const trips = new Hono<AppContext>()
@@ -67,8 +69,22 @@ const DROPOUT_ALERT_WINDOW_MS = 24 * 60 * 60 * 1000
 // `pending` is written by the join flow and read back from existing rows, so the
 // sanitiser accepts it even though the organiser never picks it.
 const RSVP_KEYS = new Set<string>([...RSVP_STATUSES.map((s) => s.key), 'pending'])
-/** The statuses an organiser may set through the roster endpoint. */
-const ORGANISER_RSVP_KEYS = new Set<string>(RSVP_STATUSES.map((s) => s.key))
+/**
+ * The one attendance control: `PATCH /:id/attendees/:sub`. A place decision
+ * (accepted, rejected, cancelled, waiting) and a meeting-point result are
+ * two forms of the same request, so they can never disagree. A place
+ * decision keeps any meeting-point result; a result sets its status too.
+ */
+const PLACE_KEYS = new Set<string>(['accepted', 'rejected', 'cancelled', 'waiting'])
+const GATE_KEYS = new Set<string>(['cleared', 'equipment_issue', 'absent', 'refused'])
+const GATE_ERROR = 'Choose a place (Accepted, Rejected, Cancelled or Waiting), or a meeting-point result (Present and cleared, Present – equipment issue, Not present, or Refused for safety).'
+/** Meeting-point result -> (RSVP status, fine-grained status). */
+const GATE_MAP: Record<string, { status: RsvpStatus; gateStatus: GateStatus | null }> = {
+  cleared: { status: 'checked_in', gateStatus: 'cleared' },
+  equipment_issue: { status: 'checked_in', gateStatus: 'equipment_issue' },
+  absent: { status: 'no_show', gateStatus: null },
+  refused: { status: 'rejected', gateStatus: 'refused' },
+}
 const rsvpStatus = (value: unknown): RsvpStatus =>
   typeof value === 'string' && RSVP_KEYS.has(value) ? (value as RsvpStatus) : 'accepted'
 
@@ -2613,70 +2629,126 @@ trips.patch('/:id/attendees/:sub', async (c) => {
   const tripId = c.req.param('id')
   const target = c.req.param('sub')
   const trip = await db
-    .prepare(`SELECT organizer_sub, capacity, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
+    .prepare(`SELECT id, organizer_sub, title, capacity, status, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ organizer_sub: string; capacity: number | null; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
+    .first<{ id: string; organizer_sub: string; title: string; capacity: number | null; status: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
-  if (trip.organizer_sub !== user.sub && !isAdminUser(c.env, user)) {
-    return c.json({ error: 'forbidden', message: 'Only the organiser or an admin can change attendance.' }, 403)
+  // The organiser and admins as before, plus a hike leader the master admin
+  // assigned to this hike. The Junior gate below still runs for every caller.
+  if (!(await leaderRoleFor(db, c.env, user, trip))) {
+    return c.json({ error: 'forbidden', message: 'Only the organiser, an assigned leader or an admin can change attendance.' }, 403)
   }
-  const body = await c.req.json<{ status?: string }>().catch(() => ({}) as { status?: string })
-  if (!body.status || !ORGANISER_RSVP_KEYS.has(body.status)) {
-    return c.json({ error: 'Choose Accepted, Rejected, Cancelled, Checked In, No Show or Waiting.' }, 400)
+  const body = await c.req
+    .json<{ status?: string; gate?: string }>()
+    .catch(() => ({}) as { status?: string; gate?: string })
+  const gateResult = body.gate && GATE_KEYS.has(body.gate) ? GATE_MAP[body.gate] : null
+  if (!PLACE_KEYS.has(body.status ?? '') && !gateResult) {
+    return c.json({ error: GATE_ERROR }, 400)
   }
   const current = await db
-    .prepare(`SELECT status FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
+    .prepare(`SELECT status, gate_status FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
     .bind(tripId, target)
-    .first<{ status: string }>()
+    .first<{ status: string; gate_status: string | null }>()
+  if (!current) return c.json({ error: 'That hiker has not joined this hike.' }, 404)
+  const prevGateStatus = (current.gate_status as GateStatus | null | undefined) ?? null
   // Approving a request gives a place, not a free pass past capacity: if the
   // group is already full the hiker joins the waitlist instead.
   const capacity = capacityOf(trip.capacity)
-  const holdsPlace = holdsPlaceStatus(current?.status)
+  const holdsPlace = holdsPlaceStatus(current.status)
+  const currentStatus = current.status
   // An organiser cannot hand a place, or check a junior in, past the gate.
   // A held place is re-checked too: the parent may have left since joining.
-  if (body.status === 'accepted' || body.status === 'checked_in') {
+  // Presence is a place, so the same Junior check runs for a meeting-point
+  // result that records presence.
+  if (body.status === 'accepted' || (gateResult?.status === 'checked_in')) {
     const rosterBlock = await juniorJoinBlock(db, target, { id: tripId, under_18: trip.under_18, supervision: trip.supervision, min_age: trip.min_age, max_age: trip.max_age })
     if (rosterBlock) {
       return c.json({ error: rosterBlock.error, message: rosterBlock.message }, rosterBlock.status as 403)
     }
   }
-  let nextStatus = body.status as RsvpStatus
-  if (body.status === 'accepted' && !holdsPlace) nextStatus = await newPlaceStatus(db, tripId, capacity, target)
+  // The meeting-point check only runs on a hike that is still open.
+  if (gateResult && trip.status !== 'open') {
+    return c.json({ error: 'closed', message: 'This hike is no longer active, so the meeting-point check is closed.' }, 409)
+  }
+  let nextStatus: RsvpStatus
+  let nextGateStatus: GateStatus | null
+  if (gateResult) {
+    nextStatus = gateResult.status
+    nextGateStatus = gateResult.gateStatus
+  } else {
+    nextStatus = body.status as RsvpStatus
+    if (body.status === 'accepted' && !holdsPlace) nextStatus = await newPlaceStatus(db, tripId, capacity, target)
+    // A place decision never clears a meeting-point result.
+    nextGateStatus = prevGateStatus
+  }
   const result = await db
-    .prepare(`UPDATE rsvps SET status = ?, gate_status = NULL, offer_expires_at = NULL WHERE trip_id = ? AND hiker_sub = ?`)
-    .bind(nextStatus, tripId, target)
+    .prepare(`UPDATE rsvps SET status = ?, gate_status = ?, offer_expires_at = NULL WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(nextStatus, nextGateStatus, tripId, target)
     .run()
   // Losing the place frees the person's seats too: a cancelled, rejected,
   // no-show or waiting rider must not stay assigned, and a driver who loses
   // their place stops being a driver for the riders still going.
   if (Number(result.meta.changes ?? 0) === 0) return c.json({ error: 'That hiker has not joined this hike.' }, 404)
+  // Every change is an operational record: who, when, the old and new
+  // status, and (for a meeting-point result) the old and new result. A
+  // refusal for safety reasons stays traceable here.
+  if (currentStatus !== nextStatus || prevGateStatus !== nextGateStatus) {
+    await recordAudit(db, {
+      actor: user,
+      action: gateResult ? 'trip.gate_marked' : 'trip.attendee_status',
+      targetType: 'trip',
+      targetId: tripId,
+      targetLabel: String(trip.title ?? tripId),
+      details: {
+        hikerSub: target,
+        ...(gateResult ? { gate: body.gate } : {}),
+        from: currentStatus,
+        to: nextStatus,
+        gateFrom: prevGateStatus,
+        gateTo: nextGateStatus,
+      },
+    })
+  }
   if (!holdsPlaceStatus(nextStatus)) await clearCarpoolForLeaving(db, tripId, target)
   // The hiker asked to join and the organiser has answered. One email per
   // decision, including an approval that lands on the waitlist because the hike
   // filled up in the meantime.
   if (
-    current?.status === 'pending' &&
+    currentStatus === 'pending' &&
     target !== user.sub &&
     (nextStatus === 'accepted' || nextStatus === 'waiting' || nextStatus === 'rejected')
   ) {
     notifyLater(c, notifyJoinDecision(c.env, db, { tripId, hikerSub: target, status: nextStatus }))
   }
-  // A check-in is the one roster change worth telling the hiker about: it is their
-  // record of being on the hike, and they may be standing at the meeting point
-  // without the page open. Nothing else in the status list is good news to email.
+  // A check-in (from a meeting-point result) is the one change worth telling
+  // the hiker about: it is their record of being on the hike.
   if (nextStatus === 'checked_in' && target !== user.sub) {
     notifyLater(c, notifyCheckedIn(c.env, db, { tripId, hikerSub: target }))
   }
   // Cancelling, rejecting or no-showing gives up a place, so the first hiker on
   // the waitlist is offered it with a claim window. Marking someone 'waiting'
   // frees nothing.
-  if (nextStatus !== 'accepted' && nextStatus !== 'checked_in' && nextStatus !== 'waiting') {
+  if (!holdsPlaceStatus(nextStatus) && nextStatus !== 'waiting') {
     await advanceWaitlist(c.env, db, tripId, (promise) => notifyLater(c, promise))
     // The organiser made this change, so only the hiker needs telling — and only
     // when their place is actually cancelled. Rejections and no-shows are not
     // news the hiker should receive by email.
     if (nextStatus === 'cancelled' && target !== user.sub) {
       notifyLater(c, notifyCancelled(c.env, db, { tripId, hikerSub: target }))
+    }
+    // A cancellation changes the group the leader is accountable for, so the
+    // organiser and the assigned leaders hear about it once.
+    if (nextStatus === 'cancelled' && target !== user.sub) {
+      const leaving = await db.prepare(`SELECT name FROM hikers WHERE sub = ?`).bind(target).first<{ name: string }>()
+      notifyLater(
+        c,
+        notifyHikeLeaders(db, {
+          tripId,
+          title: 'Participant cancelled',
+          body: `${leaving?.name ?? 'A participant'} cancelled a place on "${String(trip.title ?? 'your hike')}".`,
+          excludeSub: user.sub,
+        }),
+      )
     }
   }
   // The roster is part of the home page's going counts, and a freed place may
@@ -2695,7 +2767,7 @@ trips.patch('/:id/attendees/:sub', async (c) => {
     })
   }
   await purgeHomeCache(c.req.raw)
-  return privateJson(c, { ok: true, status: nextStatus })
+  return privateJson(c, { ok: true, status: nextStatus, gateStatus: nextGateStatus })
 })
 
 
@@ -2799,95 +2871,6 @@ trips.put('/:id/closing', async (c) => {
   const row = await db.prepare(`SELECT * FROM hike_closings WHERE trip_id = ?`).bind(tripId).first<Record<string, unknown>>()
   return privateJson(c, { closing: row ? mapClosing(row) : null })
 })
-
-/**
- * The leader's meeting-point check. One of four results per participant:
- * present and cleared, present with an equipment issue, not present, or
- * participation refused for safety reasons. The first two record presence
- * (`checked_in`); "not present" is `no_show`; a refusal is `rejected`. The
- * finer result lives in `gate_status`, so existing counts keep working.
- */
-const GATE_INPUTS = new Set(['cleared', 'equipment_issue', 'absent', 'refused'])
-
-trips.patch('/:id/gate/:sub', async (c) => {
-  const db = c.get('db')
-  const user = c.get('user')
-  const tripId = c.req.param('id')
-  const target = c.req.param('sub')
-  const trip = await db
-    .prepare(`SELECT organizer_sub, capacity, status, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
-    .bind(tripId)
-    .first<{
-      organizer_sub: string
-      capacity: number | null
-      status: string
-      under_18: string | null
-      supervision: string | null
-      min_age: number | null
-      max_age: number | null
-    }>()
-  if (!trip) return c.json({ error: 'Not found.' }, 404)
-  if (trip.organizer_sub !== user.sub && !isAdminUser(c.env, user)) {
-    return c.json({ error: 'forbidden', message: 'Only the organiser or an admin can mark the meeting point.' }, 403)
-  }
-  if (trip.status !== 'open') {
-    return c.json({ error: 'closed', message: 'This hike is no longer active, so the meeting-point check is closed.' }, 409)
-  }
-  const body = (await c.req.json().catch(() => ({}))) as { gate?: string }
-  const gate = String(body.gate ?? '')
-  if (!GATE_INPUTS.has(gate)) {
-    return c.json({ error: 'Choose Present and cleared, Present – equipment issue, Not present, or Refused for safety.' }, 400)
-  }
-  const current = await db
-    .prepare(`SELECT status FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
-    .bind(tripId, target)
-    .first<{ status: string }>()
-  if (!current) return c.json({ error: 'That hiker has not joined this hike.' }, 404)
-
-  const nextStatus: RsvpStatus = gate === 'refused' ? 'rejected' : gate === 'absent' ? 'no_show' : 'checked_in'
-  const gateStatus: GateStatus | null =
-    gate === 'cleared' || gate === 'equipment_issue' ? gate : gate === 'refused' ? 'refused' : null
-
-  // Presence is a place on the hike, so a Junior Hiker gets the same server
-  // check as a self-service join: no parent or guardian, no entry.
-  if (nextStatus === 'checked_in') {
-    const block = await juniorJoinBlock(db, target, {
-      id: tripId,
-      under_18: trip.under_18,
-      supervision: trip.supervision,
-      min_age: trip.min_age,
-      max_age: trip.max_age,
-    })
-    if (block) return c.json({ error: block.error, message: block.message }, block.status as 403)
-  }
-
-  await db
-    .prepare(`UPDATE rsvps SET status = ?, gate_status = ?, offer_expires_at = NULL WHERE trip_id = ? AND hiker_sub = ?`)
-    .bind(nextStatus, gateStatus, tripId, target)
-    .run()
-
-  if (!holdsPlaceStatus(nextStatus)) {
-    await clearCarpoolForLeaving(db, tripId, target)
-    await advanceWaitlist(c.env, db, tripId, (promise) => notifyLater(c, promise))
-  }
-  if (nextStatus === 'checked_in' && target !== user.sub) {
-    notifyLater(c, notifyCheckedIn(c.env, db, { tripId, hikerSub: target }))
-  }
-  const goingCount = await db
-    .prepare(`SELECT COUNT(*) AS n FROM rsvps r WHERE r.trip_id = ? AND ${ACTIVE_RSVP}`)
-    .bind(tripId)
-    .first<{ n: number }>()
-  if (c.env.REALTIME) {
-    await publishRealtime(c.env, {
-      room: `trip:${tripId}`,
-      event: 'rsvp_update',
-      data: { tripId, userId: target, status: nextStatus, goingCount: Number(goingCount?.n ?? 0) },
-    })
-  }
-  await purgeHomeCache(c.req.raw)
-  return privateJson(c, { ok: true, status: nextStatus, gateStatus })
-})
-
 
 trips.delete('/:id/join', async (c) => {
   const db = c.get('db')

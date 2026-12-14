@@ -73,8 +73,10 @@ export type TripStatus = 'open' | 'cancelled' | 'postponed'
 /** What the organiser has decided about one hiker who joined. */
 export type RsvpStatus = 'accepted' | 'pending' | 'rejected' | 'cancelled' | 'checked_in' | 'no_show' | 'waiting'
 /**
- * The statuses an organiser picks in the roster. `pending` is not one of them:
- * the join flow sets it, and the organiser moves it on by accepting or declining.
+ * Every status a roster row can hold, in the order the old roster list showed.
+ * The roster list itself no longer offers all of these: attendance at the
+ * meeting point (`checked_in`, `no_show`) is set only by the meeting-point
+ * check. See `RSVP_PLACE_STATUSES`.
  */
 export const RSVP_STATUSES: { key: RsvpStatus; label: string }[] = [
   { key: 'accepted', label: 'Accepted' },
@@ -82,6 +84,17 @@ export const RSVP_STATUSES: { key: RsvpStatus; label: string }[] = [
   { key: 'cancelled', label: 'Cancelled' },
   { key: 'checked_in', label: 'Checked In' },
   { key: 'no_show', label: 'No Show' },
+  { key: 'waiting', label: 'Waiting' },
+]
+/**
+ * The statuses the roster list may set: the place decisions only. Attendance
+ * (`checked_in`, `no_show`) has one control, the meeting-point check, so the
+ * roster can never set it or contradict it.
+ */
+export const RSVP_PLACE_STATUSES: { key: RsvpStatus; label: string }[] = [
+  { key: 'accepted', label: 'Accepted' },
+  { key: 'rejected', label: 'Rejected' },
+  { key: 'cancelled', label: 'Cancelled' },
   { key: 'waiting', label: 'Waiting' },
 ]
 export const RSVP_STATUS_LABEL: Record<RsvpStatus, string> = {
@@ -94,10 +107,7 @@ export const RSVP_STATUS_LABEL: Record<RsvpStatus, string> = {
   no_show: 'No Show',
 }
 
-/**
- * The leader's meeting-point result for one participant. "Not present" is the
- * RSVP status `no_show`, so it has no value here.
- */
+/** The leader's meeting-point result for one participant. */
 export type GateStatus = 'cleared' | 'equipment_issue' | 'refused'
 
 export const GATE_STATUS_LABEL: Record<GateStatus, string> = {

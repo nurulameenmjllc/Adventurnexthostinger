@@ -236,6 +236,22 @@ describe('PATCH /api/trips/:id/attendees/:sub', () => {
     expect(JSON.stringify(whatsapp?.body)).toContain('Your place is cancelled')
   })
 
+  it('refuses bare attendance statuses on the roster endpoint', async () => {
+    hike('gate-only', 3)
+    RSVP('gate-only', REQUESTER, 'accepted')
+
+    for (const status of ['checked_in', 'no_show'] as const) {
+      const { response } = await send(`/api/trips/gate-only/attendees/${REQUESTER}`, { status })
+      expect(response.status).toBe(400)
+      expect(statusOf('gate-only', REQUESTER)).toBe('accepted')
+    }
+    // No audit row was written for the refused attempts.
+    const audit = (db.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE target_id = ?`) as unknown as {
+      get(...values: unknown[]): { n: number } | undefined
+    }).get('gate-only') as { n: number }
+    expect(Number(audit.n)).toBe(0)
+  })
+
   it('does not let the roster put a hiker back into pending', async () => {
     hike('room', 3)
     RSVP('room', REQUESTER, 'accepted')
