@@ -182,7 +182,7 @@ export function TripDetail() {
   const setAttendance = useApiMutation(
     ({ sub, status }: { sub: string; status: RsvpStatus }) =>
       api<{ ok: boolean; status: RsvpStatus }>(`/trips/${id}/attendees/${encodeURIComponent(sub)}`, { method: 'PATCH', json: { status } }),
-    ['trip', 'trips', 'home', 'hiker'],
+    ['trip', 'trips', 'home', 'hiker', 'ride-offers'],
     {
       // Accepting a request on a full hike queues the hiker instead, and the
       // organiser should not have to work that out from the roster.
@@ -194,7 +194,7 @@ export function TripDetail() {
         ),
     },
   )
-  const leave = useApiMutation(() => api(`/trips/${id}/join`, { method: 'DELETE' }), ['trip', 'trips', 'home', 'trail', 'hiker'], {
+  const leave = useApiMutation(() => api(`/trips/${id}/join`, { method: 'DELETE' }), ['trip', 'trips', 'home', 'trail', 'hiker', 'ride-offers'], {
     onSuccess: () => toast('You have left this hike'),
   })
   const cancel = useApiMutation(() => api(`/trips/${encodeURIComponent(id ?? '')}`, { method: 'DELETE' }), ['trip', 'trips', 'home', 'trail', 'hiker', 'hikers'], {
