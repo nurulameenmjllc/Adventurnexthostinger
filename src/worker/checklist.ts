@@ -64,6 +64,10 @@ export function checklistGaps(row: ChecklistRow, options: ChecklistOptions): str
   return missing
 }
 
+export function myChecklistGaps(checklist: TripChecklist, sub: string): string[] {
+  return checklist.gaps.find((gap) => gap.sub === sub)?.missing ?? []
+}
+
 export function tripChecklist(rows: ChecklistRow[], options: ChecklistOptions): TripChecklist {
   const live = rows.filter((row) => liveStatuses.has(row.rsvp_status))
   const confirmed = live.filter((row) => confirmedStatuses.has(row.rsvp_status))

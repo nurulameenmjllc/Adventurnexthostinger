@@ -41,7 +41,7 @@ import {
   type TripChangeLine,
 } from '../notify'
 import { tripReadiness } from '../readiness'
-import { tripChecklist, type ChecklistRow } from '../checklist'
+import { myChecklistGaps, tripChecklist, type ChecklistRow } from '../checklist'
 import { alertLeaderOfMissingEmergency } from '../safety'
 import { ensureAlleventsPastHikes } from '../seed'
 import { purgeHomeCache } from './community'
@@ -1172,6 +1172,8 @@ trips.get('/:id', async (c) => {
   const myWaitlistPosition = myWaitlistIndex >= 0 ? myWaitlistIndex + 1 : null
   const myWaitlistOfferExpiresAt =
     myRsvpRow?.offer_expires_at == null ? null : Number(myRsvpRow.offer_expires_at)
+  const myChecklistStatus = myRsvpRow ? rsvpStatus(myRsvpRow.rsvp_status) : null
+  const viewerJoined = myChecklistStatus === 'accepted' || myChecklistStatus === 'checked_in'
 
   // The organiser's pre-hike check: everyone going needs an emergency contact
   // and medical notes before the group sets off. The organiser is on the hike
@@ -1207,12 +1209,35 @@ trips.get('/:id', async (c) => {
   const juniorParticipants = trip.isOrganizer || admin
     ? await buildJuniorParticipants(db, tripId, tripRow as Record<string, unknown>)
     : null
+  const supervisionForChecklist =
+    trip.isOrganizer || admin || viewerJoined
+      ? juniorParticipants ??
+        (await buildJuniorParticipants(db, tripId, tripRow as Record<string, unknown>))
+      : null
   const checklistRows = [
     ...(organizer ? [{ ...organizer, rsvp_status: 'accepted' }] : []),
     ...visibleAttendees.filter((r) => r.sub !== trip.organizer.sub),
   ] as unknown as ChecklistRow[]
-  const checklist = trip.isOrganizer || admin
-    ? tripChecklist(checklistRows, { requiredGear: trip.requiredGear, supervision: juniorParticipants ?? undefined })
+  const fullChecklist =
+    trip.isOrganizer || admin
+      ? tripChecklist(checklistRows, { requiredGear: trip.requiredGear, supervision: supervisionForChecklist ?? undefined })
+      : null
+  const checklist = fullChecklist
+  // A joined member sees only their own open items, never other people's gaps.
+  // The gaps come from the organiser checklist above (the same items, the same
+  // wording), so no new data is stored. The organiser already sees the full
+  // checklist, so their myChecklist is null and the organiser panel is unchanged.
+  const myChecklist = !trip.isOrganizer && !admin && viewerJoined
+    ? {
+        missing: myChecklistGaps(
+          fullChecklist ??
+            tripChecklist(checklistRows, {
+              requiredGear: trip.requiredGear,
+              supervision: supervisionForChecklist ?? undefined,
+            }),
+          viewer,
+        ),
+      }
     : null
 
   return privateJson(c, {
@@ -1234,6 +1259,7 @@ trips.get('/:id', async (c) => {
     juniorSupervision: await buildJuniorSupervision(db, tripId, tripRow as Record<string, unknown>, viewer, c.env, c.get('user')),
     juniorParticipants,
     checklist,
+    myChecklist,
     closing: (trip.isOrganizer || admin)
       ? await (async () => {
           const closingRow = await db.prepare(`SELECT * FROM hike_closings WHERE trip_id = ?`).bind(tripId).first<Record<string, unknown>>()

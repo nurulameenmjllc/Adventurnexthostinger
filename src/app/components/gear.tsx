@@ -81,6 +81,8 @@ export function GearConfirmDialog({
   onConfirm,
   loading,
   confirmLabel = 'Confirm and join',
+  description = 'This hike has mandatory gear. Tick each item you are bringing before you join.',
+  initialChecked,
 }: {
   open: boolean
   gear: GearKey[]
@@ -88,11 +90,13 @@ export function GearConfirmDialog({
   onConfirm: () => void
   loading?: boolean
   confirmLabel?: string
+  description?: string
+  initialChecked?: GearKey[]
 }) {
   const [checked, setChecked] = useState<GearKey[]>([])
   useEffect(() => {
-    if (open) setChecked([])
-  }, [open])
+    if (open) setChecked(initialChecked ?? [])
+  }, [open, initialChecked])
   const ready = gear.length > 0 && gear.every((key) => checked.includes(key))
 
   return (
@@ -100,7 +104,7 @@ export function GearConfirmDialog({
       open={open}
       onClose={onClose}
       title="Confirm your gear"
-      description="This hike has mandatory gear. Tick each item you are bringing before you join."
+      description={description}
       width={520}
       footer={
         <>

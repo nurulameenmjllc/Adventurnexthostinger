@@ -805,6 +805,8 @@ export interface TripDetail {
   juniorParticipants?: TripJuniorParticipant[] | null
   /** Organiser/admin only: the pre-hike checklist counts and gaps. */
   checklist?: TripChecklist | null
+  /** The viewer's own open pre-hike items, when the viewer has joined this hike. Null for everyone else. */
+  myChecklist?: { missing: string[] } | null
   /** Organiser/admin only: the leader's closing checklist, once it is saved. */
   closing?: HikeClosing | null
 }

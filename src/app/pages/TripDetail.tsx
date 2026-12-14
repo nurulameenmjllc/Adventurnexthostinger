@@ -90,6 +90,7 @@ export function TripDetail() {
   const myRide = rideData.offers.find((o) => o.sub === me?.user?.sub)
   const toast = useToast()
   const [editOpen, setEditOpen] = useState(false)
+  const [myGearOpen, setMyGearOpen] = useState(false)
   const [gearJoinOpen, setGearJoinOpen] = useState(false)
   const [heatJoin, setHeatJoin] = useState<{
     message: string
@@ -260,6 +261,17 @@ export function TripDetail() {
         ),
     },
   )
+  const saveMyGear = useApiMutation(
+    (gear: GearKey[]) => api('/me', { method: 'PATCH', json: { gear } }),
+    ['me', 'trip', 'hiker'],
+    {
+      onSuccess: () => {
+        toast('Gear confirmed. Thank you.')
+        setMyGearOpen(false)
+      },
+      onError: (error) => toast(error.message, 'danger'),
+    },
+  )
   const leave = useApiMutation(() => api(`/trips/${id}/join`, { method: 'DELETE' }), ['trip', 'trips', 'home', 'trail', 'hiker', 'ride-offers'], {
     onSuccess: () => toast('You have left this hike'),
   })
@@ -427,6 +439,7 @@ export function TripDetail() {
     seriesEvents = [],
     readiness = null,
     checklist = null,
+    myChecklist = null,
     closing = null,
   } = data
   const past = trip.meetAt < Date.now()
@@ -1419,6 +1432,65 @@ export function TripDetail() {
             />
           )}
 
+          {/* The viewer's own open pre-hike items. Only their own gaps are sent
+              (myChecklist); other people's gaps stay with the organiser panel. */}
+          {myChecklist && !past && (
+            <Card className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-[14px] font-semibold">Before the hike — your open items</h2>
+                <span
+                  className={
+                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
+                    (myChecklist.missing.length ? 'bg-warning-soft text-warning' : 'bg-accent-soft text-pine')
+                  }
+                >
+                  {myChecklist.missing.length ? <ShieldAlert className="size-3" aria-hidden /> : <Check className="size-3" aria-hidden />}
+                  {myChecklist.missing.length ? `${myChecklist.missing.length} still open` : 'All done'}
+                </span>
+              </div>
+              {myChecklist.missing.length === 0 ? (
+                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+                  You have no open items for this hike. See you at the meeting point.
+                </p>
+              ) : (
+                <>
+                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                    Please finish these before the day. Each one opens the page where it is fixed.
+                  </p>
+                  <ul className="mt-3 divide-y divide-line border-t border-line">
+                    {myChecklist.missing.map((item) => {
+                      const isGear = item.startsWith('Gear:')
+                      const isUndertaking = item.startsWith('Safety acknowledgement')
+                      const isSupervision = item.startsWith('Junior supervision')
+                      return (
+                        <li key={item} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[13px] leading-relaxed">
+                          <span className="min-w-0">
+                            <span className="font-medium">{item}</span>
+                          </span>
+                          {isGear ? (
+                            <Button size="sm" variant="primary" onClick={() => setMyGearOpen(true)}>
+                              Confirm gear
+                            </Button>
+                          ) : isUndertaking ? (
+                            <Link to="/settings#pre-hike-undertaking" className="shrink-0 text-[12.5px] font-semibold text-accent hover:underline">
+                              Accept the undertaking
+                            </Link>
+                          ) : isSupervision ? (
+                            <span className="shrink-0 text-[11.5px] text-muted">Ask the organiser</span>
+                          ) : (
+                            <Link to="/settings#pre-hike-requirements" className="shrink-0 text-[12.5px] font-semibold text-accent hover:underline">
+                              Fix in Settings
+                            </Link>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </>
+              )}
+            </Card>
+          )}
+
           {canManageAttendance && checklist && (
             <Card className="p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2012,6 +2084,19 @@ export function TripDetail() {
         onConfirm={() => {
           join.mutate({ waitlist: full, gearConfirmed: true })
           setGearJoinOpen(false)
+        }}
+      />
+      <GearConfirmDialog
+        open={myGearOpen}
+        gear={trip.requiredGear}
+        loading={saveMyGear.isPending}
+        confirmLabel="Confirm gear"
+        description="Tick each mandatory item you are bringing for this hike. Items you already confirmed stay ticked."
+        initialChecked={(me?.hiker.gear ?? []).filter((key) => trip.requiredGear.includes(key))}
+        onClose={() => setMyGearOpen(false)}
+        onConfirm={() => {
+          const merged = [...new Set([...(me?.hiker.gear ?? []), ...trip.requiredGear])]
+          saveMyGear.mutate(merged)
         }}
       />
       {logTrail && <LogForm open={logOpen} onClose={() => setLogOpen(false)} defaultTrail={logTrail} />}

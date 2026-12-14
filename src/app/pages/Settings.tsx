@@ -1067,7 +1067,7 @@ export function Settings() {
         </form>
       </section>
 
-      <section className="mt-7">
+      <section className="mt-7 scroll-mt-4" id="pre-hike-requirements">
         <h2 className="text-[14px] font-semibold">Safety & emergency contacts</h2>
         <p className="mt-0.5 text-[12.5px] text-muted">
           Everything a hike leader needs in an emergency, in one save. An emergency contact is required. Only you and the
@@ -1253,7 +1253,7 @@ export function Settings() {
         {/* Existing members registered before acceptances were recorded: the wording
             reads here and one tick writes the version and its moment to their record. */}
         {me.hiker.registrationComplete && me.hiker.undertakingVersion !== DISCLAIMER_VERSION && (
-          <div className="mt-3 rounded-card border border-line p-4">
+          <div className="mt-3 scroll-mt-4 rounded-card border border-line p-4" id="pre-hike-undertaking">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-[13.5px] font-medium">Participant undertaking</h3>
               <span className="text-[11.5px] text-faint">
