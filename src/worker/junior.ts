@@ -40,13 +40,17 @@ export async function approvedAlternativeFor(db: D1Database, tripId: string, hik
   if (!arrangement || arrangement.status !== 'approved') return null
   const t = now()
   if (arrangement.expires_at != null && Number(arrangement.expires_at) <= t) return null
+  const trip = await db
+    .prepare(`SELECT supervision_version FROM trips WHERE id = ?`)
+    .bind(tripId)
+    .first<{ supervision_version: number | null }>()
   const consent = await db
     .prepare(
       `SELECT id, consented_at FROM junior_alternative_consents
-        WHERE trip_id = ? AND hiker_sub = ? AND withdrawn_at IS NULL
+        WHERE trip_id = ? AND arrangement_id = ? AND arrangement_version = ? AND hiker_sub = ? AND withdrawn_at IS NULL
         ORDER BY consented_at DESC LIMIT 1`,
     )
-    .bind(tripId, hikerSub)
+    .bind(tripId, String(arrangement.id), Number(trip?.supervision_version ?? 0), hikerSub)
     .first<{ id: string; consented_at: number }>()
   if (!consent) return null
   return {

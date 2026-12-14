@@ -800,7 +800,7 @@ export interface TripDetail {
   /** Every event of this hike's repeating plan, oldest first. Empty for a one-off. */
   seriesEvents: { id: string; meetAt: number; status: TripStatus }[]
   /** Organiser/admin only: the supervision summary and the alternative record. */
-  supervision?: (TripJuniorSupervision & { alternativeRecord: TripAlternativeSupervision | null }) | null
+  juniorSupervision?: (TripJuniorSupervision & { alternativeRecord: TripAlternativeSupervision | null }) | null
   /** Organiser/admin only: each Junior Hiker on this hike and their supervision state. */
   juniorParticipants?: TripJuniorParticipant[] | null
   /** Organiser/admin only: the pre-hike checklist counts and gaps. */

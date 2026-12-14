@@ -1,6 +1,7 @@
 import { Hono, type Handler } from 'hono'
 
 import { isAdminUser, isMasterAdmin, masterGuard, adminManager, recordAudit } from '../admin'
+import { isSameOriginRequest } from '@freebuff/auth'
 import { privateJson } from '../auth'
 import { ARCHIVE_SELECT, archivePage, buildArchive, yearIn, type ArchiveRow } from '../archive'
 import { TRIP_SELECT, id, isSocialCategory, mapRef, mapTrip, notGeneratedTripSql, now } from '../db'
@@ -44,8 +45,7 @@ import { tripChecklist, type ChecklistRow } from '../checklist'
 import { alertLeaderOfMissingEmergency } from '../safety'
 import { ensureAlleventsPastHikes } from '../seed'
 import { purgeHomeCache } from './community'
-import { approvedAlternativeFor, effectiveJuniorStatus, hasSignedJuniorConsent, loadFreshJunior, loadJunior, mintAlternativeToken, juniorDisplayName, notifyParentOfJuniorJoin, originOf, sendAlternativeConsentEmail } from '../junior'
-import { sendEmail } from '../email'
+import { approvedAlternativeFor, effectiveJuniorStatus, hasSignedJuniorConsent, loadFreshJunior, loadJunior, juniorDisplayName, notifyParentOfJuniorJoin, sendAlternativeConsentEmail } from '../junior'
 import {
   JUNIOR_ADULTS_ONLY_MESSAGE,
   JUNIOR_NOT_APPROVED_MESSAGE,
@@ -140,6 +140,15 @@ function pageSizeNumber(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, MAX_PAGE_SIZE) : fallback
 }
 
+/** The gate fields for one hike, loaded once for bulk checks. */
+async function loadTripGateFields(db: D1Database, tripId: string) {
+  const trip = await db
+    .prepare(`SELECT id, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
+    .bind(tripId)
+    .first<{ id: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
+  return trip ?? { id: tripId }
+}
+
 /**
  * Approval turned off: every request waiting on the organiser is answered at
  * once — a place if the group has room, otherwise the waitlist, the same rule
@@ -156,6 +165,14 @@ async function resolvePendingRequests(
     .all<{ hiker_sub: string }>()
   const pending = rows.results ?? []
   if (!pending.length) return []
+  // A junior the gate would refuse stays pending: approval being turned off
+  // must not hand a place to a hiker who has no parent or approved alternative.
+  const blocked = new Set<string>()
+  const gateTrip = await loadTripGateFields(db, tripId)
+  for (const row of pending) {
+    if (await juniorJoinBlock(db, row.hiker_sub, gateTrip)) blocked.add(row.hiker_sub)
+  }
+  const eligible = pending.filter((row) => !blocked.has(row.hiker_sub))
   // Places already taken or held for a live waitlist offer. Counting both
   // keeps approval from handing out a place a waiting hiker is deciding on.
   const reserved = await db
@@ -170,7 +187,7 @@ async function resolvePendingRequests(
   let places = Number(reserved?.n ?? 0)
   const decided: { hikerSub: string; status: 'accepted' | 'waiting' }[] = []
   await db.batch(
-    pending.map((row) => {
+    eligible.map((row) => {
       const status = capacity && places + 1 > capacity ? 'waiting' : 'accepted'
       if (status === 'accepted') places++
       decided.push({ hikerSub: row.hiker_sub, status })
@@ -351,10 +368,55 @@ export async function cancelDependentJuniors(db: D1Database, tripId: string, gua
   }
 }
 
+/** One supervision decision for a junior on one hike. The join gate and the
+ *  two read builders all call this, so the rules live in one place. */
+export interface JuniorSupervisionDecision {
+  mode: JuniorSupervisionMode
+  approved: boolean
+  consentValid: boolean
+  parentRegistered: boolean
+  alternativeApproved: boolean
+  blockReason: string | null
+  blockError: string | null
+}
+
+export async function juniorSupervisionDecision(
+  db: D1Database,
+  tripId: string,
+  junior: { sub: string; date_of_birth: string | null; parent_sub: string | null; junior_status: string | null },
+  mode: JuniorSupervisionMode,
+): Promise<JuniorSupervisionDecision> {
+  const approved = effectiveJuniorStatus(junior as never) === 'approved'
+  const consentValid = approved && (await hasSignedJuniorConsent(db, junior.sub))
+  const parentRegistered = await guardianHoldsPlace(db, tripId, junior.parent_sub)
+  const alternativeApproved = Boolean(await approvedAlternativeFor(db, tripId, junior.sub))
+  let blockReason: string | null = null
+  let blockError: string | null = null
+  if (mode === 'adults_only') {
+    blockReason = JUNIOR_ADULTS_ONLY_MESSAGE
+    blockError = 'adults_only'
+  } else if (!consentValid) {
+    blockReason = JUNIOR_NOT_APPROVED_MESSAGE
+    blockError = 'junior_not_approved'
+  } else if (mode === 'legacy_unknown' || mode === 'parent_mandatory') {
+    if (!parentRegistered) {
+      blockReason = JUNIOR_PARENT_ACCOMPANY_MESSAGE
+      blockError = 'guardian_not_accompanying'
+    }
+  } else if (mode === 'alternative_supervision') {
+    if (!parentRegistered && !alternativeApproved) {
+      blockReason = JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE
+      blockError = 'supervision_not_approved'
+    }
+  }
+  return { mode, approved, consentValid, parentRegistered, alternativeApproved, blockReason, blockError }
+}
+
 export async function juniorJoinBlock(
   db: D1Database,
   hikerSub: string,
   trip: { id: string; under_18?: string | null; supervision?: string | null; min_age?: number | null; max_age?: number | null },
+  options: { pastRecord?: boolean } = {},
 ): Promise<{ error: string; message: string; status: number } | null> {
   const fresh = await loadFreshJunior(db, hikerSub)
   if (!fresh) return { error: 'registration_incomplete', message: 'Complete your member registration before joining a hike.', status: 403 }
@@ -370,31 +432,30 @@ export async function juniorJoinBlock(
   if (!under18) return null
 
   const mode = juniorSupervisionMode(trip)
-  if (mode === 'adults_only') {
-    return { error: 'adults_only', message: JUNIOR_ADULTS_ONLY_MESSAGE, status: 403 }
-  }
-  if (effectiveJuniorStatus(fresh) !== 'approved' || !(await hasSignedJuniorConsent(db, fresh.sub))) {
-    return { error: 'junior_not_approved', message: JUNIOR_NOT_APPROVED_MESSAGE, status: 403 }
-  }
-  if (mode === 'legacy_unknown' || mode === 'parent_mandatory') {
-    if (!(await guardianHoldsPlace(db, trip.id, fresh.parent_sub))) {
-      return { error: 'guardian_not_accompanying', message: JUNIOR_PARENT_ACCOMPANY_MESSAGE, status: 403 }
-    }
+  const decision = await juniorSupervisionDecision(db, trip.id, fresh, mode)
+  if (!decision.blockReason) return null
+  // Past-hike records (attendance mark, claim) do not re-prove supervision:
+  // the RSVP is gone or never existed. Only adults-only and a missing general
+  // consent block a record.
+  if (options.pastRecord && decision.blockError !== 'adults_only' && decision.blockError !== 'junior_not_approved') {
     return null
   }
-  // alternative_supervision: the standard route stays open when the parent
-  // is registered (checked first, so it never depends on the record), and
-  // the exception needs all parts of the hike-specific record.
-  if (await guardianHoldsPlace(db, trip.id, fresh.parent_sub)) return null
-  const approved = await approvedAlternativeFor(db, trip.id, fresh.sub)
-  if (!approved) {
-    return { error: 'supervision_not_approved', message: JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE, status: 403 }
-  }
-  return null
+  return { error: decision.blockError ?? 'junior_not_approved', message: decision.blockReason, status: 403 }
+}
+
+/** Gate for a past-hike record (attendance mark or claim). Reuses the join
+ *  gate with the supervision half relaxed, so a junior with no signed general
+ *  consent, or on an adults-only hike, cannot create a record. */
+export async function juniorRecordBlock(
+  db: D1Database,
+  hikerSub: string,
+  trip: { id: string; under_18?: string | null; supervision?: string | null; min_age?: number | null; max_age?: number | null },
+) {
+  return juniorJoinBlock(db, hikerSub, trip, { pastRecord: true })
 }
 
 /** The supervision wording an organiser sees: what the hike asks for and what is missing. */
-export function juniorSupervisionSummary(trip: { under_18?: string | null; supervision?: string | null }): {
+function juniorSupervisionSummary(trip: { under_18?: string | null; supervision?: string | null }): {
   mode: JuniorSupervisionMode
   effectiveRoute: 'parent_accompanying' | 'alternative' | 'blocked'
   blockReason: string | null
@@ -447,16 +508,15 @@ async function buildJuniorSupervision(
   const viewerRow = await loadFreshJunior(db, viewer)
   let mine: TripJuniorSupervision['mine'] = null
   if (viewerRow && isUnder18(viewerRow.date_of_birth)) {
-    const approved = effectiveJuniorStatus(viewerRow) === 'approved'
-    const consentValid = approved && (await hasSignedJuniorConsent(db, viewer))
-    const parentRegistered = await guardianHoldsPlace(db, tripId, viewerRow.parent_sub)
-    const alt = viewerRow ? await approvedAlternativeFor(db, tripId, viewer) : null
-    let blockReason: string | null = null
-    if (mode === 'adults_only') blockReason = JUNIOR_ADULTS_ONLY_MESSAGE
-    else if (!consentValid) blockReason = JUNIOR_NOT_APPROVED_MESSAGE
-    else if (mode === 'legacy_unknown' || mode === 'parent_mandatory') blockReason = parentRegistered ? null : JUNIOR_PARENT_ACCOMPANY_MESSAGE
-    else if (mode === 'alternative_supervision') blockReason = (parentRegistered || alt) ? null : JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE
-    mine = { isJunior: true, approved, consentValid, parentRegistered, alternativeApproved: Boolean(alt), blockReason }
+    const decision = await juniorSupervisionDecision(db, tripId, viewerRow, mode)
+    mine = {
+      isJunior: true,
+      approved: decision.approved,
+      consentValid: decision.consentValid,
+      parentRegistered: decision.parentRegistered,
+      alternativeApproved: decision.alternativeApproved,
+      blockReason: decision.blockReason,
+    }
   }
   return {
     mode,
@@ -505,23 +565,21 @@ async function buildJuniorParticipants(db: D1Database, tripId: string, tripRow: 
       .bind(tripId)
       .all<Record<string, unknown>>()
   ).results ?? []
+  const mode = juniorSupervisionMode({ under_18: (tripRow.under_18 as string | null) ?? null, supervision: (tripRow.supervision as string | null) ?? null })
   const out: TripJuniorParticipant[] = []
   for (const row of rows) {
     if (!isUnder18((row.date_of_birth as string | null) ?? null)) continue
     const sub = String(row.sub)
     const fresh = (await loadFreshJunior(db, sub)) ?? (row as never)
     const status = effectiveJuniorStatus(fresh as never)
-    const consentValid = status === 'approved' && (await hasSignedJuniorConsent(db, sub))
-    const parentRegistered = await guardianHoldsPlace(db, tripId, (row.parent_sub as string | null) ?? null)
-    const alt = await approvedAlternativeFor(db, tripId, sub)
-    const mode = juniorSupervisionMode({ under_18: (tripRow.under_18 as string | null) ?? null, supervision: (tripRow.supervision as string | null) ?? null })
+    const decision = await juniorSupervisionDecision(db, tripId, fresh as never, mode)
+    const parentRegistered = decision.parentRegistered
     let route: TripJuniorParticipant['route'] = 'blocked'
-    let blockReason: string | null = JUNIOR_PARENT_ACCOMPANY_MESSAGE
-    if (mode === 'adults_only') blockReason = JUNIOR_ADULTS_ONLY_MESSAGE
-    else if (!consentValid) blockReason = JUNIOR_NOT_APPROVED_MESSAGE
-    else if (parentRegistered) { route = 'parent_accompanying'; blockReason = null }
-    else if (alt) { route = 'alternative'; blockReason = null }
-    else if (mode === 'alternative_supervision') blockReason = JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE
+    let blockReason: string | null = decision.blockReason ?? JUNIOR_PARENT_ACCOMPANY_MESSAGE
+    if (!decision.blockReason) {
+      route = parentRegistered ? 'parent_accompanying' : 'alternative'
+      blockReason = null
+    }
     out.push({
       sub,
       name: juniorDisplayName(fresh as never),
@@ -556,7 +614,7 @@ trips.post('/:id/alternative-supervision', async (c) => {
   const tripId = c.req.param('id')
   const trip = await requireTripManager(db, c.env, user.sub, user, tripId)
   if (!trip) return c.json({ error: 'Not found.' }, 404)
-  if (!isSameOriginForAlt(c)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
+  if (!isSameOriginRequest(c.req.raw, c.env.APP_ORIGIN?.trim() || new URL(c.req.url).origin)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
   const mode = juniorSupervisionMode({ under_18: (trip.under_18 as string | null) ?? null, supervision: (trip.supervision as string | null) ?? null })
   if (mode !== 'alternative_supervision') {
     return c.json({ error: 'supervision_mode', message: 'This hike is set to Parent/Legal Guardian Accompaniment Mandatory. Change the supervision setting before proposing an alternative.' }, 409)
@@ -608,22 +666,11 @@ trips.post('/:id/alternative-supervision', async (c) => {
     targetLabel: String(trip.title ?? ''),
     details: { supervisorName, supervisorSub, reason, supervisionVersion: version },
   })
-  notifyLater(c, notifyAlternativeParents(c, db, tripId, String(trip.title ?? ''), juniorSubs.map((r) => r.sub)))
+  notifyLater(c, notifyAlternativeParents(db, tripId, String(trip.title ?? ''), juniorSubs.map((r) => r.sub)))
   return privateJson(c, { ok: true, status: 'pending', supervisionVersion: version })
 })
 
-function isSameOriginForAlt(c: { req: { raw: Request }; env: Env }): boolean {
-  // Same-origin check without importing auth helpers here: compare Origin host to APP_ORIGIN/request origin.
-  try {
-    const origin = c.req.raw.headers.get('origin')
-    if (!origin) return true
-    const expected = c.env.APP_ORIGIN?.trim() || new URL(c.req.raw.url).origin
-    return new URL(origin).origin === new URL(expected).origin
-  } catch { return false }
-}
-
 async function notifyAlternativeParents(
-  c: { env: Env; req: { url: string } },
   db: D1Database,
   tripId: string,
   tripTitle: string,
@@ -632,32 +679,14 @@ async function notifyAlternativeParents(
   for (const sub of juniorSubs) {
     const junior = await loadFreshJunior(db, sub)
     if (!junior || !isUnder18(junior.date_of_birth)) continue
+    if (!junior.parent_sub) continue
     const name = juniorDisplayName(junior)
-    if (junior.parent_sub) {
-      await createNotification(db, {
-        recipientSub: junior.parent_sub, recipientRole: 'member', type: 'junior_alternative_proposed',
-        title: 'Alternative supervision proposed for this hike',
-        body: `An alternative supervision arrangement was proposed for ${name} on "${tripTitle}". It is not approved until you sign specific consent for this hike and the organiser approves it.`,
-        link: `/schedule/${encodeURIComponent(tripId)}`,
-      })
-    }
-    const email = (junior.guardian_email ?? '').trim().toLowerCase()
-    if (email) {
-      const row = await db.prepare(`SELECT token_hash FROM junior_alternative_tokens WHERE trip_id = ? AND hiker_sub = ? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1`).bind(tripId, sub).first<{ token_hash: string }>()
-      void row
-      await sendEmail(c.env, {
-        to: email,
-        subject: `Alternative supervision for ${name}: "${tripTitle}"`,
-        text: [
-          `Dear parent or legal guardian of ${name},`,
-          '',
-          `The organiser of "${tripTitle}" has proposed an alternative supervision arrangement for this specific hike.`,
-          'This is not approved yet. It becomes valid only after the organiser approves the record and you sign specific consent for this one hike. General Junior Hiker consent alone does not allow a Junior Hiker to attend without a parent or legal guardian.',
-          '',
-          'Open the hike page for details, or contact ADVENTUR NEXT. A secure consent link will be sent for this hike if you need to sign.',
-        ].join('\n'),
-      }).catch(() => undefined)
-    }
+    await createNotification(db, {
+      recipientSub: junior.parent_sub, recipientRole: 'member', type: 'junior_alternative_proposed',
+      title: 'Alternative supervision proposed for this hike',
+      body: `An alternative supervision arrangement was proposed for ${name} on "${tripTitle}". It is not approved until you sign specific consent for this hike and the organiser approves it.`,
+      link: `/schedule/${encodeURIComponent(tripId)}`,
+    })
   }
 }
 
@@ -668,14 +697,14 @@ trips.patch('/:id/alternative-supervision', async (c) => {
   const tripId = c.req.param('id')
   const trip = await requireTripManager(db, c.env, user.sub, user, tripId)
   if (!trip) return c.json({ error: 'Not found.' }, 404)
-  if (!isSameOriginForAlt(c)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
+  if (!isSameOriginRequest(c.req.raw, c.env.APP_ORIGIN?.trim() || new URL(c.req.url).origin)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
   const action = String(body.action ?? '')
   const arrangement = await loadAlternative(db, tripId)
   if (!arrangement) return c.json({ error: 'No alternative supervision record for this hike.' }, 404)
   const t = now()
   if (action === 'approve') {
-    const consent = await db.prepare(`SELECT id FROM junior_alternative_consents WHERE trip_id = ? AND withdrawn_at IS NULL LIMIT 1`).bind(tripId).first()
+    const consent = await db.prepare(`SELECT id FROM junior_alternative_consents WHERE trip_id = ? AND arrangement_id = ? AND arrangement_version = ? AND withdrawn_at IS NULL LIMIT 1`).bind(tripId, arrangement.id, Number(trip.supervision_version ?? 0)).first()
     if (!consent) return c.json({ error: 'parent_consent_required', message: 'A parent or legal guardian must sign specific consent for this hike before the organiser can approve the arrangement.' }, 409)
     await db.prepare(`UPDATE junior_alternative_supervision SET status = 'approved', organiser_approved_by = ?, organiser_approved_at = ?, updated_at = ? WHERE id = ?`).bind(user.sub, t, t, arrangement.id).run()
     await recordAudit(db, { actor: user, action: 'junior.alternative_approved', targetType: 'trip', targetId: tripId, targetLabel: String(trip.title ?? ''), details: { supervisorName: arrangement.supervisor_name } })
@@ -705,7 +734,7 @@ trips.post('/:id/alternative-supervision/consent-link', async (c) => {
   const tripId = c.req.param('id')
   const trip = await requireTripManager(db, c.env, user.sub, user, tripId)
   if (!trip) return c.json({ error: 'Not found.' }, 404)
-  if (!isSameOriginForAlt(c)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
+  if (!isSameOriginRequest(c.req.raw, c.env.APP_ORIGIN?.trim() || new URL(c.req.url).origin)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
   const juniorSub = altText(body.hikerSub, 120)
   if (!juniorSub) return c.json({ error: 'hikerSub is required.' }, 400)
@@ -713,26 +742,8 @@ trips.post('/:id/alternative-supervision/consent-link', async (c) => {
   if (!arrangement) return c.json({ error: 'No alternative supervision record for this hike.' }, 404)
   const junior = await loadFreshJunior(db, juniorSub)
   if (!junior || !isUnder18(junior.date_of_birth) || !junior.guardian_email) return c.json({ error: 'That Junior Hiker has no guardian email on record.' }, 400)
-  const token = await mintAlternativeToken(db, { tripId, arrangementId: arrangement.id, arrangementVersion: Number(trip.supervision_version ?? 0), hikerSub: juniorSub, parentSub: junior.parent_sub, guardianEmail: junior.guardian_email })
-  const link = `${originOf(c as never)}/junior-alternative-approve?token=${token}`
-  const name = juniorDisplayName(junior)
-  const result = await sendEmail(c.env, {
-    to: junior.guardian_email,
-    subject: `Please review the alternative supervision consent for ${name}`,
-    text: [
-      `Dear parent or legal guardian of ${name},`,
-      '',
-      `The organiser of "${String(trip.title ?? '')}" has proposed an alternative supervision arrangement for this specific hike only.`,
-      'Please review and, only if you agree, sign the hike-specific consent on this secure page (valid for 7 days, single use):',
-      link,
-      '',
-      'Opening the link does not consent on your behalf. Nothing is approved until you sign, and the organiser must still approve the record.',
-    ].join('\n'),
-  })
-  if (junior.parent_sub) {
-    await createNotification(db, { recipientSub: junior.parent_sub, recipientRole: 'member', type: 'junior_alternative_consent_requested', title: 'Alternative supervision consent requested', body: `Please sign the hike-specific alternative supervision consent for ${name} on "${String(trip.title ?? '')}" if you agree.`, link: `/schedule/${encodeURIComponent(tripId)}` })
-  }
-  return privateJson(c, { ok: true, sent: result.ok })
+  const result = await sendAlternativeConsentEmail(c as never, db, { tripId, tripTitle: String(trip.title ?? ''), junior })
+  return privateJson(c, { ok: true, sent: result.sent })
 })
 
 async function clearCarpoolForLeaving(db: D1Database, tripId: string, sub: string) {
@@ -2006,13 +2017,17 @@ trips.post('/:id/claim', async (c) => {
   const viewer = c.get('user').sub
   const tripId = c.req.param('id')
   const trip = await db
-    .prepare(`SELECT organizer_sub, meet_at, status FROM trips WHERE id = ?`)
+    .prepare(`SELECT id, organizer_sub, meet_at, status, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ organizer_sub: string; meet_at: number; status: string }>()
+    .first<{ id: string; organizer_sub: string; meet_at: number; status: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
   if (Number(trip.meet_at) >= now()) return c.json({ error: 'This hike has not happened yet.' }, 400)
   if (trip.organizer_sub === viewer) return c.json({ error: 'You organised this hike, so it is already yours.' }, 400)
   if (trip.status !== 'open') return c.json({ error: 'This hike was cancelled.' }, 409)
+  const recordBlock = await juniorRecordBlock(db, viewer, trip)
+  if (recordBlock) {
+    return c.json({ error: recordBlock.error, message: recordBlock.message }, recordBlock.status as 403)
+  }
 
   const logged = await db
     .prepare(`SELECT 1 AS ok FROM logs WHERE trip_id = ? AND hiker_sub = ? LIMIT 1`)
@@ -2055,14 +2070,18 @@ trips.post('/:id/attendance', async (c) => {
   const viewer = c.get('user').sub
   const tripId = c.req.param('id')
   const trip = await db
-    .prepare(`SELECT id, status, meet_at, ends_at, completed_at FROM trips WHERE id = ?`)
+    .prepare(`SELECT id, status, meet_at, ends_at, completed_at, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ id: string; status: string; meet_at: number; ends_at: number | null; completed_at: number | null }>()
+    .first<{ id: string; status: string; meet_at: number; ends_at: number | null; completed_at: number | null; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
   if (trip.status !== 'open') return c.json({ error: 'This hike was cancelled.' }, 409)
   const endAt = await attendanceEndAt(db, tripId, Number(trip.meet_at), trip.ends_at == null ? null : Number(trip.ends_at))
   if (!isAttendanceOpen({ status: trip.status, completed_at: trip.completed_at, endAt })) {
     return c.json({ error: 'Attendance opens once the organiser marks this hike completed.' }, 409)
+  }
+  const recordBlock = await juniorRecordBlock(db, viewer, trip)
+  if (recordBlock) {
+    return c.json({ error: recordBlock.error, message: recordBlock.message }, recordBlock.status as 403)
   }
   const at = now()
   await db
@@ -2587,16 +2606,9 @@ trips.patch('/:id/attendees/:sub', async (c) => {
   // group is already full the hiker joins the waitlist instead.
   const capacity = capacityOf(trip.capacity)
   const holdsPlace = holdsPlaceStatus(current?.status)
-  // An organiser cannot hand a place to a Junior Hiker the gate would refuse:
-  // the direct roster write gets the same server check as a self-service join.
-  if ((body.status === 'accepted' || body.status === 'checked_in') && !holdsPlace) {
-    const rosterBlock = await juniorJoinBlock(db, target, { id: tripId, under_18: trip.under_18, supervision: trip.supervision, min_age: trip.min_age, max_age: trip.max_age })
-    if (rosterBlock) {
-      return c.json({ error: rosterBlock.error, message: rosterBlock.message }, rosterBlock.status as 403)
-    }
-  } else if (body.status === 'checked_in' && holdsPlace) {
-    // A place already held is still re-checked, so a parent who has left or a
-    // consent that was withdrawn cannot be checked in around the gate.
+  // An organiser cannot hand a place, or check a junior in, past the gate.
+  // A held place is re-checked too: the parent may have left since joining.
+  if (body.status === 'accepted' || body.status === 'checked_in') {
     const rosterBlock = await juniorJoinBlock(db, target, { id: tripId, under_18: trip.under_18, supervision: trip.supervision, min_age: trip.min_age, max_age: trip.max_age })
     if (rosterBlock) {
       return c.json({ error: rosterBlock.error, message: rosterBlock.message }, rosterBlock.status as 403)

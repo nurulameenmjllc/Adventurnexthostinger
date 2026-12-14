@@ -4,8 +4,8 @@ import { Hono } from 'hono'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema, mapHiker, mapHikerPublic } from './db'
-import { effectiveJuniorStatus, juniorDisplayName, reclassifyIfAdult } from './junior'
-import { juniorJoinBlock } from './routes/trips'
+import { approvedAlternativeFor, effectiveJuniorStatus, juniorDisplayName, reclassifyIfAdult } from './junior'
+import { juniorJoinBlock, juniorRecordBlock } from './routes/trips'
 import { juniorAdmin, juniorApproval } from './routes/junior'
 import type { AppContext } from './env'
 import { sqliteD1 } from './test-d1'
@@ -448,6 +448,44 @@ describe('review clean-up: one join gate and private fields', () => {
     expect(
       juniorDisplayName({ name: 'Young Person', date_of_birth: dobYearsAgo(17), junior_status: null }),
     ).toBe('Young Person Jr.')
+  })
+
+  it('refuses an alternative consent signed for a stale arrangement version', async () => {
+    const db = await fixture()
+    const t = Date.now()
+    const arrangementId = crypto.randomUUID()
+    db.prepare(
+      `INSERT INTO junior_alternative_supervision (id, trip_id, reason, supervisor_name, age_appropriateness, status, proposed_by, created_at, updated_at)
+       VALUES (?, 'trip-allowed', 'Reason', 'Adult Organiser', 'Appropriate', 'approved', 'adult-1', ?, ?)`,
+    ).run(arrangementId, t, t)
+    // Consent was signed against arrangement_version 0; the hike is now at version 1.
+    db.prepare(
+      `INSERT INTO junior_alternative_consents (id, trip_id, arrangement_id, hiker_sub, parent_sub, guardian_name, guardian_email, relationship, signature, document_version, arrangement_version, consented_at)
+       VALUES (?, 'trip-allowed', ?, 'junior-approved', 'parent-1', 'Priya Parent', 'priya@example.com', 'Mother', 'Priya Parent', '1.0', 0, ?)`,
+    ).run(crypto.randomUUID(), arrangementId, t)
+    db.prepare(`UPDATE trips SET supervision_version = 1 WHERE id = 'trip-allowed'`).run()
+    expect(await approvedAlternativeFor(sqliteD1(db), 'trip-allowed', 'junior-approved')).toBeNull()
+
+    const block = await juniorJoinBlock(sqliteD1(db), 'junior-approved', { id: 'trip-allowed', under_18: 'supervised', supervision: 'alternative_supervision' })
+    expect(block?.error).toBe('supervision_not_approved')
+  })
+
+  it('past-hike records still need approval and consent, but not live supervision', async () => {
+    const db = await fixture()
+    // Approved junior with signed consent: the parent does not hold a place on
+    // this past hike, and the record is still allowed.
+    expect(await juniorRecordBlock(sqliteD1(db), 'junior-approved', { id: 'trip-parent', under_18: 'parent_accompanying' })).toBeNull()
+    // No signed general consent: blocked.
+    db.prepare(`DELETE FROM junior_consents WHERE hiker_sub = 'junior-approved'`).run()
+    expect((await juniorRecordBlock(sqliteD1(db), 'junior-approved', { id: 'trip-parent', under_18: 'parent_accompanying' }))?.error).toBe('junior_not_approved')
+    // Adults-only hike: blocked even with approval and consent restored.
+    db.prepare(
+      `INSERT INTO junior_consents (id, hiker_sub, parent_sub, guardian_name, guardian_email, relationship, signature, document_version, consented_at)
+       VALUES (?, 'junior-approved', 'parent-1', 'Priya Parent', 'priya@example.com', 'Mother', 'Priya Parent', '1.0', ?)`,
+    ).run(crypto.randomUUID(), Date.now() - DAY)
+    expect((await juniorRecordBlock(sqliteD1(db), 'junior-approved', { id: 'trip-adults', under_18: 'not_allowed' }))?.error).toBe('adults_only')
+    // An adult with no DOB is never blocked.
+    expect(await juniorRecordBlock(sqliteD1(db), 'adult-1', { id: 'trip-adults', under_18: 'not_allowed' })).toBeNull()
   })
 
   it('hides guardian contacts and consent id from a non-master admin list', async () => {

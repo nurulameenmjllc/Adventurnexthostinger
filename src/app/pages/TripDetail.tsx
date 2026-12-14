@@ -465,7 +465,7 @@ export function TripDetail() {
   const viewerJunior = ageYearsAt(viewerDob) !== null && isUnder18(viewerDob)
   const juniorApproved = me?.hiker.juniorStatus === 'approved'
   const juniorPolicy = trip?.under18 ?? null
-  const serverSupervisionMine = (data.trip as { juniorSupervision?: TripJuniorSupervision | null }).juniorSupervision?.mine ?? null
+  const serverSupervisionMine = data.juniorSupervision?.mine ?? null
   const juniorAgeBlock: string | null = !viewerJunior
     ? null
     : serverSupervisionMine && serverSupervisionMine.isJunior
@@ -1402,11 +1402,11 @@ export function TripDetail() {
             </Card>
           )}
 
-          {canManageAttendance && data.trip.juniorSupervision && (
+          {canManageAttendance && (data.juniorSupervision) && (
             <JuniorSupervisionPanel
-              supervision={data.trip.juniorSupervision as TripJuniorSupervision}
-              participants={(data as { juniorParticipants?: TripJuniorParticipant[] | null }).juniorParticipants ?? null}
-              canPropose={data.trip.juniorSupervision.mode === 'alternative_supervision'}
+              supervision={(data.juniorSupervision) as TripJuniorSupervision}
+              participants={data.juniorParticipants ?? null}
+              canPropose={(data.juniorSupervision)?.mode === 'alternative_supervision'}
               reason={altReason} supervisor={altSupervisor} supervisorRole={altSupervisorRole} ageOk={altAgeOk} confirm={altConfirm}
               onReason={setAltReason} onSupervisor={setAltSupervisor} onSupervisorRole={setAltSupervisorRole} onAgeOk={setAltAgeOk} onConfirm={setAltConfirm}
               onPropose={() => proposeAlt.mutate()}
@@ -2414,20 +2414,37 @@ function JuniorSupervisionPanel(props: {
             {' · '}Organiser approved: <span className="font-medium">{alt.organiserApproved ? 'yes' : 'not yet'}</span>
             {' · '}Junior Hikers covered: <span className="font-medium">{alt.juniorCount}</span>
           </p>
+          {alt.status !== 'none' && (
+            <>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <Button size="sm" variant="secondary" loading={props.deciding} onClick={() => props.onDecide('approve')}>
+            {alt.status === 'pending' && (
+              <>
+            <Button size="sm" variant="secondary" loading={props.deciding} disabled={!alt.parentConsentSigned} title={!alt.parentConsentSigned ? 'A parent/guardian must sign specific consent for this hike first.' : undefined} onClick={() => props.onDecide('approve')}>
               Approve arrangement
             </Button>
             <Button size="sm" variant="secondary" loading={props.deciding} onClick={() => props.onDecide('reject')}>
               Reject
             </Button>
+              </>
+            )}
+            {(alt.status === 'approved' || alt.status === 'expired') && (
             <Button size="sm" variant="ghost" loading={props.deciding} onClick={() => props.onDecide('revoke')}>
               Revoke
             </Button>
+            )}
           </div>
+          {alt.status === 'pending' && !alt.parentConsentSigned && (
           <p className="mt-1.5 text-[11.5px] text-muted">
             Approve is blocked until a parent/guardian has signed the hike-specific consent. Approval applies to this hike only.
           </p>
+          )}
+          {alt.status === 'approved' && (
+          <p className="mt-1.5 text-[11.5px] text-muted">
+            Approved for this hike only.
+          </p>
+          )}
+            </>
+          )}
         </div>
       )}
 

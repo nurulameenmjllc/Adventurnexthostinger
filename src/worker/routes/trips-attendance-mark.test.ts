@@ -113,6 +113,24 @@ describe('I Was on This Hike marks', () => {
     expect(marks('reopened')).toHaveLength(0)
   })
 
+  it('refuses a past-hike mark from a Junior Hiker without signed consent, and allows an approved one', async () => {
+    const now = Date.now()
+    const dob = new Date(now - 15 * 365 * DAY).toISOString().slice(0, 10)
+    run(db, `INSERT INTO hikers (sub, name, date_of_birth, junior_status, parent_sub, guardian_name, guardian_email, guardian_relationship, guardian_mobile, registration_complete, created_at, updated_at) VALUES ('junior-x', 'Junior X', ?, 'pending_parent_approval', 'organizer', 'Organizer', 'organizer@example.com', 'Father', '123', 1, ?, ?)`, dob, now, now)
+    hike('past-junior', 'hike', now - DAY, 'open', true)
+    // No signed general consent: the mark is refused and nothing is recorded.
+    const refused = await postMark('past-junior', 'junior-x')
+    expect(refused.status).toBe(403)
+    expect(marks('past-junior')).toHaveLength(0)
+    // Approve with signed consent: a past record needs no live supervision, so
+    // the mark succeeds even though the parent holds no place on this hike.
+    run(db, `UPDATE hikers SET junior_status = 'approved' WHERE sub = 'junior-x'`)
+    run(db, `INSERT INTO junior_consents (id, hiker_sub, parent_sub, guardian_name, guardian_email, relationship, signature, document_version, consented_at) VALUES ('consent-x', 'junior-x', 'organizer', 'Organizer', 'organizer@example.com', 'Father', 'Organizer', '1.1', ?)`, now)
+    const allowed = await postMark('past-junior', 'junior-x')
+    expect(allowed.status).toBe(200)
+    expect(marks('past-junior').map((row) => row.hiker_sub)).toEqual(['junior-x'])
+  })
+
   it('does not mark anyone from joining, and marking does not join them', async () => {
     hike('joining', 'hike', Date.now() + DAY)
     const join = await tripsApp(db, asUser('amina')).request('/api/trips/joining/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }, ENV, background().executionCtx)
