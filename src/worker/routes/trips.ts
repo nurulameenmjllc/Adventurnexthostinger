@@ -1996,6 +1996,10 @@ trips.patch('/:id', async (c) => {
  * A hiker asks to be credited for a past group hike. The request stays pending
  * until the master admin accepts it; only then does the ascent reach their
  * profile, because accepting is what writes the logbook entry.
+ *
+ * This is the credit route, separate from the "I Was on This Hike" mark, and it
+ * is deliberately not gated on the hike being completed: imported past hikes
+ * are never completed, so a gate would leave them with no way to be credited.
  */
 trips.post('/:id/claim', async (c) => {
   const db = c.get('db')

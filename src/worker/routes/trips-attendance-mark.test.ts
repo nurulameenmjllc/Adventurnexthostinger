@@ -101,6 +101,18 @@ describe('I Was on This Hike marks', () => {
     expect(marks('undo').map((row) => row.hiker_sub)).toEqual(['bilal'])
   })
 
+  it('lets a member undo a mark after the organiser reopens the hike', async () => {
+    hike('reopened', 'hike', Date.now() - DAY)
+    expect((await postComplete('reopened', 'organizer')).status).toBe(200)
+    expect((await postMark('reopened', 'amina')).status).toBe(200)
+
+    // Reopening closes the mark button again. It must not also trap the mark.
+    expect((await postComplete('reopened', 'organizer', false)).status).toBe(200)
+    expect((await postMark('reopened', 'bilal')).status).toBe(409)
+    expect((await deleteMark('reopened', 'amina')).status).toBe(200)
+    expect(marks('reopened')).toHaveLength(0)
+  })
+
   it('does not mark anyone from joining, and marking does not join them', async () => {
     hike('joining', 'hike', Date.now() + DAY)
     const join = await tripsApp(db, asUser('amina')).request('/api/trips/joining/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }, ENV, background().executionCtx)

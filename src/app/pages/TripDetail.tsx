@@ -14,6 +14,7 @@ import {
   api,
   claimPastHike,
   markAttendance,
+  unmarkAttendance,
   claimWaitlistPlace,
   markTripSafe,
   setTripCompleted,
@@ -159,6 +160,11 @@ export function TripDetail() {
   })
   const markOnHike = useApiMutation(() => markAttendance(id ?? ''), ['trip', 'trips'], {
     onSuccess: () => toast('Marked — you were on this hike'),
+  })
+  // A mistaken mark needs a way back. Undo stays open whenever the mark
+  // exists, so a hike the organiser has reopened cannot strand it.
+  const unmarkOnHike = useApiMutation(() => unmarkAttendance(id ?? ''), ['trip', 'trips'], {
+    onSuccess: () => toast('Mark removed — you are no longer counted'),
   })
   const reviewClaim = useApiMutation(
     ({ sub, status }: { sub: string; status: 'accepted' | 'rejected' }) => reviewTripClaim(id ?? '', sub, status),
@@ -444,6 +450,11 @@ export function TripDetail() {
   }
   const full = trip.spotsLeft !== null && trip.spotsLeft === 0
   const isMine = trip.isOrganizer || trip.organizer.sub === me?.hiker.sub
+  // Asking the master admin for credit is not gated on completion: imported past
+  // hikes are never completed, so a gate would leave them with no way to be
+  // credited. It follows the server rule instead — past, not cancelled, not the
+  // organiser, and no mark yet.
+  const canAskForCredit = past && !isMine && !myAttendance && trip.status === 'open'
   const isAdmin = Boolean(me?.user.isAdmin)
   // Organiser or admin: can mark each hiker Accepted, Rejected, Cancelled or Checked In.
   const canManageAttendance = isMine || isAdmin
@@ -662,15 +673,15 @@ export function TripDetail() {
                   <Plus /> Log this hike
                 </Button>
               )}
-              {attendanceOpen && (myAttendance ? (
-                <span className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent-soft px-3.5 text-[13px] font-medium text-accent">
-                  <Check className="size-4" /> You attended this hike
-                </span>
-              ) : (
+              {myAttendance ? (
+                <Button variant="secondary" onClick={() => unmarkOnHike.mutate(undefined)} loading={unmarkOnHike.isPending}>
+                  <Check /> You attended this hike — undo
+                </Button>
+              ) : attendanceOpen ? (
                 <Button variant="secondary" onClick={() => markOnHike.mutate(undefined)} loading={markOnHike.isPending}>
                   I Was on This Hike
                 </Button>
-              ))}
+              ) : null}
               {(isMine || isAdmin) && trip.status === 'open' && (
                 <Menu
                   trigger={<Button variant="secondary" size="icon" aria-label="Hike actions"><Pencil /></Button>}
@@ -940,9 +951,9 @@ export function TripDetail() {
             </Card>
           )}
 
-          {(past && !isMine && !myAttendance) || (claims && claims.length > 0) || (attendance && attendance.length > 0) ? (
+          {(canAskForCredit) || (claims && claims.length > 0) || (attendance && attendance.length > 0) ? (
             <Card className="p-5">
-              {past && !isMine && !myAttendance && (
+              {canAskForCredit && (
                 <>
                   <h2 className="text-[14px] font-semibold">Were you on this hike?</h2>
                   {myClaim === 'accepted' ? (
