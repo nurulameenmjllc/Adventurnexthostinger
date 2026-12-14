@@ -2,6 +2,11 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import type { DuplicateGroup } from '../../shared/trip-duplicates'
 import type { ManifestPerson, ManifestTrip } from '../../shared/manifest'
+import type {
+  EquipmentStatus,
+  LeaderDashboard,
+  LeaderHikeSummary,
+} from '../../shared/leader'
 import type { SocialFeed } from '../../shared/social'
 import { tripsQueryString, type TripsQuery } from '../../shared/trips-query'
 import { DEFAULT_SITE_CONTENT, type SiteContent } from '../../shared/site-content'
@@ -1593,6 +1598,42 @@ export const resendJuniorApproval = (sub: string, viaAdmin = false) =>
     : api<{ ok: boolean; sent: boolean }>('/junior/resend', { method: 'POST', json: { hikerSub: sub } })
 
 export const juniorAdminConsentPdfUrl = (sub: string) => `/api/admin/juniors/${encodeURIComponent(sub)}/consent`
+
+// ---------------------------------------------------------------------------
+// Hike Leader Dashboard
+// ---------------------------------------------------------------------------
+
+export const useLeaderHikes = () =>
+  useQuery({
+    queryKey: ['leader-hikes'],
+    queryFn: () => api<{ hikes: LeaderHikeSummary[] }>('/leader/hikes'),
+  })
+
+export const useLeaderHike = (id: string | undefined) =>
+  useQuery({
+    queryKey: ['leader-hike', id ?? ''],
+    queryFn: () => api<LeaderDashboard>(`/leader/hikes/${encodeURIComponent(id ?? '')}`),
+    enabled: Boolean(id),
+    retry: false,
+  })
+
+/** Organiser/admin: set one participant's place only (accepted, rejected,
+ *  cancelled or waiting). Attendance at the meeting point is set only by
+ *  `setGateStatus` — the same endpoint, so the two can never disagree. */
+export function setLeaderAttendee(tripId: string, sub: string, status: string) {
+  return api<{ ok: boolean; status: string }>(
+    `/trips/${encodeURIComponent(tripId)}/attendees/${encodeURIComponent(sub)}`,
+    { method: 'PATCH', json: { status } },
+  )
+}
+
+/** Organiser/admin: set one participant's meeting-point result. The same
+ *  attendance endpoint as `setLeaderAttendee`, so the two can never disagree. */
+export function setGateStatus(tripId: string, sub: string, gate: GateStatus | 'absent') {
+  return api<{ ok: boolean; status: string; gateStatus: string | null }>(
+    `/trips/${encodeURIComponent(tripId)}/attendees/${encodeURIComponent(sub)}`,
+    { method: 'PATCH', json: { gate } },
+  )
 
 export async function fetchTrailEnrichment(_trailId: string): Promise<{ distanceKm: number; elevationM: number; difficulty: string; description: string | null }> {
   // Placeholder: return basic data from the existing trail record

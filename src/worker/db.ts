@@ -273,6 +273,16 @@ const SCHEMA = [
     UNIQUE(trip_id, hiker_sub)
   )`,
   `CREATE INDEX IF NOT EXISTS hike_attendance_trip ON hike_attendance(trip_id)`,
+  // The leader confirms that the supervision arrangement is in place. It is a
+  // confirmation only: consent and exceptions stay with the organiser.
+  `CREATE TABLE IF NOT EXISTS trip_junior_confirmations (
+    trip_id TEXT NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    confirmed_by TEXT NOT NULL,
+    confirmed_at INTEGER NOT NULL,
+    note TEXT,
+    PRIMARY KEY (trip_id, hiker_sub)
+  )`,
   `CREATE INDEX IF NOT EXISTS hike_attendance_hiker ON hike_attendance(hiker_sub)`,
   `CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,

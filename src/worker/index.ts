@@ -40,6 +40,7 @@ import { realtime } from './routes/realtime'
 import { socialAdmin, socialFeed } from './routes/social'
 import { notifications } from './routes/notifications'
 import { juniorAdmin, juniorApproval } from './routes/junior'
+import { leaderRoutes } from './routes/leader'
 import { localAuthRoutes } from './local-auth'
 export const app = new Hono<AppContext>()
 
@@ -400,6 +401,7 @@ api.route('/community', community)
 api.route('/social', socialAdmin)
 api.route('/gallery', gallery)
 api.route('/achievements', achievements)
+api.route('/leader', leaderRoutes)
 api.route('/trails', trails)
 api.route('/trips', trips)
 api.route('/rss-feeds', rssFeeds)
