@@ -49,7 +49,7 @@ import {
   PACES,
   RECURRENCE_LABEL,
   GATE_CHOICES,
-  GATE_STATUS_LABEL,
+  gateResultLabel,
   HIKE_OUTCOME_LABEL,
   RSVP_STATUS_LABEL,
   RSVP_PLACE_STATUSES,
@@ -57,11 +57,35 @@ import {
   type GalleryPhoto,
   type RsvpStatus,
   type TripJuniorSupervision,
+  type TripAttendee,
   type TripJuniorParticipant,
   type HikeClosing,
   type HikeOutcome,
   type Trail,
 } from '../../shared/types'
+
+/**
+ * One meeting-point result per confirmed person. `status` drives the words and
+ * the badge colour, so both cards read the same result the same way.
+ */
+function meetingPoint(attendees: TripAttendee[]) {
+  const people = attendees
+    .filter(
+      (person) =>
+        person.rsvpStatus === 'accepted' ||
+        person.rsvpStatus === 'checked_in' ||
+        person.rsvpStatus === 'no_show' ||
+        (person.gateStatus === 'refused' && person.rsvpStatus === 'rejected'),
+    )
+    .filter((person, index, all) => all.findIndex((other) => other.sub === person.sub) === index)
+  const counts = { accepted: 0, checkedIn: 0, noShow: 0 }
+  for (const person of people) {
+    if (person.rsvpStatus === 'accepted') counts.accepted++
+    else if (person.rsvpStatus === 'checked_in') counts.checkedIn++
+    else if (person.rsvpStatus === 'no_show') counts.noShow++
+  }
+  return { people, counts }
+}
 
 /**
  * Roster badges. Accepted is the normal state and shows no badge; every other
@@ -261,14 +285,14 @@ export function TripDetail() {
 
   )
   const setGate = useApiMutation(
-    (input: { sub: string; gate: 'cleared' | 'equipment_issue' | 'absent' | 'refused' }) =>
+    (input: { sub: string; gate: (typeof GATE_CHOICES)[number]['key'] }) =>
       setGateStatus(id ?? '', input.sub, input.gate),
-    ['trip', 'trips'],
+    ['trip', 'trips', 'trip-manifest'],
   )
   const setAttendance = useApiMutation(
     ({ sub, status }: { sub: string; status: RsvpStatus }) =>
       api<{ ok: boolean; status: RsvpStatus }>(`/trips/${id}/attendees/${encodeURIComponent(sub)}`, { method: 'PATCH', json: { status } }),
-    ['trip', 'trips', 'home', 'hiker', 'ride-offers'],
+    ['trip', 'trips', 'home', 'hiker', 'ride-offers', 'trip-manifest'],
     {
       // Accepting a request on a full hike queues the hiker instead, and the
       // organiser should not have to work that out from the roster.
@@ -522,17 +546,7 @@ export function TripDetail() {
   // Requests in flight are answered in their own card, not shown as if they were
   // part of the group.
   const roster = attendees.filter((a) => a.rsvpStatus !== 'pending')
-  // The organiser can arrive twice (host row plus their own RSVP), so the
-  // meeting-point list keeps one row per person.
-  const gatePeople = roster
-    .filter(
-      (person) =>
-        person.rsvpStatus === 'accepted' ||
-        person.rsvpStatus === 'checked_in' ||
-        person.rsvpStatus === 'no_show' ||
-        (person.gateStatus === 'refused' && person.rsvpStatus === 'rejected'),
-    )
-    .filter((person, index, all) => all.findIndex((other) => other.sub === person.sub) === index)
+  const { people: gatePeople, counts: gateCounts } = meetingPoint(roster)
   const waiting = roster.filter((a) => a.rsvpStatus === 'waiting')
   const isWaiting = myRsvpStatus === 'waiting'
   const isPending = myRsvpStatus === 'pending'
@@ -1437,7 +1451,86 @@ export function TripDetail() {
             </Card>
           )}
 
-          {canManageAttendance && (data.juniorSupervision) && (
+                    {/* One leader flow, in hike order: before, juniors, meeting point, after.
+                        Detail is unchanged; only the card borders are gone. */}
+          {canManageAttendance && checklist && (
+            <Card className="p-5 @container">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">1</span>
+                  <h2 className="text-[14px] font-semibold">Before the hike</h2>
+                </div>
+                <span
+                  className={
+                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
+                    (checklist.incomplete ? 'bg-warning-soft text-warning' : 'bg-accent-soft text-pine')
+                  }
+                >
+                  {checklist.incomplete ? <ShieldAlert className="size-3" aria-hidden /> : <Check className="size-3" aria-hidden />}
+                  {checklist.incomplete ? `${checklist.incomplete} need attention` : 'All requirements met'}
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 @sm:grid-cols-4">
+                <div className="rounded-tile bg-surface-2 p-2.5">
+                  <p className="text-[17px] font-semibold tabular-nums">{checklist.totalRegistered}</p>
+                  <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted break-words">Registered</p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    {checklist.confirmed} confirmed
+                    {checklist.pendingRequests ? ` · ${checklist.pendingRequests} pending` : ''}
+                    {checklist.waiting ? ` · ${checklist.waiting} waiting` : ''}
+                  </p>
+                </div>
+                <div className="rounded-tile bg-surface-2 p-2.5">
+                  <p className="text-[17px] font-semibold tabular-nums">
+                    {checklist.safetyAcknowledged}
+                    <span className="text-[12px] font-normal text-muted">/{checklist.confirmed}</span>
+                  </p>
+                  <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted break-words">Safety acknowledged</p>
+                  <p className="mt-0.5 text-[11px] text-muted">Current participant undertaking</p>
+                </div>
+                <div className="rounded-tile bg-surface-2 p-2.5">
+                  <p className="text-[17px] font-semibold tabular-nums">
+                    {checklist.juniorsSupervisionConfirmed}
+                    <span className="text-[12px] font-normal text-muted">/{checklist.juniors}</span>
+                  </p>
+                  <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted break-words">Junior supervision</p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    {checklist.juniors === 0
+                      ? 'No Junior Hikers'
+                      : checklist.juniorsSupervisionConfirmed < checklist.juniors
+                        ? `${checklist.juniors - checklist.juniorsSupervisionConfirmed} not confirmed`
+                        : 'All confirmed'}
+                  </p>
+                </div>
+                <div className="rounded-tile bg-surface-2 p-2.5">
+                  <p className="text-[17px] font-semibold tabular-nums">{checklist.incomplete}</p>
+                  <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted break-words">Incomplete</p>
+                  <p className="mt-0.5 text-[11px] text-muted">Requirements still open</p>
+                </div>
+              </div>
+              {checklist.gaps.length > 0 && (
+                <ul className="mt-3 divide-y divide-line border-t border-line">
+                  {checklist.gaps.map((gap) => (
+                    <li key={gap.sub} className="py-2 text-[12px] leading-relaxed">
+                      <span className="font-medium">{gap.name}</span>
+                      <span className="text-muted"> — {gap.missing.join(' · ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-3 border-t border-line pt-3 text-[11.5px] leading-relaxed text-muted">
+                Emergency contacts on record: <span className="font-semibold text-fg">{checklist.emergencyContactsAvailable}</span> of {checklist.confirmed}
+                {checklist.emergencyContactsAvailable < checklist.confirmed
+                  ? `. ${checklist.confirmed - checklist.emergencyContactsAvailable} still missing one — ask them to add it in Settings.`
+                  : '. Names and numbers are in the leader manifest below.'}
+              </p>
+
+              <div className="mt-5 border-t border-line pt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">2</span>
+                  <h3 className="text-[14px] font-semibold">Junior supervision</h3>
+                </div>
+                {canManageAttendance && data.juniorSupervision && (
             <JuniorSupervisionPanel
               supervision={(data.juniorSupervision) as TripJuniorSupervision}
               participants={data.juniorParticipants ?? null}
@@ -1453,147 +1546,27 @@ export function TripDetail() {
               error={proposeAlt.error?.message ?? decideAlt.error?.message ?? sendAltLink.error?.message ?? null}
             />
           )}
-
-          {/* The viewer's own open pre-hike items. Only their own gaps are sent
-              (myChecklist); other people's gaps stay with the organiser panel. */}
-          {myChecklist && !past && (
-            <Card className="p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[14px] font-semibold">Before the hike — your open items</h2>
-                <span
-                  className={
-                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
-                    (myChecklist.missing.length ? 'bg-warning-soft text-warning' : 'bg-accent-soft text-pine')
-                  }
-                >
-                  {myChecklist.missing.length ? <ShieldAlert className="size-3" aria-hidden /> : <Check className="size-3" aria-hidden />}
-                  {myChecklist.missing.length ? `${myChecklist.missing.length} still open` : 'All done'}
-                </span>
               </div>
-              {myChecklist.missing.length === 0 ? (
-                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
-                  You have no open items for this hike. See you at the meeting point.
-                </p>
-              ) : (
-                <>
-                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-                    Please finish these before the day. Each one opens the page where it is fixed.
-                  </p>
-                  <ul className="mt-3 divide-y divide-line border-t border-line">
-                    {myChecklist.missing.map((item) => {
-                      const isGear = item.startsWith('Gear:')
-                      const isUndertaking = item.startsWith('Safety acknowledgement')
-                      const isSupervision = item.startsWith('Junior supervision')
-                      return (
-                        <li key={item} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[13px] leading-relaxed">
-                          <span className="min-w-0">
-                            <span className="font-medium">{item}</span>
-                          </span>
-                          {isGear ? (
-                            <Button size="sm" variant="primary" onClick={() => setMyGearOpen(true)}>
-                              Confirm gear
-                            </Button>
-                          ) : isUndertaking ? (
-                            <Link to="/settings#pre-hike-undertaking" className="shrink-0 text-[12.5px] font-semibold text-accent hover:underline">
-                              Accept the undertaking
-                            </Link>
-                          ) : isSupervision ? (
-                            <span className="shrink-0 text-[11.5px] text-muted">Ask the organiser</span>
-                          ) : (
-                            <Link to="/settings#pre-hike-requirements" className="shrink-0 text-[12.5px] font-semibold text-accent hover:underline">
-                              Fix in Settings
-                            </Link>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </>
-              )}
             </Card>
           )}
 
-          {canManageAttendance && checklist && (
+                    {canManageAttendance && (
             <Card className="p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[14px] font-semibold">Pre-hike checklist</h2>
-                <span
-                  className={
-                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
-                    (checklist.incomplete ? 'bg-warning-soft text-warning' : 'bg-accent-soft text-pine')
-                  }
-                >
-                  {checklist.incomplete ? <ShieldAlert className="size-3" aria-hidden /> : <Check className="size-3" aria-hidden />}
-                  {checklist.incomplete ? `${checklist.incomplete} need attention` : 'All requirements met'}
-                </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">3</span>
+                <h2 className="text-[14px] font-semibold">At the meeting point</h2>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <div className="rounded-tile bg-surface-2 p-2.5">
-                  <p className="text-[17px] font-semibold tabular-nums">{checklist.totalRegistered}</p>
-                  <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">Registered</p>
-                  <p className="mt-0.5 text-[11px] text-faint">
-                    {checklist.confirmed} confirmed
-                    {checklist.pendingRequests ? ` · ${checklist.pendingRequests} pending` : ''}
-                    {checklist.waiting ? ` · ${checklist.waiting} waiting` : ''}
-                  </p>
-                </div>
-                <div className="rounded-tile bg-surface-2 p-2.5">
-                  <p className="text-[17px] font-semibold tabular-nums">
-                    {checklist.safetyAcknowledged}
-                    <span className="text-[12px] font-normal text-faint">/{checklist.confirmed}</span>
-                  </p>
-                  <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">Safety acknowledged</p>
-                  <p className="mt-0.5 text-[11px] text-faint">Current participant undertaking</p>
-                </div>
-                <div className="rounded-tile bg-surface-2 p-2.5">
-                  <p className="text-[17px] font-semibold tabular-nums">
-                    {checklist.juniorsSupervisionConfirmed}
-                    <span className="text-[12px] font-normal text-faint">/{checklist.juniors}</span>
-                  </p>
-                  <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">Junior supervision</p>
-                  <p className="mt-0.5 text-[11px] text-faint">
-                    {checklist.juniors === 0 ? 'No Junior Hikers' : checklist.juniorsSupervisionMissing ? `${checklist.juniorsSupervisionMissing} not confirmed` : 'All confirmed'}
-                  </p>
-                </div>
-                <div className="rounded-tile bg-surface-2 p-2.5">
-                  <p className="text-[17px] font-semibold tabular-nums">{checklist.incomplete}</p>
-                  <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">Incomplete</p>
-                  <p className="mt-0.5 text-[11px] text-faint">Requirements still open</p>
-                </div>
-              </div>
-              {checklist.gaps.length > 0 && (
-                <ul className="mt-3 divide-y divide-line border-t border-line">
-                  {checklist.gaps.map((gap) => (
-                    <li key={gap.sub} className="py-2 text-[12px] leading-relaxed">
-                      <span className="font-medium">{gap.name}</span>
-                      <span className="text-muted"> — {gap.missing.join(' · ')}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="mt-3 border-t border-line pt-3 text-[11.5px] leading-relaxed text-muted">
-                Emergency contacts on record: <span className="font-semibold text-fg">{checklist.emergencyContactsAvailable}</span> of {checklist.confirmed}
-                {checklist.emergencyContactsMissing > 0
-                  ? `. ${checklist.emergencyContactsMissing} still missing one — ask them to add it in Settings.`
-                  : '. Names and numbers are in the leader manifest below.'}
-              </p>
-            </Card>
-          )}
-
-          {canManageAttendance && (
-            <Card className="p-5">
-              <h2 className="text-[14px] font-semibold">Attendance</h2>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-tile bg-surface-2 p-2">
-                  <p className="text-[17px] font-semibold tabular-nums">{acceptedCount}</p>
+                  <p className="text-[17px] font-semibold tabular-nums">{gateCounts.accepted}</p>
                   <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">Accepted</p>
                 </div>
                 <div className="rounded-tile bg-surface-2 p-2">
-                  <p className="text-[17px] font-semibold tabular-nums">{checkedInCount}</p>
+                  <p className="text-[17px] font-semibold tabular-nums">{gateCounts.checkedIn}</p>
                   <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">Checked in</p>
                 </div>
                 <div className="rounded-tile bg-surface-2 p-2">
-                  <p className="text-[17px] font-semibold tabular-nums">{noShowCount}</p>
+                  <p className="text-[17px] font-semibold tabular-nums">{gateCounts.noShow}</p>
                   <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">No-show</p>
                 </div>
               </div>
@@ -1602,14 +1575,7 @@ export function TripDetail() {
               </p>
               <ul className="mt-3 space-y-2.5">
                 {gatePeople.map((person) => {
-                    const current =
-                      person.gateStatus === 'equipment_issue' || person.gateStatus === 'refused'
-                        ? GATE_STATUS_LABEL[person.gateStatus]
-                        : person.rsvpStatus === 'no_show'
-                          ? 'Not present'
-                          : person.gateStatus === 'cleared'
-                            ? GATE_STATUS_LABEL.cleared
-                            : null
+                    const current = gateResultLabel(person.rsvpStatus, person.gateStatus)
                     const busy = setGate.isPending && setGate.variables?.sub === person.sub
                     return (
                       <li key={person.sub} className="rounded-tile border border-line p-2.5">
@@ -1628,7 +1594,7 @@ export function TripDetail() {
                                 : person.gateStatus === 'equipment_issue'
                                   ? 'bg-warning-soft text-warning'
                                   : person.gateStatus === 'cleared'
-                                    ? 'bg-accent-soft text-pine'
+                                    ? 'bg-accent-soft text-accent'
                                     : person.rsvpStatus === 'no_show'
                                       ? 'bg-surface-2 text-muted'
                                       : 'bg-surface-2 text-faint')
@@ -1774,6 +1740,67 @@ export function TripDetail() {
                   )}
                   {setCompleted.error && <p className="mt-2 text-[12px] text-danger">{setCompleted.error.message}</p>}
                 </div>
+              )}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* The viewer's own open pre-hike items. Only their own gaps are sent
+              (myChecklist); other people's gaps stay with the organiser panel. */}
+          {myChecklist && !past && (
+            <Card className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-[14px] font-semibold">Before the hike — your open items</h2>
+                <span
+                  className={
+                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
+                    (myChecklist.missing.length ? 'bg-warning-soft text-warning' : 'bg-accent-soft text-pine')
+                  }
+                >
+                  {myChecklist.missing.length ? <ShieldAlert className="size-3" aria-hidden /> : <Check className="size-3" aria-hidden />}
+                  {myChecklist.missing.length ? `${myChecklist.missing.length} still open` : 'All done'}
+                </span>
+              </div>
+              {myChecklist.missing.length === 0 ? (
+                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+                  You have no open items for this hike. See you at the meeting point.
+                </p>
+              ) : (
+                <>
+                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                    Please finish these before the day. Each one opens the page where it is fixed.
+                  </p>
+                  <ul className="mt-3 divide-y divide-line border-t border-line">
+                    {myChecklist.missing.map((item) => {
+                      const isGear = item.startsWith('Gear:')
+                      const isUndertaking = item.startsWith('Safety acknowledgement')
+                      const isSupervision = item.startsWith('Junior supervision')
+                      return (
+                        <li key={item} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[13px] leading-relaxed">
+                          <span className="min-w-0">
+                            <span className="font-medium">{item}</span>
+                          </span>
+                          {isGear ? (
+                            <Button size="sm" variant="primary" onClick={() => setMyGearOpen(true)}>
+                              Confirm gear
+                            </Button>
+                          ) : isUndertaking ? (
+                            <Link to="/settings#pre-hike-undertaking" className="shrink-0 text-[12.5px] font-semibold text-accent hover:underline">
+                              Accept the undertaking
+                            </Link>
+                          ) : isSupervision ? (
+                            <span className="shrink-0 text-[11.5px] text-muted">Ask the organiser</span>
+                          ) : (
+                            <Link to="/settings#pre-hike-requirements" className="shrink-0 text-[12.5px] font-semibold text-accent hover:underline">
+                              Fix in Settings
+                            </Link>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </>
               )}
             </Card>
           )}
@@ -2347,7 +2374,9 @@ function LeaderManifest({ tripId }: { tripId: string }) {
             ))}
           </ul>
           <p className="mt-3 text-[11.5px] text-faint">
-            {data.people.length} going · saved on this device for offline use
+            {data.people.filter((person) => person.status === 'no_show' || person.gateStatus === 'refused').length > 0
+              ? `${data.people.length} people · ${data.people.filter((person) => person.status === 'no_show' || person.gateStatus === 'refused').length} not present · saved on this device for offline use`
+              : `${data.people.length} going · saved on this device for offline use`}
           </p>
         </>
       )}
@@ -2369,9 +2398,21 @@ function ManifestRow({ person, requiredGear }: { person: ManifestPerson; require
             {person.gender === 'male' ? 'Male' : 'Female'}
           </span>
         )}
-        {person.status === 'checked_in' && (
+        {person.status === 'no_show' || person.gateStatus === 'refused' ? (
+          <span className="rounded-[6px] bg-danger-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger">
+            {gateResultLabel(person.status, person.gateStatus)}
+          </span>
+        ) : person.gateStatus === 'equipment_issue' ? (
+          <span className="rounded-[6px] bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">
+            {gateResultLabel(person.status, person.gateStatus)}
+          </span>
+        ) : person.gateStatus === 'cleared' || person.status === 'checked_in' ? (
           <span className="rounded-[6px] bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
-            Checked in
+            {gateResultLabel(person.status, person.gateStatus)}
+          </span>
+        ) : (
+          <span className="rounded-[6px] bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
+            Not checked yet
           </span>
         )}
       </p>
@@ -2428,6 +2469,12 @@ function ManifestRow({ person, requiredGear }: { person: ManifestPerson; require
             </span>
           </p>
         )}
+        {(person.equipmentIssues ?? []).map((issue) => (
+          <p key={`${issue.label}-${issue.status}`} className="mt-1 text-[11px] font-medium text-warning">
+            Equipment issue: {issue.label} — {issue.status === 'missing' ? 'Missing' : issue.status === 'not_suitable' ? 'Not suitable' : 'Pending inspection'}
+            {issue.remarks ? ` (${issue.remarks})` : ''}
+          </p>
+        ))}
       </div>
     </li>
   )
@@ -2476,8 +2523,8 @@ function JuniorSupervisionPanel(props: {
   }
   const canProposeValid = props.reason.trim() && props.supervisor.trim() && props.ageOk.trim() && props.confirm && !props.proposing
   return (
-    <Card className="p-5">
-      <h2 className="text-[14px] font-semibold">Junior Hiker supervision</h2>
+    <div>
+      <h3 className="text-[13px] font-semibold">Junior Hiker supervision</h3>
       <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
         <span className="font-medium text-fg">{modeLabel}.</span>{' '}
         {supervision.mode === 'alternative_supervision'
@@ -2619,7 +2666,7 @@ function JuniorSupervisionPanel(props: {
       )}
 
       {props.error && <p className="mt-2 text-[12px] text-danger">{props.error}</p>}
-    </Card>
+    </div>
   )
 }
 
@@ -2653,9 +2700,9 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
   )
 
   return (
-    <Card className={closing ? 'p-5 border-accent/40' : 'p-5'}>
+    <div className={closing ? 'rounded-tile border border-accent/40 p-3' : ''}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[14px] font-semibold">Closing checklist</h2>
+        <h3 className="text-[14px] font-semibold">Closing checklist</h3>
         {closing && (
           <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-pine">
             <Check className="size-3" aria-hidden /> Saved
@@ -2759,7 +2806,7 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
           {closing ? 'Update closing checklist' : 'Save closing checklist'}
         </Button>
       </form>
-    </Card>
+    </div>
   )
 }
 

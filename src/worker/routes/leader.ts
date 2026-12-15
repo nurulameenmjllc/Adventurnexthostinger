@@ -10,7 +10,7 @@ import { canApproveEquipmentException, canCloseHike, canDecideSupervision, leade
 import { createNotification } from '../notifications-helper'
 import { effectiveJuniorStatus, hasSignedJuniorConsent, loadFreshJunior } from '../junior'
 import { juniorSupervisionDecision, juniorSupervisionMode } from './trips'
-import { GEAR_ITEMS, parseGear } from '../../shared/gear'
+import { gearLabel, parseGear } from '../../shared/gear'
 import { ageYearsAt, isUnder18 } from '../../shared/junior'
 import {
   BRIEFING_ITEMS,
@@ -77,10 +77,6 @@ async function loadTrip(db: D1Database, tripId: string): Promise<TripRow | null>
   return (
     (await db.prepare(`SELECT ${TRIP_COLUMNS} ${TRIP_FROM} WHERE p.id = ?`).bind(tripId).first<TripRow>()) ?? null
   )
-}
-
-function gearLabel(key: string): string {
-  return GEAR_ITEMS.find((item) => item.key === key)?.label ?? key
 }
 
 function hikeBase(trip: TripRow, role: LeaderRole) {

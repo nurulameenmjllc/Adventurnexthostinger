@@ -6,13 +6,15 @@ import { isSameOriginRequest } from '@freebuff/auth'
 import { privateJson } from '../auth'
 import { ARCHIVE_SELECT, archivePage, buildArchive, yearIn, type ArchiveRow } from '../archive'
 import { TRIP_SELECT, id, isSocialCategory, mapRef, mapTrip, notGeneratedTripSql, now } from '../db'
-import { GEAR_ITEMS, normalizeGear, parseGear } from '../../shared/gear'
+import { gearLabel, normalizeGear, parseGear } from '../../shared/gear'
 import type { AppContext } from '../env'
 import {
   PACES,
   RECURRENCES,
+  RSVP_PLACE_STATUSES,
   RSVP_STATUSES,
   TRIP_CATEGORIES,
+  GATE_CHOICES,
   type AscentClaimStatus,
   type Pace,
   type RsvpStatus,
@@ -41,8 +43,7 @@ import {
   whenPhrase,
   type TripChangeLine,
 } from '../notify'
-import { tripReadiness } from '../readiness'
-import { myChecklistGaps, tripChecklist, type ChecklistRow } from '../checklist'
+import { tripChecklist, type ChecklistRow } from '../checklist'
 import { alertLeaderOfMissingEmergency } from '../safety'
 import { ensureAlleventsPastHikes } from '../seed'
 import { purgeHomeCache } from './community'
@@ -75,16 +76,10 @@ const RSVP_KEYS = new Set<string>([...RSVP_STATUSES.map((s) => s.key), 'pending'
  * two forms of the same request, so they can never disagree. A place
  * decision keeps any meeting-point result; a result sets its status too.
  */
-const PLACE_KEYS = new Set<string>(['accepted', 'rejected', 'cancelled', 'waiting'])
-const GATE_KEYS = new Set<string>(['cleared', 'equipment_issue', 'absent', 'refused'])
+const PLACE_KEYS = new Set<string>(RSVP_PLACE_STATUSES.map((s) => s.key))
 const GATE_ERROR = 'Choose a place (Accepted, Rejected, Cancelled or Waiting), or a meeting-point result (Present and cleared, Present – equipment issue, Not present, or Refused for safety).'
-/** Meeting-point result -> (RSVP status, fine-grained status). */
-const GATE_MAP: Record<string, { status: RsvpStatus; gateStatus: GateStatus | null }> = {
-  cleared: { status: 'checked_in', gateStatus: 'cleared' },
-  equipment_issue: { status: 'checked_in', gateStatus: 'equipment_issue' },
-  absent: { status: 'no_show', gateStatus: null },
-  refused: { status: 'rejected', gateStatus: 'refused' },
-}
+/** Meeting-point result -> (attendee status, fine-grained result). One map, shared with the page. */
+const GATE_MAP = new Map(GATE_CHOICES.map((choice) => [choice.key, choice]))
 const rsvpStatus = (value: unknown): RsvpStatus =>
   typeof value === 'string' && RSVP_KEYS.has(value) ? (value as RsvpStatus) : 'accepted'
 
@@ -1195,66 +1190,36 @@ trips.get('/:id', async (c) => {
   // and medical notes before the group sets off. The organiser is on the hike
   // whether or not they RSVP'd, so count them here too — otherwise a solo hike
   // has no badge at all. A duplicate RSVP row for the organiser is ignored.
-  const readinessRows = [
-    ...(organizer
-      ? [{
-          name: String(organizer.name ?? ''),
-          rsvp_status: 'accepted',
-          emergency_name: (organizer.emergency_name as string | null) ?? null,
-          emergency_phone: (organizer.emergency_phone as string | null) ?? null,
-          medical_notes: (organizer.medical_notes as string | null) ?? null,
-        }]
-      : []),
-    ...visibleAttendees
-      .filter((row) => row.sub !== trip.organizer.sub)
-      .map((row) => ({
-        name: String(row.name ?? ''),
-        rsvp_status: rsvpStatus(row.rsvp_status),
-        emergency_name: (row.emergency_name as string | null) ?? null,
-        emergency_phone: (row.emergency_phone as string | null) ?? null,
-        medical_notes: (row.medical_notes as string | null) ?? null,
-      })),
-  ]
-  // Only the organiser and master admin see this, since it is derived from
-  // other hikers' records.
-  const readiness = trip.isOrganizer || isMasterAdmin(c.env, c.get('user'))
-    ? tripReadiness(readinessRows)
-    : null
   // The pre-hike checklist an organiser works through before the group sets off.
   // It reuses the rows already loaded, and carries names and missing items only.
-  const juniorParticipants = trip.isOrganizer || admin
-    ? await buildJuniorParticipants(db, tripId, tripRow as Record<string, unknown>)
-    : null
-  const supervisionForChecklist =
-    trip.isOrganizer || admin || viewerJoined
-      ? juniorParticipants ??
-        (await buildJuniorParticipants(db, tripId, tripRow as Record<string, unknown>))
+  // One build serves both readers: the organiser and master admin see it whole,
+  // and a joined member sees only their own missing items below.
+  const canSeeChecklist = trip.isOrganizer || admin
+  const needsChecklist = canSeeChecklist || viewerJoined
+  let juniorParticipants: TripJuniorParticipant[] | null = null
+  let supervisionForChecklist: TripJuniorParticipant[] | undefined
+  if (needsChecklist) {
+    juniorParticipants = canSeeChecklist
+      ? await buildJuniorParticipants(db, tripId, tripRow as Record<string, unknown>)
       : null
+    supervisionForChecklist = juniorParticipants ?? await buildJuniorParticipants(db, tripId, tripRow as Record<string, unknown>)
+  }
   const checklistRows = [
     ...(organizer ? [{ ...organizer, rsvp_status: 'accepted' }] : []),
     ...visibleAttendees.filter((r) => r.sub !== trip.organizer.sub),
   ] as unknown as ChecklistRow[]
-  const fullChecklist =
-    trip.isOrganizer || admin
-      ? tripChecklist(checklistRows, { requiredGear: trip.requiredGear, supervision: supervisionForChecklist ?? undefined })
-      : null
-  const checklist = fullChecklist
-  // A joined member sees only their own open items, never other people's gaps.
-  // The gaps come from the organiser checklist above (the same items, the same
-  // wording), so no new data is stored. The organiser already sees the full
-  // checklist, so their myChecklist is null and the organiser panel is unchanged.
-  const myChecklist = !trip.isOrganizer && !admin && viewerJoined
-    ? {
-        missing: myChecklistGaps(
-          fullChecklist ??
-            tripChecklist(checklistRows, {
-              requiredGear: trip.requiredGear,
-              supervision: supervisionForChecklist ?? undefined,
-            }),
-          viewer,
-        ),
-      }
+  const fullChecklist = needsChecklist
+    ? tripChecklist(checklistRows, { requiredGear: trip.requiredGear, supervision: supervisionForChecklist })
     : null
+  const checklist = canSeeChecklist ? fullChecklist : null
+  // The top-of-page badge counts only emergency contact and medical notes. It
+  // is stricter than the full checklist, so it is limited to master admin.
+  const readiness =
+    trip.isOrganizer || isMasterAdmin(c.env, c.get('user')) ? (fullChecklist?.readiness ?? null) : null
+  const myChecklist =
+    !canSeeChecklist && viewerJoined && fullChecklist
+      ? { missing: fullChecklist.gaps.find((gap) => gap.sub === viewer)?.missing ?? [] }
+      : null
 
   return privateJson(c, {
     trip,
@@ -1343,12 +1308,15 @@ trips.post('/:id/check-in', async (c) => {
   return privateJson(c, { ok: true, safeAt: trip.safe_at == null ? at : Number(trip.safe_at) })
 })
 
-/** Everyone going, with the details a leader needs if someone is hurt. */
+/** Everyone expected, including a person the leader later marks as not present. */
 export const MANIFEST_SQL = `
-  SELECT h.name, h.phone, h.mobile_number, h.whatsapp_number, h.gender, h.emergency_name, h.emergency_phone, h.emergency_relation,
-         h.blood_type, h.medical_notes, h.gear, r.status
+  SELECT h.sub, h.name, h.phone, h.mobile_number, h.whatsapp_number, h.gender, h.emergency_name, h.emergency_phone, h.emergency_relation,
+         h.blood_type, h.medical_notes, h.gear, r.status, r.gate_status
   FROM rsvps r JOIN hikers h ON h.sub = r.hiker_sub
-  WHERE r.trip_id = ? AND r.status IN ('accepted', 'checked_in')
+  WHERE r.trip_id = ? AND (
+    r.status IN ('accepted', 'checked_in', 'no_show')
+    OR (r.status = 'rejected' AND r.gate_status = 'refused')
+  )
   ORDER BY h.name COLLATE NOCASE
 `
 
@@ -1385,6 +1353,25 @@ trips.get('/:id/manifest', async (c) => {
   }
 
   const rows = await db.prepare(MANIFEST_SQL).bind(tripId).all<Record<string, unknown>>()
+  const requiredGear = parseGear(trip.required_gear)
+  const equipmentRows =
+    (
+      await db
+        .prepare(
+          `SELECT hiker_sub, item, status, remarks FROM trip_equipment_checks
+           WHERE trip_id = ? AND status IN ('missing', 'not_suitable', 'pending')
+           ORDER BY item`,
+        )
+        .bind(tripId)
+        .all<{ hiker_sub: string; item: string; status: string; remarks: string | null }>()
+    ).results ?? []
+  const equipmentBySub = new Map<string, { label: string; status: 'missing' | 'not_suitable' | 'pending'; remarks: string | null }[]>()
+  for (const row of equipmentRows) {
+    const label = gearLabel(row.item)
+    const issues = equipmentBySub.get(row.hiker_sub) ?? []
+    issues.push({ label, status: row.status as 'missing' | 'not_suitable' | 'pending', remarks: row.remarks ?? null })
+    equipmentBySub.set(row.hiker_sub, issues)
+  }
   return privateJson(c, {
     trip: {
       title: trip.title,
@@ -1392,7 +1379,7 @@ trips.get('/:id/manifest', async (c) => {
       meetAt: Number(trip.meet_at),
       meetingPoint: trip.meeting_point,
       timezone: trip.timezone,
-      requiredGear: parseGear(trip.required_gear),
+      requiredGear,
     },
     people: (rows.results ?? []).map((row) => ({
       name: String(row.name),
@@ -1408,7 +1395,19 @@ trips.get('/:id/manifest', async (c) => {
       medicalNotes: (row.medical_notes as string | null) ?? null,
       // Gear from the registration checklist; parse JSON array of GearKey values.
       gear: parseGear(row.gear as string | null),
-      status: row.status === 'checked_in' ? 'checked_in' : 'accepted',
+      gateStatus:
+        row.gate_status === 'cleared' || row.gate_status === 'equipment_issue' || row.gate_status === 'refused'
+          ? row.gate_status
+          : null,
+      equipmentIssues: equipmentBySub.get(String(row.sub)) ?? [],
+      status:
+        row.status === 'checked_in'
+          ? 'checked_in'
+          : row.status === 'no_show'
+            ? 'no_show'
+            : row.status === 'rejected' && row.gate_status === 'refused'
+              ? 'rejected'
+              : 'accepted',
     })),
   })
 })
@@ -2196,7 +2195,9 @@ trips.patch('/:id/claims/:sub', async (c) => {
   const db = c.get('db')
   const tripId = c.req.param('id')
   const target = c.req.param('sub')
-  const body = await c.req.json<{ status?: string }>().catch(() => ({}) as { status?: string })
+  const body = await c.req
+    .json<{ status?: string; gate?: string }>()
+    .catch(() => ({}) as { status?: string; gate?: string })
   if (body.status !== 'accepted' && body.status !== 'rejected') {
     return c.json({ error: 'Choose accepted or rejected.' }, 400)
   }
@@ -2290,7 +2291,7 @@ trips.post('/:id/join', async (c) => {
   // the place is only taken when the request itself confirms the list.
   const requiredGear = parseGear(trip.required_gear)
   if (requiredGear.length && body.gearConfirmed !== true) {
-    const labels = requiredGear.map((key) => GEAR_ITEMS.find((item) => item.key === key)?.label ?? key)
+    const labels = requiredGear.map(gearLabel)
     return c.json(
       {
         error: 'gear_confirmation_required',
@@ -2641,7 +2642,7 @@ trips.patch('/:id/attendees/:sub', async (c) => {
   const body = await c.req
     .json<{ status?: string; gate?: string }>()
     .catch(() => ({}) as { status?: string; gate?: string })
-  const gateResult = body.gate && GATE_KEYS.has(body.gate) ? GATE_MAP[body.gate] : null
+  const gateResult = body.gate ? GATE_MAP.get(body.gate as (typeof GATE_CHOICES)[number]['key']) : undefined
   if (!PLACE_KEYS.has(body.status ?? '') && !gateResult) {
     return c.json({ error: GATE_ERROR }, 400)
   }

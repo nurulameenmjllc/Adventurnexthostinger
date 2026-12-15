@@ -126,9 +126,9 @@ describe('my pre-hike checklist for a joined member', () => {
     expect(status).toBe(200)
     expect(body.checklist).toBeNull()
     expect(body.myChecklist).not.toBeNull()
-    expect(body.myChecklist?.missing).toContain('Emergency contact phone')
+    expect(body.myChecklist?.missing).toContain('Emergency contact phone number')
     expect(body.myChecklist?.missing).toContain('Medical notes')
-    expect(body.myChecklist?.missing).toContain('Mobile number')
+    expect(body.myChecklist?.missing).toContain('Contact number')
     expect(body.myChecklist?.missing).toContain('Safety acknowledgement (participant undertaking)')
     expect(body.myChecklist?.missing).toContain('Gear: Head Lamp')
     // No item belongs to another member, and no contact detail is sent.

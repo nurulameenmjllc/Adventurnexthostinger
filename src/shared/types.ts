@@ -116,13 +116,26 @@ export const GATE_STATUS_LABEL: Record<GateStatus, string> = {
   refused: 'Participation refused for safety reasons',
 }
 
-/** The four choices a leader sets at the meeting point, in that order. */
-export const GATE_CHOICES: { key: GateStatus | 'absent'; label: string }[] = [
-  { key: 'cleared', label: 'Present and cleared' },
-  { key: 'equipment_issue', label: 'Present – equipment issue' },
-  { key: 'absent', label: 'Not present' },
-  { key: 'refused', label: 'Participation refused for safety reasons' },
+/**
+ * The four choices a leader sets at the meeting point, in that order. Each one
+ * also sets the attendee status, so the two controls can never disagree.
+ */
+export const GATE_CHOICES: { key: GateStatus | 'absent'; label: string; status: RsvpStatus; gateStatus: GateStatus | null }[] = [
+  { key: 'cleared', label: 'Present and cleared', status: 'checked_in', gateStatus: 'cleared' },
+  { key: 'equipment_issue', label: 'Present – equipment issue', status: 'checked_in', gateStatus: 'equipment_issue' },
+  { key: 'absent', label: 'Not present', status: 'no_show', gateStatus: null },
+  { key: 'refused', label: 'Participation refused for safety reasons', status: 'rejected', gateStatus: 'refused' },
 ]
+
+/**
+ * The meeting-point result for one person, as words for a leader. An absent
+ * person has the no-show status and no gate result. Null means not marked yet.
+ */
+export function gateResultLabel(status: RsvpStatus, gateStatus?: GateStatus | null): string | null {
+  if (status === 'no_show') return 'Not present'
+  if (gateStatus) return GATE_STATUS_LABEL[gateStatus]
+  return status === 'checked_in' ? GATE_STATUS_LABEL.cleared : null
+}
 
 /** A hiker on a hike, with the organiser's attendance decision. */
 export interface TripAttendee extends HikerRef {
@@ -175,7 +188,7 @@ export interface TripReadiness {
 export interface TripChecklistGap {
   sub: string
   name: string
-  /** Plain phrases for what is missing, e.g. "Emergency contact phone". */
+  /** Plain phrases for what is missing, e.g. "Emergency contact phone number". */
   missing: string[]
 }
 
@@ -195,12 +208,12 @@ export interface TripChecklist {
   safetyAcknowledged: number
   juniors: number
   juniorsSupervisionConfirmed: number
-  juniorsSupervisionMissing: number
   /** Confirmed participants with at least one missing item. */
   incomplete: number
   gaps: TripChecklistGap[]
   emergencyContactsAvailable: number
-  emergencyContactsMissing: number
+  /** The same confirmed people counted only on emergency contact and medical notes, for the small badge at the top of the page. */
+  readiness: TripReadiness
 }
 
 export type TripRecurrence = 'none' | 'weekly' | 'biweekly' | 'monthly'

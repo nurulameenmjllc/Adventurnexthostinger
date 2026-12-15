@@ -34,7 +34,6 @@ describe('pre-hike checklist', () => {
       incomplete: 0,
       gaps: [],
       emergencyContactsAvailable: 2,
-      emergencyContactsMissing: 0,
     })
   })
 
@@ -69,9 +68,9 @@ describe('pre-hike checklist', () => {
     expect(result.incomplete).toBe(4)
     expect(result.gaps.map((gap) => gap.name)).toEqual(['Zara Khan', 'Aisha Noor', 'Omar Ali', 'Lina Haddad'])
     expect(result.gaps[0].missing).toEqual(['Safety acknowledgement (participant undertaking)'])
-    expect(result.gaps[1].missing).toEqual(['Emergency contact phone'])
+    expect(result.gaps[1].missing).toEqual(['Emergency contact phone number'])
     expect(result.gaps[2].missing).toEqual(['Medical notes'])
-    expect(result.gaps[3].missing).toEqual(['Mobile number'])
+    expect(result.gaps[3].missing).toEqual(['Contact number'])
   })
 
   it('reports a gear gap with the gear names the hike requires', () => {
@@ -97,9 +96,25 @@ describe('pre-hike checklist', () => {
     )
     expect(result.juniors).toBe(2)
     expect(result.juniorsSupervisionConfirmed).toBe(1)
-    expect(result.juniorsSupervisionMissing).toBe(1)
     expect(result.gaps.map((gap) => gap.name)).toEqual(['Maya Nair Jr.'])
     expect(result.gaps[0].missing[0]).toContain('Junior supervision')
+  })
+
+  it('counts a WhatsApp number as a contact number', () => {
+    const result = tripChecklist([row({ mobile_number: null, whatsapp_number: '+971500000003' })], { requiredGear: [] })
+    expect(result.gaps).toEqual([])
+  })
+
+  it('counts a blocked junior in the confirmed total, never in the confirmed count', () => {
+    const result = tripChecklist([row({ sub: 'junior-x', date_of_birth: '2012-01-01' })], {
+      requiredGear: [],
+      supervision: [
+        { sub: 'junior-x', name: 'Junior X', status: 'pending', parentName: null, parentRegistered: false, route: 'blocked', blockReason: 'Parent must join first.' },
+      ],
+    })
+    expect(result.juniors).toBe(1)
+    expect(result.juniorsSupervisionConfirmed).toBe(0)
+    expect(result.gaps[0].missing).toEqual(['Junior supervision: Parent must join first.'])
   })
 
   it('does not treat an adult as a Junior Hiker', () => {
