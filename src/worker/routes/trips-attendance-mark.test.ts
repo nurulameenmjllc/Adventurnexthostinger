@@ -48,6 +48,12 @@ async function deleteMark(tripId: string, sub: string) {
   return tripsApp(db, asUser(sub)).request(`/api/trips/${tripId}/attendance`, { method: 'DELETE' }, ENV, background().executionCtx)
 }
 
+async function postClaim(tripId: string, sub: string) {
+  return tripsApp(db, asUser(sub)).request(`/api/trips/${tripId}/claim`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }, ENV, background().executionCtx)
+}
+
+const claims = (tripId: string) => db.prepare(`SELECT trip_id, hiker_sub, status FROM ascent_claims WHERE trip_id = ? ORDER BY hiker_sub`).all(tripId) as { trip_id: string; hiker_sub: string; status: string }[]
+
 async function detail(tripId: string, sub: string) {
   const response = await tripsApp(db, asUser(sub)).request(`/api/trips/${tripId}`, {}, ENV, background().executionCtx)
   return { status: response.status, body: await response.json() as { myAttendance: boolean; attendance: { hiker: { sub: string; name: string }; createdAt: number }[] | null } }
@@ -223,5 +229,29 @@ describe('I Was on This Hike marks', () => {
     expect((await postComplete('early', 'organizer')).status).not.toBe(200)
     const row = db.prepare(`SELECT completed_at FROM trips WHERE id = 'early'`).get() as { completed_at: number | null }
     expect(row.completed_at).toBeNull()
+  })
+})
+
+describe('past-hike credit requests (claim)', () => {
+  it('accepts a request on a past hike that was never completed', async () => {
+    hike('never-completed', 'hike', Date.now() - DAY, 'open', false)
+    // The direct mark stays shut on this hike; only the credit route is open.
+    expect((await postMark('never-completed', 'amina')).status).toBe(409)
+
+    const response = await postClaim('never-completed', 'amina')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ ok: true, status: 'pending' })
+    expect(claims('never-completed')).toEqual([
+      { trip_id: 'never-completed', hiker_sub: 'amina', status: 'pending' },
+    ])
+  })
+
+  it('refuses a request on a cancelled hike', async () => {
+    hike('cancelled-claim', 'hike', Date.now() - DAY, 'cancelled', false)
+
+    const response = await postClaim('cancelled-claim', 'amina')
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ error: 'This hike was cancelled.' })
+    expect(claims('cancelled-claim')).toHaveLength(0)
   })
 })
