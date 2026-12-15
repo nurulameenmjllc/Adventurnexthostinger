@@ -332,7 +332,6 @@ export function juniorSupervisionMode(trip: { under_18?: string | null; supervis
   const policy = trip.under_18 ?? null
   if (policy === 'parent_accompanying') return 'parent_mandatory'
   if (policy === 'supervised') return 'alternative_supervision'
-  if (policy === 'allowed') return 'legacy_unknown'
   return 'legacy_unknown'
 }
 
