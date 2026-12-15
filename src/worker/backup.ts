@@ -73,6 +73,11 @@ export const BACKUP_TABLES = [
   'social_sync',
   'social_profile',
   'signin_funnel_daily',
+  'passport_shares',
+  'passport_achievements',
+  'passport_rules',
+  'passport_badge_prefs',
+  'passport_badge_celebrations',
 ] as const
 
 export type BackupTable = (typeof BACKUP_TABLES)[number]

@@ -42,6 +42,7 @@ import { notifications } from './routes/notifications'
 import { juniorAdmin, juniorApproval } from './routes/junior'
 import { leaderRoutes } from './routes/leader'
 import { localAuthRoutes } from './local-auth'
+import { passport, publicPassportShare } from './routes/passport'
 export const app = new Hono<AppContext>()
 
 // Security headers: applied to every Hono-handled response.
@@ -69,6 +70,8 @@ app.use(
 app.get('/robots.txt', serveRobots)
 app.get('/sitemap.xml', serveSitemap)
 for (const path of PUBLIC_PAGE_PATHS) app.get(path, servePage)
+app.get('/passport', servePage)
+app.get('/badges', servePage)
 app.get('/schedule/:id', servePage)
 // A trail page is often opened from a shared link or a bookmark, not in-app
 // navigation, so its address must serve the shell with a 200 like a hike does.
@@ -376,6 +379,10 @@ app.get('/api/social', requireRegisteredMember, requireDb, socialFeed)
 app.get('/api/achievements', requireRegisteredMember, requireDb, listAchievements)
 app.get('/api/achievements/:id', requireRegisteredMember, requireDb, getAchievement)
 
+// A shared passport link is opened by family and friends who are not signed in,
+// so this one read sits outside the member gate. It answers only while the
+// member keeps sharing on (see routes/passport.ts).
+app.get('/api/passport/public/:token', requireDb, publicPassportShare)
 const api = new Hono<AppContext>()
 api.use('*', requireUser, requireDb)
 // Members only: a signed-in member whose registration is still open may
@@ -397,6 +404,7 @@ api.use('*', async (c, next) => {
   scheduleTrafficWork(c)
 })
 api.route('/me', me)
+api.route('/passport', passport)
 api.route('/avatars', avatars)
 api.route('/community', community)
 api.route('/social', socialAdmin)

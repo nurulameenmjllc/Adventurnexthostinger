@@ -784,6 +784,71 @@ const TRIP_ALTERS = [
   // 'alternative_supervision'. Legacy rows keep under_18 only and read through it.
   `ALTER TABLE trips ADD COLUMN supervision TEXT`,
   `ALTER TABLE trips ADD COLUMN supervision_version INTEGER NOT NULL DEFAULT 0`,
+  // My Adventure Passport: one row per member once they switch sharing on. The
+  // token is created only for a share link; deleting the row turns the link off.
+  `CREATE TABLE IF NOT EXISTS passport_shares (
+    hiker_sub TEXT PRIMARY KEY,
+    token TEXT NOT NULL UNIQUE,
+    show_photo INTEGER NOT NULL DEFAULT 1,
+    show_membership_number INTEGER NOT NULL DEFAULT 0,
+    show_history INTEGER NOT NULL DEFAULT 1,
+    enabled_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  // Awards are written once so the earned date survives later corrections.
+  // The figures behind them are always recalculated from logs and marks.
+  `CREATE TABLE IF NOT EXISTS passport_achievements (
+    hiker_sub TEXT NOT NULL,
+    key TEXT NOT NULL,
+    earned_on TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (hiker_sub, key)
+  )`,
+  `CREATE INDEX IF NOT EXISTS passport_achievements_hiker ON passport_achievements(hiker_sub)`,
+  // Live achievement thresholds. Labels and order stay in code so the wording
+  // is reviewed like any other text; only the numbers are configurable.
+  `CREATE TABLE IF NOT EXISTS passport_rules (
+    key TEXT PRIMARY KEY,
+    threshold REAL NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  // Organiser-defined sunrise classification. A hike is a sunrise hike only
+  // when its organiser says so when planning it; the start time alone never
+  // counts (see passport.ts).
+  `ALTER TABLE trips ADD COLUMN is_sunrise_hike INTEGER NOT NULL DEFAULT 0`,
+  // Award evidence, kept with the award so a correction can be explained.
+  // Existing awards keep their earned date; new columns start empty.
+  `ALTER TABLE passport_achievements ADD COLUMN criteria TEXT`,
+  `ALTER TABLE passport_achievements ADD COLUMN qualifying_title TEXT`,
+  `ALTER TABLE passport_achievements ADD COLUMN qualifying_date TEXT`,
+  `ALTER TABLE passport_achievements ADD COLUMN rule_version TEXT`,
+  `ALTER TABLE passport_achievements ADD COLUMN source TEXT NOT NULL DEFAULT 'automatic'`,
+  `ALTER TABLE passport_achievements ADD COLUMN awarded_by TEXT`,
+  `ALTER TABLE passport_achievements ADD COLUMN award_reason TEXT`,
+  `ALTER TABLE passport_achievements ADD COLUMN notified_at INTEGER`,
+  `ALTER TABLE passport_achievements ADD COLUMN revoked_at INTEGER`,
+  `ALTER TABLE passport_achievements ADD COLUMN revoke_reason TEXT`,
+  // Master-Admin overrides for a badge: on/off, wording and uploaded artwork.
+  `ALTER TABLE passport_rules ADD COLUMN active INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE passport_rules ADD COLUMN label TEXT`,
+  `ALTER TABLE passport_rules ADD COLUMN detail TEXT`,
+  `ALTER TABLE passport_rules ADD COLUMN artwork_key TEXT`,
+  // Member choices for badges: favourite badges for the profile, and whether
+  // achievement notifications and public celebrations are wanted.
+  `CREATE TABLE IF NOT EXISTS passport_badge_prefs (
+    hiker_sub TEXT PRIMARY KEY,
+    favourite_keys TEXT NOT NULL DEFAULT '[]',
+    notify_badges INTEGER NOT NULL DEFAULT 1,
+    updated_at INTEGER NOT NULL
+  )`,
+  // One Adventure Story celebration per badge, offered only with consent.
+  `CREATE TABLE IF NOT EXISTS passport_badge_celebrations (
+    hiker_sub TEXT NOT NULL,
+    badge_key TEXT NOT NULL,
+    achievement_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (hiker_sub, badge_key)
+  )`,
 ]
 
 const TRAIL_ALTERS = [
@@ -811,6 +876,10 @@ const TRAIL_ALTERS = [
   // Live trail rows carry optional start/end times; keep them on restore.
   `ALTER TABLE trails ADD COLUMN start_at INTEGER`,
   `ALTER TABLE trails ADD COLUMN end_at INTEGER`,
+  // Verified summit destination: set by the Master Admin on the trail library
+  // record, never from a member claim alone (see passport.ts).
+  `ALTER TABLE trails ADD COLUMN is_summit INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE trails ADD COLUMN summit_name TEXT`,
 ]
 
 async function runSchema(db: D1Database): Promise<void> {

@@ -1048,3 +1048,169 @@ export interface AchievementSharePayload {
   titleEncoded?: string
 }
 
+
+// ---------------------------------------------------------------------------
+// My Adventure Passport
+// ---------------------------------------------------------------------------
+
+export type PassportPlaceKind = 'mountain' | 'wadi' | 'trail' | 'region'
+
+export interface PassportHike {
+  id: string
+  source: 'log' | 'attendance'
+  title: string
+  date: string
+  tripId: string | null
+  trailId: string | null
+  region: string | null
+  emirate: string | null
+  distanceKm: number | null
+  elevationM: number | null
+  durationMin: number | null
+  photoUrl: string | null
+  hue: number | null
+}
+
+export interface PassportPlace {
+  key: string
+  name: string
+  kind: PassportPlaceKind
+  region: string | null
+  firstOn: string
+  visits: number
+}
+
+export interface PassportStats {
+  emirates?: number
+  summits?: number
+  sunriseHikes?: number
+  bestMonth?: { month: string; hikes: number } | null
+  hikes: number
+  distanceKm: number | null
+  elevationM: number | null
+  durationMin: number | null
+  trails: number
+  places: number
+  regions: number
+  firstHike: string | null
+  lastHike: string | null
+  longestHike: { title: string; date: string; distanceKm: number } | null
+  highestClimb: { title: string; date: string; elevationM: number } | null
+  ramblerCompletions?: number
+  ramblerEditions?: RamblerCompletion[]
+  /** Verified environmental contributions (env_contributions) only. */
+  envTotal?: number
+  envCleanup?: number
+  envWadi?: number
+  envMountain?: number
+  envAwareness?: number
+}
+
+export interface RamblerCompletion {
+  year: number
+  name: string
+  completedOn: string
+}
+
+export interface PassportBadge {
+  key: string
+  label: string
+  detail: string
+  stat: string
+  threshold: number
+  earnedOn: string | null
+  category?: string
+  metal?: 'bronze' | 'silver' | 'gold' | 'special' | string
+  icon?: string
+  active?: boolean
+  progress?: number
+  artworkUrl?: string | null
+  qualifyingTitle?: string | null
+  qualifyingDate?: string | null
+  source?: string
+  favourite?: boolean
+  unit?: string
+  activeByDefault?: boolean
+}
+
+export interface PassportYear {
+  year: number
+  hikes: number
+  distanceKm: number
+  elevationM: number
+  newTrails: number
+}
+
+export interface PassportMilestone {
+  yearNumber: number
+  from: string
+  to: string
+  hikes: number
+}
+
+export interface PassportIssue {
+  hikeTitle: string
+  date: string
+  issue: string
+}
+
+export interface PassportIdentity {
+  sub: string
+  name: string
+  picture: string | null
+  avatarKey: string | null
+  membershipNumber: string | null
+  joinedAt: number
+  issuedAt: number
+}
+
+export interface PassportShareSettings {
+  token: string | null
+  showPhoto: boolean
+  showMembershipNumber: boolean
+  showHistory: boolean
+}
+
+export interface PassportData {
+  identity: PassportIdentity
+  stats: PassportStats
+  hikes: PassportHike[]
+  places: PassportPlace[]
+  ramblerCompletions?: RamblerCompletion[]
+  badges: PassportBadge[]
+  collection?: PassportBadge[]
+  notifyBadges?: boolean
+  byYear: PassportYear[]
+  milestones: PassportMilestone[]
+  issues?: PassportIssue[]
+  share: PassportShareSettings
+}
+
+export interface PassportRuleView {
+  key: string
+  label: string
+  detail: string
+  stat: string
+  threshold: number
+}
+
+export interface PassportAdminMember {
+  sub: string
+  name: string
+  membershipNumber: string | null
+  joinedAt: number
+  logs: number
+  marks: number
+  logsWithoutDistance: number
+}
+
+export interface PassportSharedView {
+  name: string
+  picture: string | null
+  membershipNumber: string | null
+  joinedAt: number
+  stats: Pick<PassportStats, 'hikes' | 'distanceKm' | 'elevationM' | 'trails' | 'places' | 'regions' | 'ramblerCompletions'>
+  ramblerEditions?: RamblerCompletion[]
+  badges: { key: string; label: string; earnedOn: string | null }[]
+  hikes: { title: string; date: string; distanceKm: number | null; elevationM: number | null }[]
+}

@@ -26,6 +26,12 @@ import type {
   HistoricalRecord,
   LogEntry,
   Me,
+  PassportAdminMember,
+  PassportBadge,
+  PassportData,
+  PassportRuleView,
+  PassportShareSettings,
+  PassportSharedView,
   ReviewsData,
   ReviewsDiagnostics,
   RideOffer,
@@ -1610,6 +1616,99 @@ export const resendJuniorApproval = (sub: string, viaAdmin = false) =>
 export const juniorAdminConsentPdfUrl = (sub: string) => `/api/admin/juniors/${encodeURIComponent(sub)}/consent`
 
 // ---------------------------------------------------------------------------
+// My Adventure Passport
+// ---------------------------------------------------------------------------
+
+/** The signed-in member's own passport. The server enforces the owner rule. */
+export function usePassport() {
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ['passport'],
+    queryFn: () => api<PassportData>('/passport'),
+  })
+  return { passport: data, isLoading, isError, error }
+}
+
+/** Admins: every member's passport figures, and who needs a review. */
+export function usePassportAdminOverview(enabled: boolean) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['passportAdmin'],
+    queryFn: () => api<{ members: PassportAdminMember[]; needingReview: number }>('/passport/admin/overview'),
+    enabled,
+  })
+  return { members: data?.members ?? [], needingReview: data?.needingReview ?? 0, isLoading }
+}
+
+/** The live achievement thresholds. */
+export function usePassportRules(enabled: boolean) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['passportRules'],
+    queryFn: () => api<{ rules: PassportRuleView[] }>('/passport/admin/rules'),
+    enabled,
+  })
+  return { rules: data?.rules ?? [], isLoading }
+}
+
+/** Turn the share link on or off, and choose what it shows. */
+export async function savePassportShare(input: {
+  enabled: boolean
+  showPhoto: boolean
+  showMembershipNumber: boolean
+  showHistory: boolean
+}): Promise<PassportShareSettings> {
+  return api<PassportShareSettings>('/passport/share', { method: 'POST', json: input })
+}
+
+/** Admin: rebuild one member's passport after an authorised correction. */
+export async function rebuildPassport(sub: string): Promise<void> {
+  await api(`/passport/admin/recompute/${encodeURIComponent(sub)}`, { method: 'POST', json: {} })
+}
+
+/** Master admin: change achievement thresholds. */
+export async function savePassportRules(rules: { key: string; threshold: number }[]): Promise<void> {
+  await api('/passport/admin/rules', { method: 'PATCH', json: { rules } })
+}
+
+/** My Achievements & Badges: favourite badges and the notification switch. */
+export async function saveBadgePrefs(input: { favourites?: string[]; notifyBadges?: boolean }): Promise<{ favourites: string[]; notifyBadges: boolean }> {
+  return api('/passport/badges/prefs', { method: 'PATCH', json: input })
+}
+
+/** Consent-based celebration to Adventure Stories (admin-approved, once per badge). */
+export async function celebrateBadge(key: string, consent: boolean): Promise<{ ok: boolean; already?: boolean; achievementId: string; status?: string }> {
+  return api(`/passport/badges/${encodeURIComponent(key)}/celebrate`, { method: 'POST', json: { consent } })
+}
+
+/** Master admin: badge definitions with earner counts. */
+export function useBadgeAdmin(enabled: boolean) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['passportBadgeAdmin'],
+    queryFn: () => api<{ rules: PassportBadge[] }>('/passport/admin/badges'),
+    enabled,
+  })
+  return { rules: data?.rules ?? [], isLoading }
+}
+
+/** Master admin: upload/replace badge artwork. */
+export async function uploadBadgeArtwork(key: string, file: File): Promise<void> {
+  const form = new FormData()
+  form.append('artwork', file)
+  const response = await fetch(`/api/passport/admin/badges/${encodeURIComponent(key)}/artwork`, { method: 'PUT', body: form, credentials: 'include' })
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { message?: string }
+    throw new Error(body.message ?? 'Artwork upload failed.')
+  }
+}
+
+/** The public share view; used by the preview inside the share dialog. */
+export async function fetchSharedPassport(token: string): Promise<PassportSharedView> {
+  const response = await fetch(`/api/passport/public/${encodeURIComponent(token)}`, { credentials: 'omit' })
+  if (!response.ok) throw new Error('This passport link is not active.')
+  const body = (await response.json()) as { passport: PassportSharedView }
+  return body.passport
+}
+
+
+// ---------------------------------------------------------------------------
 // Hike Leader Dashboard
 // ---------------------------------------------------------------------------
 
@@ -1644,6 +1743,7 @@ export function setGateStatus(tripId: string, sub: string, gate: GateStatus | 'a
     `/trips/${encodeURIComponent(tripId)}/attendees/${encodeURIComponent(sub)}`,
     { method: 'PATCH', json: { gate } },
   )
+}
 
 export async function fetchTrailEnrichment(_trailId: string): Promise<{ distanceKm: number; elevationM: number; difficulty: string; description: string | null }> {
   // Placeholder: return basic data from the existing trail record
