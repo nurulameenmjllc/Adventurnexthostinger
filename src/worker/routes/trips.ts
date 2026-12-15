@@ -36,6 +36,7 @@ import {
   broadcastTripChanged,
   notifyCancelled,
   notifyCheckedIn,
+  notifyClosingFollowUp,
   notifyJoinDecision,
   notifyLeft,
   notifyOrganiser,
@@ -2877,6 +2878,12 @@ trips.put('/:id/closing', async (c) => {
     targetLabel: String(tripId),
     details: { allAccounted, outcome, incidents, followUp, accountedNote: accountedNote ?? undefined },
   })
+  // A follow-up action is easy to forget after the hike. Remind the organiser
+  // with the same text they saved. The reminder runs after the save, so a
+  // failed reminder can never undo it. A repeat save sends no new reminder.
+  if (followUp && followUpNotes && !existing) {
+    notifyLater(c, notifyClosingFollowUp(c.env, db, { tripId, followUpNotes }))
+  }
   const row = await db.prepare(`SELECT * FROM hike_closings WHERE trip_id = ?`).bind(tripId).first<Record<string, unknown>>()
   return privateJson(c, { closing: row ? mapClosing(row) : null })
 })

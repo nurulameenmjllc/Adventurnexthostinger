@@ -154,4 +154,77 @@ describe('closing checklist', () => {
     const memberBody = (await member.json()) as { closing: unknown }
     expect(memberBody.closing).toBeNull()
   })
+
+  it('reminds the organiser when the first closing save has a follow-up action', async () => {
+    stubEmails()
+    hike('remind', Date.now() - 3_600_000)
+    const { response, bg } = await saveClosing(
+      'remind',
+      closeBody({ followUp: true, followUpNotes: 'Call the member tomorrow and file the report.' }),
+    )
+    expect(response.status).toBe(200)
+    await flush(bg)
+
+    const reminders = followUpReminders()
+    expect(reminders).toHaveLength(1)
+    expect(reminders[0]).toMatchObject({
+      recipient_sub: 'organizer',
+      recipient_role: 'organiser',
+      type: 'closing_follow_up',
+      body: 'Call the member tomorrow and file the report.',
+      link: '/schedule/remind',
+    })
+    expect(String(reminders[0].title)).toContain('Follow-up still needed')
+    expect(String(reminders[0].title)).toContain('Hike remind')
+
+    expect(sentEmails).toHaveLength(1)
+    expect(sentEmails[0].to).toEqual(['organizer@example.com'])
+    expect(sentEmails[0].subject).toContain('Follow-up still needed')
+    expect(sentEmails[0].text).toContain('Call the member tomorrow and file the report.')
+    expect(sentEmails[0].text).toContain('http://localhost/schedule/remind')
+  })
+
+  it('sends no reminder when there is no follow-up action', async () => {
+    stubEmails()
+    hike('quiet', Date.now() - 3_600_000)
+    const { response, bg } = await saveClosing('quiet', closeBody())
+    expect(response.status).toBe(200)
+    await flush(bg)
+    expect(followUpReminders()).toHaveLength(0)
+    expect(sentEmails).toHaveLength(0)
+  })
+
+  it('sends no second reminder when the closing checklist is saved again', async () => {
+    stubEmails()
+    hike('twice', Date.now() - 3_600_000)
+    const body = closeBody({ followUp: true, followUpNotes: 'Book the follow-up room.' })
+
+    const first = await saveClosing('twice', body)
+    expect(first.response.status).toBe(200)
+    await flush(first.bg)
+    expect(followUpReminders()).toHaveLength(1)
+    expect(sentEmails).toHaveLength(1)
+
+    const second = await saveClosing('twice', body)
+    expect(second.response.status).toBe(200)
+    await flush(second.bg)
+    expect(followUpReminders()).toHaveLength(1)
+    expect(sentEmails).toHaveLength(1)
+  })
+
+  it('still saves the closing checklist when the reminder cannot be sent', async () => {
+    const failing = vi.fn(async () => new Response('nope', { status: 500 }))
+    vi.stubGlobal('fetch', failing)
+    hike('nosend', Date.now() - 3_600_000)
+    const { response, bg } = await saveClosing(
+      'nosend',
+      closeBody({ followUp: true, followUpNotes: 'Check the member tomorrow.' }),
+    )
+    expect(response.status).toBe(200)
+    // The reminder runs in the background and must fail soft, never reject.
+    await expect(flush(bg)).resolves.toBeUndefined()
+    expect(Number(stored('nosend')?.follow_up)).toBe(1)
+    // The in-app reminder is written before the email, so it still lands.
+    expect(followUpReminders()).toHaveLength(1)
+  })
 })
