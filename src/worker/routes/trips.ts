@@ -2664,12 +2664,10 @@ trips.patch('/:id/attendees/:sub', async (c) => {
   const capacity = capacityOf(trip.capacity)
   const holdsPlace = holdsPlaceStatus(current.status)
   const currentStatus = current.status
-  const gate = gateResult ?? (PLACE_KEYS.has(body.status ?? '') ? { status: body.status as RsvpStatus, gateStatus: current.gate_status } : undefined)
-  if (!gate) return c.json({ error: GATE_ERROR }, 400)
   // Presence is a place, so the Junior gate runs for a meeting-point result
   // that records presence, and for every place decision. A decision that
   // removes a place stays open, so a leader can always take someone off.
-  const gatesPlace = gate.status === 'accepted' || gate.status === 'checked_in'
+  const gatesPlace = gateResult ? gateResult.status === 'accepted' || gateResult.status === 'checked_in' : body.status === 'accepted'
   if (gatesPlace) {
     const rosterBlock = await juniorJoinBlock(db, target, { id: tripId, under_18: trip.under_18, supervision: trip.supervision, min_age: trip.min_age, max_age: trip.max_age })
     if (rosterBlock) {
