@@ -2882,17 +2882,7 @@ trips.delete('/:id/join', async (c) => {
     await advanceWaitlist(c.env, db, tripId, (promise) => notifyLater(c, promise))
     // Broadcast the RSVP update in real time so all connected clients see the
     // new going_count / is_going without a page refresh.
-    const goingCount = await db
-      .prepare(`SELECT COUNT(*) AS n FROM rsvps r WHERE r.trip_id = ? AND ${ACTIVE_RSVP}`)
-      .bind(tripId)
-      .first<{ n: number }>()
-    if (c.env.REALTIME) {
-      await publishRealtime(c.env, {
-        room: `trip:${tripId}`,
-        event: 'rsvp_update',
-        data: { tripId, userId: viewer, status: 'left', goingCount: Number(goingCount?.n ?? 0) },
-      })
-    }
+    await announceRsvp(c.env, db, tripId, viewer, 'left')
     // The place this hiker gave up, and the one the waitlist just took, are on
     // the cached home page until it is dropped.
     await purgeHomeCache(c.req.raw)
