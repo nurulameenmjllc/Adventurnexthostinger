@@ -5,10 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema, mapHiker, mapHikerPublic } from './db'
 import { approvedAlternativeFor, effectiveJuniorStatus, juniorDisplayName, reclassifyIfAdult } from './junior'
-import { juniorJoinBlock, juniorRecordBlock } from './routes/trips'
+import { juniorJoinBlock, juniorRecordBlock, trips } from './routes/trips'
 import { juniorAdmin, juniorApproval } from './routes/junior'
 import type { AppContext } from './env'
-import { sqliteD1 } from './test-d1'
+import { DAY_MS, dateYearsAgo, sqliteD1 } from './test-d1'
 import { ageYearsAt, displayNameWithJr } from '../shared/junior'
 
 /**
@@ -18,13 +18,6 @@ import { ageYearsAt, displayNameWithJr } from '../shared/junior'
  */
 
 const ENV = { APP_ORIGIN: 'http://localhost' } as never
-const DAY = 86_400_000
-
-function dobYearsAgo(years: number): string {
-  const d = new Date()
-  d.setFullYear(d.getFullYear() - years)
-  return d.toISOString().slice(0, 10)
-}
 
 async function fixture() {
   const db = new DatabaseSync(':memory:')
@@ -35,9 +28,9 @@ async function fixture() {
     const vals: unknown[] = [sub, name, dob, 1, t, t, ...Object.values(extra)]
     db.prepare(`INSERT INTO hikers (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...(vals as never[]))
   }
-  ins('adult-1', 'Adult Organiser', dobYearsAgo(40))
-  ins('parent-1', 'Priya Parent', dobYearsAgo(38))
-  ins('junior-17', 'Rahul Kumar', dobYearsAgo(17), {
+  ins('adult-1', 'Adult Organiser', dateYearsAgo(40))
+  ins('parent-1', 'Priya Parent', dateYearsAgo(38))
+  ins('junior-17', 'Rahul Kumar', dateYearsAgo(17), {
     junior_status: 'pending_parent_approval',
     guardian_name: 'Priya Parent',
     guardian_relationship: 'Mother',
@@ -45,7 +38,7 @@ async function fixture() {
     guardian_mobile: '+971500000000',
     parent_sub: 'parent-1',
   })
-  ins('junior-approved', 'Arjun Nair', dobYearsAgo(15), {
+  ins('junior-approved', 'Arjun Nair', dateYearsAgo(15), {
     junior_status: 'approved',
     guardian_name: 'Priya Parent',
     guardian_relationship: 'Mother',
@@ -58,14 +51,14 @@ async function fixture() {
   db.prepare(
     `INSERT INTO junior_consents (id, hiker_sub, parent_sub, guardian_name, guardian_email, relationship, signature, document_version, consented_at)
      VALUES (?, 'junior-approved', 'parent-1', 'Priya Parent', 'priya@example.com', 'Mother', 'Priya Parent', '1.0', ?)`,
-  ).run(crypto.randomUUID(), Date.now() - DAY)
+  ).run(crypto.randomUUID(), Date.now() - DAY_MS)
 
   const trip = (id: string, under18: string | null, minAge?: number | null, maxAge?: number | null) => {
     const t = Date.now()
     db.prepare(
       `INSERT INTO trips (id, trail_id, organizer_sub, title, meet_at, under_18, min_age, max_age, created_at, updated_at)
        VALUES (?, 'trail-1', 'adult-1', ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, id, t + DAY, under18, minAge ?? null, maxAge ?? null, t, t)
+    ).run(id, id, t + DAY_MS, under18, minAge ?? null, maxAge ?? null, t, t)
   }
   trip('trip-adults', 'not_allowed')
   trip('trip-default', null)
@@ -96,7 +89,7 @@ async function mintToken(db: DatabaseSync, sub: string, guardianEmail = 'priya@e
   db.prepare(
     `INSERT INTO junior_approval_tokens (id, token_hash, hiker_sub, parent_sub, guardian_email, expires_at, created_at)
      VALUES (?, ?, ?, 'parent-1', ?, ?, ?)`,
-  ).run(crypto.randomUUID(), hash, sub, guardianEmail, t + 7 * DAY, t)
+  ).run(crypto.randomUUID(), hash, sub, guardianEmail, t + 7 * DAY_MS, t)
   return token
 }
 
@@ -134,7 +127,7 @@ describe('junior age identification', () => {
   it('reclassifies a hiker who has turned 18 to adult', async () => {
     const db = await fixture()
     // Flip the approved junior's DOB to 18 years ago, then run the shared reclassify.
-    db.prepare(`UPDATE hikers SET date_of_birth = ? WHERE sub = 'junior-approved'`).run(dobYearsAgo(18))
+    db.prepare(`UPDATE hikers SET date_of_birth = ? WHERE sub = 'junior-approved'`).run(dateYearsAgo(18))
     const row = db.prepare(`SELECT * FROM hikers WHERE sub = 'junior-approved'`).get() as Record<string, unknown>
     const changed = await reclassifyIfAdult(sqliteD1(db), row as never)
     expect(changed).toBe(true)
@@ -341,7 +334,7 @@ describe('parental approval link', () => {
   it('refuses an expired link', async () => {
     const db = await fixture()
     const token = await mintToken(db, 'junior-17')
-    db.prepare(`UPDATE junior_approval_tokens SET expires_at = ?`).run(Date.now() - DAY)
+    db.prepare(`UPDATE junior_approval_tokens SET expires_at = ?`).run(Date.now() - DAY_MS)
     const res = await postApprove(db, {
       token,
       action: 'approve',
@@ -408,7 +401,7 @@ describe('review clean-up: one join gate and private fields', () => {
     db.prepare(
       `INSERT INTO trips (id, trail_id, organizer_sub, title, meet_at, under_18, min_age, max_age, created_at, updated_at)
        VALUES ('trip-max14-id', 'trail-1', 'adult-1', 'trip-max14-id', ?, 'parent_accompanying', NULL, 20, ?, ?)`,
-    ).run(t + DAY, t, t)
+    ).run(t + DAY_MS, t, t)
     db.prepare(
       `INSERT INTO rsvps (id, trip_id, hiker_sub, status, created_at) VALUES (?, 'trip-max14-id', 'parent-1', 'accepted', ?)`,
     ).run(crypto.randomUUID(), t)
@@ -430,7 +423,7 @@ describe('review clean-up: one join gate and private fields', () => {
   })
 
   it('never adds a second Jr. to a name that already ends in one', () => {
-    const dob = dobYearsAgo(15)
+    const dob = dateYearsAgo(15)
     // The Register screen used to append " Jr." to a name that already carried
     // it, so the same child showed as "Rahul Kumar Jr. Jr.".
     expect(displayNameWithJr('Rahul Kumar Jr.', dob)).toBe('Rahul Kumar Jr.')
@@ -443,10 +436,10 @@ describe('review clean-up: one join gate and private fields', () => {
 
   it('keeps Jr. off a person who is 18 or older, by date of birth alone', () => {
     expect(
-      juniorDisplayName({ name: 'Adult Person', date_of_birth: dobYearsAgo(18), junior_status: 'approved' }),
+      juniorDisplayName({ name: 'Adult Person', date_of_birth: dateYearsAgo(18), junior_status: 'approved' }),
     ).toBe('Adult Person')
     expect(
-      juniorDisplayName({ name: 'Young Person', date_of_birth: dobYearsAgo(17), junior_status: null }),
+      juniorDisplayName({ name: 'Young Person', date_of_birth: dateYearsAgo(17), junior_status: null }),
     ).toBe('Young Person Jr.')
   })
 
@@ -482,7 +475,7 @@ describe('review clean-up: one join gate and private fields', () => {
     db.prepare(
       `INSERT INTO junior_consents (id, hiker_sub, parent_sub, guardian_name, guardian_email, relationship, signature, document_version, consented_at)
        VALUES (?, 'junior-approved', 'parent-1', 'Priya Parent', 'priya@example.com', 'Mother', 'Priya Parent', '1.0', ?)`,
-    ).run(crypto.randomUUID(), Date.now() - DAY)
+    ).run(crypto.randomUUID(), Date.now() - DAY_MS)
     expect((await juniorRecordBlock(sqliteD1(db), 'junior-approved', { id: 'trip-adults', under_18: 'not_allowed' }))?.error).toBe('adults_only')
     // An adult with no DOB is never blocked.
     expect(await juniorRecordBlock(sqliteD1(db), 'adult-1', { id: 'trip-adults', under_18: 'not_allowed' })).toBeNull()
@@ -512,5 +505,37 @@ describe('review clean-up: one join gate and private fields', () => {
     expect(item?.guardianName).toBeNull()
     expect(item?.guardianMobile).toBeNull()
     expect(item?.consentId).toBeNull()
+  })
+})
+
+describe('GET /api/trips/:id juniorSupervision shape', () => {
+  async function tripDetail(sub: string, email: string) {
+    const db = await fixture()
+    await ensureSchema(sqliteD1(db))
+    const t = Date.now()
+    db.prepare(`INSERT INTO trails (id, name, region, created_by, created_at, updated_at) VALUES ('trail-1', 'Trail One', 'Dubai', 'adult-1', ?, ?)`).run(t, t)
+    const hono = new Hono<AppContext>()
+    hono.use('*', async (c, next) => {
+      c.set('db', sqliteD1(db))
+      c.set('user', { sub, email } as never)
+      await next()
+    })
+    hono.route('/api/trips', trips)
+    const res = await hono.request('/api/trips/trip-allowed', { headers: { Origin: 'http://localhost' } }, ENV)
+    expect(res.status).toBe(200)
+    return (await res.json()) as { trip: Record<string, unknown>; juniorSupervision?: { mode?: string; alternativeRecord?: unknown } | null }
+  }
+
+  it('sends juniorSupervision at the top level for the organiser', async () => {
+    const body = await tripDetail('adult-1', 'organiser@example.com')
+    expect(body.juniorSupervision?.mode).toBe('alternative_supervision')
+    expect(body.trip).not.toHaveProperty('juniorSupervision')
+  })
+
+  it('sends no alternative record to a member who is neither organiser nor admin', async () => {
+    const body = await tripDetail('parent-1', 'parent@example.com')
+    expect(body.juniorSupervision?.alternativeRecord).toBeNull()
+    // The summary and the viewer's own state are sent to everyone by design.
+    expect(body.juniorSupervision?.mode).toBe('alternative_supervision')
   })
 })

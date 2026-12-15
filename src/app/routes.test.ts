@@ -115,3 +115,20 @@ describe('internal links', () => {
     expect(resolves('/signin')).toBe(true)
   })
 })
+
+/**
+ * The organiser's Junior Hiker supervision panel reads `data.juniorSupervision`.
+ * The trip detail payload sends that field at the top level, beside `trip` —
+ * never nested inside it. Reading `data.trip.juniorSupervision` would always be
+ * empty and the panel would never appear.
+ */
+describe('juniorSupervision payload shape', () => {
+  const tripDetailSource = appSources['./pages/TripDetail.tsx']
+  it('shows the supervision panel only to attendance managers with panel data', () => {
+    if (!tripDetailSource) throw new Error('could not read TripDetail.tsx')
+    expect(tripDetailSource).toContain('canManageAttendance && data.juniorSupervision')
+    expect(tripDetailSource).toContain('supervision={(data.juniorSupervision) as TripJuniorSupervision}')
+    expect(tripDetailSource).not.toContain('trip.juniorSupervision')
+    expect(tripDetailSource).not.toContain('trip?.juniorSupervision')
+  })
+})

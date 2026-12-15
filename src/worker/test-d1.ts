@@ -26,6 +26,16 @@ export function newQueryCost(): QueryCost {
   return { statements: 0, rows: 0 }
 }
 
+/** Milliseconds in one day, for test times like `now + 7 * DAY_MS`. */
+export const DAY_MS = 86_400_000
+
+/** The calendar date `years` years before today, as YYYY-MM-DD. */
+export function dateYearsAgo(years: number): string {
+  const d = new Date()
+  d.setFullYear(d.getFullYear() - years)
+  return d.toISOString().slice(0, 10)
+}
+
 /**
  * The `?` placeholders in a statement, ignoring quoted text and `--` comments.
  *

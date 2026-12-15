@@ -1,4 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 
@@ -6,7 +9,7 @@ import { ensureSchema } from './db'
 import type { AppContext, Env } from './env'
 import { app } from './index'
 import { PUBLIC_PAGE_PATHS, servePage, serveRobots, serveShellNotFound, serveSitemap } from './public-seo'
-import { sqliteD1 } from './test-d1'
+import { DAY_MS, sqliteD1 } from './test-d1'
 
 /**
  * A member's shared link gets the shell with the page's own name, summary and
@@ -54,7 +57,7 @@ const LOOPBACK = 'http://localhost'
 // The fixture hike meets a week from today, so the "coming up" page does not
 // turn into a past one when a fixed calendar date passes.
 const NEXT_AT = (() => {
-  const d = new Date(Date.now() + 7 * 86_400_000)
+  const d = new Date(Date.now() + 7 * DAY_MS)
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 5)
 })()
 
@@ -294,6 +297,67 @@ describe('the trail page route on the real worker', () => {
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toBe('/signin?returnTo=%2Fhikes%2Ftrail-1')
   })
+})
+
+describe('every client page route on the real worker', () => {
+  // A page the client router answers must also be a server route. Without
+  // one the address falls to the catch-all and answers 404 with the shell:
+  // the page still draws, but the status lies. Deleting a route in
+  // index.ts makes the matching case fail.
+  //
+  // The paths come from the real worker source, not a copied list: the list
+  // also names every server page route, so a new page that never gets a
+  // server route fails here instead of passing unseen.
+  const workerSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'index.ts'), 'utf8')
+  const memberPaths = [...workerSource.matchAll(/app\.get\(\s*'([^']+)'\s*,\s*servePage\s*\)/g)].map((m) => m[1])
+  const arrayBlock = workerSource.match(/for \(const path of \[([\s\S]*?)\]\) app\.get\(path, servePage\)/)?.[1] ?? ''
+  const arrayPaths = [...arrayBlock.matchAll(/'([^']+)'/g)].map((m) => m[1])
+  const PAGE_PATHS = [
+    ...PUBLIC_PAGE_PATHS,
+    ...arrayPaths,
+    // Detail pages whose server head needs a real record: a made-up id must
+    // answer 404 with the shell, and the seeded ids below answer 200.
+    // A static member page (including /register and the /junior-approve
+    // pair) has no record key, so it answers 200. /leader/:id and
+    // /discover/trails/:id also have no record-key head in pageMetaFor,
+    // so a made-up id answers 200 there too.
+    ...memberPaths
+      .filter((path) => path !== '/hikers/:sub')
+      .map((path) => ({
+        route: path,
+        sample: path.startsWith('/hikes/')
+          ? path.replace(':id', 'trail-1')
+          : path.replace(':id', 'trip-next').replace(':year', '2026'),
+        // True when the sample id resolves to a real record, or the head has
+        // no record key at all (static pages and the two key-less details).
+        expect200: !path.includes(':id')
+          || path.startsWith('/schedule/')
+          || path.startsWith('/hikes/')
+          || path.startsWith('/rambler/')
+          || path.startsWith('/leader/')
+          || path.startsWith('/discover/'),
+      })),
+  ]
+
+  it('reads every server page route from index.ts', () => {
+    expect(PAGE_PATHS.length).toBeGreaterThan(30)
+    expect(PAGE_PATHS).toContain('/settings')
+    expect(memberPaths).toContain('/admin/dashboard')
+    expect(PAGE_PATHS.some((path) => typeof path !== 'string' && path.route === '/hikers/:sub')).toBe(false)
+  })
+
+  for (const path of PAGE_PATHS) {
+    const requestPath = typeof path === 'string' ? path.replace('/hikers/:sub', '/hikers/leader-1') : path.sample
+    const expectPage = typeof path === 'string' || path.expect200
+    const label = typeof path === 'string' ? path : path.route
+    it(`answers ${expectPage ? 200 : 404} with the shell for ${label}`, async () => {
+      const db = await seeded()
+      const response = await app.request(`${LOOPBACK}${requestPath}`, {}, env(db))
+      expect(response.status).toBe(expectPage ? 200 : 404)
+      expect(response.headers.get('content-type')).toContain('text/html')
+      expect(await response.text()).toContain('<div id="root"></div>')
+    })
+  }
 })
 
 describe('the sitemap', () => {
