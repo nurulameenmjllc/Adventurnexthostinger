@@ -1639,26 +1639,22 @@ export function TripDetail() {
             </Card>
           )}
 
-          {canManageAttendance && trip.meetAt <= now && (
-            <ClosingChecklist tripId={trip.id} closing={closing} />
-          )}
-
-          {(showGroupCheckIn || showCompletedControl) && (
-            <Card
-              className={
-                'p-5 ' +
-                (trip.safeAt != null
-                  ? 'border-accent/40 bg-accent-soft'
-                  : overdueAt
-                    ? 'border-danger/40 bg-danger-soft'
-                    : '')
-              }
-            >
+          {canManageAttendance && (trip.meetAt <= now || showGroupCheckIn || showCompletedControl) && (
+            <Card className="p-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">4</span>
+                <h2 className="text-[14px] font-semibold">After the hike</h2>
+              </div>
+              {trip.meetAt <= now && (
+                <ClosingChecklist key={closing?.updatedAt ?? 'new'} tripId={trip.id} closing={closing} />
+              )}
+              {(showGroupCheckIn || showCompletedControl) && (
+                <div className="mt-5 border-t border-line pt-4">
               {showGroupCheckIn && (
                 <>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-[14px] font-semibold">Group check-in</h2>
+                  <h3 className="text-[14px] font-semibold">Group check-in</h3>
                   <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
                     {trip.safeAt != null
                       ? 'Everyone is accounted for. This hike will not trigger an overdue alert.'
@@ -2678,7 +2674,7 @@ function JuniorSupervisionPanel(props: {
  */
 function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeClosing | null }) {
   const [allAccounted, setAllAccounted] = useState(closing?.allAccounted ?? false)
-  const [accountedNote, setAccountedNote] = useState('')
+  const [accountedNote, setAccountedNote] = useState(closing?.accountedNote ?? '')
   const [outcome, setOutcome] = useState<HikeOutcome>(closing?.outcome ?? 'completed')
   const [incidents, setIncidents] = useState(closing?.incidents ?? false)
   const [incidentNotes, setIncidentNotes] = useState(closing?.incidentNotes ?? '')

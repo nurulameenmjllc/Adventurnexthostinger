@@ -257,6 +257,7 @@ const SCHEMA = [
     trip_id TEXT PRIMARY KEY,
     leader_sub TEXT NOT NULL,
     all_accounted INTEGER NOT NULL DEFAULT 0,
+    accounted_note TEXT,
     outcome TEXT NOT NULL,
     incidents INTEGER NOT NULL DEFAULT 0,
     incident_notes TEXT,
@@ -655,6 +656,8 @@ const SCHEMA = [
 const schemaRuns = new WeakMap<D1Database, Promise<void>>()
 
 const HIKER_ALTERS = [
+  // The note a leader writes when someone is not accounted for at closing.
+  `ALTER TABLE hike_closings ADD COLUMN accounted_note TEXT`,
   `ALTER TABLE hikers ADD COLUMN phone TEXT`,
   `ALTER TABLE hikers ADD COLUMN emergency_name TEXT`,
   `ALTER TABLE hikers ADD COLUMN emergency_phone TEXT`,

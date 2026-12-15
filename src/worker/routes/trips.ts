@@ -2776,6 +2776,7 @@ function mapClosing(row: Record<string, unknown>): HikeClosing {
   return {
     tripId: String(row.trip_id),
     allAccounted: Number(row.all_accounted) === 1,
+    accountedNote: (row.accounted_note as string | null) ?? null,
     outcome: row.outcome === 'stopped_early' ? 'stopped_early' : 'completed',
     incidents: Number(row.incidents) === 1,
     incidentNotes: (row.incident_notes as string | null) ?? null,
@@ -2847,11 +2848,12 @@ trips.put('/:id/closing', async (c) => {
   const existing = await db.prepare(`SELECT closed_at FROM hike_closings WHERE trip_id = ?`).bind(tripId).first<{ closed_at: number }>()
   await db
     .prepare(
-      `INSERT INTO hike_closings (trip_id, leader_sub, all_accounted, outcome, incidents, incident_notes, follow_up, follow_up_notes, closed_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO hike_closings (trip_id, leader_sub, all_accounted, accounted_note, outcome, incidents, incident_notes, follow_up, follow_up_notes, closed_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(trip_id) DO UPDATE SET
          leader_sub = excluded.leader_sub,
          all_accounted = excluded.all_accounted,
+         accounted_note = excluded.accounted_note,
          outcome = excluded.outcome,
          incidents = excluded.incidents,
          incident_notes = excluded.incident_notes,
@@ -2859,7 +2861,7 @@ trips.put('/:id/closing', async (c) => {
          follow_up_notes = excluded.follow_up_notes,
          updated_at = excluded.updated_at`,
     )
-    .bind(tripId, user.sub, allAccounted ? 1 : 0, outcome, incidents ? 1 : 0, incidentNotes, followUp ? 1 : 0, followUpNotes, existing?.closed_at ?? t, t)
+    .bind(tripId, user.sub, allAccounted ? 1 : 0, accountedNote, outcome, incidents ? 1 : 0, incidentNotes, followUp ? 1 : 0, followUpNotes, existing?.closed_at ?? t, t)
     .run()
   await recordAudit(db, {
     actor: user,

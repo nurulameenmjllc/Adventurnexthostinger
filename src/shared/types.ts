@@ -163,6 +163,8 @@ export const HIKE_OUTCOME_LABEL: Record<HikeOutcome, string> = {
 export interface HikeClosing {
   tripId: string
   allAccounted: boolean
+  /** Who was not accounted for, and what the leader did. Only when some person was not accounted for. */
+  accountedNote: string | null
   outcome: HikeOutcome
   incidents: boolean
   incidentNotes: string | null
