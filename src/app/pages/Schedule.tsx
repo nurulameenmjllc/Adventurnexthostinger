@@ -73,7 +73,7 @@ function AttendanceControl({
   if (!open) return null
   return (
     <Button size="sm" variant="secondary" className="shrink-0 whitespace-nowrap" loading={markBusy} onClick={onMark}>
-      I Was on This Hike
+      Mark I was there
     </Button>
   )
 }
@@ -691,9 +691,12 @@ export function Schedule() {
                             // and no mark yet.
                             !trip.isOrganizer &&
                             trip.status === 'open' &&
-                            (trip.myAttendance ? (
+                            // One action per completed past row: the direct mark
+                            // below already covers it, so the credit request
+                            // (for hikes never completed) must not show too.
+                            (trip.myAttendance || attendanceOpen ? (
                               <AttendanceControl
-                                marked
+                                marked={Boolean(trip.myAttendance)}
                                 open={attendanceOpen}
                                 markBusy={mark.isPending && mark.variables === trip.id}
                                 undoBusy={unmark.isPending && unmark.variables === trip.id}
@@ -715,7 +718,7 @@ export function Schedule() {
                                 loading={claim.isPending && claim.variables === trip.id}
                                 onClick={() => claim.mutate(trip.id)}
                               >
-                                I was on this hike
+                                Request credit
                               </Button>
                             ))
                           ) : (

@@ -714,9 +714,9 @@ export function TripDetail() {
                 <Button variant="secondary" onClick={() => unmarkOnHike.mutate(undefined)} loading={unmarkOnHike.isPending}>
                   <Check /> You attended this hike — undo
                 </Button>
-              ) : attendanceOpen ? (
+              ) : attendanceOpen && !canAskForCredit ? (
                 <Button variant="secondary" onClick={() => markOnHike.mutate(undefined)} loading={markOnHike.isPending}>
-                  I Was on This Hike
+                  Mark I was there
                 </Button>
               ) : null}
               {(isMine || isAdmin) && trip.status === 'open' && (
@@ -1014,7 +1014,7 @@ export function TripDetail() {
                         loading={claim.isPending}
                         onClick={() => claim.mutate(undefined)}
                       >
-                        I was on this hike
+                        Request credit
                       </Button>
                     </>
                   )}
@@ -1694,7 +1694,7 @@ export function TripDetail() {
                   {trip.completedAt != null ? (
                     <>
                       <p className="text-[12px] font-medium">
-                        Completed on {fullDateIn(trip.completedAt, trip.timezone)} at {timeOfDayIn(trip.completedAt, trip.timezone)}. Members can now mark ‘I Was on This Hike’.
+                        Completed on {fullDateIn(trip.completedAt, trip.timezone)} at {timeOfDayIn(trip.completedAt, trip.timezone)}. Members can now mark that they were there.
                       </p>
                       <Button
                         variant="secondary"
@@ -1712,7 +1712,7 @@ export function TripDetail() {
                   ) : (
                     <>
                       <p className="text-[12px] leading-relaxed text-muted">
-                        Mark this hike completed when the hike is finished. The scheduled end has passed; members can record ‘I Was on This Hike’ only after you do this.
+                        Mark this hike completed when the hike is finished. The scheduled end has passed; members can mark that they were there only after you do this.
                       </p>
                       <Button
                         variant="primary"
