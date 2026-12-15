@@ -35,7 +35,6 @@ export const BACKUP_TABLES = [
   'ascent_claims',
   'rsvps',
   'hike_attendance',
-  'trip_junior_confirmations',
   'hike_closings',
   'notifications',
   'push_subscriptions',
