@@ -93,6 +93,20 @@ const holdsPlaceStatus = (status: string | null | undefined) => status === 'acce
 /** A trip's capacity as a number, or null when it has no limit. */
 const capacityOf = (value: unknown) => (value === null || value === undefined ? null : Number(value))
 
+/** Tell every open hike page that one RSVP changed. No-op without realtime. */
+async function announceRsvp(env: Env, db: D1Database, tripId: string, userId: string, status: string) {
+  if (!env.REALTIME) return
+  const goingCount = await db
+    .prepare(`SELECT COUNT(*) AS n FROM rsvps r WHERE r.trip_id = ? AND ${ACTIVE_RSVP}`)
+    .bind(tripId)
+    .first<{ n: number }>()
+  await publishRealtime(env, {
+    room: `trip:${tripId}`,
+    event: 'rsvp_update',
+    data: { tripId, userId, status, goingCount: Number(goingCount?.n ?? 0) },
+  })
+}
+
 /**
  * A notification must never delay or fail the RSVP it describes: the write has
  * already happened, so a slow inbox provider is not the hiker's problem.
