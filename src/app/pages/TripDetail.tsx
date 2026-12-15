@@ -163,20 +163,11 @@ export function TripDetail() {
       room: `trip:${id}`,
       onMessage(message) {
         if (message.type !== 'rsvp_update') return
-        void invalidateRef.current('trip', 'trips', 'ride-offers')
+        void invalidateRef.current('trip', 'trips', 'ride-offers', 'carpool', 'trip-manifest')
       },
     })
     return () => connection.close()
   }, [id])
-
-  // Ride offer/need form state: the driver's pickup and spare seats, and the
-  // rider's pickup and seats needed.
-  const [rideOfferFormOpen, setRideOfferFormOpen] = useState(false)
-  const [ridePickup, setRidePickup] = useState('')
-  const [rideSeats, setRideSeats] = useState('')
-  const [rideNeedCount, setRideNeedCount] = useState('')
-  // One way at a time: a person either drives or needs a ride on this hike.
-  const [rideMode, setRideMode] = useState<'drive' | 'need'>('drive')
 
   // Review submission state — declared before the early returns so the hook
   // order stays stable across the loading -> loaded transition.
