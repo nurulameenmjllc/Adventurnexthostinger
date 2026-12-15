@@ -47,6 +47,7 @@ const loaders = {
   notFound: () => import('./pages/NotFound').then((m) => ({ default: m.NotFound })),
   adminSite: () => import('./pages/AdminSite').then((m) => ({ default: m.AdminSite })),
   adminDashboard: () => import('./pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })),
+  safetyReview: () => import('./pages/SafetyReview').then((m) => ({ default: m.SafetyReview })),
   adminRegistrationForm: () => import('./pages/AdminRegistrationForm').then((m) => ({ default: m.AdminRegistrationFormPage })),
   adminImportExport: () => import('./pages/ImportExportAdmin').then((m) => ({ default: m.ImportExportAdmin })),
   analyticsDashboard: () => import('./pages/AnalyticsDashboard').then((m) => ({ default: m.AnalyticsDashboard })),
@@ -76,6 +77,7 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/settings': loaders.settings,
   '/admin/site': loaders.adminSite,
   '/admin/dashboard': loaders.adminDashboard,
+  '/admin/safety-review': loaders.safetyReview,
   '/admin/import-export': loaders.adminImportExport,
   '/admin/analytics': loaders.analyticsDashboard,
   '/admin/registration-form': loaders.adminRegistrationForm,
@@ -125,6 +127,7 @@ const DiscoverTrailLink = page(loaders.discoverTrailLink)
 const NotFound = page(loaders.notFound)
 const AdminSite = page(loaders.adminSite)
 const AdminDashboard = page(loaders.adminDashboard)
+const SafetyReview = page(loaders.safetyReview)
 const AdminRegistrationForm = page(loaders.adminRegistrationForm)
 const ImportExportAdmin = page(loaders.adminImportExport)
 const AnalyticsDashboard = page(loaders.analyticsDashboard)
@@ -351,6 +354,7 @@ function Gate() {
         <Route path="logbook" element={<Logbook />} />
         <Route path="admin/site" element={<AdminSite />} />
         <Route path="admin/dashboard" element={<AdminDashboard />} />
+        <Route path="admin/safety-review" element={<SafetyReview />} />
         <Route path="admin/registration-form" element={<AdminRegistrationForm />} />
         <Route path="admin/import-export" element={<ImportExportAdmin />} />
         <Route path="admin/analytics" element={<AnalyticsDashboard />} />

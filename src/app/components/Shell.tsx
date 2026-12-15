@@ -210,6 +210,11 @@ export function Shell() {
             <Paintbrush className="size-4" /> Customize site
           </NavLink>
         )}
+        {me?.user.isMasterAdmin && (
+          <NavLink to="/admin/safety-review" className={navItem(drawer)}>
+            <ShieldAlert className="size-4" /> Safety review
+          </NavLink>
+        )}
         <NavLink to="/settings" className={navItem(drawer)}>
           <Settings className="size-4" /> Settings
         </NavLink>

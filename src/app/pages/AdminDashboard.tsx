@@ -713,6 +713,7 @@ export function AdminDashboard() {
             { to: '/schedule', label: 'Manage hikes', hint: 'Plan, edit or cancel a scheduled hike.' },
             { to: '/admin/site', label: 'Customize site', hint: 'Copy, colours and menu toggles.' },
             { to: '/admin/analytics', label: 'Analytics', hint: 'Hikers, hikes, RSVPs and trail popularity.' },
+            { to: '/admin/safety-review', label: 'Safety review', hint: 'Open closing checklists, incidents and follow-up actions.' },
             { to: '/admin/import-export', label: 'Hikes import and export', hint: 'Add many hikes from a CSV file, or download the schedule.' },
             { to: '/admin/registration-form', label: 'Hiker Registration Form', hint: 'Add, hide and reorder registration fields. Draft, preview and publish.' },
           ].map((action) => (

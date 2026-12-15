@@ -2,6 +2,8 @@ import { isSameOriginRequest, type FreebuffUser } from '@freebuff/auth'
 import type { Env, AppContext } from './env'
 import { Hono, type Context } from 'hono'
 import { findDuplicateGroups, type CandidateTrip } from '../shared/trip-duplicates'
+import type { SafetyIncidentSummary, SafetyReviewData, SafetyReviewItem } from '../shared/safety-review'
+import type { HikeClosing, HikeOutcome } from '../shared/types'
 import { recordAudit, rowToAuditEntry } from './audit'
 export { recordAudit }
 import { isSocialEventSql, isSocialTitleSql, notGeneratedTripSql } from './db'
@@ -148,6 +150,150 @@ adminManager.get('/audit', async (c) => {
     .bind(limit)
     .all<Record<string, unknown>>()
   return c.json({ items: (rows.results ?? []).map(rowToAuditEntry) })
+})
+
+/**
+ * GET /api/admin/safety-review – every hike with a safety record still open,
+ * newest hike first. Master-admin only: incident notes and follow-up actions
+ * are operational records, so no other role sees this list.
+ *
+ * A hike is open when its closing checklist is missing after the hike has
+ * started, someone is not accounted for, the closing checklist or an
+ * incident report records an incident, or a follow-up action still needs
+ * work. A clean, saved closing checklist with no incident report is not
+ * listed.
+ */
+adminManager.get('/safety-review', async (c) => {
+  const denied = masterGuard(c, false)
+  if (denied) return denied
+  const db = c.get('db')
+  const at = Date.now()
+  // One read for every hike that could be open. The closing checklist and the
+  // incident reports are small, leader-only tables, so no other hike is read.
+  const openRows =
+    (
+      await db
+        .prepare(
+          `SELECT p.id AS trip_id, p.title, p.meet_at, p.ends_at, p.status, p.category,
+                  org.name AS organizer_name, t.name AS trail_name,
+                  cl.leader_sub, cl.all_accounted, cl.accounted_note, cl.outcome,
+                  cl.incidents AS closing_incidents, cl.incident_notes,
+                  cl.follow_up AS closing_follow_up, cl.follow_up_notes,
+                  cl.closed_at, cl.updated_at
+           FROM trips p
+           LEFT JOIN trails t ON t.id = p.trail_id
+           LEFT JOIN hikers org ON org.sub = p.organizer_sub
+           LEFT JOIN hike_closings cl ON cl.trip_id = p.id
+           WHERE p.status = 'open'
+             AND ${notGeneratedTripSql('p')}
+             AND (
+               p.meet_at <= ?
+               OR cl.trip_id IS NOT NULL
+               OR EXISTS (SELECT 1 FROM trip_incidents i WHERE i.trip_id = p.id)
+             )
+           ORDER BY p.meet_at DESC
+           LIMIT 500`,
+        )
+        .bind(at)
+        .all<Record<string, unknown>>()
+    ).results ?? []
+
+  const closingByTrip = new Map<string, HikeClosing>()
+  const tripMeta = new Map<string, Record<string, unknown>>()
+  for (const row of openRows) {
+    const tripId = String(row.trip_id)
+    tripMeta.set(tripId, row)
+    if (row.closed_at == null) continue
+    closingByTrip.set(tripId, {
+      tripId,
+      allAccounted: Number(row.all_accounted) === 1,
+      accountedNote: (row.accounted_note as string | null) ?? null,
+      outcome: (row.outcome === 'stopped_early' ? 'stopped_early' : 'completed') as HikeOutcome,
+      incidents: Number(row.closing_incidents) === 1,
+      incidentNotes: (row.incident_notes as string | null) ?? null,
+      followUp: Number(row.closing_follow_up) === 1,
+      followUpNotes: (row.follow_up_notes as string | null) ?? null,
+      closedAt: Number(row.closed_at),
+      updatedAt: Number(row.updated_at),
+    })
+  }
+
+  const incidentRows =
+    (
+      await db
+        .prepare(
+          `SELECT i.id, i.trip_id, i.category, i.description, i.people,
+                  i.immediate_action, i.escalation, i.follow_up,
+                  i.occurred_at, i.created_at, h.name AS created_name
+           FROM trip_incidents i
+           LEFT JOIN hikers h ON h.sub = i.created_by
+           ORDER BY i.occurred_at DESC, i.created_at DESC
+           LIMIT 1000`,
+        )
+        .all<Record<string, unknown>>()
+    ).results ?? []
+  const incidentsByTrip = new Map<string, SafetyIncidentSummary[]>()
+  for (const row of incidentRows) {
+    const tripId = String(row.trip_id)
+    if (!tripMeta.has(tripId)) continue
+    const list = incidentsByTrip.get(tripId) ?? []
+    list.push({
+      id: String(row.id),
+      category: String(row.category),
+      description: String(row.description),
+      people: (row.people as string | null) ?? null,
+      immediateAction: (row.immediate_action as string | null) ?? null,
+      escalation: (row.escalation as string | null) ?? null,
+      followUp: (row.follow_up as string | null) ?? null,
+      occurredAt: Number(row.occurred_at),
+      createdAt: Number(row.created_at),
+      createdByName: (row.created_name as string | null) ?? null,
+    })
+    incidentsByTrip.set(tripId, list)
+  }
+
+  const items: SafetyReviewItem[] = []
+  for (const row of openRows) {
+    const tripId = String(row.trip_id)
+    const closing = closingByTrip.get(tripId) ?? null
+    const incidents = incidentsByTrip.get(tripId) ?? []
+    const closingMissing = !closing && Number(row.meet_at) <= at
+    const notAccounted = Boolean(closing && !closing.allAccounted)
+    const hasIncidents = Boolean(closing?.incidents) || incidents.length > 0
+    const hasFollowUp =
+      Boolean(closing?.followUp) || incidents.some((incident) => Boolean(incident.followUp?.trim()))
+    if (!closingMissing && !notAccounted && !hasIncidents && !hasFollowUp) continue
+    items.push({
+      tripId,
+      title: String(row.title),
+      meetAt: Number(row.meet_at),
+      endsAt: row.ends_at == null ? null : Number(row.ends_at),
+      status: String(row.status),
+      category: String(row.category),
+      organizerName: (row.organizer_name as string | null) ?? null,
+      trailName: (row.trail_name as string | null) ?? null,
+      closing,
+      incidents,
+      closingMissing,
+      notAccounted,
+      hasIncidents,
+      hasFollowUp,
+    })
+  }
+
+  const data: SafetyReviewData = {
+    items,
+    counts: {
+      hikes: items.length,
+      missingClosing: items.filter((item) => item.closingMissing).length,
+      notAccounted: items.filter((item) => item.notAccounted).length,
+      withIncidents: items.filter((item) => item.hasIncidents).length,
+      incidents: items.reduce((sum, item) => sum + item.incidents.length, 0),
+      withFollowUp: items.filter((item) => item.hasFollowUp).length,
+    },
+  }
+  c.header('Cache-Control', 'private, no-store')
+  return c.json(data)
 })
 
 // Master-only view of the trails the library is currently hiding, with the

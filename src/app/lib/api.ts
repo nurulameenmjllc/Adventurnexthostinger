@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import type { DuplicateGroup } from '../../shared/trip-duplicates'
 import type { ManifestPerson, ManifestTrip } from '../../shared/manifest'
+import type { SafetyReviewData } from '../../shared/safety-review'
 import type {
   EquipmentStatus,
   LeaderDashboard,
@@ -424,6 +425,15 @@ export const useAuditLog = (enabled: boolean, limit = 20) =>
   useQuery({
     queryKey: ['admin', 'audit', limit],
     queryFn: () => api<{ items: AuditEntry[] }>(`/admin/audit?limit=${limit}`),
+    enabled,
+    retry: false,
+  })
+
+/** Master admin only: hikes with an open closing checklist, incident or follow-up action. */
+export const useSafetyReview = (enabled = false) =>
+  useQuery({
+    queryKey: ['admin', 'safety-review'],
+    queryFn: () => api<SafetyReviewData>('/admin/safety-review'),
     enabled,
     retry: false,
   })
