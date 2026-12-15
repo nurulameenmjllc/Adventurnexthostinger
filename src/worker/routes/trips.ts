@@ -421,7 +421,7 @@ export async function juniorSupervisionDecision(
   } else if (!consentValid) {
     blockReason = JUNIOR_NOT_APPROVED_MESSAGE
     blockError = 'junior_not_approved'
-  } else if (mode === 'legacy_unknown' || mode === 'parent_mandatory' || mode === 'pending_approval') {
+  } else if (mode === 'legacy_unknown' || mode === 'parent_mandatory') {
     if (!parentRegistered) {
       blockReason = JUNIOR_PARENT_ACCOMPANY_MESSAGE
       blockError = 'guardian_not_accompanying'

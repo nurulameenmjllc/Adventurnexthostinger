@@ -544,9 +544,8 @@ export type Under18Policy = 'allowed' | 'not_allowed' | 'parent_accompanying' | 
  * - 'alternative_supervision': an approved alternative may apply, hike by hike.
  * - 'adults_only': no Junior Hikers.
  * - 'legacy_unknown': an older setting whose exact rule is unclear; treated as parent_mandatory.
- * - 'pending_approval': the alternative record is not yet fully approved.
  */
-export type JuniorSupervisionMode = 'parent_mandatory' | 'alternative_supervision' | 'adults_only' | 'legacy_unknown' | 'pending_approval'
+export type JuniorSupervisionMode = 'parent_mandatory' | 'alternative_supervision' | 'adults_only' | 'legacy_unknown'
 
 export interface TripJuniorSupervision {
   mode: JuniorSupervisionMode
