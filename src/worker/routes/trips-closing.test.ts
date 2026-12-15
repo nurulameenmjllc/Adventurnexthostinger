@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema } from '../db'
 import { sqliteD1 } from '../test-d1'
@@ -46,12 +46,14 @@ function hike(id: string, meetAt: number, status = 'open') {
 const asUser = (sub: string) => ({ sub, email: `${sub}@example.com` })
 
 async function saveClosing(tripId: string, body: Record<string, unknown>, actor = 'organizer') {
-  return tripsApp(db, asUser(actor)).request(
+  const bg = background()
+  const response = await tripsApp(db, asUser(actor)).request(
     `/api/trips/${tripId}/closing`,
     { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
     ENV,
-    background().executionCtx,
+    bg.executionCtx,
   )
+  return { response, bg }
 }
 
 const closeBody = (overrides: Record<string, unknown> = {}) => ({
@@ -65,10 +67,38 @@ const closeBody = (overrides: Record<string, unknown> = {}) => ({
 const stored = (tripId: string) =>
   db.prepare(`SELECT * FROM hike_closings WHERE trip_id = ?`).get(tripId) as Record<string, unknown> | undefined
 
+const sentEmails: { to: string[]; subject: string; text: string }[] = []
+
+function stubEmails() {
+  sentEmails.length = 0
+  const mock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { to: string[]; subject: string; text: string }
+    sentEmails.push(body)
+    return new Response('{"id":"email-1"}', { status: 200 })
+  })
+  vi.stubGlobal('fetch', mock)
+  return mock
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+const followUpReminders = () =>
+  db
+    .prepare(`SELECT * FROM notifications WHERE type = 'closing_follow_up' ORDER BY created_at ASC`)
+    .all() as unknown as Record<string, unknown>[]
+
+/** Run every promise the route handed to waitUntil, like the real runtime. */
+async function flush(bg: ReturnType<typeof background>) {
+  await Promise.all(bg.pending)
+  bg.pending.length = 0
+}
+
 describe('closing checklist', () => {
   it('saves an accounted, completed hike', async () => {
     hike('done', Date.now() - 3_600_000)
-    const response = await saveClosing('done', closeBody())
+    const response = (await saveClosing('done', closeBody())).response
     expect(response.status).toBe(200)
     const body = (await response.json()) as { closing: Record<string, unknown> }
     expect(body.closing).toMatchObject({ outcome: 'completed', allAccounted: true, incidents: false, followUp: false })
@@ -77,7 +107,7 @@ describe('closing checklist', () => {
 
   it('records a hike stopped early with an incident and a follow-up', async () => {
     hike('early', Date.now() - 3_600_000)
-    const response = await saveClosing(
+    const response = (await saveClosing(
       'early',
       closeBody({
         outcome: 'stopped_early',
@@ -86,7 +116,7 @@ describe('closing checklist', () => {
         followUp: true,
         followUpNotes: 'Check in with the member tomorrow and file the report.',
       }),
-    )
+    )).response
     expect(response.status).toBe(200)
     expect(stored('early')).toMatchObject({
       outcome: 'stopped_early',
@@ -98,44 +128,44 @@ describe('closing checklist', () => {
 
   it('requires a note when someone is not accounted for', async () => {
     hike('missing', Date.now() - 3_600_000)
-    const refused = await saveClosing('missing', closeBody({ allAccounted: false }))
+    const refused = (await saveClosing('missing', closeBody({ allAccounted: false }))).response
     expect(refused.status).toBe(400)
     expect(stored('missing')).toBeUndefined()
 
-    const ok = await saveClosing(
+    const ok = (await saveClosing(
       'missing',
       closeBody({ allAccounted: false, accountedNote: 'Rina left from the car park; called and confirmed safe.' }),
-    )
+    )).response
     expect(ok.status).toBe(200)
   })
 
   it('requires a note for an incident and for follow-up', async () => {
     hike('notes', Date.now() - 3_600_000)
-    expect((await saveClosing('notes', closeBody({ incidents: true }))).status).toBe(400)
-    expect((await saveClosing('notes', closeBody({ followUp: true }))).status).toBe(400)
+    expect((await saveClosing('notes', closeBody({ incidents: true }))).response.status).toBe(400)
+    expect((await saveClosing('notes', closeBody({ followUp: true }))).response.status).toBe(400)
   })
 
   it('refuses a closing from anyone but the organiser or an admin', async () => {
     hike('who', Date.now() - 3_600_000)
-    expect((await saveClosing('who', closeBody(), 'amina')).status).toBe(403)
+    expect((await saveClosing('who', closeBody(), 'amina')).response.status).toBe(403)
     expect(stored('who')).toBeUndefined()
   })
 
   it('refuses to close a hike before it starts or after it is cancelled', async () => {
     hike('future', Date.now() + 86_400_000)
     hike('cancelled', Date.now() - 3_600_000, 'cancelled')
-    expect((await saveClosing('future', closeBody())).status).toBe(409)
-    expect((await saveClosing('cancelled', closeBody())).status).toBe(409)
+    expect((await saveClosing('future', closeBody())).response.status).toBe(409)
+    expect((await saveClosing('cancelled', closeBody())).response.status).toBe(409)
     expect(stored('future')).toBeUndefined()
     expect(stored('cancelled')).toBeUndefined()
   })
 
   it('updates the same record and keeps the first closing time', async () => {
     hike('again', Date.now() - 3_600_000)
-    const first = (await (await saveClosing('again', closeBody())).json()) as { closing: { closedAt: number } }
+    const first = (await (await saveClosing('again', closeBody())).response.json()) as { closing: { closedAt: number } }
     const second = (await (
       await saveClosing('again', closeBody({ outcome: 'stopped_early', incidentNotes: 'Storm', incidents: true }))
-    ).json()) as { closing: { closedAt: number; outcome: string } }
+    ).response.json()) as { closing: { closedAt: number; outcome: string } }
     expect(second.closing.outcome).toBe('stopped_early')
     expect(second.closing.closedAt).toBe(first.closing.closedAt)
     const count = db.prepare(`SELECT COUNT(*) AS n FROM hike_closings WHERE trip_id = 'again'`).get() as { n: number }
