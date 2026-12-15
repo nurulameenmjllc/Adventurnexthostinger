@@ -550,8 +550,6 @@ export type JuniorSupervisionMode = 'parent_mandatory' | 'alternative_supervisio
 
 export interface TripJuniorSupervision {
   mode: JuniorSupervisionMode
-  /** The organiser's child-safety setting for this hike ('allowed' and 'not_allowed' are legacy). */
-  policy: Under18Policy | null
   /** The exact route a Junior Hiker can use after all checks. */
   effectiveRoute: 'parent_accompanying' | 'alternative' | 'blocked'
   /** Why registration is blocked, with what is needed next. */

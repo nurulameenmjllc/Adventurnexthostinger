@@ -27,8 +27,8 @@ import {
   type TripRecurrence,
   type TripScope,
   type TripJuniorSupervision,
+  type JuniorSupervisionMode,
   type TripJuniorParticipant,
-  type Under18Policy,
 } from '../../shared/types'
 import {
   acceptedRecipients,
@@ -308,8 +308,6 @@ async function expirePastRsvps(db: D1Database, tripId: string) {
 /** The child-safety supervision mode stored on a hike, with the legacy
  *  under_18 policy read through it. NULL and 'allowed' are legacy-unknown:
  *  they can never mean "a Junior Hiker may attend alone". */
-export type JuniorSupervisionMode = 'parent_mandatory' | 'alternative_supervision' | 'adults_only' | 'legacy_unknown' | 'pending_approval'
-
 export function juniorSupervisionMode(trip: { under_18?: string | null; supervision?: string | null }): JuniorSupervisionMode {
   // Adults-only wins over everything: a hike that says no Junior Hikers
   // never becomes open to them because a supervision value was also sent.
@@ -409,7 +407,7 @@ export async function juniorSupervisionDecision(
   } else if (!consentValid) {
     blockReason = JUNIOR_NOT_APPROVED_MESSAGE
     blockError = 'junior_not_approved'
-  } else if (mode === 'legacy_unknown' || mode === 'parent_mandatory') {
+  } else if (mode === 'legacy_unknown' || mode === 'parent_mandatory' || mode === 'pending_approval') {
     if (!parentRegistered) {
       blockReason = JUNIOR_PARENT_ACCOMPANY_MESSAGE
       blockError = 'guardian_not_accompanying'
@@ -531,7 +529,6 @@ async function buildJuniorSupervision(
   }
   return {
     mode,
-    policy: ((tripRow.under_18 as string | null) ?? null) as Under18Policy | null,
     effectiveRoute: mine?.blockReason ? 'blocked' : summary.effectiveRoute,
     blockReason: mine ? mine.blockReason : summary.blockReason,
     alternative: {
@@ -2196,15 +2193,15 @@ trips.patch('/:id/claims/:sub', async (c) => {
   const tripId = c.req.param('id')
   const target = c.req.param('sub')
   const body = await c.req
-    .json<{ status?: string; gate?: string }>()
-    .catch(() => ({}) as { status?: string; gate?: string })
+    .json<{ status?: string }>()
+    .catch(() => ({}) as { status?: string })
   if (body.status !== 'accepted' && body.status !== 'rejected') {
     return c.json({ error: 'Choose accepted or rejected.' }, 400)
   }
   const trip = await db
-    .prepare(`SELECT id, title, trail_id, meet_at, category FROM trips WHERE id = ?`)
+    .prepare(`SELECT id, title, trail_id, meet_at, category, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ id: string; title: string; trail_id: string | null; meet_at: number; category: string | null }>()
+    .first<{ id: string; title: string; trail_id: string | null; meet_at: number; category: string | null; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
   const claim = await db
     .prepare(`SELECT status FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ?`)
@@ -2213,6 +2210,11 @@ trips.patch('/:id/claims/:sub', async (c) => {
   if (!claim) return c.json({ error: 'That hiker has not requested this hike.' }, 404)
 
   if (body.status === 'accepted') {
+    // Accepting puts the hike on the profile, so a moved consent blocks it.
+    const recordBlock = await juniorRecordBlock(db, target, trip)
+    if (recordBlock) {
+      return c.json({ error: recordBlock.error, message: recordBlock.message }, recordBlock.status as 403)
+    }
     // Accepting is what puts the hike on the hiker's profile.
     const already = await db
       .prepare(`SELECT 1 AS ok FROM logs WHERE trip_id = ? AND hiker_sub = ? LIMIT 1`)
@@ -2657,11 +2659,13 @@ trips.patch('/:id/attendees/:sub', async (c) => {
   const capacity = capacityOf(trip.capacity)
   const holdsPlace = holdsPlaceStatus(current.status)
   const currentStatus = current.status
-  // An organiser cannot hand a place, or check a junior in, past the gate.
-  // A held place is re-checked too: the parent may have left since joining.
-  // Presence is a place, so the same Junior check runs for a meeting-point
-  // result that records presence.
-  if (body.status === 'accepted' || (gateResult?.status === 'checked_in')) {
+  const gate = gateResult ?? (PLACE_KEYS.has(body.status ?? '') ? { status: body.status as RsvpStatus, gateStatus: current.gate_status } : undefined)
+  if (!gate) return c.json({ error: GATE_ERROR }, 400)
+  // Presence is a place, so the Junior gate runs for a meeting-point result
+  // that records presence, and for every place decision. A decision that
+  // removes a place stays open, so a leader can always take someone off.
+  const gatesPlace = gate.status === 'accepted' || gate.status === 'checked_in'
+  if (gatesPlace) {
     const rosterBlock = await juniorJoinBlock(db, target, { id: tripId, under_18: trip.under_18, supervision: trip.supervision, min_age: trip.min_age, max_age: trip.max_age })
     if (rosterBlock) {
       return c.json({ error: rosterBlock.error, message: rosterBlock.message }, rosterBlock.status as 403)
@@ -2676,10 +2680,12 @@ trips.patch('/:id/attendees/:sub', async (c) => {
   if (gateResult) {
     nextStatus = gateResult.status
     nextGateStatus = gateResult.gateStatus
+  } else if (body.status === 'accepted' && !holdsPlace) {
+    nextStatus = await newPlaceStatus(db, tripId, capacity, target)
+    // A place decision never clears a meeting-point result.
+    nextGateStatus = prevGateStatus
   } else {
     nextStatus = body.status as RsvpStatus
-    if (body.status === 'accepted' && !holdsPlace) nextStatus = await newPlaceStatus(db, tripId, capacity, target)
-    // A place decision never clears a meeting-point result.
     nextGateStatus = prevGateStatus
   }
   const result = await db
