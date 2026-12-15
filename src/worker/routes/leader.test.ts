@@ -269,8 +269,6 @@ describe('junior supervision and equipment', () => {
     run(db, `INSERT INTO hikers (sub, name, hue, email, registration_complete, created_at, updated_at) VALUES ('parent', 'Huda Parent', 140, 'huda@example.com', 1, ?, ?)`, at, at)
     run(db, `INSERT INTO rsvps (id, trip_id, hiker_sub, status, need_ride, created_at) VALUES ('r-junior', 'hike-a', 'junior', 'accepted', 0, ?)`, at)
 
-    const blocked = await request('leader', '/hikes/hike-a/juniors/confirm', 'POST', { hikerSub: 'junior' })
-    expect(blocked.status).toBe(409)
     expect((await request('leader', '/hikes/hike-a/attendance', 'POST', { hikerSub: 'junior', status: 'present' })).status).toBe(409)
 
     // Consent plus the accompanying parent clears the rule for this hike.
@@ -278,10 +276,9 @@ describe('junior supervision and equipment', () => {
     run(db, `INSERT INTO junior_consents (id, hiker_sub, guardian_name, guardian_email, relationship, signature, document_version, consented_at) VALUES ('c1', 'junior', 'Huda Parent', 'huda@example.com', 'parent', 'Huda Parent', 'v1', ?)`, at)
     run(db, `INSERT INTO rsvps (id, trip_id, hiker_sub, status, need_ride, created_at) VALUES ('r-parent', 'hike-a', 'parent', 'accepted', 0, ?)`, at)
 
-    expect((await request('leader', '/hikes/hike-a/juniors/confirm', 'POST', { hikerSub: 'junior' })).status).toBe(200)
     expect((await request('leader', '/hikes/hike-a/attendance', 'POST', { hikerSub: 'junior', status: 'present' })).status).toBe(200)
-    const dashboard = await (await request('leader', '/hikes/hike-a')).json() as { juniors: { sub: string; supervisionConfirmed: boolean }[] }
-    expect(dashboard.juniors.find((entry) => entry.sub === 'junior')?.supervisionConfirmed).toBe(true)
+    const dashboard = await (await request('leader', '/hikes/hike-a')).json() as { juniors: { sub: string; tone: string }[] }
+    expect(dashboard.juniors.find((entry) => entry.sub === 'junior')?.tone).toBe('ok')
   })
 
   it('accepts the new equipment results, keeps remarks for the leader and exceptions for the organiser', async () => {

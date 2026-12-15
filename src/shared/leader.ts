@@ -210,10 +210,6 @@ export interface LeaderJunior {
   route: string
   blockReason: string | null
   tone: LeaderTone
-  /** The leader has confirmed the arrangement is in place for this hike. */
-  supervisionConfirmed: boolean
-  supervisionConfirmedAt: number | null
-  supervisionNote: string | null
 }
 
 export interface LeaderEmergencyPerson {

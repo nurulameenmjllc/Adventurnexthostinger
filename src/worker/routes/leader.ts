@@ -277,14 +277,6 @@ async function dashboardFor(db: D1Database, trip: TripRow, role: LeaderRole): Pr
     .prepare(`SELECT supervisor_name, status, expires_at FROM junior_alternative_supervision WHERE trip_id = ?`)
     .bind(trip.id)
     .first<{ supervisor_name: string | null; status: string; expires_at: number | null }>()
-  const confirmations =
-    (
-      await db
-        .prepare(`SELECT hiker_sub, confirmed_at, note FROM trip_junior_confirmations WHERE trip_id = ?`)
-        .bind(trip.id)
-        .all<{ hiker_sub: string; confirmed_at: number; note: string | null }>()
-    ).results ?? []
-  const confirmationBySub = new Map(confirmations.map((row) => [String(row.hiker_sub), row]))
   const juniors: LeaderJunior[] = []
   for (const participant of participants.filter((entry) => entry.isJunior)) {
     const fresh = await loadFreshJunior(db, participant.sub)
@@ -318,11 +310,6 @@ async function dashboardFor(db: D1Database, trip: TripRow, role: LeaderRole): Pr
       route,
       blockReason: decision.blockReason,
       tone: decision.blockReason ? 'critical' : 'ok',
-      supervisionConfirmed: confirmationBySub.has(participant.sub),
-      supervisionConfirmedAt: confirmationBySub.get(participant.sub)
-        ? Number(confirmationBySub.get(participant.sub)!.confirmed_at)
-        : null,
-      supervisionNote: confirmationBySub.get(participant.sub)?.note ?? null,
     })
   }
 
@@ -611,8 +598,6 @@ async function dashboardFor(db: D1Database, trip: TripRow, role: LeaderRole): Pr
       if (junior) {
         if (junior.tone === 'critical') {
           issues.push({ label: junior.blockReason ?? 'Junior supervision not cleared', tone: 'critical' })
-        } else if (!junior.supervisionConfirmed) {
-          issues.push({ label: 'Supervision not confirmed by the leader', tone: 'attention' })
         }
       }
       const gear = equipmentBySub.get(entry.sub)
@@ -670,10 +655,6 @@ async function dashboardFor(db: D1Database, trip: TripRow, role: LeaderRole): Pr
   }
   if (attendanceSummary.notArrived > 0) {
     outstanding.push(`${attendanceSummary.notArrived} participant${attendanceSummary.notArrived === 1 ? '' : 's'} marked not arrived`)
-  }
-  const unconfirmedJuniors = juniors.filter((junior) => junior.tone !== 'critical' && !junior.supervisionConfirmed).length
-  if (unconfirmedJuniors > 0) {
-    outstanding.push(`${unconfirmedJuniors} Junior Hiker supervision arrangement${unconfirmedJuniors === 1 ? '' : 's'} not confirmed`)
   }
   const briefingLeft = briefing.filter((entry) => !entry.done).length
   if (briefingLeft > 0) {
@@ -950,55 +931,6 @@ leaderRoutes.get('/my-checkin-code/:tripId', async (c) => {
     .bind(tripId, user.sub, hash, now(), expiresAt)
     .run()
   return privateJson(c, { code, expiresAt })
-})
-
-/* -------------------------------------------------------------------------- */
-/* Junior supervision confirmation                                             */
-/* -------------------------------------------------------------------------- */
-
-leaderRoutes.post('/hikes/:id/juniors/confirm', async (c) => {
-  const tripId = c.req.param('id')
-  const context = await guarded(c, tripId)
-  if ('denied' in context) return context.denied
-  const { db, user, trip } = context
-  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
-  const hikerSub = typeof body.hikerSub === 'string' ? body.hikerSub.trim() : ''
-  if (!hikerSub) return c.json({ error: 'Choose a Junior Hiker.' }, 400)
-  const onHike = await db
-    .prepare(`SELECT 1 AS ok FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
-    .bind(tripId, hikerSub)
-    .first<{ ok: number }>()
-  if (!onHike) return c.json({ error: 'That Junior Hiker is not on this hike.' }, 404)
-  const block = await juniorAttendanceBlock(db, trip, hikerSub)
-  if (block) {
-    return c.json(
-      { error: 'junior_blocked', message: `Supervision is not cleared, so it cannot be confirmed. ${block}` },
-      409,
-    )
-  }
-  const confirmed = body.confirmed !== false
-  if (confirmed) {
-    await db
-      .prepare(
-        `INSERT INTO trip_junior_confirmations (trip_id, hiker_sub, confirmed_by, confirmed_at, note)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(trip_id, hiker_sub) DO UPDATE SET confirmed_by = excluded.confirmed_by,
-           confirmed_at = excluded.confirmed_at, note = excluded.note`,
-      )
-      .bind(tripId, hikerSub, user.sub, now(), typeof body.note === 'string' ? body.note.trim().slice(0, 300) || null : null)
-      .run()
-  } else {
-    await db.prepare(`DELETE FROM trip_junior_confirmations WHERE trip_id = ? AND hiker_sub = ?`).bind(tripId, hikerSub).run()
-  }
-  await recordAudit(db, {
-    actor: user,
-    action: confirmed ? 'leader.junior_supervision_confirmed' : 'leader.junior_supervision_reopened',
-    targetType: 'trip',
-    targetId: tripId,
-    targetLabel: trip.title,
-    details: { hikerSub },
-  })
-  return privateJson(c, { ok: true, confirmed })
 })
 
 /* -------------------------------------------------------------------------- */

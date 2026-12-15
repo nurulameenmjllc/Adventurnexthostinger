@@ -42,7 +42,6 @@ import {
   addLeaderNote,
   addTripOperation,
   checkInByCode,
-  confirmJuniorSupervision,
   grantLeaderAccess,
   leaderSummaryUrl,
   reportLeaderIncident,
@@ -973,31 +972,9 @@ function Juniors({ data }: { data: LeaderDashboardData }) {
           {junior.blockReason && (
             <p className="mt-2 rounded-tile bg-danger-soft px-2.5 py-2 text-[12.5px] text-danger">{junior.blockReason}</p>
           )}
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              variant={junior.supervisionConfirmed ? 'secondary' : 'primary'}
-              disabled={junior.tone === 'critical'}
-              onClick={async () => {
-                try {
-                  await confirmJuniorSupervision(data.hike.id, junior.sub, !junior.supervisionConfirmed)
-                  window.location.reload()
-                } catch (error) {
-                  window.alert((error as Error).message)
-                }
-              }}
-            >
-              {junior.supervisionConfirmed ? 'Reopen supervision check' : 'Confirm supervision in place'}
-            </Button>
-            {junior.supervisionConfirmedAt && (
-              <span className="text-[11.5px] text-muted">
-                Confirmed {new Date(junior.supervisionConfirmedAt).toLocaleString('en-GB')}
-              </span>
-            )}
-            {junior.tone === 'critical' && (
-              <span className="text-[11.5px] text-danger">Consent and supervision must be cleared by the organiser first.</span>
-            )}
-          </div>
+          {junior.tone === 'critical' && (
+            <p className="mt-2 text-[11.5px] text-danger">Consent and supervision must be cleared by the organiser first.</p>
+          )}
         </Card>
       ))}
     </div>
