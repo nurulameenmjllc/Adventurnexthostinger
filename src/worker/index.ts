@@ -101,8 +101,8 @@ app.get('/api/auth/status', (c) => {
   return c.json({ mode, database: Boolean(c.env.DB), files: Boolean(c.env.FILES) })
 })
 
-// Public realtime ticket and publish endpoints: requires DB, no auth required so visitors can connect.
-// The realtime router (src/worker/routes/realtime.ts) provides both /ticket and /publish.
+// Realtime ticket endpoint. Publishing stays server-side in routes/trips.ts.
+// The realtime router provides /ticket only.
 app.route('/api/realtime', realtime)
 
 // The build stamp is what makes "which commit is live?" answerable: postbuild

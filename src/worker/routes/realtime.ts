@@ -1,11 +1,10 @@
 import { Hono, type Context } from 'hono'
-import { privateJson } from '../auth'
 import { currentUser } from '../auth'
 import { requireRegisteredMember } from '../access'
 import { requireDb } from '../db'
 import { visitorId } from '../visitor'
 import type { AppContext } from '../env'
-import { createRealtimeTicket, publishRealtime } from '../freebuff-realtime-server'
+import { createRealtimeTicket } from '../freebuff-realtime-server'
 
 export const realtime = new Hono<AppContext>()
 
@@ -54,28 +53,3 @@ const createTicket = async (c: Context<AppContext>) => {
 
 realtime.post('/ticket', createTicket)
 realtime.get('/ticket', createTicket)
-
-/** POST /api/realtime/publish - publish an event to a room
- *  Body: { room, event, data }
- *  Returns: ok: true
- *  Requires DB: yes (enforced by requireDb middleware)
- *  Note: The ticket system already authorizes room membership when the
- *  WebSocket connection is established. This endpoint is intended for
- *  server-side use or trusted clients with valid realtime tickets.
- */
-realtime.post('/publish', async (c) => {
-  const body = await c.req.json()
-  const { room, event, data } = body
-
-  if (!room || !event) {
-    return c.json({ error: 'room and event are required' }, 400)
-  }
-
-  try {
-    await publishRealtime(c.env, { room, event, data })
-    return privateJson(c, { ok: true })
-  } catch (error: any) {
-    console.error('[realtime] publish failed', error)
-    return c.json({ error: error.message || 'Failed to publish' }, 500)
-  }
-})
