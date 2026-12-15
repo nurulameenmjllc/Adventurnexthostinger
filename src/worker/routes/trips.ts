@@ -2410,17 +2410,7 @@ trips.post('/:id/join', async (c) => {
   }
   // Broadcast the RSVP update in real time so all connected clients see the
   // new going_count / is_going without a page refresh.
-  const goingCount = await db
-    .prepare(`SELECT COUNT(*) AS n FROM rsvps r WHERE r.trip_id = ? AND ${ACTIVE_RSVP}`)
-    .bind(tripId)
-    .first<{ n: number }>()
-  if (c.env.REALTIME) {
-    await publishRealtime(c.env, {
-      room: `trip:${tripId}`,
-      event: 'rsvp_update',
-      data: { tripId, userId: viewer, status: joinStatus, goingCount: Number(goingCount?.n ?? 0) },
-    })
-  }
+  await announceRsvp(c.env, db, tripId, viewer, joinStatus)
   // Joining a hike or queueing for it changes what the cached home page says
   // about its places, so the next reader rebuilds it.
   await purgeHomeCache(c.req.raw)
