@@ -2785,20 +2785,6 @@ function mapClosing(row: Record<string, unknown>): HikeClosing {
   }
 }
 
-/** The closing checklist, for the leader of this hike and admins. */
-trips.get('/:id/closing', async (c) => {
-  const db = c.get('db')
-  const user = c.get('user')
-  const tripId = c.req.param('id')
-  const trip = await db.prepare(`SELECT organizer_sub FROM trips WHERE id = ?`).bind(tripId).first<{ organizer_sub: string }>()
-  if (!trip) return c.json({ error: 'Not found.' }, 404)
-  if (trip.organizer_sub !== user.sub && !isAdminUser(c.env, user)) {
-    return c.json({ error: 'forbidden', message: 'Only the organiser or an admin can see the closing checklist.' }, 403)
-  }
-  const row = await db.prepare(`SELECT * FROM hike_closings WHERE trip_id = ?`).bind(tripId).first<Record<string, unknown>>()
-  return privateJson(c, { closing: row ? mapClosing(row) : null })
-})
-
 /**
  * The leader confirms how the day ended. Notes are required where the answer
  * needs an explanation, so a "no" cannot be saved with no record of what
