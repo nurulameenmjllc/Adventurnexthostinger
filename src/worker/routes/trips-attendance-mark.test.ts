@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema } from '../db'
-import { sqliteD1 } from '../test-d1'
+import { DAY_MS, sqliteD1 } from '../test-d1'
 import { background, run, tripsApp } from './trips-test-helpers'
 
 vi.mock('../seed', () => ({
@@ -10,7 +10,6 @@ vi.mock('../seed', () => ({
 }))
 
 const ENV = { APP_ORIGIN: 'http://localhost', RESEND_API_KEY: 'test-key' } as never
-const DAY = 86_400_000
 const TRAIL_ID = 'trail-mark'
 
 let db: DatabaseSync
@@ -61,11 +60,11 @@ async function detail(tripId: string, sub: string) {
 
 describe('I Was on This Hike marks', () => {
   it('records one mark with a time only on completed past hikes', async () => {
-    hike('upcoming', 'hike', Date.now() + DAY, 'open', true)
+    hike('upcoming', 'hike', Date.now() + DAY_MS, 'open', true)
     hike('ongoing', 'hike', Date.now() - 30 * 60_000)
-    hike('past', 'hike', Date.now() - DAY, 'open', true)
-    hike('urban', 'urban', Date.now() - DAY, 'open', true)
-    hike('uncompleted', 'hike', Date.now() - DAY)
+    hike('past', 'hike', Date.now() - DAY_MS, 'open', true)
+    hike('urban', 'urban', Date.now() - DAY_MS, 'open', true)
+    hike('uncompleted', 'hike', Date.now() - DAY_MS)
 
     // Upcoming (even if wrongly flagged completed) and ongoing-but-not-ended
     // hikes refuse the mark, as does a past hike nobody has completed yet.
@@ -88,7 +87,7 @@ describe('I Was on This Hike marks', () => {
   })
 
   it('does not create a duplicate on a repeat tap and keeps the first time', async () => {
-    hike('once', 'hike', Date.now() - DAY, 'open', true)
+    hike('once', 'hike', Date.now() - DAY_MS, 'open', true)
     const first = await (await postMark('once', 'amina')).json() as { createdAt: number }
     const second = await postMark('once', 'amina')
     expect(second.status).toBe(200)
@@ -97,7 +96,7 @@ describe('I Was on This Hike marks', () => {
   })
 
   it('lets a member undo only their own mark', async () => {
-    hike('undo', 'hike', Date.now() - DAY, 'open', true)
+    hike('undo', 'hike', Date.now() - DAY_MS, 'open', true)
     await postMark('undo', 'amina')
     await postMark('undo', 'bilal')
 
@@ -108,7 +107,7 @@ describe('I Was on This Hike marks', () => {
   })
 
   it('lets a member undo a mark after the organiser reopens the hike', async () => {
-    hike('reopened', 'hike', Date.now() - DAY)
+    hike('reopened', 'hike', Date.now() - DAY_MS)
     expect((await postComplete('reopened', 'organizer')).status).toBe(200)
     expect((await postMark('reopened', 'amina')).status).toBe(200)
 
@@ -121,9 +120,9 @@ describe('I Was on This Hike marks', () => {
 
   it('refuses a past-hike mark from a Junior Hiker without signed consent, and allows an approved one', async () => {
     const now = Date.now()
-    const dob = new Date(now - 15 * 365 * DAY).toISOString().slice(0, 10)
+    const dob = new Date(now - 15 * 365 * DAY_MS).toISOString().slice(0, 10)
     run(db, `INSERT INTO hikers (sub, name, date_of_birth, junior_status, parent_sub, guardian_name, guardian_email, guardian_relationship, guardian_mobile, registration_complete, created_at, updated_at) VALUES ('junior-x', 'Junior X', ?, 'pending_parent_approval', 'organizer', 'Organizer', 'organizer@example.com', 'Father', '123', 1, ?, ?)`, dob, now, now)
-    hike('past-junior', 'hike', now - DAY, 'open', true)
+    hike('past-junior', 'hike', now - DAY_MS, 'open', true)
     // No signed general consent: the mark is refused and nothing is recorded.
     const refused = await postMark('past-junior', 'junior-x')
     expect(refused.status).toBe(403)
@@ -138,12 +137,12 @@ describe('I Was on This Hike marks', () => {
   })
 
   it('does not mark anyone from joining, and marking does not join them', async () => {
-    hike('joining', 'hike', Date.now() + DAY)
+    hike('joining', 'hike', Date.now() + DAY_MS)
     const join = await tripsApp(db, asUser('amina')).request('/api/trips/joining/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }, ENV, background().executionCtx)
     expect([200, 201]).toContain(join.status)
     expect(marks('joining')).toHaveLength(0)
 
-    hike('separate', 'hike', Date.now() - DAY, 'open', true)
+    hike('separate', 'hike', Date.now() - DAY_MS, 'open', true)
     await postMark('separate', 'bilal')
     const rsvp = db.prepare(`SELECT COUNT(*) AS n FROM rsvps WHERE trip_id = 'separate' AND hiker_sub = 'bilal'`).get() as { n: number }
     expect(rsvp.n).toBe(0)
@@ -151,7 +150,7 @@ describe('I Was on This Hike marks', () => {
   })
 
   it('shows the own state to a member and the full list only to organiser or admin', async () => {
-    hike('visible', 'hike', Date.now() - DAY, 'open', true)
+    hike('visible', 'hike', Date.now() - DAY_MS, 'open', true)
     await postMark('visible', 'amina')
     await postMark('visible', 'bilal')
 
@@ -172,8 +171,8 @@ describe('I Was on This Hike marks', () => {
   })
 
   it('returns 404 for an unknown hike, 409 for a cancelled hike, and ok for a missing undo', async () => {
-    hike('cancelled', 'hike', Date.now() - DAY, 'cancelled', true)
-    hike('postponed', 'hike', Date.now() - DAY, 'postponed', true)
+    hike('cancelled', 'hike', Date.now() - DAY_MS, 'cancelled', true)
+    hike('postponed', 'hike', Date.now() - DAY_MS, 'postponed', true)
 
     expect((await postMark('missing', 'amina')).status).toBe(404)
     // Undo of a hike that does not exist is still ok: the delete is scoped to
@@ -188,7 +187,7 @@ describe('I Was on This Hike marks', () => {
   })
 
   it('reports myAttendance in the trip lists', async () => {
-    hike('listed', 'hike', Date.now() - DAY, 'open', true)
+    hike('listed', 'hike', Date.now() - DAY_MS, 'open', true)
     await postMark('listed', 'amina')
 
     const response = await tripsApp(db, asUser('amina')).request('/api/trips?scope=past', {}, ENV, background().executionCtx)
@@ -200,7 +199,7 @@ describe('I Was on This Hike marks', () => {
   })
 
   it('lets only the organiser or an admin complete a finished hike, and reopening keeps marks', async () => {
-    hike('finishable', 'hike', Date.now() - DAY)
+    hike('finishable', 'hike', Date.now() - DAY_MS)
 
     // A plain member cannot complete it, and time passing alone did not.
     expect((await postComplete('finishable', 'amina')).status).toBe(403)
@@ -225,7 +224,7 @@ describe('I Was on This Hike marks', () => {
   })
 
   it('refuses to complete a hike before its scheduled end', async () => {
-    hike('early', 'hike', Date.now() + DAY)
+    hike('early', 'hike', Date.now() + DAY_MS)
     expect((await postComplete('early', 'organizer')).status).not.toBe(200)
     const row = db.prepare(`SELECT completed_at FROM trips WHERE id = 'early'`).get() as { completed_at: number | null }
     expect(row.completed_at).toBeNull()
@@ -234,7 +233,7 @@ describe('I Was on This Hike marks', () => {
 
 describe('past-hike credit requests (claim)', () => {
   it('accepts a request on a past hike that was never completed', async () => {
-    hike('never-completed', 'hike', Date.now() - DAY, 'open', false)
+    hike('never-completed', 'hike', Date.now() - DAY_MS, 'open', false)
     // The direct mark stays shut on this hike; only the credit route is open.
     expect((await postMark('never-completed', 'amina')).status).toBe(409)
 
@@ -247,7 +246,7 @@ describe('past-hike credit requests (claim)', () => {
   })
 
   it('refuses a request on a cancelled hike', async () => {
-    hike('cancelled-claim', 'hike', Date.now() - DAY, 'cancelled', false)
+    hike('cancelled-claim', 'hike', Date.now() - DAY_MS, 'cancelled', false)
 
     const response = await postClaim('cancelled-claim', 'amina')
     expect(response.status).toBe(409)

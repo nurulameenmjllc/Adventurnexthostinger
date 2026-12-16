@@ -19,10 +19,10 @@ import {
   type JuniorStatus,
 } from '../shared/junior'
 
-export const JUNIOR_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000
-export const JUNIOR_ALTERNATIVE_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000
+/** Both approval links (general and alternative) live for seven days. */
+const JUNIOR_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
-export interface ApprovedAlternative {
+interface ApprovedAlternative {
   arrangementId: string
   consentId: string
   consentedAt: number | null
@@ -62,7 +62,7 @@ export async function approvedAlternativeFor(db: D1Database, tripId: string, hik
   }
 }
 
-export async function mintAlternativeToken(
+async function mintAlternativeToken(
   db: D1Database,
   input: { tripId: string; arrangementId: string; arrangementVersion: number; hikerSub: string; parentSub: string | null; guardianEmail: string },
 ): Promise<string> {
@@ -79,7 +79,7 @@ export async function mintAlternativeToken(
     )
     .bind(
       crypto.randomUUID(), sha256Hex(token), input.tripId, input.arrangementId, input.arrangementVersion,
-      input.hikerSub, input.parentSub, input.guardianEmail.toLowerCase(), t + JUNIOR_ALTERNATIVE_TOKEN_TTL_MS, t,
+      input.hikerSub, input.parentSub, input.guardianEmail.toLowerCase(), t + JUNIOR_TOKEN_TTL_MS, t,
     )
     .run()
   return token
@@ -232,7 +232,7 @@ export async function sendJuniorApprovalEmail(
   c: { env: Env; req: { url: string } },
   db: D1Database,
   junior: JuniorRow,
-): Promise<{ sent: boolean; reason?: string }> {
+): Promise<{ sent: boolean; reason?: string; link?: string }> {
   const email = (junior.guardian_email ?? '').trim().toLowerCase()
   if (!emailLike(email)) return { sent: false, reason: 'no-email' }
   const token = await mintJuniorToken(db, junior.sub, email, junior.parent_sub)
@@ -264,7 +264,7 @@ export async function sendJuniorApprovalEmail(
       link: '/settings',
     })
   }
-  return result.ok ? { sent: true } : { sent: false, reason: result.reason }
+  return result.ok ? { sent: true } : { sent: false, reason: result.reason, link }
 }
 
 
@@ -324,7 +324,7 @@ export async function sendAlternativeConsentEmail(
   c: { env: Env; req: { url: string } },
   db: D1Database,
   input: { tripId: string; tripTitle: string; junior: JuniorRow },
-): Promise<{ sent: boolean; reason?: string }> {
+): Promise<{ sent: boolean; reason?: string; link?: string }> {
   const email = (input.junior.guardian_email ?? '').trim().toLowerCase()
   if (!emailLike(email)) return { sent: false, reason: 'no-email' }
   const arrangement = await db
@@ -369,7 +369,7 @@ export async function sendAlternativeConsentEmail(
       link: `/schedule/${encodeURIComponent(input.tripId)}`,
     })
   }
-  return result.ok ? { sent: true } : { sent: false, reason: result.reason }
+  return result.ok ? { sent: true } : { sent: false, reason: result.reason, link }
 }
 
 /** Tells the parent/guardian member that their child asked to join / joined a hike. */

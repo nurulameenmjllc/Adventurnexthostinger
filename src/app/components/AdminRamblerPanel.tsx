@@ -1,0 +1,422 @@
+import { Flag, ImagePlus, Megaphone, ShieldCheck, Trophy, UserPlus, Users } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+
+import {
+  addRamblerAnnouncement,
+  addRamblerOrganiser,
+  createRamblerEdition,
+  deleteRamblerPhoto,
+  removeRamblerOrganiser,
+  revokeRamblerFinisher,
+  searchStoryMembers,
+  updateRamblerEdition,
+  uploadRamblerPhoto,
+  verifyRamblerFinisher,
+  useMe,
+  useRambler,
+  useRamblerFinishersAdmin,
+  type RamblerEdition,
+} from '../lib/api'
+import { Badge, Button, Card, Dialog, Field, Input, Select, Skeleton, Textarea, useToast } from './ui'
+
+const STATUSES = [
+  ['not_announced', 'Not yet announced'],
+  ['coming_soon', 'Coming soon'],
+  ['open', 'Open'],
+  ['closed', 'Closed'],
+  ['full', 'Full'],
+  ['completed', 'Completed'],
+  ['cancelled', 'Cancelled'],
+] as const
+
+type FormState = {
+  year: string
+  name: string
+  editionAt: string
+  location: string
+  meetingPoint: string
+  description: string
+  routeName: string
+  routeUrl: string
+  distanceKm: string
+  elevationM: string
+  durationMin: string
+  difficulty: string
+  requiredEquipment: string
+  eligibility: string
+  safetyInstructions: string
+  registrationStatus: string
+  registrationUrl: string
+  reportText: string
+  published: boolean
+  archived: boolean
+}
+
+const emptyForm: FormState = {
+  year: '', name: '', editionAt: '', location: '', meetingPoint: '', description: '', routeName: '', routeUrl: '',
+  distanceKm: '', elevationM: '', durationMin: '', difficulty: '', requiredEquipment: '', eligibility: '',
+  safetyInstructions: '', registrationStatus: 'not_announced', registrationUrl: '', reportText: '',
+  published: true, archived: false,
+}
+
+function toForm(e: RamblerEdition): FormState {
+  return {
+    year: String(e.year), name: e.name,
+    editionAt: e.editionAt ? new Date(e.editionAt).toISOString().slice(0, 16) : '',
+    location: e.location ?? '', meetingPoint: e.meetingPoint ?? '', description: e.description ?? '',
+    routeName: e.routeName ?? '', routeUrl: e.routeUrl ?? '',
+    distanceKm: e.distanceKm != null ? String(e.distanceKm) : '', elevationM: e.elevationM != null ? String(e.elevationM) : '',
+    durationMin: e.durationMin != null ? String(e.durationMin) : '', difficulty: e.difficulty ?? '',
+    requiredEquipment: e.requiredEquipment ?? '', eligibility: e.eligibility ?? '', safetyInstructions: e.safetyInstructions ?? '',
+    registrationStatus: e.registrationStatus, registrationUrl: e.registrationUrl ?? '', reportText: e.reportText ?? '',
+    published: e.published, archived: e.archived,
+  }
+}
+
+function toPayload(f: FormState, isNew: boolean) {
+  const num = (v: string) => (v.trim() === '' ? null : Number(v))
+  const payload: Record<string, unknown> = {
+    ...(isNew ? { year: Number(f.year) } : {}),
+    name: f.name.trim() || undefined,
+    editionAt: f.editionAt ? Date.parse(f.editionAt) : null,
+    location: f.location.trim() || null,
+    meetingPoint: f.meetingPoint.trim() || null,
+    description: f.description.trim() || null,
+    routeName: f.routeName.trim() || null,
+    routeUrl: f.routeUrl.trim() || null,
+    distanceKm: num(f.distanceKm),
+    elevationM: num(f.elevationM),
+    durationMin: num(f.durationMin),
+    difficulty: f.difficulty.trim() || null,
+    requiredEquipment: f.requiredEquipment.trim() || null,
+    eligibility: f.eligibility.trim() || null,
+    safetyInstructions: f.safetyInstructions.trim() || null,
+    registrationStatus: f.registrationStatus,
+    registrationUrl: f.registrationUrl.trim() || null,
+    reportText: f.reportText.trim() || null,
+    published: f.published,
+    archived: f.archived,
+  }
+  return payload
+}
+
+function MemberPicker({ label, onPick }: { label: string; onPick: (sub: string, name: string) => void }) {
+  const [q, setQ] = useState('')
+  const [results, setResults] = useState<{ sub: string; name: string }[]>([])
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (q.trim().length < 2) { setResults([]); return }
+    setBusy(true)
+    const t = setTimeout(async () => {
+      try { const r = await searchStoryMembers(q.trim()); setResults(r.members) } catch { setResults([]) } finally { setBusy(false) }
+    }, 300)
+    return () => clearTimeout(t)
+  }, [q])
+  return (
+    <div>
+      <p className="text-[12.5px] font-medium text-fg">{label}</p>
+      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members by name…" className="mt-1.5" />
+      {busy && <p className="mt-1 text-[11.5px] text-muted">Searching…</p>}
+      {results.length > 0 && (
+        <ul className="mt-1.5 space-y-1">
+          {results.map((m) => (
+            <li key={m.sub}>
+              <button type="button" onClick={() => { onPick(m.sub, m.name); setQ(''); setResults([]) }} className="w-full rounded-control border border-line bg-surface px-3 py-2 text-left text-[13px] font-medium hover:bg-raised">{m.name}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEdition }) {
+  const toast = useToast()
+  const toast2 = (m: string) => toast(m, 'danger')
+  const queryClient = useQueryClient()
+  const { data } = useRambler()
+  const { data: me } = useMe()
+  const isMaster = Boolean(data?.isMasterAdmin || me?.user.isMasterAdmin)
+  const editions = data?.editions ?? []
+  const [selectedYear, setSelectedYear] = useState<number | null>(preset?.year ?? null)
+  const effectiveYear = selectedYear ?? preset?.year ?? editions[0]?.year ?? null
+  const current = editions.find((e) => e.year === effectiveYear) ?? preset ?? null
+  const [form, setForm] = useState<FormState>(emptyForm)
+  const [creating, setCreating] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [annTitle, setAnnTitle] = useState('')
+  const [annBody, setAnnBody] = useState('')
+  const [orgName, setOrgName] = useState('')
+  const [orgRole, setOrgRole] = useState('')
+  const [orgSub, setOrgSub] = useState<string | null>(null)
+  const [finisherSub, setFinisherSub] = useState('')
+  const [finisherName, setFinisherName] = useState('')
+  const [completedOn, setCompletedOn] = useState('')
+  const [revokeTarget, setRevokeTarget] = useState<{ sub: string; name: string } | null>(null)
+  const [revokeReason, setRevokeReason] = useState('')
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const finishersAdmin = useRamblerFinishersAdmin(current ? String(current.year) : undefined, Boolean(current))
+
+  useEffect(() => {
+    if (preset) setForm(toForm(preset))
+    else if (current) setForm(toForm(current))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.id])
+
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['rambler'] })
+    await queryClient.invalidateQueries({ queryKey: ['rambler-edition'] })
+    await queryClient.invalidateQueries({ queryKey: ['rambler-finishers-admin'] })
+    await queryClient.invalidateQueries({ queryKey: ['passport'] })
+  }
+
+  const set = (k: keyof FormState) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const value = (e.target as HTMLInputElement).type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value
+    setForm((f) => ({ ...f, [k]: value }))
+  }
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      if (creating) {
+        if (!form.year || Number.isNaN(Number(form.year))) { toast2('Enter the edition year.'); return }
+        const created = await createRamblerEdition(toPayload(form, true))
+        toast(`${created.edition.name} created.`)
+        setCreating(false)
+        setSelectedYear(created.edition.year)
+      } else if (current) {
+        await updateRamblerEdition(current.year, toPayload(form, false))
+        toast(`${current.name} saved.`)
+      }
+      await refresh()
+    } catch (error) {
+      toast2(error instanceof Error ? error.message : 'Could not save the edition.')
+    } finally { setSaving(false) }
+  }
+
+  const newEdition = () => { setCreating(true); setForm(emptyForm) }
+
+  if (!data && !preset) return <Skeleton className="h-32" />
+
+  return (
+    <Card className="p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-[16px] font-bold text-fg"><Flag className="size-5 text-[#8a6d2f]" /> RAMBLER management</h2>
+          <p className="mt-1 max-w-xl text-[12.5px] text-muted">Only the Master Admin can create an edition. The Master Admin or an organiser of this edition can edit it. Missing details stay blank and read as “Not yet announced” / “Not recorded”. Finisher changes are audited.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={effectiveYear ?? ''} onChange={(e) => { setSelectedYear(Number(e.target.value)); setCreating(false) }} className="w-44">
+            {editions.map((e) => <option key={e.id} value={e.year}>{e.name} ({e.year})</option>)}
+          </Select>
+          {isMaster && <Button type="button" variant="secondary" onClick={newEdition}>New edition</Button>}
+        </div>
+      </div>
+
+      <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void save() }}>
+        {creating && (
+          <Field label="Edition year *">
+            <Input type="number" min={1900} max={2200} value={form.year} onChange={set('year')} placeholder="2028" required />
+          </Field>
+        )}
+        <Field label="Edition name">
+          <Input value={form.name} onChange={set('name')} placeholder={`RAMBLER ${form.year || effectiveYear || ''}`} />
+        </Field>
+        <Field label="Date & time">
+          <Input type="datetime-local" value={form.editionAt} onChange={set('editionAt')} />
+        </Field>
+        <Field label="Registration status">
+          <Select value={form.registrationStatus} onChange={set('registrationStatus')}>
+            {STATUSES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </Select>
+          <p className="mt-1 text-[11.5px] text-muted">A registration button is shown only while the status is Open and a link is set. Registration is never activated automatically.</p>
+        </Field>
+        <Field label="Location">
+          <Input value={form.location} onChange={set('location')} placeholder="e.g. Hatta, Dubai" />
+        </Field>
+        <Field label="Meeting point">
+          <Input value={form.meetingPoint} onChange={set('meetingPoint')} />
+        </Field>
+        <Field label="Official route name">
+          <Input value={form.routeName} onChange={set('routeName')} />
+        </Field>
+        <Field label="Route map / link (https)">
+          <Input type="url" value={form.routeUrl} onChange={set('routeUrl')} placeholder="https://…" />
+        </Field>
+        <Field label="Distance (km)">
+          <Input type="number" step="0.01" min="0" value={form.distanceKm} onChange={set('distanceKm')} placeholder="Leave blank until verified" />
+        </Field>
+        <Field label="Elevation gain (m)">
+          <Input type="number" min="0" value={form.elevationM} onChange={set('elevationM')} placeholder="Leave blank until verified" />
+        </Field>
+        <Field label="Expected duration (minutes)">
+          <Input type="number" min="0" value={form.durationMin} onChange={set('durationMin')} />
+        </Field>
+        <Field label="Difficulty">
+          <Input value={form.difficulty} onChange={set('difficulty')} placeholder="e.g. hard" />
+        </Field>
+        <Field label="Registration link (shown only when Open)">
+          <Input type="url" value={form.registrationUrl} onChange={set('registrationUrl')} placeholder="https://…" />
+        </Field>
+        <div className="flex items-end gap-5 pb-1">
+          <label className="flex items-center gap-2 text-[13px] font-medium text-fg"><input type="checkbox" checked={form.published} onChange={set('published')} /> Published</label>
+          <label className="flex items-center gap-2 text-[13px] font-medium text-fg"><input type="checkbox" checked={form.archived} onChange={set('archived')} /> Archived</label>
+        </div>
+        <Field label="Description" className="sm:col-span-2">
+          <Textarea value={form.description} onChange={set('description')} rows={4} />
+        </Field>
+        <Field label="Required equipment" className="sm:col-span-2">
+          <Textarea value={form.requiredEquipment} onChange={set('requiredEquipment')} rows={3} />
+        </Field>
+        <Field label="Eligibility" className="sm:col-span-2">
+          <Textarea value={form.eligibility} onChange={set('eligibility')} rows={2} />
+        </Field>
+        <Field label="Safety instructions" className="sm:col-span-2">
+          <Textarea value={form.safetyInstructions} onChange={set('safetyInstructions')} rows={3} />
+        </Field>
+        <Field label="Post-event report & memories" className="sm:col-span-2">
+          <Textarea value={form.reportText} onChange={set('reportText')} rows={4} placeholder="Written after the edition; leave blank until then." />
+        </Field>
+        <div className="flex items-center gap-2 sm:col-span-2">
+          <Button type="submit" loading={saving}>{creating ? 'Create edition' : 'Save edition'}</Button>
+          {creating && <Button type="button" variant="ghost" onClick={() => setCreating(false)}>Cancel</Button>}
+        </div>
+      </form>
+
+      {current && !creating && (
+        <>
+          <div className="mt-7 grid gap-5 border-t border-line pt-5 lg:grid-cols-2">
+            <section>
+              <h3 className="flex items-center gap-2 text-[14px] font-bold text-fg"><Megaphone className="size-4 text-[#8a6d2f]" /> Announcement</h3>
+              <div className="mt-3 space-y-3">
+                <Field label="Title"><Input value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} /></Field>
+                <Field label="Text"><Textarea value={annBody} onChange={(e) => setAnnBody(e.target.value)} rows={3} /></Field>
+                <Button type="button" variant="secondary" disabled={!annTitle.trim() || !annBody.trim()} onClick={async () => {
+                  try { await addRamblerAnnouncement(current.year, { title: annTitle.trim(), body: annBody.trim() }); toast('Announcement published.'); setAnnTitle(''); setAnnBody(''); await refresh() }
+                  catch (e) { toast2(e instanceof Error ? e.message : 'Could not publish.') }
+                }}>Publish announcement</Button>
+              </div>
+              {current.announcements.length > 0 && (
+                <ul className="mt-4 space-y-2 text-[12.5px] text-muted">
+                  {current.announcements.map((a) => <li key={a.id}><span className="font-semibold text-fg">{a.title}</span> — {a.body.slice(0, 90)}{a.body.length > 90 ? '…' : ''}</li>)}
+                </ul>
+              )}
+            </section>
+
+            <section>
+              <h3 className="flex items-center gap-2 text-[14px] font-bold text-fg"><Users className="size-4 text-[#8a6d2f]" /> Organisers &amp; support team</h3>
+              <div className="mt-3 space-y-3">
+                <Field label="Display name"><Input value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder="Shown on the edition page" /></Field>
+                <Field label="Role"><Input value={orgRole} onChange={(e) => setOrgRole(e.target.value)} placeholder="e.g. Expedition lead, Sweep" /></Field>
+                <MemberPicker label="Link to a member (optional)" onPick={(sub, name) => { setOrgSub(sub); setOrgName(name); toast(`Linked to ${name}.`) }} />
+                {orgSub && <p className="text-[12px] text-muted">Linked member <span className="font-semibold text-fg">{orgName}</span> <button type="button" className="text-accent hover:underline" onClick={() => setOrgSub(null)}>unlink</button></p>}
+                <Button type="button" variant="secondary" disabled={!orgName.trim() || !orgRole.trim()} onClick={async () => {
+                  try { await addRamblerOrganiser(current.year, { displayName: orgName.trim(), role: orgRole.trim(), hikerSub: orgSub }); toast('Organiser added.'); setOrgName(''); setOrgRole(''); setOrgSub(null); await refresh() }
+                  catch (e) { toast2(e instanceof Error ? e.message : 'Could not add organiser.') }
+                }}><UserPlus className="size-4" /> Add organiser</Button>
+              </div>
+              {current.organisers.length > 0 && (
+                <ul className="mt-4 space-y-1.5 text-[12.5px]">
+                  {current.organisers.map((o) => (
+                    <li key={o.id} className="flex items-center gap-2">
+                      <span className="font-semibold text-fg">{o.displayName}</span><span className="text-muted">· {o.role}</span>
+                      <button type="button" className="ml-auto text-accent hover:underline" onClick={async () => { try { await removeRamblerOrganiser(current.year, o.id); toast('Organiser removed.'); await refresh() } catch (e) { toast2(e instanceof Error ? e.message : 'Could not remove.') } }}>Remove</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          <div className="mt-7 grid gap-5 border-t border-line pt-5 lg:grid-cols-2">
+            <section>
+              <h3 className="flex items-center gap-2 text-[14px] font-bold text-fg"><ImagePlus className="size-4 text-[#8a6d2f]" /> Official photographs</h3>
+              <p className="mt-1 text-[12.5px] text-muted">Upload the official banner and edition photographs. A banner upload replaces the previous banner flag. JPEG/PNG/WebP/GIF/AVIF, max 12 MB.</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <label className="inline-flex h-9 cursor-pointer items-center rounded-control border border-line px-3 text-[13px] font-semibold text-fg hover:bg-raised">
+                  <input type="file" accept="image/*" className="sr-only" disabled={photoBusy} onChange={async (e) => {
+                    const f = e.target.files?.[0]; e.target.value = ''
+                    if (!f) return
+                    setPhotoBusy(true)
+                    try { await uploadRamblerPhoto(current.year, f); toast('Photograph uploaded.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Upload failed.') } finally { setPhotoBusy(false) }
+                  }} /> Upload photo
+                </label>
+                <label className="inline-flex h-9 cursor-pointer items-center rounded-control bg-[#17352a] px-3 text-[13px] font-semibold text-[#e9d9a8] hover:bg-[#1d3a2c]">
+                  <input type="file" accept="image/*" className="sr-only" disabled={photoBusy} onChange={async (e) => {
+                    const f = e.target.files?.[0]; e.target.value = ''
+                    if (!f) return
+                    setPhotoBusy(true)
+                    try { await uploadRamblerPhoto(current.year, f, { isBanner: true }); toast('Banner updated.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Upload failed.') } finally { setPhotoBusy(false) }
+                  }} /> Upload as banner
+                </label>
+                {photoBusy && <span className="text-[12px] text-muted">Uploading…</span>}
+              </div>
+              {current.photos.length > 0 && (
+                <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  {current.photos.map((p) => (
+                    <div key={p.id} className="group relative overflow-hidden rounded-control border border-line">
+                      <img src={p.src} alt="" className="aspect-[4/3] w-full object-cover" />
+                      {p.isBanner && <span className="absolute left-1 top-1 rounded bg-[#0f2a1e]/85 px-1.5 py-0.5 text-[9px] font-bold text-[#e9d9a8]">BANNER</span>}
+                      <button type="button" aria-label="Remove photograph" className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition group-hover:opacity-100" onClick={async () => { try { await deleteRamblerPhoto(current.year, p.id); toast('Photograph removed.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Could not remove.') } }}>Remove</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section>
+              <h3 className="flex items-center gap-2 text-[14px] font-bold text-fg"><Trophy className="size-4 text-[#8a6d2f]" /> Verify finishers</h3>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-muted">Record a finisher only from organiser verification of completion — never from attendance or registration alone. Verification is audited and notifies the member once. On the next Passport load it generates RAMBLER Finisher / 2-Time / 3-Time badges automatically.</p>
+              <div className="mt-3 space-y-3">
+                <MemberPicker label="Member who completed the expedition" onPick={(sub, name) => { setFinisherSub(sub); setFinisherName(name) }} />
+                {finisherSub && <p className="text-[12.5px] text-fg">Selected: <span className="font-semibold">{finisherName}</span></p>}
+                <Field label="Verified completion date">
+                  <Input type="date" value={completedOn} onChange={(e) => setCompletedOn(e.target.value)} />
+                </Field>
+                <Button type="button" disabled={!finisherSub || !completedOn} onClick={async () => {
+                  try { await verifyRamblerFinisher(current.year, { hikerSub: finisherSub, completedOn }); toast(`${finisherName} verified as a RAMBLER ${current.year} finisher.`); setFinisherSub(''); setFinisherName(''); setCompletedOn(''); await refresh() }
+                  catch (e) { toast2(e instanceof Error ? e.message : 'Could not verify finisher.') }
+                }}><ShieldCheck className="size-4" /> Verify completion</Button>
+              </div>
+              {finishersAdmin.data && finishersAdmin.data.finishers.length > 0 && (
+                <ul className="mt-4 space-y-1.5 text-[12.5px]">
+                  {finishersAdmin.data.finishers.map((f) => (
+                    <li key={f.sub} className="flex items-center gap-2">
+                      <span className="font-semibold text-fg">{f.name}</span>
+                      <span className="text-muted">· {f.completedOn}{f.revokedAt ? ' · revoked' : ''}</span>
+                      {!f.revokedAt && <button type="button" className="ml-auto text-red-600 hover:underline" onClick={() => setRevokeTarget({ sub: f.sub, name: f.name })}>Revoke</button>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-3 flex items-center gap-1.5 text-[11.5px] text-muted"><Badge tone="neutral">Audited</Badge> Revoking keeps the record and its reason; it never deletes history.</p>
+            </section>
+          </div>
+        </>
+      )}
+
+      <Dialog
+        open={Boolean(revokeTarget)}
+        title={revokeTarget ? `Revoke ${revokeTarget.name}’s finisher record?` : 'Revoke finisher'}
+        description="The verified record stays in the audit history with your reason. Their RAMBLER badge award should then be revoked through badge management if it was already earned."
+        width={460}
+        onClose={() => setRevokeTarget(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRevokeTarget(null)}>Cancel</Button>
+            <Button variant="danger" disabled={!revokeReason.trim()} onClick={async () => {
+              if (!current || !revokeTarget) return
+              try { await revokeRamblerFinisher(current.year, { hikerSub: revokeTarget.sub, reason: revokeReason.trim() }); toast('Finisher verification revoked (audited).'); setRevokeTarget(null); setRevokeReason(''); await refresh() }
+              catch (e) { toast2(e instanceof Error ? e.message : 'Could not revoke.') }
+            }}>Revoke verification</Button>
+          </>
+        }
+      >
+        <Field label="Reason (required, kept in the audit log)">
+          <Textarea value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} rows={2} placeholder="Why is this verification being revoked?" />
+        </Field>
+      </Dialog>
+    </Card>
+  )
+}

@@ -31,6 +31,7 @@ function trip(overrides: Partial<TripFormState> = {}): TripFormState {
     pace: 'steady',
     capacity: '',
     approvalRequired: false,
+    isSunriseHike: false,
     under18: 'parent_accompanying',
     supervision: 'parent_mandatory',
     minAge: '',

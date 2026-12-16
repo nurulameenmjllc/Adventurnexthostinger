@@ -5,6 +5,7 @@ import { TrailCard } from '../components/trail'
 import { TrailForm } from '../components/forms'
 import { Button, EmptyState, Input, PageHeader, Select, Skeleton } from '../components/ui'
 import { useMe, useSiteContent, useTrails } from '../lib/api'
+import { initSeoMeta } from '../components/SeoMeta'
 import { DEFAULT_SITE_CONTENT } from '../../shared/site-content'
 import { cx } from '../lib/cx'
 import {
@@ -22,6 +23,18 @@ import {
 } from '../../shared/types'
 
 export function Trails() {
+  // Initialize SEO meta tags
+  initSeoMeta({
+    title: 'ADVENTUR NEXT | Hiking Trails in UAE - Find Your Next Trail',
+    description:
+      'Explore hiking trails across the UAE including Sharjah, Ras Al Khaimah, Hatta and the Northern Emirates. Filter by difficulty, distance and region. Find your next adventure with ADVENTUR NEXT.',
+    ogTitle: 'ADVENTUR NEXT | Hiking Trails',
+    ogDescription:
+      'Explore hiking trails across the UAE including Sharjah, Ras Al Khaimah, Hatta and the Northern Emirates. Filter by difficulty, distance and region.',
+    images: ['/trails-image.webp'],
+    type: 'website',
+  })
+
   const [q, setQ] = useState('')
   const [difficulty, setDifficulty] = useState<Difficulty | ''>('')
   const [region, setRegion] = useState('')

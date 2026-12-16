@@ -11,18 +11,7 @@
     <title>Adventur Next · a hiking community</title>
     <!-- The theme goes on before the app paints, so a dark-mode visitor never
          sees a white flash between the document and the first render. -->
-    <script>
-      (function () {
-        try {
-          var stored = localStorage.getItem('adventur-next:theme')
-          var theme = stored === 'dark' || stored === 'light' ? stored : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-          if (theme === 'dark') document.documentElement.classList.add('dark')
-          document.documentElement.style.colorScheme = theme
-          var meta = document.querySelector('meta[name="theme-color"]')
-          if (meta) meta.setAttribute('content', theme === 'dark' ? '#071f2b' : '#eef2f2')
-        } catch (e) {}
-      })()
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

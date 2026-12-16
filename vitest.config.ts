@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config'
 // runtime. The unit tests are plain TypeScript, so they get their own config.
 export default defineConfig({
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     exclude: [
       'src/worker/db.integration.test.ts',
       'src/server/node-smoke.integration.test.ts',

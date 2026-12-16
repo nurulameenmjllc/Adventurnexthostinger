@@ -26,7 +26,7 @@ export async function createNotification(
         `INSERT INTO notifications (id, recipient_sub, recipient_role, type, title, body, link, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(id, input.recipientSub, input.recipientRole ?? 'admin', input.type, input.title, input.body ?? null, input.link ?? null, Date.now())
+      .bind(id, input.recipientSub, input.recipientRole ?? 'admin', input.type, input.title ?? '', input.body ?? '', input.link ?? '', Date.now())
       .run()
     return id
   } catch (error) {

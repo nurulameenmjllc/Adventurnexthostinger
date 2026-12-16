@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { isSameOriginRequest } from '@freebuff/auth'
+import { isAllowedOriginRequest } from '../cors'
 
 import { isAdminUser, isMasterAdmin, masterGuard } from '../admin'
 import { recordAudit } from '../audit'
@@ -22,7 +22,6 @@ import {
   loadFreshJunior,
   loadJunior,
   notifyJuniorStatusChange,
-  originOf,
   validAlternativeTokenRow,
   sendJuniorApprovalEmail,
   statusLabel,
@@ -39,7 +38,7 @@ function text(value: unknown, max: number): string | null {
 }
 
 function sameOrigin(c: { req: { raw: Request }; env: AppContext['Bindings'] }): boolean {
-  return isSameOriginRequest(c.req.raw, originOf(c as never))
+  return isAllowedOriginRequest(c.req.raw, c.env)
 }
 
 async function loadTokenJunior(db: D1Database, tokenRow: Record<string, unknown>) {
@@ -514,7 +513,10 @@ juniorApproval.post('/resend', async (c) => {
     targetLabel: fresh.name,
     details: { emailed: result.sent, via: 'member' },
   })
-  return privateJson(c, { ok: true, ...result })
+  // Mail off: hand the link to the requester so it can still be passed on.
+  // Mail on: keep the link out of the response, as before.
+  const link = result.reason === 'not_configured' ? result.link : undefined
+  return privateJson(c, { ok: true, sent: result.sent, reason: result.reason, link })
 })
 
 // GET /api/junior/consent/:id/pdf — parent of that junior, the junior, or an
@@ -566,7 +568,7 @@ function adminGuard(c: Parameters<typeof masterGuard>[0]) {
   if (!isAdminUser(c.env, user)) {
     return c.json({ error: 'forbidden', message: 'Only admins can manage Junior Hikers.' }, 403)
   }
-  if (!isSameOriginRequest(c.req.raw, c.env.APP_ORIGIN?.trim() || new URL(c.req.url).origin)) {
+  if (!isAllowedOriginRequest(c.req.raw, c.env)) {
     return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
   }
   return null
@@ -703,7 +705,10 @@ juniorAdmin.post('/juniors/:sub/resend', async (c) => {
     targetLabel: fresh.name,
     details: { emailed: result.sent },
   })
-  return privateJson(c, { ok: true, ...result })
+  // Mail off: hand the link to the organiser so it can still be passed on.
+  // Mail on: keep the link out of the response, as before.
+  const link = result.reason === 'not_configured' ? result.link : undefined
+  return privateJson(c, { ok: true, sent: result.sent, reason: result.reason, link })
 })
 
 juniorAdmin.patch('/juniors/:sub/status', async (c) => {
@@ -845,8 +850,12 @@ juniorAdmin.get('/juniors/:sub/history', async (c) => {
   })
 })
 
+// Admin download of the latest signed consent (PDF). Same rule as the
+// junior list above: any admin may use it, and the list hides guardian
+// contact details from non-master admins. This PDF shows those details, so
+// every download is recorded. Cross-origin requests are refused.
 juniorAdmin.get('/juniors/:sub/consent', async (c) => {
-  const denied = masterGuard(c, false)
+  const denied = adminGuard(c)
   if (denied) return denied
   const db = c.get('db')
   const sub = c.req.param('sub')
@@ -872,6 +881,13 @@ juniorAdmin.get('/juniors/:sub/consent', async (c) => {
         documentVersion: String(row.document_version),
       }),
     )
+    await recordAudit(db, {
+      actor: c.get('user'),
+      action: 'junior.consent_pdf_downloaded',
+      targetType: 'hiker',
+      targetId: sub,
+      details: { consentId: String(row.id), rebuilt: true },
+    })
     return new Response(pdf as BodyInit, {
       headers: {
         'Content-Type': 'application/pdf',
@@ -883,6 +899,13 @@ juniorAdmin.get('/juniors/:sub/consent', async (c) => {
   }
   const object = await c.env.FILES.get(String(row.consent_file_key))
   if (!object) return c.json({ error: 'Consent file is missing from storage.' }, 404)
+  await recordAudit(db, {
+    actor: c.get('user'),
+    action: 'junior.consent_pdf_downloaded',
+    targetType: 'hiker',
+    targetId: sub,
+    details: { consentId: String(row.id) },
+  })
   return new Response(object.body, {
     headers: {
       'Content-Type': object.httpMetadata?.contentType ?? 'application/pdf',

@@ -20,10 +20,10 @@ function fakeD1(db: DatabaseSync) {
           return this
         },
         async first<T = Record<string, unknown>>() {
-          return (stmt.get(...binds) as T | undefined) ?? null
+          return (stmt.get(...(binds as Parameters<typeof stmt.get>)) as T | undefined) ?? null
         },
         async all<T = Record<string, unknown>>() {
-          return { results: stmt.all(...binds) as T[] }
+          return { results: stmt.all(...(binds as Parameters<typeof stmt.all>)) as T[] }
         },
         async run() {
           const info = (stmt as any).run(...binds)

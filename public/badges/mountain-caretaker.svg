@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Mountain Caretaker badge">
+  <circle cx="100" cy="100" r="96" fill="#14352a"/>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#d9c68d" stroke-width="3"/>
+  <circle cx="100" cy="100" r="74" fill="#1b4a35"/>
+  <path d="M28 152L84 62l26 38 16-20 46 72Z" fill="#e8dcc0"/>
+  <path d="M84 62l12 18-12 10-12-10Z" fill="#fff"/>
+  <circle cx="100" cy="124" r="16" fill="#0b2118" stroke="#d9c68d" stroke-width="4"/>
+  <path d="M100 112c2 8 2 12 0 18-2-6-2-10 0-18Z" fill="#7fb069"/>
+</svg>

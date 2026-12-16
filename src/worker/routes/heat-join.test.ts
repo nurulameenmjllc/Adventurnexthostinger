@@ -2,12 +2,11 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema } from '../db'
-import { sqliteD1 } from '../test-d1'
+import { DAY_MS, sqliteD1 } from '../test-d1'
 import { localParts } from '../../shared/weather'
 import { background, run, tripsApp } from './trips-test-helpers'
 
 const ENV = { APP_ORIGIN: 'http://localhost' } as never
-const DAY = 86_400_000
 
 let db: DatabaseSync
 
@@ -76,7 +75,7 @@ const join = (tripId: string, body: unknown = {}) => {
 
 describe('joining a hike in extreme heat', () => {
   it('refuses the sign-up until the member acknowledges the forecast', async () => {
-    const meetAt = Date.now() + 2 * DAY
+    const meetAt = Date.now() + 2 * DAY_MS
     insertTrip('hot', meetAt, 'Wadi Shawka, RAK')
     stubForecast(42, meetAt)
 
@@ -94,7 +93,7 @@ describe('joining a hike in extreme heat', () => {
   })
 
   it('takes a normal sign-up without a warning below the threshold', async () => {
-    const meetAt = Date.now() + 3 * DAY
+    const meetAt = Date.now() + 3 * DAY_MS
     insertTrip('cool', meetAt, 'Jebel Jais, RAK')
     stubForecast(39, meetAt)
 

@@ -852,7 +852,7 @@ export function achievementApprovedMessage(notice: AchievementNotice): { subject
     text: [
       `Hi ${notice.hikerName},`,
       '',
-      `Your achievement "${notice.achievementTitle}" has been approved and is now live on the Hikers' Achievements wall.`,
+      `Your achievement "${notice.achievementTitle}" has been approved and is now live on the ADVENTURE STORIES feed.`,
       '',
       'Other hikers can now see it, react to it and leave comments.',
       ...(link ? ['', `Open your achievement: ${link}`] : []),
@@ -868,7 +868,7 @@ export function achievementFeaturedMessage(notice: AchievementNotice): { subject
     text: [
       `Hi ${notice.hikerName},`,
       '',
-      `"${notice.achievementTitle}" has been featured on the Hikers' Achievements wall, where everyone in the community can see it first.`,
+      `"${notice.achievementTitle}" has been featured on the ADVENTURE STORIES feed, where everyone in the community can see it first.`,
       ...(link ? ['', `Open your achievement: ${link}`] : []),
     ].join('\n'),
   }
@@ -941,7 +941,7 @@ export function achievementMilestoneMessage(notice: {
     text: [
       `Hi ${notice.hikerName},`,
       '',
-      `You have now shared ${notice.count} achievement${notice.count === 1 ? '' : 's'} on the Hikers' Achievements wall, which earns you the "${notice.badge}" badge.`,
+      `You have now shared ${notice.count} achievement${notice.count === 1 ? '' : 's'} on the ADVENTURE STORIES feed, which earns you the "${notice.badge}" badge.`,
       '',
       'Keep sharing your hikes and summits — the next badge is waiting.',
       ...(link ? ['', `Open the achievements wall: ${link}`] : []),

@@ -1,3 +1,4 @@
+import { redactObject, redactText } from './audit'
 import type { Env } from './env'
 
 /**
@@ -47,14 +48,14 @@ export async function reportError(env: Env, report: ErrorReport): Promise<boolea
     platform: 'javascript',
     level: report.level ?? 'error',
     logger: 'worker',
-    message: report.message.slice(0, 1000),
+    message: redactText(report.message).slice(0, 1000),
     ...(report.tags ? { tags: report.tags } : {}),
     extra: {
-      ...(report.extra ?? {}),
-      ...(report.stack ? { stack: report.stack.slice(0, 8000) } : {}),
+      ...(report.extra ? redactObject(report.extra) : {}),
+      ...(report.stack ? { stack: redactText(report.stack).slice(0, 8000) } : {}),
     },
     ...(report.request?.url
-      ? { request: { url: report.request.url.slice(0, 800), method: report.request.method ?? 'GET' } }
+      ? { request: { url: redactText(report.request.url).slice(0, 800), method: report.request.method ?? 'GET' } }
       : {}),
   }
   try {
@@ -122,15 +123,15 @@ export function logServerError(log: ServerErrorLog): void {
         level: 'error',
         event: 'server_error',
         time: new Date().toISOString(),
-        message: log.message.slice(0, 1000),
-        stack: log.stack ? log.stack.slice(0, 4000) : null,
+        message: redactText(log.message).slice(0, 1000),
+        stack: log.stack ? redactText(log.stack).slice(0, 4000) : null,
         method: log.method,
         path: log.path,
         status: log.status,
         environment: log.environment,
         commit: log.commit,
         requestId: log.requestId ?? null,
-        ...(log.extra ? { extra: log.extra } : {}),
+        ...(log.extra ? { extra: redactObject(log.extra) } : {}),
       }),
     )
   } catch {

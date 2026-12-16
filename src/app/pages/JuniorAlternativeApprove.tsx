@@ -215,7 +215,7 @@ export function JuniorAlternativeApprove() {
           </label>
           {error && <p className="text-[13px] text-danger">{error}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={!canSign} loading={act.isPending}>
+            <Button type="submit" variant="primary" disabled={!canSign} loading={act.isPending}>
               Sign consent for this hike
             </Button>
             <Button

@@ -24,6 +24,7 @@ export const PUBLIC_PAGE_PATHS = [
   '/hikers',
   '/gallery',
   '/achievements',
+  '/rambler',
   '/social',
   '/news',
   '/logbook',
@@ -56,6 +57,10 @@ const PAGE_COPY: Record<string, { title: string; description: string; noIndex?: 
   '/achievements': {
     title: "Hikers' achievements · Adventur Next",
     description: 'Milestones, summits and personal bests shared by the Adventur Next community.',
+  },
+  '/rambler': {
+    title: 'RAMBLER · The Annual Mountain Expedition · Adventur Next',
+    description: 'RAMBLER is the flagship ADVENTUR NEXT annual mountain expedition. Train for it. Prepare for it. Earn it.',
   },
   '/news': { title: 'News & updates · Adventur Next', description: 'Hiking news, weather alerts and club updates.' },
   '/social': {
@@ -109,6 +114,34 @@ function escapeHtml(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+}
+
+const GA_MEASUREMENT_ID = /^G-[A-Z0-9]{4,20}$/
+
+/**
+ * The GA4 measurement ID from saved site content, with the deployment env var
+ * as a fallback. Returns null when tracking is off or the ID has a bad shape.
+ */
+async function googleAnalyticsId(c: Context<AppContext>): Promise<string | null> {
+  let id = ''
+  let enabled = true
+  if (c.env.DB) {
+    try {
+      const rows = await c.env.DB.prepare(
+        `SELECT key, value FROM site_settings WHERE key IN ('gaMeasurementId', 'analyticsEnabled')`,
+      ).all<{ key: string; value: string }>()
+      for (const row of rows.results ?? []) {
+        if (row.key === 'gaMeasurementId') id = String(row.value ?? '').trim()
+        else if (row.key === 'analyticsEnabled') enabled = String(row.value ?? '1') !== '0'
+      }
+    } catch {
+      // The site content may not be initialised yet; the env fallback still works.
+    }
+  }
+  if (!id) id = c.env.GA_MEASUREMENT_ID?.trim() ?? ''
+  if (!enabled) return null
+  const normalized = id.toUpperCase()
+  return GA_MEASUREMENT_ID.test(normalized) ? normalized : null
 }
 
 function dayLabel(ts: number, zone?: string | null): string {
@@ -289,8 +322,17 @@ async function pageMetaFor(c: Context<AppContext>, origin: string): Promise<Page
   return { ...copy, canonical: `${origin}${path}`, type: 'website' }
 }
 
-function injectMeta(shell: string, meta: PageMeta, origin: string): string {
+function injectMeta(shell: string, meta: PageMeta, origin: string, verification?: string, gaMeasurementId?: string): string {
   const head = [
+    // Google Search Console ownership proof, when a token is configured.
+    ...(verification ? [`<meta name="google-site-verification" content="${escapeHtml(verification)}" />`] : []),
+    // Google Analytics 4 page tracking on public pages.
+    ...(gaMeasurementId
+      ? [
+          `<script async src="https://www.googletagmanager.com/gtag/js?id=${escapeHtml(gaMeasurementId)}"></script>`,
+          `<script src="/ga-init.js" data-ga-id="${escapeHtml(gaMeasurementId)}"></script>`,
+        ]
+      : []),
     // A page whose record is gone is answered with a status, not an index entry.
     ...(meta.notFound || meta.noIndex ? ['<meta name="robots" content="noindex">'] : []),
     `<meta name="description" content="${escapeHtml(meta.description)}" />`,
@@ -321,7 +363,11 @@ async function shellWith(c: Context<AppContext>, meta: PageMeta) {
   const origin = siteOrigin(c)
   const shell = await c.env.ASSETS.fetch(new URL('/', c.req.url).toString())
   if (!shell.ok) return shell
-  return new Response(injectMeta(await shell.text(), meta, origin), {
+  const verification = c.env.GOOGLE_SITE_VERIFICATION?.trim() || undefined
+  const pathname = new URL(c.req.url).pathname
+  const isAdminPage = pathname === '/admin' || pathname.startsWith('/admin/')
+  const gaMeasurementId = isAdminPage ? null : await googleAnalyticsId(c)
+  return new Response(injectMeta(await shell.text(), meta, origin, verification, gaMeasurementId ?? undefined), {
     status: meta.notFound ? 404 : 200,
     headers: {
       'content-type': 'text/html; charset=utf-8',
@@ -335,7 +381,7 @@ async function shellWith(c: Context<AppContext>, meta: PageMeta) {
 /** The shell, with this page's own head. */
 export async function servePage(c: Context<AppContext>) {
   const pathname = new URL(c.req.url).pathname
-  const open = pathname === '/signin' || pathname === '/reset-password' || pathname === '/junior-approve' || pathname === '/junior-alternative-approve'
+  const open = pathname === '/signin' || pathname === '/reset-password' || pathname === '/junior-approve' || pathname === '/junior-alternative-approve' || pathname.startsWith('/passport/shared/')
   if (!open) {
     const { status } = await pageAccess(c.env, c.req.raw, pathname)
     if (status === 'sign_in') {

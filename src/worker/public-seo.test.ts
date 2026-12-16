@@ -46,6 +46,7 @@ function publicApp() {
   // The real worker also registers the trail detail route (index.ts).
   app.get('/hikes/:id', servePage)
   app.get('/achievements/:id', servePage)
+  app.get('/admin/site', servePage)
   return app
 }
 
@@ -305,59 +306,58 @@ describe('every client page route on the real worker', () => {
   // the page still draws, but the status lies. Deleting a route in
   // index.ts makes the matching case fail.
   //
-  // The paths come from the real worker source, not a copied list: the list
-  // also names every server page route, so a new page that never gets a
-  // server route fails here instead of passing unseen.
+  // Paths come from the real worker source, so a new page that never gets
+  // a server route still appears here. Each sample id is a seeded record,
+  // so every route answers 200. Only the three record-key heads in
+  // pageMetaFor (/schedule/:id, /hikes/:id, /achievements/:id) can answer
+  // 404, and only for an id with no record - covered below.
   const workerSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'index.ts'), 'utf8')
   const memberPaths = [...workerSource.matchAll(/app\.get\(\s*'([^']+)'\s*,\s*servePage\s*\)/g)].map((m) => m[1])
   const arrayBlock = workerSource.match(/for \(const path of \[([\s\S]*?)\]\) app\.get\(path, servePage\)/)?.[1] ?? ''
   const arrayPaths = [...arrayBlock.matchAll(/'([^']+)'/g)].map((m) => m[1])
+  const SAMPLES: Record<string, string> = {
+    '/schedule/:id': 'trip-next',
+    '/hikes/:id': 'trail-1',
+    '/achievements/:id': 'ach-1',
+    '/rambler/:year': '2026',
+    '/leader/:id': 'trip-next',
+    '/discover/trails/:id': 'trail-1',
+    '/hikers/:sub': 'leader-1',
+  }
   const PAGE_PATHS = [
     ...PUBLIC_PAGE_PATHS,
     ...arrayPaths,
-    // Detail pages whose server head needs a real record: a made-up id must
-    // answer 404 with the shell, and the seeded ids below answer 200.
-    // A static member page (including /register and the /junior-approve
-    // pair) has no record key, so it answers 200. /leader/:id and
-    // /discover/trails/:id also have no record-key head in pageMetaFor,
-    // so a made-up id answers 200 there too.
-    ...memberPaths
-      .filter((path) => path !== '/hikers/:sub')
-      .map((path) => ({
-        route: path,
-        sample: path.startsWith('/hikes/')
-          ? path.replace(':id', 'trail-1')
-          : path.replace(':id', 'trip-next').replace(':year', '2026'),
-        // True when the sample id resolves to a real record, or the head has
-        // no record key at all (static pages and the two key-less details).
-        expect200: !path.includes(':id')
-          || path.startsWith('/schedule/')
-          || path.startsWith('/hikes/')
-          || path.startsWith('/rambler/')
-          || path.startsWith('/leader/')
-          || path.startsWith('/discover/'),
-      })),
+    ...memberPaths.map((path) => ({
+      route: path,
+      sample: path.replace(/:[^/]+/g, (token) => SAMPLES[path] ?? token),
+    })),
   ]
 
   it('reads every server page route from index.ts', () => {
-    expect(PAGE_PATHS.length).toBeGreaterThan(30)
-    expect(PAGE_PATHS).toContain('/settings')
-    expect(memberPaths).toContain('/admin/dashboard')
-    expect(PAGE_PATHS.some((path) => typeof path !== 'string' && path.route === '/hikers/:sub')).toBe(false)
+    const all = PAGE_PATHS.map((p) => (typeof p === 'string' ? p : p.route))
+    expect(all).toContain('/settings')
+    expect(all).toContain('/admin/dashboard')
+    expect(all.length).toBeGreaterThan(30)
   })
 
   for (const path of PAGE_PATHS) {
-    const requestPath = typeof path === 'string' ? path.replace('/hikers/:sub', '/hikers/leader-1') : path.sample
-    const expectPage = typeof path === 'string' || path.expect200
     const label = typeof path === 'string' ? path : path.route
-    it(`answers ${expectPage ? 200 : 404} with the shell for ${label}`, async () => {
+    const requestPath = typeof path === 'string' ? path : path.sample
+    it(`answers 200 with the shell for ${label}`, async () => {
       const db = await seeded()
       const response = await app.request(`${LOOPBACK}${requestPath}`, {}, env(db))
-      expect(response.status).toBe(expectPage ? 200 : 404)
+      expect(response.status).toBe(200)
       expect(response.headers.get('content-type')).toContain('text/html')
       expect(await response.text()).toContain('<div id="root"></div>')
     })
   }
+
+  it('answers 404 with the shell for an unknown hike id', async () => {
+    const db = await seeded()
+    const response = await app.request(`${LOOPBACK}/schedule/no-such-trip`, {}, env(db))
+    expect(response.status).toBe(404)
+    expect(await response.text()).toContain('<div id="root"></div>')
+  })
 })
 
 describe('the sitemap', () => {
@@ -407,5 +407,54 @@ describe('robots.txt', () => {
     expect(body).toContain('Disallow: /')
     expect(body).not.toContain('Allow:')
     expect(body).not.toContain('Sitemap:')
+  })
+})
+
+
+describe('Google Analytics 4', () => {
+  const gaEnv = (db: D1Database, extra: Record<string, unknown> = {}) =>
+    ({ ...(env(db) as unknown as Record<string, unknown>), GA_MEASUREMENT_ID: 'G-TEST123456', ...extra }) as unknown as Env
+
+  it('adds the gtag script to every public page when an ID is configured', async () => {
+    const db = await seeded()
+    for (const path of PUBLIC_PAGE_PATHS) {
+      const response = await publicApp().request(`${LOOPBACK}${path}`, {}, gaEnv(db))
+      expect(response.status).toBe(200)
+      const html = await response.text()
+      expect(html).toContain('https://www.googletagmanager.com/gtag/js?id=G-TEST123456')
+      expect(html).toContain('<script src="/ga-init.js" data-ga-id="G-TEST123456"></script>')
+      expect(html).not.toContain('<script>window.dataLayer')
+    }
+  })
+
+  it('reads the saved GA4 measurement ID and enable switch from site content', async () => {
+    const db = await seeded()
+    await db
+      .prepare(`INSERT INTO site_settings (key, value, updated_at) VALUES ('gaMeasurementId', 'g-site123456', 1), ('analyticsEnabled', '1', 1)`)
+      .run()
+    const html = await (await publicApp().request(`${LOOPBACK}/about`, {}, env(db))).text()
+    expect(html).toContain('https://www.googletagmanager.com/gtag/js?id=G-SITE123456')
+    expect(html).toContain('<script src="/ga-init.js" data-ga-id="G-SITE123456"></script>')
+  })
+
+  it('turns tracking off when the enable switch is off', async () => {
+    const db = await seeded()
+    await db
+      .prepare(`INSERT INTO site_settings (key, value, updated_at) VALUES ('gaMeasurementId', 'G-SITE123456', 1), ('analyticsEnabled', '0', 1)`)
+      .run()
+    const html = await (await publicApp().request(`${LOOPBACK}/about`, {}, env(db))).text()
+    expect(html).not.toContain('googletagmanager.com')
+  })
+
+  it('leaves admin pages untracked', async () => {
+    const db = await seeded()
+    const html = await (await publicApp().request(`${LOOPBACK}/admin/site`, {}, gaEnv(db))).text()
+    expect(html).not.toContain('googletagmanager.com')
+  })
+
+  it('ignores a malformed measurement ID', async () => {
+    const db = await seeded()
+    const html = await (await publicApp().request(`${LOOPBACK}/about`, {}, gaEnv(db, { GA_MEASUREMENT_ID: 'not-an-id' }))).text()
+    expect(html).not.toContain('googletagmanager.com')
   })
 })

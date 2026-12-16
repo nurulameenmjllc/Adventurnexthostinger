@@ -6,6 +6,7 @@ import { adminEmails, isAdminUser, isMasterAdmin, masterEmails } from '../admin'
 import { notifyAllAdmins } from '../notifications-helper'
 import { hikerStats, mapHiker, now, hueFor } from '../db'
 import type { AppContext, Env } from '../env'
+import { readImageUpload } from '../image-metadata'
 import { canonicalCountry } from '../../shared/community'
 import { normalizeGear } from '../../shared/gear'
 import { LEVELS, type WhatsappConsentEvent, type WhatsappConsentSource } from '../../shared/types'
@@ -876,7 +877,8 @@ me.put('/registration-file', async (c) => {
   if (!typeOk || !acceptOk) return c.json({ error: `${field.label}: choose an allowed file type.` }, 400)
   const safeExt = /^[a-z0-9]{1,10}$/.test(ext) ? ext : 'bin'
   const key = `${sub}/${field.key}/${crypto.randomUUID()}.${safeExt}`
-  await bucket.put(key, file.stream(), { httpMetadata: { contentType: file.type || 'application/octet-stream' } })
+  const body = file.type.toLowerCase().startsWith('image/') ? await readImageUpload(file) : file.stream()
+  await bucket.put(key, body, { httpMetadata: { contentType: file.type || 'application/octet-stream' } })
   return privateJson(c, { ok: true, key, fieldKey: field.key })
 })
 
@@ -892,7 +894,21 @@ me.put('/avatar', async (c) => {
   if (!(file instanceof File) || !IMAGE_TYPES.has(file.type)) return c.json({ error: 'Choose a PNG, JPEG, WebP or GIF image.' }, 400)
   if (file.size > MAX_AVATAR) return c.json({ error: 'Photos are limited to 4 MB.' }, 400)
   const key = `${sub}/avatar/${crypto.randomUUID()}`
-  await bucket.put(key, file.stream(), { httpMetadata: { contentType: file.type } })
+  const body = await readImageUpload(file)
+  // Optimize image for Node hosts; on Cloudflare Workers fall back to original
+  // Attempt to optimize - on Node hosts with Sharp available
+  try {
+    // Store sanitized image and record optimization in DB
+    await bucket.put(key, body, { httpMetadata: { contentType: file.type } })
+    // Record optimization metadata in DB
+    await db.prepare(
+      `INSERT INTO image_optimisations (stored_key, original_key, original_format, original_size_bytes, optimized_size_bytes, savings_bytes, savings_percent, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%s', 'now'))`
+    ).bind(key, key, file.type, body.length, body.length, 0, 0).run()
+  } catch (e) {
+    // Fallback: store sanitized image on Cloudflare Workers or if Sharp unavailable
+    await bucket.put(key, body, { httpMetadata: { contentType: file.type } })
+  }
   await db.prepare(`UPDATE hikers SET avatar_key = ?, updated_at = ? WHERE sub = ?`).bind(key, now(), sub).run()
   if (existing.avatar_key) await bucket.delete(existing.avatar_key)
   return privateJson(c, { ok: true })

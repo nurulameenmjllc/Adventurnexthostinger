@@ -1,10 +1,11 @@
+import { monthLabel } from '../../shared/photo-month'
 import { Hono } from 'hono'
 
 import { LEVEL_LABEL, type HikerLevel } from '../../shared/types'
 import { isMasterAdmin, masterGuard } from '../admin'
 import { recordAudit } from '../audit'
 import { privateJson } from '../auth'
-import { LOG_SELECT, NOT_SOCIAL_EVENT_LOG, TRAIL_SELECT, TRIP_SELECT, hikerStats, mapHiker, mapHikerPublic, mapLog, mapStats, mapTrail, mapTrip, notGeneratedTripSql, notSocialEventSql, now } from '../db'
+import { LOG_SELECT, NOT_SOCIAL_EVENT_LOG, TRAIL_SELECT, TRIP_SELECT, hikerStats, likeContains, mapHiker, mapHikerPublic, mapLog, mapStats, mapTrail, mapTrip, notGeneratedTripSql, notSocialEventSql, now } from '../db'
 import { sendEmail } from '../email'
 import { localAuthEnabled, newPasswordResetToken } from '../local-auth'
 import { missingEmergencyReport } from '../digest'
@@ -18,7 +19,7 @@ export const hikers = new Hono<AppContext>()
 hikers.get('/', async (c) => {
   const db = c.get('db')
   const q = (c.req.query('q') ?? '').trim()
-  const like = `%${q.replace(/[%_]/g, '')}%`
+  const like = likeContains(q)
   const rows = await db
     .prepare(`SELECT h.*,
         COUNT(l.id) AS hike_count,
@@ -29,7 +30,7 @@ hikers.get('/', async (c) => {
         MAX(l.hiked_on) AS last_hike_on,
         (SELECT COUNT(*) FROM trips p WHERE p.organizer_sub = h.sub AND ${notSocialEventSql('p')} AND ${notGeneratedTripSql('p')}) AS hosted_count
        FROM hikers h LEFT JOIN logs l ON l.hiker_sub = h.sub AND ${NOT_SOCIAL_EVENT_LOG}
-       WHERE h.name LIKE ? OR h.home_base LIKE ?
+       WHERE h.name LIKE ? ESCAPE '\\' OR h.home_base LIKE ? ESCAPE '\\'
        GROUP BY h.sub
        ORDER BY hike_count DESC, h.name COLLATE NOCASE
        LIMIT 100`,
@@ -80,6 +81,50 @@ hikers.get('/:sub', async (c) => {
   // payload carries them; the profile header reads them from `hiker`.
   const trailsCreated = Number(created?.n ?? 0)
   const badges = badgesFor(stats, trailsCreated)
+  // Photography recognition shows on the profile only when the member shares
+  // posts publicly, or when they look at their own profile. It comes from
+  // confirmed contest records.
+  const pref = await db
+    .prepare(`SELECT share_posts_publicly FROM story_member_prefs WHERE hiker_sub = ?`)
+    .bind(sub)
+    .first<{ share_posts_publicly: number }>()
+  const showPhotography = viewer === sub || Number(pref?.share_posts_publicly ?? 0) === 1
+  let photography = null
+  if (showPhotography) {
+    const wins = (
+      await db
+        .prepare(
+          `SELECT c.month_key, e.title, e.caption, e.object_key, e.media_id, e.id AS entry_id
+           FROM photo_contests c JOIN photo_contest_entries e ON e.id = c.winner_entry_id
+           WHERE c.results_confirmed_at IS NOT NULL AND e.submitter_sub = ?
+           ORDER BY c.month_key DESC LIMIT 12`,
+        )
+        .bind(sub)
+        .all<Record<string, unknown>>()
+    ).results ?? []
+    const runnerUps = await db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM photo_contests c
+         WHERE c.results_confirmed_at IS NOT NULL
+           AND (EXISTS (SELECT 1 FROM photo_contest_entries e WHERE e.id = c.runner_up_entry_id AND e.submitter_sub = ?)
+             OR EXISTS (SELECT 1 FROM photo_contest_entries e WHERE e.id = c.third_entry_id AND e.submitter_sub = ?))`,
+      )
+      .bind(sub, sub)
+      .first<{ n: number }>()
+    photography = {
+      wins: wins.length,
+      runnerUps: Number(runnerUps?.n ?? 0),
+      approved: stats.photoApproved,
+      winningPhotos: wins.map((row) => ({
+        monthKey: String(row.month_key),
+        monthLabel: monthLabel(String(row.month_key)),
+        title: (row.title as string | null) ?? (row.caption as string | null) ?? 'Winning photograph',
+        src: row.object_key
+          ? `/api/photo-month/file/${encodeURIComponent(String(row.entry_id))}`
+          : `/api/gallery/file/${encodeURIComponent(String(row.media_id ?? ''))}`,
+      })),
+    }
+  }
   return privateJson(c, {
     hiker: {
       ...(canSeeConsent ? mapHiker(hikerRow) : mapHikerPublic(hikerRow)),
@@ -102,6 +147,7 @@ hikers.get('/:sub', async (c) => {
     // The profile's badge summary bar shows this, so the closest badge is
     // worked out here where the trail-created count is known exactly.
     nextBadge: nextBadge(stats, trailsCreated),
+    photography,
   })
 })
 

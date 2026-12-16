@@ -2,13 +2,13 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import type { DuplicateGroup } from '../../shared/trip-duplicates'
 import type { ManifestPerson, ManifestTrip } from '../../shared/manifest'
-import type { SafetyReviewData } from '../../shared/safety-review'
 import type {
   EquipmentStatus,
   LeaderDashboard,
   LeaderHikeSummary,
 } from '../../shared/leader'
 import type { SocialFeed } from '../../shared/social'
+import type { PhotoEntryView, PhotoGalleryPayload } from '../../shared/photo-month'
 import { tripsQueryString, type TripsQuery } from '../../shared/trips-query'
 import { DEFAULT_SITE_CONTENT, type SiteContent } from '../../shared/site-content'
 import {
@@ -29,7 +29,6 @@ import type {
   PassportAdminMember,
   PassportBadge,
   PassportData,
-  PassportRuleView,
   PassportShareSettings,
   PassportSharedView,
   ReviewsData,
@@ -40,11 +39,15 @@ import type {
   TrailMarking,
   TrailType,
   UaeEmirate,
+  GateStatus,
   Trip,
   TripCategory,
   TripDetail,
   TripScope,
 } from '../../shared/types'
+import type { CarpoolBoard } from '../../shared/carpool'
+import type { HallAward, HallBoard, HallMemberProfile } from '../../shared/hall-of-fame'
+import type { SafetyReviewData } from '../../shared/safety-review'
 
 export class ApiError extends Error {
   constructor(
@@ -425,12 +428,40 @@ export interface AuditEntry {
   targetId: string
   targetLabel: string | null
   details: string | null
+  ip?: string | null
+  userAgent?: string | null
+  method?: string | null
+  path?: string | null
+  status?: number | null
+  requestId?: string | null
+  outcome?: string | null
 }
 
 export const useAuditLog = (enabled: boolean, limit = 20) =>
   useQuery({
     queryKey: ['admin', 'audit', limit],
     queryFn: () => api<{ items: AuditEntry[] }>(`/admin/audit?limit=${limit}`),
+    enabled,
+    retry: false,
+  })
+
+// Admin-only image storage report: automatic optimisation totals and the
+// largest images that are still waiting to be optimised.
+export interface StorageStats {
+  totalImages: number
+  totalOriginalBytes: number
+  totalOptimizedBytes: number
+  totalSavedBytes: number
+  savingsPercent: number
+  awaitingOptimization: number
+  failedJobs: number
+  largeUnoptimizedImages: { key: string; sizeBytes: number; kind: string }[]
+}
+
+export const useStorageStats = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['admin', 'storage-stats'],
+    queryFn: () => api<StorageStats>('/admin/storage-stats'),
     enabled,
     retry: false,
   })
@@ -579,14 +610,6 @@ export function saveHikeClosing(
   return api<{ closing: unknown }>(`/trips/${encodeURIComponent(tripId)}/closing`, { method: 'PUT', json: input })
 }
 
-/** Organiser/admin: mark one participant at the meeting point. */
-export function setGateStatus(tripId: string, sub: string, gate: 'cleared' | 'equipment_issue' | 'absent' | 'refused') {
-  return api<{ ok: boolean; status: string; gateStatus: string | null }>(
-    `/trips/${encodeURIComponent(tripId)}/gate/${encodeURIComponent(sub)}`,
-    { method: 'PATCH', json: { gate } },
-  )
-}
-
 /** Organiser/admin: propose the hike-specific alternative supervision record. */
 export async function proposeAlternativeSupervision(tripId: string, input: { reason: string; supervisorName: string; supervisorRole?: string | null; supervisorSub?: string | null; ageAppropriateness: string; confirmAppropriate: boolean }): Promise<{ ok: boolean; status: string }> {
   return api(`/trips/${encodeURIComponent(tripId)}/alternative-supervision`, { method: 'POST', json: input })
@@ -598,7 +621,7 @@ export async function decideAlternativeSupervision(tripId: string, action: 'appr
 }
 
 /** Organiser/admin: (re)send the hike-specific parent consent link for one Junior Hiker. */
-export async function sendAlternativeConsentLink(tripId: string, hikerSub: string): Promise<{ ok: boolean; sent: boolean }> {
+export async function sendAlternativeConsentLink(tripId: string, hikerSub: string): Promise<{ ok: boolean; sent: boolean; reason?: string; link?: string }> {
   return api(`/trips/${encodeURIComponent(tripId)}/alternative-supervision/consent-link`, { method: 'POST', json: { hikerSub } })
 }
 
@@ -919,6 +942,125 @@ export function useRideOffers(tripId: string) {
     enabled: Boolean(tripId),
   })
   return { offers: data?.offers ?? [], isLoading, isError }
+}
+
+/** HALL OF FAME: the public wall, one member record, and the admin view. */
+export function useHall() {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['hall'],
+    queryFn: () => api<HallBoard>('/hall'),
+  })
+  return { board: data ?? null, isLoading, isError }
+}
+
+export function useHallMember(sub: string | null) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['hall-member', sub],
+    queryFn: () => api<HallMemberProfile>(`/hall/members/${encodeURIComponent(sub!)}`),
+    enabled: Boolean(sub),
+  })
+  return { profile: data ?? null, isLoading }
+}
+
+export function useHallHome() {
+  const { data } = useQuery({
+    queryKey: ['hall-home'],
+    queryFn: () => api<{ card: HallAward | null; centuryHikers: number }>('/hall/home'),
+    staleTime: 60_000,
+  })
+  return data ?? { card: null, centuryHikers: 0 }
+}
+
+export function useHallAdmin(enabled: boolean) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['hall-admin'],
+    queryFn: () => api<{
+      awards: HallAward[]
+      nominations: import('../../shared/hall-of-fame').HallNomination[]
+      categories: HallBoard['categories']
+      milestones: HallBoard['milestones']
+      events: { id: string; actorSub: string; action: string; targetId: string; detail: string | null; createdAt: number }[]
+    }>('/hall/admin'),
+    enabled,
+  })
+  return { data: data ?? null, isLoading }
+}
+
+export const publishHallAward = (awardId: string, body: { publish: boolean; story?: string }) =>
+  api(`/hall/recognitions/${awardId}/publish`, { method: 'POST', json: body })
+
+export const nominateForHall = (body: { nomineeSub: string; category: string; reason: string; evidence?: string }) =>
+  api<{ ok: boolean; id: string }>('/hall/nominations', { method: 'POST', json: body })
+
+export const useLeaveNoTrace = () =>
+  useQuery({ queryKey: ['leave-no-trace'], queryFn: () => api<import('../../shared/leave-no-trace').EnvBoard>('/leave-no-trace'), staleTime: 30_000 })
+export const useEnvActivity = (tripId: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: ['leave-no-trace-activity', tripId],
+    queryFn: () =>
+      api<{
+        activity: import('../../shared/leave-no-trace').EnvActivity
+        roster: { sub: string; name: string }[]
+        volunteers: { name: string; role: string }[]
+        canManage: boolean
+      }>(`/leave-no-trace/activities/${encodeURIComponent(tripId ?? '')}`),
+    enabled: Boolean(tripId) && enabled,
+    retry: false,
+    staleTime: 30_000,
+  })
+export const markEnvActivity = (tripId: string, input: Record<string, unknown>) =>
+  api<{ ok: boolean; activity: import('../../shared/leave-no-trace').EnvActivity | null }>(`/leave-no-trace/activities/${encodeURIComponent(tripId)}/mark`, { method: 'POST', json: input })
+export const verifyEnvContribution = (tripId: string, input: Record<string, unknown>) =>
+  api<{ ok: boolean }>(`/leave-no-trace/activities/${encodeURIComponent(tripId)}/verify`, { method: 'POST', json: input })
+export const submitEnvReport = (tripId: string, input: Record<string, unknown>) =>
+  api<{ ok: boolean }>(`/leave-no-trace/activities/${encodeURIComponent(tripId)}/report`, { method: 'POST', json: input })
+export const reviewEnvReport = (tripId: string, approve: boolean) =>
+  api<{ ok: boolean }>(`/leave-no-trace/activities/${encodeURIComponent(tripId)}/report-review`, { method: 'POST', json: { approve } })
+export const createEnvCampaign = (input: Record<string, unknown>) =>
+  api<{ ok: boolean; board: import('../../shared/leave-no-trace').EnvBoard }>('/leave-no-trace/campaigns', { method: 'POST', json: input })
+export const joinEnvCampaign = (id: string) =>
+  api<{ ok: boolean; board: import('../../shared/leave-no-trace').EnvBoard }>(`/leave-no-trace/campaigns/${encodeURIComponent(id)}/join`, { method: 'POST', json: {} })
+export const updateEnvCampaign = (id: string, input: Record<string, unknown>) =>
+  api<{ ok: boolean; board: import('../../shared/leave-no-trace').EnvBoard }>(`/leave-no-trace/campaigns/${encodeURIComponent(id)}`, { method: 'PATCH', json: input })
+export const saveEnvArticle = (input: Record<string, unknown>, id?: string) =>
+  api<{ ok: boolean; board: import('../../shared/leave-no-trace').EnvBoard }>(id ? `/leave-no-trace/admin/articles/${encodeURIComponent(id)}` : '/leave-no-trace/admin/articles', { method: id ? 'PATCH' : 'POST', json: input })
+
+/** Download the admin environmental impact CSV (Excel opens it directly). */
+export async function downloadEnvExport(): Promise<void> {
+  const res = await fetch('/api/leave-no-trace/admin/export', { credentials: 'same-origin' })
+  if (!res.ok) throw new Error('Only an administrator can export impact data.')
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'adventur-next-environmental-impact.csv'
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+export const recalculateHall = () => api<{ members: number; created: number; revoked: number }>('/hall/admin/recalculate', { method: 'POST' })
+
+export const recordHallAward = (body: Record<string, unknown>) =>
+  api<{ ok: boolean; id: string }>('/hall/admin/recognitions', { method: 'POST', json: body })
+
+export const updateHallAward = (awardId: string, body: Record<string, unknown>) =>
+  api(`/hall/admin/recognitions/${awardId}`, { method: 'PATCH', json: body })
+
+export const reviewHallNomination = (nominationId: string, body: Record<string, unknown>) =>
+  api(`/hall/admin/nominations/${nominationId}`, { method: 'POST', json: body })
+
+export const updateHallMilestone = (key: string, body: Record<string, unknown>) =>
+  api(`/hall/admin/milestones/${key}`, { method: 'PATCH', json: body })
+
+
+/** SMART CARPOOLING: one board for a hike, with offers, requests and totals. */
+export function useCarpool(tripId: string) {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['carpool', tripId],
+    queryFn: () => api<CarpoolBoard>(`/carpool/hikes/${tripId}`),
+    enabled: Boolean(tripId),
+  })
+  return { board: data ?? null, isLoading, isError }
 }
 
 /**
@@ -1489,13 +1631,15 @@ export const deleteManualNews = (id: string) =>
 // Hikers' Achievements
 // ---------------------------------------------------------------------------
 
-export const useAchievements = (params?: { category?: string; author?: string; search?: string; featured?: boolean; status?: string; page?: number; limit?: number }) => {
+export const useAchievements = (params?: { category?: string; author?: string; search?: string; featured?: boolean; status?: string; sort?: string; tripId?: string; page?: number; limit?: number }) => {
   const searchParams = new URLSearchParams()
   if (params?.status) searchParams.set('status', params.status)
   if (params?.category) searchParams.set('category', params.category)
   if (params?.author) searchParams.set('author', params.author)
   if (params?.search) searchParams.set('search', params.search)
   if (params?.featured) searchParams.set('featured', 'true')
+  if (params?.sort) searchParams.set('sort', params.sort)
+  if (params?.tripId) searchParams.set('tripId', params.tripId)
   if (params?.page) searchParams.set('page', String(params.page))
   if (params?.limit) searchParams.set('limit', String(params.limit))
   const qs = searchParams.toString()
@@ -1534,7 +1678,7 @@ export const deleteAchievement = (id: string) =>
   api<{ ok: boolean }>(`/achievements/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
 export const setAchievementReaction = (id: string, reaction: string | null) =>
-  api<{ reactions: any; mine: string | null }>(`/achievements/${encodeURIComponent(id)}/reaction`, { method: 'PUT', json: { reaction } })
+  api<{ reactions: any; mine: string | null; likedBy?: string[] }>(`/achievements/${encodeURIComponent(id)}/reaction`, { method: 'PUT', json: { reaction } })
 
 export const addAchievementComment = (id: string, body: string, parentId?: string) =>
   api<{ comment: any; commentCount: number }>(`/achievements/${encodeURIComponent(id)}/comments`, { method: 'POST', json: { body, parentId } })
@@ -1555,6 +1699,196 @@ export const featureAchievement = (id: string, featured: boolean) =>
   api<{ ok: boolean }>(`/achievements/${encodeURIComponent(id)}/feature`, { method: 'PATCH', json: { featured } })
 
 export const deleteAchievements = (ids: string[]) => api<{ ok: boolean }>(`/achievements`, { method: 'DELETE', json: { ids } })
+
+// ---------------------------------------------------------------------------
+// ADVENTURE STORIES extensions
+// ---------------------------------------------------------------------------
+
+export const editAchievementComment = (id: string, commentId: string, body: string) =>
+  api<{ ok: boolean }>(`/achievements/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, { method: 'PATCH', json: { body } })
+
+export const likeAchievementComment = (id: string, commentId: string) =>
+  api<{ liked: boolean; likeCount: number }>(`/achievements/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/like`, { method: 'PUT' })
+
+export const reportStory = (id: string, input: { targetType: 'post' | 'comment' | 'photo'; targetId: string; reason: string; details?: string }) =>
+  api<{ ok: boolean; already?: boolean }>(`/achievements/${encodeURIComponent(id)}/report`, { method: 'POST', json: input })
+
+export const moderateStory = (id: string, action: string, reason?: string) =>
+  api<{ ok: boolean; removed?: boolean; achievement?: any }>(`/achievements/${encodeURIComponent(id)}/moderate`, { method: 'POST', json: { action, reason } })
+
+export const moderateStoryComment = (id: string, commentId: string, action: string, reason?: string) =>
+  api<{ ok: boolean }>(`/achievements/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/moderate`, { method: 'POST', json: { action, reason } })
+
+export const rejectAchievement = (id: string, reason: string) =>
+  api<{ ok: boolean }>(`/achievements/${encodeURIComponent(id)}/approve`, { method: 'PATCH', json: { approved: false, reason } })
+
+export const useCommunityAdmin = (status?: string) =>
+  useQuery({
+    queryKey: ['community-admin', status ?? ''],
+    queryFn: () => api<any>(`/achievements/admin/community${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+  })
+
+export const restrictStoryPosting = (hikerSub: string, days: number, reason?: string) =>
+  api<{ ok: boolean; restrictedUntil?: number }>(`/achievements/admin/restrict`, { method: 'POST', json: { hikerSub, days, reason } })
+
+export const liftStoryRestriction = (hikerSub: string, reason?: string) =>
+  api<{ ok: boolean }>(`/achievements/admin/restrict`, { method: 'POST', json: { hikerSub, lift: true, reason } })
+
+export const resolveStoryReport = (reportId: string, outcome: 'actioned' | 'dismissed', reason?: string) =>
+  api<{ ok: boolean }>(`/achievements/admin/reports/resolve`, { method: 'POST', json: { reportId, outcome, reason } })
+
+export const useStoryPrefs = () =>
+  useQuery({
+    queryKey: ['story-prefs'],
+    queryFn: () => api<{ prefs: any }>(`/achievements/me/prefs`),
+  })
+
+export const saveStoryPrefs = (prefs: Record<string, boolean>) =>
+  api<{ prefs: any }>(`/achievements/me/prefs`, { method: 'PUT', json: prefs })
+
+export const searchStoryMembers = (q: string) =>
+  api<{ members: { sub: string; name: string }[] }>(`/achievements/members/search?q=${encodeURIComponent(q)}`)
+
+// ---------------------------------------------------------------------------
+// RAMBLER – the annual mountain expedition
+// ---------------------------------------------------------------------------
+
+export type RamblerEdition = {
+  id: string
+  year: number
+  name: string
+  editionAt: number | null
+  timezone: string | null
+  location: string | null
+  meetingPoint: string | null
+  description: string | null
+  routeName: string | null
+  routeUrl: string | null
+  trailId: string | null
+  tripId: string | null
+  distanceKm: number | null
+  elevationM: number | null
+  durationMin: number | null
+  expectedDurationText: string | null
+  difficulty: string | null
+  requiredEquipment: string | null
+  eligibility: string | null
+  safetyInstructions: string | null
+  registrationStatus: string
+  registrationUrl: string | null
+  reportText: string | null
+  published: boolean
+  archived: boolean
+  bannerUrl: string | null
+  photos: { id: string; src: string; caption: string | null; isBanner: boolean }[]
+  organisers: { id: string; hikerSub: string | null; displayName: string; role: string }[]
+  announcements: { id: string; title: string; body: string; publishedAt: number }[]
+  finisherCount: number
+  updatedAt: number
+}
+
+export type RamblerFinisher = { sub: string; name: string; completedOn: string }
+
+export const useRambler = () =>
+  useQuery({
+    queryKey: ['rambler'],
+    queryFn: () => api<{ upcoming: RamblerEdition | null; editions: RamblerEdition[]; hallOfFame: (RamblerFinisher & { year: number; editionName: string })[]; canManage: boolean; isMasterAdmin: boolean }>(`/rambler`),
+  })
+
+export const useRamblerEdition = (year: string | undefined) =>
+  useQuery({
+    queryKey: ['rambler-edition', year],
+    enabled: Boolean(year),
+    queryFn: () => api<{ edition: RamblerEdition; finishers: RamblerFinisher[]; canManage: boolean; isMasterAdmin: boolean }>(`/rambler/${encodeURIComponent(year!)}`),
+  })
+
+export const useRamblerFinishersAdmin = (year: string | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: ['rambler-finishers-admin', year],
+    enabled: enabled && Boolean(year),
+    queryFn: () => api<{ finishers: (RamblerFinisher & { verifiedBy: string; verifiedAt: number; revokedAt: number | null; revokeReason: string | null })[] }>(`/rambler/${encodeURIComponent(year!)}/finishers`),
+  })
+
+export const useMemberRambler = (sub: string | undefined) =>
+  useQuery({
+    queryKey: ['rambler-member', sub],
+    enabled: Boolean(sub),
+    queryFn: () => api<{ completions: { year: number; name: string; completedOn: string }[]; private: boolean }>(`/rambler/members/${encodeURIComponent(sub!)}`),
+  })
+
+export const createRamblerEdition = (input: Record<string, unknown>) => api<{ edition: RamblerEdition }>(`/rambler`, { method: 'POST', json: input })
+export const updateRamblerEdition = (year: number, input: Record<string, unknown>) => api<{ edition: RamblerEdition }>(`/rambler/${year}`, { method: 'PATCH', json: input })
+export const addRamblerAnnouncement = (year: number, input: { title: string; body: string }) => api<{ ok: boolean; id: string }>(`/rambler/${year}/announcements`, { method: 'POST', json: input })
+export const addRamblerOrganiser = (year: number, input: { displayName: string; role: string; hikerSub?: string | null }) => api<{ ok: boolean; id: string }>(`/rambler/${year}/organisers`, { method: 'POST', json: input })
+export const removeRamblerOrganiser = (year: number, id: string) => api<{ ok: boolean }>(`/rambler/${year}/organisers/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const verifyRamblerFinisher = (year: number, input: { hikerSub: string; completedOn: string; note?: string | null }) => api<{ ok: boolean }>(`/rambler/${year}/finishers`, { method: 'POST', json: input })
+export const revokeRamblerFinisher = (year: number, input: { hikerSub: string; reason: string }) => api<{ ok: boolean }>(`/rambler/${year}/finishers/revoke`, { method: 'POST', json: input })
+export const uploadRamblerPhoto = (year: number, file: File, opts?: { caption?: string; isBanner?: boolean }) => {
+  const form = new FormData()
+  form.append('file', file)
+  if (opts?.caption) form.append('caption', opts.caption)
+  if (opts?.isBanner) form.append('isBanner', '1')
+  return api<{ ok: boolean; photo: { id: string; src: string; isBanner: boolean } }>(`/rambler/${year}/photos`, { method: 'POST', body: form })
+}
+export const deleteRamblerPhoto = (year: number, id: string) => api<{ ok: boolean }>(`/rambler/${year}/photos/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+export const useMyCompletedHikes = () =>
+  useQuery({
+    queryKey: ['my-completed-hikes'],
+    queryFn: () => api<{ hikes: { id: string; title: string; meetAt: number; region: string | null }[] }>(`/achievements/me/hikes`),
+  })
+
+export const useHikeAlbum = (tripId: string | undefined) =>
+  useQuery({
+    queryKey: ['hike-album', tripId],
+    enabled: Boolean(tripId),
+    queryFn: () => api<any>(`/achievements/hike/${encodeURIComponent(tripId!)}/album`),
+  })
+
+
+
+/** Upload one photograph onto a story post. Server keeps JPEG/PNG/WebP/GIF/AVIF up to 12 MB. */
+export const uploadStoryPhoto = (achievementId: string, file: File, caption?: string) => {
+  const form = new FormData()
+  form.append('file', file)
+  if (caption) form.append('caption', caption)
+  return api<{ media: any }>(`/achievements/${encodeURIComponent(achievementId)}/photo`, { method: 'POST', body: form })
+}
+
+/**
+ * Downscale a phone photo before upload so the feed stays fast: longest edge
+ * 1920px, JPEG quality 0.82. Small or already-JPEG images pass through
+ * untouched, and anything that fails to decode uploads as-is.
+ */
+export async function compressStoryPhoto(file: File): Promise<File> {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif') return file
+  if (file.size <= 300 * 1024 && file.type === 'image/jpeg') return file
+  try {
+    const bitmap = await createImageBitmap(file)
+    const longest = Math.max(bitmap.width, bitmap.height)
+    const scale = longest > 1920 ? 1920 / longest : 1
+    if (scale === 1 && file.type === 'image/jpeg' && file.size <= 2 * 1024 * 1024) {
+      bitmap.close()
+      return file
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      bitmap.close()
+      return file
+    }
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close()
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+    if (!blob || blob.size >= file.size) return file
+    const name = file.name.replace(/\.[^.]+$/, '') + '.jpg'
+    return new File([blob], name, { type: 'image/jpeg' })
+  } catch {
+    return file
+  }
+}
 
 
 /** Fetch enriched trail data from external sources (AllTrails, Trailforks, etc.)
@@ -1610,11 +1944,16 @@ export function useAdminJuniors(enabled = false) {
 
 export const resendJuniorApproval = (sub: string, viaAdmin = false) =>
   viaAdmin
-    ? api<{ ok: boolean; sent: boolean }>(`/admin/juniors/${encodeURIComponent(sub)}/resend`, { method: 'POST', json: {} })
-    : api<{ ok: boolean; sent: boolean }>('/junior/resend', { method: 'POST', json: { hikerSub: sub } })
+    ? api<{ ok: boolean; sent: boolean; reason?: string; link?: string }>(`/admin/juniors/${encodeURIComponent(sub)}/resend`, { method: 'POST', json: {} })
+    : api<{ ok: boolean; sent: boolean; reason?: string; link?: string }>('/junior/resend', { method: 'POST', json: { hikerSub: sub } })
 
 export const juniorAdminConsentPdfUrl = (sub: string) => `/api/admin/juniors/${encodeURIComponent(sub)}/consent`
 
+export async function fetchTrailEnrichment(_trailId: string): Promise<{ distanceKm: number; elevationM: number; difficulty: string; description: string | null }> {
+  // Placeholder: return basic data from the existing trail record
+  // In production, this would call external trail databases
+  return Promise.resolve({ distanceKm: 0, elevationM: 0, difficulty: 'moderate', description: null })
+}
 // ---------------------------------------------------------------------------
 // My Adventure Passport
 // ---------------------------------------------------------------------------
@@ -1638,16 +1977,6 @@ export function usePassportAdminOverview(enabled: boolean) {
   return { members: data?.members ?? [], needingReview: data?.needingReview ?? 0, isLoading }
 }
 
-/** The live achievement thresholds. */
-export function usePassportRules(enabled: boolean) {
-  const { data, isLoading } = useQuery({
-    queryKey: ['passportRules'],
-    queryFn: () => api<{ rules: PassportRuleView[] }>('/passport/admin/rules'),
-    enabled,
-  })
-  return { rules: data?.rules ?? [], isLoading }
-}
-
 /** Turn the share link on or off, and choose what it shows. */
 export async function savePassportShare(input: {
   enabled: boolean
@@ -1663,13 +1992,8 @@ export async function rebuildPassport(sub: string): Promise<void> {
   await api(`/passport/admin/recompute/${encodeURIComponent(sub)}`, { method: 'POST', json: {} })
 }
 
-/** Master admin: change achievement thresholds. */
-export async function savePassportRules(rules: { key: string; threshold: number }[]): Promise<void> {
-  await api('/passport/admin/rules', { method: 'PATCH', json: { rules } })
-}
-
-/** My Achievements & Badges: favourite badges and the notification switch. */
-export async function saveBadgePrefs(input: { favourites?: string[]; notifyBadges?: boolean }): Promise<{ favourites: string[]; notifyBadges: boolean }> {
+/** My Achievements & Badges: the notification switch. */
+export async function saveBadgePrefs(input: { notifyBadges?: boolean }): Promise<{ notifyBadges: boolean }> {
   return api('/passport/badges/prefs', { method: 'PATCH', json: input })
 }
 
@@ -1699,7 +2023,7 @@ export async function uploadBadgeArtwork(key: string, file: File): Promise<void>
   }
 }
 
-/** The public share view; used by the preview inside the share dialog. */
+/** The public share view for a member's shared passport link. */
 export async function fetchSharedPassport(token: string): Promise<PassportSharedView> {
   const response = await fetch(`/api/passport/public/${encodeURIComponent(token)}`, { credentials: 'omit' })
   if (!response.ok) throw new Error('This passport link is not active.')
@@ -1707,6 +2031,7 @@ export async function fetchSharedPassport(token: string): Promise<PassportShared
   return body.passport
 }
 
+export type { PassportSharedView }
 
 // ---------------------------------------------------------------------------
 // Hike Leader Dashboard
@@ -1745,8 +2070,175 @@ export function setGateStatus(tripId: string, sub: string, gate: GateStatus | 'a
   )
 }
 
-export async function fetchTrailEnrichment(_trailId: string): Promise<{ distanceKm: number; elevationM: number; difficulty: string; description: string | null }> {
-  // Placeholder: return basic data from the existing trail record
-  // In production, this would call external trail databases
-  return Promise.resolve({ distanceKm: 0, elevationM: 0, difficulty: 'moderate', description: null })
+export function setEquipmentCheck(
+  tripId: string,
+  input: { hikerSub: string; item: string; status: EquipmentStatus; note?: string | null; remarks?: string | null },
+) {
+  return api<{ ok: boolean }>(`/leader/hikes/${encodeURIComponent(tripId)}/equipment`, { method: 'POST', json: input })
+}
+
+/** The leader's attendance decision. Present also writes the existing attendance row. */
+export function setLeaderAttendance(
+  tripId: string,
+  input: { hikerSub: string; status: 'present' | 'late' | 'not_arrived' | 'withdrawn'; note?: string | null; reason?: string | null },
+) {
+  return api<{ ok: boolean; status: string }>(`/leader/hikes/${encodeURIComponent(tripId)}/attendance`, {
+    method: 'POST',
+    json: input,
+  })
+}
+
+export function checkInByCode(tripId: string, code: string) {
+  return api<{ ok: boolean; name: string }>(`/leader/hikes/${encodeURIComponent(tripId)}/checkin`, {
+    method: 'POST',
+    json: { code },
+  })
+}
+
+export function addLeaderNote(
+  tripId: string,
+  input: { kind: string; body: string; participantSub?: string | null },
+) {
+  return api<{ ok: boolean; id: string }>(`/leader/hikes/${encodeURIComponent(tripId)}/notes`, { method: 'POST', json: input })
+}
+
+export function reportLeaderIncident(tripId: string, form: FormData) {
+  return api<{ ok: boolean; id: string }>(`/leader/hikes/${encodeURIComponent(tripId)}/incidents`, {
+    method: 'POST',
+    body: form,
+  })
+}
+
+export const leaderSummaryUrl = (tripId: string) => `/api/leader/hikes/${encodeURIComponent(tripId)}/summary.csv`
+
+export function setBriefingItem(tripId: string, item: string, done: boolean) {
+  return api<{ ok: boolean }>(`/leader/hikes/${encodeURIComponent(tripId)}/briefing`, { method: 'POST', json: { item, done } })
+}
+
+export function addTripOperation(tripId: string, input: { kind: string; note?: string | null; subjectSub?: string | null }) {
+  return api<{ ok: boolean; id: string }>(`/leader/hikes/${encodeURIComponent(tripId)}/operations`, { method: 'POST', json: input })
+}
+
+export function saveLeaderReport(
+  tripId: string,
+  input: {
+    headcount?: number | null
+    withdrawn?: number | null
+    incidents?: boolean
+    incidentsNote?: string | null
+    lostGear?: string | null
+    observations?: string | null
+    status?: 'submitted' | 'verified'
+  },
+) {
+  return api<{ ok: boolean; status: string }>(`/leader/hikes/${encodeURIComponent(tripId)}/report`, { method: 'PUT', json: input })
+}
+
+export const useLeaderGrants = (tripId: string | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: ['leader-grants', tripId ?? ''],
+    queryFn: () => api<{ leaders: { sub: string; name: string; membershipNumber: string | null; grantedAt: number }[] }>(
+      `/leader/admin/leaders?tripId=${encodeURIComponent(tripId ?? '')}`,
+    ),
+    enabled: enabled && Boolean(tripId),
+  })
+
+export function grantLeaderAccess(tripId: string, hikerSub: string) {
+  return api<{ ok: boolean }>('/leader/admin/leaders', { method: 'POST', json: { tripId, hikerSub } })
+}
+
+export function revokeLeaderAccess(tripId: string, hikerSub: string) {
+  return api<{ ok: boolean }>('/leader/admin/leaders', { method: 'DELETE', json: { tripId, hikerSub } })
+}
+
+// Photo of the Month ---------------------------------------------------------
+
+export const usePhotoMonthGallery = () =>
+  useQuery({
+    queryKey: ['photo-month'],
+    queryFn: () => api<PhotoGalleryPayload>('/photo-month'),
+  })
+
+export const usePhotoMonthHome = () =>
+  useQuery({
+    queryKey: ['photo-month-home'],
+    queryFn: () =>
+      api<{
+        card: {
+          phase: string
+          monthKey: string
+          monthLabel: string
+          title: string
+          submissionDeadline: number
+          votingDeadline: number
+          winner: PhotoEntryView | null
+        } | null
+      }>('/photo-month/home'),
+  })
+
+export const usePhotoMonthSummary = (contestId: string | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: ['photo-month-summary', contestId ?? ''],
+    queryFn: () =>
+      api<{
+        contest: {
+          id: string
+          monthKey: string
+          phase: string
+          tieRule: string
+          resultsConfirmedAt: number | null
+          winnerEntryId: string | null
+          runnerUpEntryId: string | null
+          thirdEntryId: string | null
+        }
+        ranking: { id: string; title: string; status: string; submitterName: string; votes: number }[]
+        suspicious: { voter_sub: string; ballots: number; changes: number }[]
+      }>(`/photo-month/admin/contests/${encodeURIComponent(contestId ?? '')}/summary`),
+    enabled: enabled && Boolean(contestId),
+  })
+
+/** The upload is sent as multipart, so it bypasses the JSON helper. */
+export function submitPhotoEntry(form: FormData) {
+  return api<{ ok: boolean; entryId: string }>('/photo-month/entry', { method: 'POST', body: form })
+}
+
+export function updatePhotoEntry(entryId: string, input: { title: string; description?: string | null; category: string; location?: string | null }) {
+  return api<{ ok: boolean }>(`/photo-month/entry/${encodeURIComponent(entryId)}`, { method: 'PATCH', json: input })
+}
+
+export function withdrawPhotoEntry(entryId: string) {
+  return api<{ ok: boolean }>(`/photo-month/entry/${encodeURIComponent(entryId)}`, { method: 'DELETE' })
+}
+
+export function votePhotoEntry(entryId: string) {
+  return api<{ ok: boolean; entryId: string; unchanged?: boolean }>('/photo-month/vote', { method: 'POST', json: { entryId } })
+}
+
+export function createPhotoMonthContest(input: Record<string, unknown>) {
+  return api<{ ok: boolean; id: string }>('/photo-month/admin/contests', { method: 'POST', json: input })
+}
+
+export function updatePhotoContest(contestId: string, input: Record<string, unknown>) {
+  return api<{ ok: boolean }>(`/photo-month/admin/contests/${encodeURIComponent(contestId)}`, { method: 'PATCH', json: input })
+}
+
+export function moderatePhotoEntry(entryId: string, action: string, reason?: string) {
+  return api<{ ok: boolean; status: string }>(`/photo-month/admin/entries/${encodeURIComponent(entryId)}/moderate`, {
+    method: 'POST',
+    json: { action, reason },
+  })
+}
+
+export function confirmPhotoResults(contestId: string, winnerEntryId?: string) {
+  return api<{ ok: boolean; winner: string | null; runnerUp: string | null; third: string | null }>(
+    `/photo-month/admin/contests/${encodeURIComponent(contestId)}/results`,
+    { method: 'POST', json: { winnerEntryId } },
+  )
+}
+
+export function announcePhotoMonth(contestId: string, kind: string) {
+  return api<{ ok: boolean; sent: number }>(`/photo-month/admin/contests/${encodeURIComponent(contestId)}/announce`, {
+    method: 'POST',
+    json: { kind },
+  })
 }

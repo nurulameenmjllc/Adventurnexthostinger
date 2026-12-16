@@ -12,16 +12,18 @@ import { ArrowRight,
   TrendingUp,
   Users,
   MessageCircle,
+  Leaf,
 } from 'lucide-react'
 import { BrandLockup } from '../components/Brand'
 import { Link } from 'react-router'
 import type { ReactNode } from 'react'
+import { initSeoMeta } from '../components/SeoMeta'
 import { LogRow } from '../components/logs'
 import { DateBlock, DifficultyChip, MountainScene, TrailCard, Under18Chip } from '../components/trail'
 import { Card, EmptyState, Skeleton } from '../components/ui'
 import { KitChecklist } from '../components/WeatherWidget'
 import { HomeNewsSidebar } from '../components/HomeNewsSidebar'
-import { useBrand, useHome, useMe, useGallery, useSiteContent } from '../lib/api'
+import { useHallHome, useBrand, useHome, useMe, useGallery, usePhotoMonthHome, useSiteContent, useLeaveNoTrace } from '../lib/api'
 import { cx } from '../lib/cx'
 import { count, fullDateIn, km, timeOfDayIn, untilLabel } from '../lib/format'
 import { galleryThumb } from '../lib/images'
@@ -33,7 +35,7 @@ import {
   GALLERY,
   GOOGLE_REVIEWS,
 } from '../../shared/community'
-import { DEFAULT_SITE_CONTENT } from '../../shared/site-content'
+import { DEFAULT_SITE_CONTENT, isFeatureHidden } from '../../shared/site-content'
 import { TRIP_CATEGORY_LABEL, type TripCategory } from '../../shared/types'
 
 const photo = (n: number, width: 480 | 960 = 960) =>
@@ -96,7 +98,133 @@ function SectionHead({ title, sub, to, link }: { title: string; sub?: string; to
   )
 }
 
+/** The homepage Photo of the Month card. It renders only when an admin has made the month visible. */
+function PhotoMonthCard({ hidden }: { hidden: boolean }) {
+  const { data } = usePhotoMonthHome()
+  const card = data?.card
+  if (hidden || !card) return null
+  const deadline = (ts: number) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  return (
+    <section className="mt-12 overflow-hidden rounded-card border border-line bg-surface shadow-card" aria-label="Photo of the Month">
+      <div className="grid gap-0 sm:grid-cols-[1.1fr_1fr]">
+        {card.winner?.src ? (
+          <Link to="/photo-of-month" className="block">
+            <img src={card.winner.src} alt={card.winner.title} className="h-48 w-full object-cover sm:h-full" loading="lazy" />
+          </Link>
+        ) : (
+          <div className="grid min-h-40 place-items-center bg-surface-2 text-muted">
+            <Camera className="size-7" />
+          </div>
+        )}
+        <div className="flex flex-col justify-center gap-2 p-5 sm:p-6">
+          <Eyebrow>Photo of the Month</Eyebrow>
+          <h2 className="text-[18px] font-semibold leading-tight text-fg">
+            {card.winner ? card.winner.title : card.title}
+          </h2>
+          <p className="text-[13px] text-muted">
+            {card.winner
+              ? `Winner for ${card.monthLabel} · ${card.winner.photographerName}`
+              : card.phase === 'voting'
+                ? `Voting is open for ${card.monthLabel} · closes ${deadline(card.votingDeadline)}`
+                : card.phase === 'submissions'
+                  ? `Submissions close ${deadline(card.submissionDeadline)} · one vote per member`
+                  : `${card.monthLabel} · opens soon`}
+          </p>
+          <Link to="/photo-of-month" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent">
+            Open the gallery <ArrowRight className="size-3.5" />
+          </Link>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+
+/** The homepage Hall of Fame card. It shows one verified, published recognition. */
+function HallOfFameCard({ hidden }: { hidden: boolean }) {
+  const { card, centuryHikers } = useHallHome()
+  if (hidden || (!card && centuryHikers === 0)) return null
+  return (
+    <section className="mt-12 overflow-hidden rounded-card border border-[#d8b45a]/35 bg-[#0d2419] text-[#f4efe2] shadow-card" aria-label="Hall of Fame">
+      <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="min-w-0">
+          <p className="text-[10.5px] font-semibold tracking-[0.3em] text-[#d8b45a]">HALL OF FAME</p>
+          <h2 className="mt-1.5 text-[18px] font-semibold leading-tight">
+            {card ? `${card.memberName} · ${card.title}` : 'Century Hikers — 100 Hikes Club'}
+          </h2>
+          <p className="mt-1 text-[12.5px] text-[#cfc8b8]">
+            {card
+              ? `${card.hikeCount != null ? `${card.hikeCount} verified hikes · ` : ''}${new Date(card.achievedAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`
+              : `${centuryHikers} member${centuryHikers === 1 ? '' : 's'} with 100 or more verified hikes`}
+          </p>
+        </div>
+        <Link to="/hall-of-fame" className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-[#d8b45a]/40 px-3 py-2 text-[12.5px] font-semibold text-[#d8b45a]">
+          Open the Hall of Fame <ArrowRight className="size-3.5" />
+        </Link>
+      </div>
+    </section>
+  )
+}
+
+/** The homepage environmental impact highlight. Numbers come only from the Leave No Trace board; unrecorded figures read "Not recorded". */
+function EnvImpactCard({ hidden }: { hidden: boolean }) {
+  const { data } = useLeaveNoTrace()
+  if (hidden || !data) return null
+  const impact = data.impact
+  const fmt = (n: number | null, unit = '') => (n === null ? 'Not recorded' : `${n.toLocaleString('en-GB')}${unit}`)
+  const stats: [string, string][] = [
+    ['Environmental activities', fmt(impact.activitiesCompleted)],
+    ['Clean-up activities', fmt(impact.cleanupActivities)],
+    ['Verified volunteers', fmt(impact.verifiedVolunteers)],
+    ['Volunteer hours', fmt(impact.recordedHours)],
+    ['Waste collected', impact.bagsCollected !== null ? `${impact.bagsCollected} bags` : impact.measuredWeightKg !== null ? `${impact.measuredWeightKg} kg measured` : 'Not recorded'],
+    ['UAE locations protected', fmt(impact.locationsCovered)],
+  ]
+  return (
+    <section className="mt-12 overflow-hidden rounded-card border border-[#2f6b4f]/40 bg-[#0d2419] text-[#f4efe2] shadow-card" aria-label="Environmental impact">
+      <div className="p-5 sm:p-6">
+        <p className="flex items-center gap-2 text-[10.5px] font-semibold tracking-[0.3em] text-[#9fc9ae]">
+          <Leaf className="size-4" /> OUR IMPACT. OUR RESPONSIBILITY.
+        </p>
+        <h2 className="mt-1.5 font-serif text-[20px] leading-tight sm:text-[22px]">Explore Responsibly. Protect Nature. Leave No Trace.</h2>
+        <p className="mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-[#cfc8b8]">
+          Verified environmental contributions by the ADVENTUR NEXT community — clean-ups, conservation and responsible-hiking activities across the UAE.
+        </p>
+        <dl className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          {stats.map(([label, value]) => (
+            <div key={label} className="rounded-[10px] border border-[#9fc9ae]/20 bg-black/25 px-3 py-2.5">
+              <dt className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#9fc9ae]">{label}</dt>
+              <dd className="mt-0.5 text-[15px] font-semibold text-[#f4efe2]">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Link to="/leave-no-trace" className="inline-flex items-center gap-1.5 rounded-control border border-[#9fc9ae]/50 px-3 py-2 text-[12.5px] font-semibold text-[#cfe8d8]">
+            Open the Environmental Impact Dashboard <ArrowRight className="size-3.5" />
+          </Link>
+          <Link to="/hall-of-fame" className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#d8b45a]">
+            Meet our Nature Guardians <ArrowRight className="size-3.5" />
+          </Link>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export function Home() {
+  // Initialize SEO meta tags
+  initSeoMeta({
+    title: 'ADVENTUR NEXT | UAE Hiking Community, Guided Hikes & Outdoor Adventures',
+    description:
+      'Join ADVENTUR NEXT, a free UAE hiking community exploring mountains, wadis and nature trails across Sharjah, RAK, Hatta and the Northern Emirates. Discover upcoming hikes and outdoor adventures.',
+    ogTitle: 'ADVENTUR NEXT | UAE Hiking Community',
+    ogDescription:
+      'Join ADVENTUR NEXT, a free UAE hiking community exploring mountains, wadis and nature trails across Sharjah, RAK, Hatta and the Northern Emirates.',
+    images: ['/hero-image.webp'],
+    type: 'website',
+    twitterId: '@adventurnext',
+  })
+
   const { data, isLoading } = useHome()
   const { data: me } = useMe()
   const { data: site } = useSiteContent()
@@ -430,6 +558,11 @@ export function Home() {
           )}
         </section>
 
+        <PhotoMonthCard hidden={isFeatureHidden('showPhotoOfMonth', site ?? DEFAULT_SITE_CONTENT)} />
+
+        <HallOfFameCard hidden={isFeatureHidden('showHallHome', site ?? DEFAULT_SITE_CONTENT)} />
+        <EnvImpactCard hidden={isFeatureHidden('showEnvImpactHome', site ?? DEFAULT_SITE_CONTENT)} />
+
         {/* Calendar + logbook */}
         <div className="mt-12 grid gap-6 lg:grid-cols-[1.12fr_1fr]">
           <Card className="min-w-0 p-5 sm:p-6">
@@ -651,3 +784,44 @@ export function Home() {
     </div>
   )
 }
+
+      {/* Footer */}
+      <footer className="bg-[#071f2b] py-12 sm:py-16 text-white">
+        <div className="max-w-[1120px] mx-auto px-5 sm:px-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 mb-12">
+            <div>
+              <h3 className="text-[18px] font-semibold mb-4">About Us</h3>
+              <p className="text-[13px] text-white/60 leading-relaxed">
+                ADVENTUR NEXT is a free hiking community founded on 2 October 2019. What started as one man's passion has grown into one adventurous family, bringing people together to explore nature, discover new trails and create lasting memories.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-[18px] font-semibold mb-4">Upcoming Hikes</h3>
+              <ul className="space-y-2">
+                <li className="text-[13px] text-white/60 hover:text-pine transition-colors">
+                  <Link to="/schedule" className="underline">View calendar</Link>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-[18px] font-semibold mb-4">Community</h3>
+              <ul className="space-y-2">
+                <li className="text-[13px] text-white/60 hover:text-pine transition-colors">
+                  <Link to="/hall-of-fame" className="underline">Hall of Fame</Link>
+                </li>
+                <li className="text-[13px] text-white/60 hover:text-pine transition-colors">
+                  <Link to="/rambler" className="underline">RAMBLER Expedition</Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div className="border-t border-white/10 pt-8 flex flex-col sm:flex-row justify-between gap-4">
+            <p className="text-[12px] text-white/50">2024 ADVENTUR NEXT. All rights reserved.</p>
+            <div className="flex gap-4">
+              <a href="/contact" className="text-[13px] text-white/60 hover:text-pine transition-colors">Contact</a>
+              <a href="/terms" className="text-[13px] text-white/60 hover:text-pine transition-colors">Terms</a>
+              <a href="/privacy" className="text-[13px] text-white/60 hover:text-pine transition-colors">Privacy</a>
+            </div>
+          </div>
+        </div>
+      </footer>

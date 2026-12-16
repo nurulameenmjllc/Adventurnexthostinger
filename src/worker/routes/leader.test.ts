@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { ensureSchema } from '../db'
 import type { AppContext } from '../env'
 import { leaderRoutes } from './leader'
-import { sqliteD1 } from '../test-d1'
+import { DAY_MS, sqliteD1 } from '../test-d1'
 import { run } from './trips-test-helpers'
 
 /**
@@ -14,7 +14,6 @@ import { run } from './trips-test-helpers'
  */
 
 const ENV = { APP_ORIGIN: 'http://localhost', MASTER_ADMIN_EMAIL: 'master@example.com' } as never
-const DAY = 86_400_000
 const TRAIL = 'trail-leader'
 
 let db: DatabaseSync
@@ -42,8 +41,8 @@ beforeEach(async () => {
       id,
       TRAIL,
       `Hike ${id}`,
-      now + DAY,
-      now + DAY + 4 * 3_600_000,
+      now + DAY_MS,
+      now + DAY_MS + 4 * 3_600_000,
       now,
       now,
     )

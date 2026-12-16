@@ -1,96 +1,60 @@
-import { Hono } from 'hono'
-
-import { notGeneratedTripSql } from '../db'
+import { likeContains, notGeneratedTripSql } from '../db'
 import type { AppContext } from '../env'
+import type { Context } from 'hono'
 
 /**
- * Minimal LIKE-based full-text search across trails, trips (hikes), and logs.
+ * Members-only search across trails, trips (hikes), and logs.
  *
  * Query params:
- *   q       (required)   Search term
- *   type    (optional)   Filter by 'trail'|'trip'|'log'
- *   limit   (optional)   Max results (default 20)
+ *   q       Search term. No term means no results.
+ *   limit   Max results (default 20, clamped to 1-50)
  *
  * Returns unified items with: id, title, type, score, trail_id (when relevant)
+ *
+ * Mounted in index.ts before the authenticated router, behind
+ * requireRegisteredMember and requireDb, so the gate there is the one
+ * that runs. A logbook row belongs to a member: it carries their hike
+ * dates and conditions in its body and its id opens the entry, and the
+ * gate has already signed the caller in, so the rows are theirs to
+ * search.
  */
-export const search = new Hono<AppContext>()
+export async function search(c: Context<AppContext>) {
+  const q = (c.req.query('q') ?? '').trim()
+  if (!q) return c.json({ items: [], total: 0 })
+  const like = likeContains(q)
+  const limit = Math.min(50, Math.max(1, Number.parseInt(c.req.query('limit') ?? '20', 10) || 20))
+  const db = c.get('db')
 
-search.get('/', async (c) => {
-  const database = c.get('db')
-
-  // Query param schema validation (defense-in-depth)
-  const rawQ = c.req.query('q') ?? ''
-  const rawLimit = c.req.query('limit')
-
-  // Validate limit parameter (1-100)
-  let limit = 20
-  if (rawLimit !== undefined) {
-    const parsed = Number(rawLimit)
-    if (Number.isFinite(parsed) && parsed > 0) {
-      limit = Math.min(Math.floor(parsed), 100)
-    } else {
-      return c.json({ error: 'Invalid limit parameter.' }, 400)
-    }
-  }
-
-  const q = rawQ.trim()
-  if (!q) {
-    return c.json({ items: [], total: 0 })
-  }
-
-  // Validate q length (max 200 characters)
-  if (q.length > 200) {
-    return c.json({ error: 'Search term too long.' }, 400)
-  }
-
-  // Escape LIKE special characters: % and _
-  const escaped = q.replace(/[%_]/g, '')
-  const like = `%${escaped}%`
-
-  // Search trails: name, description, summary
-  const trailRows = await database
-    .prepare(
-      `SELECT id, name AS title, 'trail' AS type,
-              NULL AS trail_id,
-              0 AS score
-       FROM trails t
-       WHERE t.name LIKE ? OR t.description LIKE ? OR t.summary LIKE ?
-       ORDER BY t.name COLLATE NOCASE
-       LIMIT ?`
-    )
+  const trailRows = await db.prepare
+    (`SELECT id, name AS title, 'trail' AS type,
+        NULL AS trail_id,
+        0 AS score
+     FROM trails t
+     WHERE t.name LIKE ? ESCAPE '\\' OR t.description LIKE ? ESCAPE '\\' OR t.summary LIKE ? ESCAPE '\\'
+     ORDER BY t.name COLLATE NOCASE LIMIT ?`)
     .bind(like, like, like, limit)
     .all()
 
-  // Query trips (hikes): title, details
-  const tripRows = await database
-    .prepare(
-      `SELECT id, title, 'trip' AS type,
-              trip_id AS trail_id,
-              0 AS score
-       FROM trips p
-       WHERE (title LIKE ? OR details LIKE ?) AND ${notGeneratedTripSql('p')}
-       ORDER BY title COLLATE NOCASE
-       LIMIT ?`
-    )
+  const tripRows = await db.prepare
+         (`SELECT p.id, p.title, 'trip' AS type,
+        p.trail_id AS trail_id,
+        0 AS score
+     FROM trips p
+     WHERE (p.title LIKE ? ESCAPE '\\' OR p.details LIKE ? ESCAPE '\\') AND ${notGeneratedTripSql('p')}
+     ORDER BY p.title COLLATE NOCASE LIMIT ?`)
     .bind(like, like, limit)
     .all()
 
-  // Query logs: trail_name, conditions, notes
-  const logRows = await database
-    .prepare(
-      `SELECT id, trail_name AS title, 'log' AS type,
-              trail_id AS trail_id,
-              0 AS score
-       FROM logs
-       WHERE trail_name LIKE ? OR conditions LIKE ? OR notes LIKE ?
-       ORDER BY trail_name COLLATE NOCASE
-       LIMIT ?`
-    )
+  const logRows = await db.prepare
+         (`SELECT id, trail_name AS title, 'log' AS type,
+        trail_id AS trail_id,
+        0 AS score
+     FROM logs
+     WHERE trail_name LIKE ? ESCAPE '\\' OR conditions LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\'
+     ORDER BY trail_name COLLATE NOCASE LIMIT ?`)
     .bind(like, like, like, limit)
     .all()
 
-  // Combine and sort by relevance (trails first, then trips, then logs,
-  // within each group by the CASE score)
   const all = [
     ...(trailRows?.results ?? []),
     ...(tripRows?.results ?? []),
@@ -99,10 +63,9 @@ search.get('/', async (c) => {
     .sort((a, b) => {
       const at = a.type as string | undefined
       const bt = b.type as string | undefined
-
       if (at !== bt) return at!.localeCompare(bt!)
       return Number(a.score) - Number(b.score)
     })
 
   return c.json({ items: all, total: all.length })
-})
+}

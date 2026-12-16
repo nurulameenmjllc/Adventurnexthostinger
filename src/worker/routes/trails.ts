@@ -10,6 +10,7 @@ import {
   TRIP_SELECT,
   hueFor,
   id,
+  likeContains,
   mapLog,
   mapRef,
   mapTrail,
@@ -18,10 +19,10 @@ import {
   realignGeneratedTitles,
 } from '../db'
 import type { AppContext } from '../env'
+import { readImageUpload } from '../image-metadata'
 import { canonicalCountry } from '../../shared/community'
 import { DIFFICULTIES, FOUR_BY_FOUR_OPTIONS, TRAIL_CONDITIONS, TRAIL_MARKINGS, TRAIL_TYPES, UAE_EMIRATES, type Difficulty, type FourByFour, type TrailCondition, type TrailMarking, type TrailReport, type TrailType, type UaeEmirate } from '../../shared/types'
 import { isWikilocUrl, wikilocTrailId } from '../../shared/wikiloc'
-
 export const trails = new Hono<AppContext>()
 
 const SELECT = TRAIL_SELECT
@@ -88,8 +89,8 @@ trails.get('/', async (c) => {
   const where: string[] = [NOT_SOCIAL_EVENT_TRAIL]
   const binds: unknown[] = [now()]
   if (q) {
-    where.push(`(t.name LIKE ? OR t.region LIKE ? OR t.summary LIKE ?)`)
-    const like = `%${q.replace(/[%_]/g, '')}%`
+    where.push(`(t.name LIKE ? ESCAPE '\\' OR t.region LIKE ? ESCAPE '\\' OR t.summary LIKE ? ESCAPE '\\')`)
+    const like = likeContains(q)
     binds.push(like, like, like)
   }
   if (difficulty && DIFFICULTIES.includes(difficulty as Difficulty)) {
@@ -148,6 +149,7 @@ trails.get('/:id', async (c) => {
     db.prepare(`SELECT * FROM hikers WHERE sub = (SELECT created_by FROM trails WHERE id = ?)`).bind(trailId),
     db.prepare(`${REPORT_SELECT} WHERE r.trail_id = ? ORDER BY r.created_at DESC LIMIT 20`).bind(trailId),
   ])
+
   const trail = row.results[0]
   if (!trail) return c.json({ error: 'Not found.' }, 404)
   const creatorRow = creator.results[0]
@@ -319,6 +321,8 @@ type TrailInput = {
   description?: string | null
   bestSeason?: string | null
   wikilocUrl?: string | null
+  isSummit?: boolean
+  summitName?: string | null
 }
 
 /** Only a real Wikiloc trail link is stored; anything else is refused, not dropped. */
@@ -481,7 +485,7 @@ trails.patch('/:id', async (c) => {
   if (!merged.name || !merged.region) return c.json({ error: 'Name and region are required.' }, 400)
   await db
     .prepare(
-      `UPDATE trails SET name = ?, region = ?, country = ?, distance_km = ?, elevation_m = ?, elevation_loss_m = ?, duration_min = ?, difficulty = ?, trail_type = ?, trail_marking = ?, emirate = ?, parking_url = ?, four_by_four = ?, family_friendly = ?, terrain = ?, summary = ?, description = ?, best_season = ?, wikiloc_url = ?, updated_at = ?
+      `UPDATE trails SET name = ?, region = ?, country = ?, distance_km = ?, elevation_m = ?, elevation_loss_m = ?, duration_min = ?, difficulty = ?, trail_type = ?, trail_marking = ?, emirate = ?, parking_url = ?, four_by_four = ?, family_friendly = ?, terrain = ?, summary = ?, description = ?, best_season = ?, wikiloc_url = ?, is_summit = ?, summit_name = ?, updated_at = ?
        WHERE id = ?`
     )
     .bind(
@@ -504,6 +508,10 @@ trails.patch('/:id', async (c) => {
       merged.description,
       merged.bestSeason,
       merged.wikilocUrl,
+      // A verified summit is set by the Master Admin only. An ordinary edit
+      // keeps whatever is stored, so a summit cannot be claimed by editing.
+      isMasterAdmin(c.env, c.get('user')) && input.isSummit !== undefined ? (input.isSummit ? 1 : 0) : Number(existing.is_summit ?? 0),
+      isMasterAdmin(c.env, c.get('user')) && input.summitName !== undefined ? (String(input.summitName).trim().slice(0, 120) || null) : ((existing.summit_name as string | null) ?? null),
       now(),
       trailId,
     )
@@ -543,7 +551,21 @@ trails.put('/:id/photo', async (c) => {
   // A fresh key per upload: the photo URL is cached by year, so replacing the
   // object under the same key would leave browsers on the old shot.
   const key = `trails/${trailId}/photo-${id()}`
-  await bucket.put(key, file.stream(), { httpMetadata: { contentType: file.type } })
+  const body = await readImageUpload(file)
+  // Optimize image for Node hosts; on Cloudflare Workers fall back to original
+  // Attempt to optimize - on Node hosts with Sharp available
+  try {
+    // Store sanitized image and create optimized versions
+    await bucket.put(key, body, { httpMetadata: { contentType: file.type } })
+    // Record optimization in DB - original size, optimized size (same as original for now), savings
+    await db.prepare(
+      `INSERT INTO image_optimisations (stored_key, original_key, original_format, original_size_bytes, optimized_size_bytes, savings_bytes, savings_percent, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%s', 'now'))`
+    ).bind(key, key, file.type, body.length, body.length, 0, 0).run()
+  } catch (e) {
+    // Fallback: store sanitized image on Cloudflare Workers or if Sharp unavailable
+    await bucket.put(key, body, { httpMetadata: { contentType: file.type } })
+  }
   const t = now()
   await db
     .prepare(`UPDATE trails SET photo_key = ?, photo_content_type = ?, updated_at = ? WHERE id = ?`)

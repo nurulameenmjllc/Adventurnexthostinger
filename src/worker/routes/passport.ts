@@ -5,7 +5,9 @@ import { privateJson } from '../auth'
 import { recordAudit } from '../audit'
 import { now } from '../db'
 import type { AppContext } from '../env'
-import { DEFAULT_PASSPORT_RULES, loadPassport, publicPassport, publicPassportStats } from '../passport'
+import { readImageUpload } from '../image-metadata'
+import { DEFAULT_PASSPORT_RULES, loadPassport, loadRuleStates, publicPassport } from '../passport'
+import { isJuniorForDisplay, isUnder18 } from '../../shared/junior'
 
 export const passport = new Hono<AppContext>()
 
@@ -17,9 +19,11 @@ interface HikerRow {
   membership_number: string | null
   created_at: number
   registered_at: number | null
+  date_of_birth: string | null
+  junior_status: string | null
 }
 
-const HIKER_SELECT = `SELECT sub, name, picture, avatar_key, membership_number, created_at, registered_at FROM hikers WHERE sub = ?`
+const HIKER_SELECT = `SELECT sub, name, picture, avatar_key, membership_number, created_at, registered_at, date_of_birth, junior_status FROM hikers WHERE sub = ?`
 
 async function hikerRow(db: D1Database, sub: string): Promise<HikerRow | null> {
   return db.prepare(HIKER_SELECT).bind(sub).first<HikerRow>()
@@ -53,15 +57,16 @@ async function shareSettings(db: D1Database, sub: string) {
   }
 }
 
-/** The signed-in member's own passport. */
-passport.get('/', async (c) => {
+async function sendPassport(c: import('hono').Context<AppContext>, sub: string, blankIssues: boolean) {
   const db = c.get('db')
-  const sub = c.get('user').sub
   const row = await hikerRow(db, sub)
   if (!row) return c.json({ error: 'not_found', message: 'Member not found.' }, 404)
   const [data, share] = await Promise.all([loadPassport(db, sub), shareSettings(db, sub)])
-  return privateJson(c, { identity: identity(row), ...data, share })
-})
+  return privateJson(c, { identity: identity(row), ...data, share, ...(blankIssues ? { issues: [] } : {}) })
+}
+
+/** The signed-in member's own passport. */
+passport.get('/', (c) => sendPassport(c, c.get('user').sub, false))
 
 /** The share switches for the signed-in member. */
 passport.get('/share', async (c) => {
@@ -132,58 +137,6 @@ passport.get('/admin/overview', async (c) => {
   })
 })
 
-/** The live rules: labels from code, thresholds from the table. */
-passport.get('/admin/rules', async (c) => {
-  if (!isAdminUser(c.env, c.get('user'))) {
-    return c.json({ error: 'forbidden', message: 'Only admins can read passport rules.' }, 403)
-  }
-  const db = c.get('db')
-  const rows = await db.prepare(`SELECT key, threshold FROM passport_rules`).all<{ key: string; threshold: number }>()
-  const stored = new Map((rows.results ?? []).map((row) => [row.key, Number(row.threshold)]))
-  return privateJson(c, {
-    rules: DEFAULT_PASSPORT_RULES.map((rule) => ({ ...rule, threshold: stored.get(rule.key) ?? rule.threshold })),
-  })
-})
-
-/** Only the master admin changes a threshold, and every change is audited. */
-passport.patch('/admin/rules', async (c) => {
-  const db = c.get('db')
-  const user = c.get('user')
-  if (!isMasterAdmin(c.env, user)) {
-    return c.json({ error: 'forbidden', message: 'Only the master admin can change achievement rules.' }, 403)
-  }
-  const body = (await c.req.json<{ rules?: { key?: string; threshold?: number }[] }>().catch(() => ({}))) as {
-    rules?: { key?: string; threshold?: number }[]
-  }
-  const updates = (body.rules ?? []).filter((rule) => typeof rule.key === 'string' && Number.isFinite(Number(rule.threshold)))
-  if (!updates.length) return c.json({ error: 'bad_request', message: 'Send the rules to change.' }, 400)
-  const known = new Set(DEFAULT_PASSPORT_RULES.map((rule) => rule.key))
-  const changed: { key: string; threshold: number }[] = []
-  for (const update of updates) {
-    const key = String(update.key)
-    if (!known.has(key)) continue
-    const threshold = Math.round(Number(update.threshold))
-    if (threshold < 1 || threshold > 100000) continue
-    await db
-      .prepare(
-        `INSERT INTO passport_rules (key, threshold, updated_at) VALUES (?, ?, ?)
-         ON CONFLICT(key) DO UPDATE SET threshold = excluded.threshold, updated_at = excluded.updated_at`,
-      )
-      .bind(key, threshold, now())
-      .run()
-    changed.push({ key, threshold })
-  }
-  if (!changed.length) return c.json({ error: 'bad_request', message: 'No known rule was sent.' }, 400)
-  await recordAudit(db, {
-    actor: user,
-    action: 'passport.rules.update',
-    targetType: 'passport',
-    targetId: 'rules',
-    details: { changed },
-  })
-  return privateJson(c, { ok: true, changed })
-})
-
 /**
  * Rebuilds a member's passport after an authorised correction. The figures are
  * derived on every read anyway, so this records the review and re-awards
@@ -211,45 +164,35 @@ passport.post('/admin/recompute/:sub', async (c) => {
 })
 
 /** An admin opens any member's passport; a member may open only their own. */
-passport.get('/:sub', async (c) => {
-  const db = c.get('db')
+passport.get('/:sub', (c) => {
   const user = c.get('user')
   const sub = c.req.param('sub')
   const admin = isAdminUser(c.env, user)
   if (!admin && user.sub !== sub) {
     return c.json({ error: 'forbidden', message: 'You can only open your own passport.' }, 403)
   }
-  const row = await hikerRow(db, sub)
-  if (!row) return c.json({ error: 'not_found', message: 'Member not found.' }, 404)
-  const [data, share] = await Promise.all([loadPassport(db, sub), shareSettings(db, sub)])
-  return privateJson(c, { identity: identity(row), ...data, share, ...(admin ? {} : { issues: [] }) })
+  return sendPassport(c, sub, !admin)
 })
 
 
-/** Favourite badges (max 5) and the notification switch for the signed-in member. */
+/** The badge notification switch for the signed-in member. */
 passport.patch('/badges/prefs', async (c) => {
   const db = c.get('db')
   const sub = c.get('user').sub
   const body = (await c.req.json<Record<string, unknown>>().catch(() => ({}))) as Record<string, unknown>
-  const existing = await db.prepare(`SELECT favourite_keys, notify_badges FROM passport_badge_prefs WHERE hiker_sub = ?`).bind(sub).first<{ favourite_keys: string; notify_badges: number }>()
-  let favourites: string[] = []
-  try { const p = JSON.parse(existing?.favourite_keys ?? '[]'); if (Array.isArray(p)) favourites = p.filter((x): x is string => typeof x === 'string') } catch { /* empty */ }
-  if (Array.isArray(body.favourites)) {
-    const known = new Set(DEFAULT_PASSPORT_RULES.map((r) => r.key))
-    favourites = [...new Set(body.favourites.filter((x): x is string => typeof x === 'string' && known.has(x)))].slice(0, 5)
-  }
+  const existing = await db.prepare(`SELECT notify_badges FROM passport_badge_prefs WHERE hiker_sub = ?`).bind(sub).first<{ notify_badges: number }>()
   const notify = typeof body.notifyBadges === 'boolean' ? (body.notifyBadges ? 1 : 0) : (existing?.notify_badges ?? 1)
   const at = now()
   await db.prepare(
-    `INSERT INTO passport_badge_prefs (hiker_sub, favourite_keys, notify_badges, updated_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(hiker_sub) DO UPDATE SET favourite_keys = excluded.favourite_keys, notify_badges = excluded.notify_badges, updated_at = excluded.updated_at`,
-  ).bind(sub, JSON.stringify(favourites), notify, at).run()
+    `INSERT INTO passport_badge_prefs (hiker_sub, notify_badges, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(hiker_sub) DO UPDATE SET notify_badges = excluded.notify_badges, updated_at = excluded.updated_at`,
+  ).bind(sub, notify, at).run()
   if (notify === 1) {
     // Turning notifications back on must not replay every old award: mark any
     // still-unnotified award as seen silently.
     await db.prepare(`UPDATE passport_achievements SET notified_at = ? WHERE hiker_sub = ? AND notified_at IS NULL AND revoked_at IS NULL`).bind(at, sub).run()
   }
-  return privateJson(c, { favourites, notifyBadges: notify === 1 })
+  return privateJson(c, { notifyBadges: notify === 1 })
 })
 
 /** Publish a badge celebration to Adventure Stories, only on the member's tap. */
@@ -266,6 +209,14 @@ passport.post('/badges/:key/celebrate', async (c) => {
   if (existing) return privateJson(c, { ok: true, already: true, achievementId: existing.achievement_id })
   const body = (await c.req.json<Record<string, unknown>>().catch(() => ({}))) as Record<string, unknown>
   if (body.consent !== true) return c.json({ error: 'consent_required', message: 'Sharing a celebration needs your consent.' }, 400)
+  // A Junior Hiker (under 18) cannot publish a celebration alone: member consent
+  // is not enough. Parent/guardian permission is required through the junior
+  // consent flow before anything about the junior is published. Badge earning
+  // itself is unchanged: the badge is still awarded, only this public post stops.
+  const juniorRow = await db.prepare(`SELECT date_of_birth FROM hikers WHERE sub = ?`).bind(sub).first<{ date_of_birth: string | null }>().catch(() => null)
+  if (juniorRow && isUnder18(juniorRow.date_of_birth)) {
+    return c.json({ error: 'parent_permission_required', message: 'A parent or legal guardian must give permission before a Junior Hiker celebration can be published.' }, 403)
+  }
   const achId = crypto.randomUUID()
   const at = now()
   const title = `Congratulations! ${hiker.name} has earned the ADVENTUR NEXT ${badge.label} badge!`
@@ -280,14 +231,7 @@ passport.post('/badges/:key/celebrate', async (c) => {
   return privateJson(c, { ok: true, achievementId: achId, status: 'pending' }, 201)
 })
 
-export const BUNDLED_BADGE_ARTWORK: Record<string, string> = {
-  'nature-guardian': 'nature-guardian',
-  'trail-protector': 'trail-protector',
-  'wadi-guardian': 'wadi-guardian',
-  'mountain-caretaker': 'mountain-caretaker',
-  'eco-explorer': 'eco-explorer',
-  'env-champion': 'env-champion',
-}
+const BUNDLED_BADGE_ARTWORK = new Set(['nature-guardian', 'trail-protector', 'wadi-guardian', 'mountain-caretaker', 'eco-explorer', 'env-champion'])
 
 passport.get('/badges/:key/artwork', async (c) => {
   const db = c.get('db')
@@ -295,8 +239,7 @@ passport.get('/badges/:key/artwork', async (c) => {
   if (!DEFAULT_PASSPORT_RULES.some((r) => r.key === key)) return c.json({ error: 'not_found' }, 404)
   const row = await db.prepare(`SELECT artwork_key, active FROM passport_rules WHERE key = ?`).bind(key).first<{ artwork_key: string | null; active: number }>()
   if (!row?.artwork_key || !c.env.FILES) {
-    const bundled = BUNDLED_BADGE_ARTWORK[key]
-    if (bundled) return c.redirect(`/badges/${bundled}.svg`, 302)
+    if (BUNDLED_BADGE_ARTWORK.has(key)) return c.redirect(`/badges/${key}.svg`, 302)
     return c.json({ error: 'not_found', message: 'No artwork for this badge yet.' }, 404)
   }
   const obj = await c.env.FILES.get(row.artwork_key)
@@ -312,8 +255,7 @@ passport.get('/badges/:key/artwork', async (c) => {
 passport.get('/admin/badges', async (c) => {
   if (!isMasterAdmin(c.env, c.get('user'))) return c.json({ error: 'forbidden', message: 'Only the master admin can manage badges.' }, 403)
   const db = c.get('db')
-  const { loadRuleStates: loadStates } = await import('../passport')
-  const { rules, stored } = await loadStates(db)
+  const { rules, stored } = await loadRuleStates(db)
   const earners = await db.prepare(
     `SELECT a.key, COUNT(*) AS earners FROM passport_achievements a WHERE a.revoked_at IS NULL GROUP BY a.key`,
   ).all<{ key: string; earners: number }>()
@@ -370,7 +312,8 @@ passport.put('/admin/badges/:key/artwork', async (c) => {
   if (file.size > 4 * 1024 * 1024) return c.json({ error: 'bad_request', message: 'Artwork must be 4 MB or smaller.' }, 400)
   if (!['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'].includes(file.type)) return c.json({ error: 'bad_request', message: 'Artwork must be a PNG, JPEG, WebP or SVG image.' }, 400)
   const objectKey = `badges/${key}/artwork`
-  await c.env.FILES.put(objectKey, await file.arrayBuffer(), { httpMetadata: { contentType: file.type } })
+  const body = await readImageUpload(file)
+  await c.env.FILES.put(objectKey, body, { httpMetadata: { contentType: file.type } })
   const knownBase = DEFAULT_PASSPORT_RULES.find((r) => r.key === key)
   await db.prepare(
     `INSERT INTO passport_rules (key, threshold, artwork_key, updated_at) VALUES (?, ?, ?, ?)
@@ -395,6 +338,11 @@ passport.post('/admin/badges/:key/award', async (c) => {
   if (!memberSub || !reason) return c.json({ error: 'bad_request', message: 'Choose a member and give a reason for the audit log.' }, 400)
   const member = await hikerRow(db, memberSub)
   if (!member) return c.json({ error: 'not_found', message: 'Member not found.' }, 404)
+  // Junior Hikers earn no RAMBLER badge, by hand or by rule. Revoking an old
+  // award is still allowed.
+  if (award && rule.category === 'rambler' && isJuniorForDisplay(member.date_of_birth, member.junior_status)) {
+    return c.json({ error: 'junior_rambler_badge_not_allowed', message: 'Junior Hikers do not earn RAMBLER badges.' }, 400)
+  }
   const at = now()
   const before = await db.prepare(`SELECT earned_on, revoked_at FROM passport_achievements WHERE hiker_sub = ? AND key = ?`).bind(memberSub, key).first<{ earned_on: string; revoked_at: number | null }>()
   if (award) {
@@ -417,43 +365,6 @@ passport.post('/admin/badges/:key/award', async (c) => {
   return privateJson(c, { ok: true, awarded: award })
 })
 
-/** Master Admin: who earned a badge, with dates and supporting records. */
-passport.get('/admin/badges/:key/earners', async (c) => {
-  if (!isMasterAdmin(c.env, c.get('user'))) return c.json({ error: 'forbidden', message: 'Only the master admin can view badge earners.' }, 403)
-  const db = c.get('db')
-  const key = c.req.param('key')
-  const rows = await db.prepare(
-    `SELECT a.hiker_sub, h.name, h.membership_number, a.earned_on, a.criteria, a.qualifying_title, a.qualifying_date, a.source, a.awarded_by, a.award_reason, a.revoked_at, a.created_at
-     FROM passport_achievements a JOIN hikers h ON h.sub = a.hiker_sub
-     WHERE a.key = ? ORDER BY a.earned_on DESC LIMIT 500`,
-  ).bind(key).all<Record<string, unknown>>()
-  return privateJson(c, {
-    earners: (rows.results ?? []).map((r) => ({
-      sub: String(r.hiker_sub), name: String(r.name), membershipNumber: (r.membership_number as string | null) ?? null,
-      earnedOn: String(r.earned_on), criteria: (r.criteria as string | null) ?? null,
-      qualifyingTitle: (r.qualifying_title as string | null) ?? null, qualifyingDate: (r.qualifying_date as string | null) ?? null,
-      source: String(r.source ?? 'automatic'), awardedBy: (r.awarded_by as string | null) ?? null,
-      awardReason: (r.award_reason as string | null) ?? null, revoked: Number(r.revoked_at ?? 0) > 0,
-    })),
-  })
-})
-
-/** Master Admin: rebuild one member's badges after a correction. */
-passport.post('/admin/badges/recompute/:sub', async (c) => {
-  const db = c.get('db')
-  const user = c.get('user')
-  if (!isMasterAdmin(c.env, user)) return c.json({ error: 'forbidden', message: 'Only the master admin can recalculate badges.' }, 403)
-  const sub = c.req.param('sub')
-  const member = await hikerRow(db, sub)
-  if (!member) return c.json({ error: 'not_found', message: 'Member not found.' }, 404)
-  const data = await loadPassport(db, sub)
-  await recordAudit(db, {
-    actor: user, action: 'badge.recompute', targetType: 'hiker', targetId: sub, targetLabel: member.name,
-    details: { hikes: data.stats.hikes, badges: data.badges.map((b) => b.key) },
-  })
-  return privateJson(c, { ok: true, badgesEarned: data.badges.length, stats: data.stats })
-})
-
 /**
  * The public share view. It answers only while the member keeps sharing on,
  * and it returns the same 404 whatever token was tried, so a guessed link
@@ -474,17 +385,21 @@ export async function publicPassportShare(c: import('hono').Context<AppContext>)
   if (!row) return c.json({ error: 'not_found', message: 'This passport link is not active.' }, 404)
   const data = await loadPassport(db, row.sub)
   c.header('Cache-Control', 'no-store')
-  const capped = publicPassportStats(data.stats)
+  // An under-18 member's RAMBLER record never reaches the public share link,
+  // even with sharing on. The private Passport and the organiser audit
+  // list still keep it. RAMBLER badges are already never earned by juniors.
+  const hideRamblerPublic = isJuniorForDisplay(row.date_of_birth, row.junior_status)
   return c.json({
     passport: publicPassport({
       name: row.name,
       picture: row.picture,
       membershipNumber: row.membership_number,
       joinedAt: Number(row.registered_at ?? row.created_at),
-      data: { ...data, stats: capped },
+      data,
       showPhoto: Number(share.show_photo) === 1,
       showMembershipNumber: Number(share.show_membership_number) === 1,
       showHistory: Number(share.show_history) === 1,
+      hideRambler: hideRamblerPublic,
     }),
   })
 }

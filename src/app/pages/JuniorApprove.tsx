@@ -169,16 +169,7 @@ export function JuniorApprove() {
           onSubmit={(e) => {
             e.preventDefault()
             setError(null)
-            if (canSign) {
-              act.mutate({
-                action: 'approve',
-                guardianName: guardianName.trim(),
-                relationship: relationship.trim(),
-                mobile: mobile.trim(),
-                signature: signature.trim(),
-                confirmed: true,
-              })
-            }
+            act.mutate({ action: 'approve', guardianName, relationship, mobile, signature, confirmed })
           }}
         >
           <h2 className="text-[15px] font-semibold">Sign the consent</h2>

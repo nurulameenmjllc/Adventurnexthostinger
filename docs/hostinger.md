@@ -163,6 +163,7 @@ Without them, forgot-password answers cleanly but sends nothing.
 | `NODE_ENV` | `production` |
 | `LOCAL_AUTH` | `on` |
 | `APP_ORIGIN` | `https://www.adventurnext.com` (at cutover only) |
+| `CORS_ALLOWED_ORIGINS` | Optional extra browser origins, comma separated |
 | `DATA_DIR` | A folder that **survives deploys** — see warning below |
 | `PORT` | Do not set. Hostinger assigns it. |
 | `MASTER_ADMIN_EMAIL` | Your master admin email |
@@ -174,8 +175,10 @@ Without them, forgot-password answers cleanly but sends nothing.
 **Warning — check this one Hostinger fact before any data lands there:**
 Hostinger replaces the build folder on every deploy. So `DATA_DIR` must point
 to a writable folder **outside** the build folder and outside `public_html`,
-one that survives deploys. If your plan cannot offer that, use a Hostinger
-**VPS** instead, where the folder is yours (the `Dockerfile` and
+one that survives deploys. The server now refuses to start when `DATA_DIR`,
+`DB_PATH` or `FILES_DIR` is inside `public_html` or the static build folder
+(`src/server/data-dir.ts`). If your plan cannot offer a safe folder, use a
+Hostinger **VPS** instead, where the folder is yours (the `Dockerfile` and
 `docker-compose.yml` in this project are made for that path).
 
 Also set a Hostinger **cron job** every 30 minutes (UTC) that opens

@@ -2,12 +2,13 @@ import { Hono, type Handler } from 'hono'
 
 import { isAdminUser, isMasterAdmin, masterGuard, adminManager, recordAudit } from '../admin'
 import { leaderRoleFor } from '../leader'
-import { isSameOriginRequest } from '@freebuff/auth'
+import { isAllowedOriginRequest } from '../cors'
 import { privateJson } from '../auth'
 import { ARCHIVE_SELECT, archivePage, buildArchive, yearIn, type ArchiveRow } from '../archive'
 import { TRIP_SELECT, id, isSocialCategory, mapRef, mapTrip, notGeneratedTripSql, now } from '../db'
 import { gearLabel, normalizeGear, parseGear } from '../../shared/gear'
 import type { AppContext } from '../env'
+import { readImageUpload } from '../image-metadata'
 import {
   PACES,
   RECURRENCES,
@@ -93,9 +94,11 @@ const holdsPlaceStatus = (status: string | null | undefined) => status === 'acce
 /** A trip's capacity as a number, or null when it has no limit. */
 const capacityOf = (value: unknown) => (value === null || value === undefined ? null : Number(value))
 
-/** Tell every open hike page that one RSVP changed. No-op without realtime. */
+/** Tell every open hike page that one RSVP changed. No-op without realtime.
+ *  Node hosts (Hostinger) have no Durable Object, so they publish through
+ *  the in-process hub instead (freebuff-realtime-server fallback). */
 async function announceRsvp(env: Env, db: D1Database, tripId: string, userId: string, status: string) {
-  if (!env.REALTIME) return
+  if (!env.REALTIME && !env.REALTIME_HUB) return
   const goingCount = await db
     .prepare(`SELECT COUNT(*) AS n FROM rsvps r WHERE r.trip_id = ? AND ${ACTIVE_RSVP}`)
     .bind(tripId)
@@ -636,7 +639,7 @@ trips.post('/:id/alternative-supervision', async (c) => {
   const tripId = c.req.param('id')
   const trip = await requireTripManager(db, c.env, user.sub, user, tripId)
   if (!trip) return c.json({ error: 'Not found.' }, 404)
-  if (!isSameOriginRequest(c.req.raw, c.env.APP_ORIGIN?.trim() || new URL(c.req.url).origin)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
+  if (!isAllowedOriginRequest(c.req.raw, c.env)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
   const mode = juniorSupervisionMode({ under_18: (trip.under_18 as string | null) ?? null, supervision: (trip.supervision as string | null) ?? null })
   if (mode !== 'alternative_supervision') {
     return c.json({ error: 'supervision_mode', message: 'This hike is set to Parent/Legal Guardian Accompaniment Mandatory. Change the supervision setting before proposing an alternative.' }, 409)
@@ -719,7 +722,7 @@ trips.patch('/:id/alternative-supervision', async (c) => {
   const tripId = c.req.param('id')
   const trip = await requireTripManager(db, c.env, user.sub, user, tripId)
   if (!trip) return c.json({ error: 'Not found.' }, 404)
-  if (!isSameOriginRequest(c.req.raw, c.env.APP_ORIGIN?.trim() || new URL(c.req.url).origin)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
+  if (!isAllowedOriginRequest(c.req.raw, c.env)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
   const action = String(body.action ?? '')
   const arrangement = await loadAlternative(db, tripId)
@@ -756,7 +759,7 @@ trips.post('/:id/alternative-supervision/consent-link', async (c) => {
   const tripId = c.req.param('id')
   const trip = await requireTripManager(db, c.env, user.sub, user, tripId)
   if (!trip) return c.json({ error: 'Not found.' }, 404)
-  if (!isSameOriginRequest(c.req.raw, c.env.APP_ORIGIN?.trim() || new URL(c.req.url).origin)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
+  if (!isAllowedOriginRequest(c.req.raw, c.env)) return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
   const juniorSub = altText(body.hikerSub, 120)
   if (!juniorSub) return c.json({ error: 'hikerSub is required.' }, 400)
@@ -765,7 +768,10 @@ trips.post('/:id/alternative-supervision/consent-link', async (c) => {
   const junior = await loadFreshJunior(db, juniorSub)
   if (!junior || !isUnder18(junior.date_of_birth) || !junior.guardian_email) return c.json({ error: 'That Junior Hiker has no guardian email on record.' }, 400)
   const result = await sendAlternativeConsentEmail(c as never, db, { tripId, tripTitle: String(trip.title ?? ''), junior })
-  return privateJson(c, { ok: true, sent: result.sent })
+  // Mail off: hand the link to the organiser so it can still be passed on.
+  // Mail on: keep the link out of the response, as before.
+  const link = result.reason === 'not_configured' ? result.link : undefined
+  return privateJson(c, { ok: true, sent: result.sent, reason: result.reason, link })
 })
 
 async function clearCarpoolForLeaving(db: D1Database, tripId: string, sub: string) {
@@ -1461,7 +1467,8 @@ trips.put('/:id/poster', async (c) => {
   const old = await postersFor(db, tripId)
   const posterId = id()
   const key = `trips/${tripId}/poster-${posterId}`
-  await bucket.put(key, file.stream(), { httpMetadata: { contentType: file.type } })
+  const body = await readImageUpload(file)
+  await bucket.put(key, body, { httpMetadata: { contentType: file.type } })
   const t = now()
   await db.batch([
     ...old.map((row) => db.prepare(`DELETE FROM trip_photos WHERE id = ?`).bind(row.id)),
@@ -1525,6 +1532,9 @@ export type TripInput = {
   minAge?: number | string | null
   maxAge?: number | string | null
   approvalRequired?: boolean
+  /** Organiser-defined sunrise classification. Only a hike the organiser
+   *  flags here counts toward Sunrise Explorer; an early start never does. */
+  isSunriseHike?: boolean
   requiredGear?: string[]
   details?: string | null
   recurrence?: string
@@ -1652,6 +1662,7 @@ export function cleanTrip(input: TripInput, { allowUnset = false }: { allowUnset
     // Approval is a hike-only policy. The form hides the choice elsewhere, but a
     // direct API write must not turn it on for an urban hike or a social event.
     approvalRequired: category === 'hike' && input.approvalRequired === true ? 1 : 0,
+    isSunriseHike: category === 'hike' && input.isSunriseHike === true ? 1 : 0,
     details: input.details?.trim().slice(0, 5000) || null,
   }
 }
@@ -1721,8 +1732,8 @@ trips.post('/', async (c) => {
     created.map((trip) =>
       db
         .prepare(
-          `INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, whatsapp_url, meeting_point, pace, capacity, under_18, supervision, supervision_version, min_age, max_age, approval_required, required_gear, details, status, timezone, series_id, recurrence, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)`,
+          `INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, whatsapp_url, meeting_point, pace, capacity, under_18, supervision, supervision_version, min_age, max_age, approval_required, is_sunrise_hike, required_gear, details, status, timezone, series_id, recurrence, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)`,
         )
         .bind(
           trip.id,
@@ -1741,6 +1752,7 @@ trips.post('/', async (c) => {
           body.minAge,
           body.maxAge,
           body.approvalRequired,
+          body.isSunriseHike,
           body.requiredGear,
           body.details,
           body.timezone,
@@ -1913,6 +1925,7 @@ trips.patch('/:id', async (c) => {
     minAge: input.minAge === undefined ? (existing.min_age as number | null) : input.minAge,
     maxAge: input.maxAge === undefined ? (existing.max_age as number | null) : input.maxAge,
     approvalRequired: input.approvalRequired === undefined ? Boolean(existing.approval_required) : input.approvalRequired,
+    isSunriseHike: input.isSunriseHike === undefined ? Boolean(existing.is_sunrise_hike) : input.isSunriseHike,
     requiredGear: input.requiredGear === undefined ? parseGear(existing.required_gear) : input.requiredGear,
     details: input.details === undefined ? (existing.details as string | null) : input.details,
     timezone: input.timezone === undefined ? (existing.timezone as string | null) : input.timezone,
@@ -1963,8 +1976,8 @@ trips.patch('/:id', async (c) => {
   }
   // Moving a hike starts a fresh safety cycle (scheduleChanged above): an old safe check-in, overdue alert or completed marker must not cover the new date.
   await db
-    .prepare(`UPDATE trips SET trail_id = ?, title = ?, category = ?, meet_at = ?, ends_at = ?, whatsapp_url = ?, meeting_point = ?, pace = ?, capacity = ?, under_18 = ?, supervision = ?, supervision_version = ?, min_age = ?, max_age = ?, approval_required = ?, required_gear = ?, details = ?, timezone = ?, safe_at = ?, overdue_alerted_at = ?, completed_at = ?, updated_at = ? WHERE id = ?`)
-    .bind(merged.trailId, merged.title, merged.category, merged.meetAt, merged.endsAt, merged.whatsappUrl, merged.meetingPoint, merged.pace, merged.capacity, merged.under18, merged.supervision, nextSupervisionVersion, merged.minAge, merged.maxAge, merged.approvalRequired, merged.requiredGear, merged.details, merged.timezone, scheduleChanged ? null : (existing.safe_at ?? null), scheduleChanged ? null : (existing.overdue_alerted_at ?? null), scheduleChanged ? null : (existing.completed_at ?? null), now(), tripId)
+    .prepare(`UPDATE trips SET trail_id = ?, title = ?, category = ?, meet_at = ?, ends_at = ?, whatsapp_url = ?, meeting_point = ?, pace = ?, capacity = ?, under_18 = ?, supervision = ?, supervision_version = ?, min_age = ?, max_age = ?, approval_required = ?, is_sunrise_hike = ?, required_gear = ?, details = ?, timezone = ?, safe_at = ?, overdue_alerted_at = ?, completed_at = ?, updated_at = ? WHERE id = ?`)
+    .bind(merged.trailId, merged.title, merged.category, merged.meetAt, merged.endsAt, merged.whatsappUrl, merged.meetingPoint, merged.pace, merged.capacity, merged.under18, merged.supervision, nextSupervisionVersion, merged.minAge, merged.maxAge, merged.approvalRequired, merged.isSunriseHike, merged.requiredGear, merged.details, merged.timezone, scheduleChanged ? null : (existing.safe_at ?? null), scheduleChanged ? null : (existing.overdue_alerted_at ?? null), scheduleChanged ? null : (existing.completed_at ?? null), now(), tripId)
     .run()
   // Turning approval off must not strand the people who already asked: answer
   // each of them now, and tell them, so no request waits on a prompt that will
@@ -2553,6 +2566,7 @@ trips.post('/:id/ride-offer', async (c) => {
     )
     .bind(offerRide, seats, needRide, pickup, needRide, tripId, user.sub)
     .run()
+  await announceRsvp(c.env, db, tripId, user.sub, "carpool")
   return privateJson(c, { success: true })
 })
 
@@ -2590,6 +2604,7 @@ trips.patch('/:id/ride-assignment', async (c) => {
   if (!driverSub) {
     await clearRideAssignment(db, tripId, riderSub)
     notifyLater(c, notifyCarpoolSeat(db, tripId, riderSub, null))
+    await announceRsvp(c.env, db, tripId, riderSub, "carpool")
     return privateJson(c, { ok: true, driverSub: null })
   }
   if (driverSub === riderSub) {
@@ -2605,14 +2620,26 @@ trips.patch('/:id/ride-assignment', async (c) => {
   if (!driver || Number(driver.ride_seats ?? 0) < 1) {
     return c.json({ error: 'not_a_driver', message: 'That hiker is not offering seats.' }, 400)
   }
-  const used = await db
+  // One guarded statement: the seat is taken only if it is still free at the
+  // moment of the write. Two organisers cannot overbook the same car.
+  const placed = await db
     .prepare(
-      `SELECT COALESCE(SUM(need_ride), 0) AS n FROM rsvps
-       WHERE trip_id = ? AND ride_driver_sub = ? AND hiker_sub != ? AND status IN ('accepted', 'checked_in')`,
+      `UPDATE rsvps SET ride_driver_sub = ?
+       WHERE trip_id = ? AND hiker_sub = ? AND status IN ('accepted', 'checked_in')
+         AND need_ride <= (SELECT COALESCE(ride_seats, 0) FROM rsvps WHERE trip_id = ? AND hiker_sub = ?)
+                       - (SELECT COALESCE(SUM(need_ride), 0) FROM rsvps
+                          WHERE trip_id = ? AND ride_driver_sub = ? AND hiker_sub <> ?)`,
     )
-    .bind(tripId, driverSub, riderSub)
-    .first<{ n: number }>()
-  if (Number(rider.need_ride) + Number(used?.n ?? 0) > Number(driver.ride_seats ?? 0)) {
+    .bind(driverSub, tripId, riderSub, tripId, driverSub, tripId, driverSub, riderSub)
+    .run()
+  if (Number(placed.meta.changes ?? 0) !== 1) {
+    const used = await db
+      .prepare(
+        `SELECT COALESCE(SUM(need_ride), 0) AS n FROM rsvps
+         WHERE trip_id = ? AND ride_driver_sub = ? AND hiker_sub != ? AND status IN ('accepted', 'checked_in')`,
+      )
+      .bind(tripId, driverSub, riderSub)
+      .first<{ n: number }>()
     return c.json(
       {
         error: 'seats_full',
@@ -2621,11 +2648,8 @@ trips.patch('/:id/ride-assignment', async (c) => {
       409,
     )
   }
-  await db
-    .prepare(`UPDATE rsvps SET ride_driver_sub = ? WHERE trip_id = ? AND hiker_sub = ?`)
-    .bind(driverSub, tripId, riderSub)
-    .run()
   notifyLater(c, notifyCarpoolSeat(db, tripId, riderSub, driverSub, driver.name))
+  await announceRsvp(c.env, db, tripId, riderSub, "carpool")
   return privateJson(c, { ok: true, driverSub })
 })
 
@@ -2677,6 +2701,8 @@ trips.patch('/:id/attendees/:sub', async (c) => {
   if (gateResult && trip.status !== 'open') {
     return c.json({ error: 'closed', message: 'This hike is no longer active, so the meeting-point check is closed.' }, 409)
   }
+  // Approving a request gives a place, not a free pass past capacity: if the
+  // group is already full the hiker joins the waitlist instead.
   let nextStatus: RsvpStatus
   let nextGateStatus: GateStatus | null
   if (gateResult) {
@@ -2981,7 +3007,8 @@ trips.post('/:id/photos', async (c) => {
   const taggedSubs = typeof taggedRaw === 'string' ? taggedRaw.split(',').map((s) => s.trim()).filter(Boolean) : []
   const photoId = id()
   const key = `trips/${tripId}/${photoId}`
-  await bucket.put(key, file.stream(), { httpMetadata: { contentType: file.type } })
+  const body = await readImageUpload(file)
+  await bucket.put(key, body, { httpMetadata: { contentType: file.type } })
   const t = now()
   await db
     .prepare(`INSERT INTO trip_photos (id, trip_id, object_key, caption, uploader_sub, created_at) VALUES (?, ?, ?, ?, ?, ?)`)

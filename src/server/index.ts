@@ -19,9 +19,11 @@
 //   ADMIN_EMAILS, MASTER_ADMIN_EMAIL       Admin mailboxes (comma separated).
 //   All other optional keys the Worker accepts work the same way.
 //
-// Two things do not travel:
-//   - Realtime (live updates) needs Cloudflare Durable Objects. Without it the
-//     site works; live updates simply do not arrive. This file says so at boot.
+// Two things change shape on this host:
+//   - Realtime (live updates) has no Cloudflare Durable Object here, so this
+//     file supplies an in-process hub (shared/realtime.ts). The app polls it
+//     with long requests instead of WebSockets. Hostinger refuses inbound
+//     WebSocket upgrades, so polling is the path that works there.
 //   - The Workers cron trigger. This file runs the same scheduled() on timers
 //     instead, so the daily backup and the feed and safety sweeps still run.
 //
@@ -30,12 +32,14 @@
 // copy instead sets LOCAL_AUTH=on and uses local email + password accounts
 // (src/worker/local-auth.ts), with no Freebuff sign-in at all.
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
-import { extname, join, sep } from 'node:path'
+import { extname, join, resolve, sep } from 'node:path'
 
 import { serve } from '@hono/node-server'
 
 import worker from '../worker/index'
 import type { Env } from '../worker/env'
+import { realtimeHub } from '../shared/realtime'
+import { dataDirProblem } from './data-dir'
 import { openSqliteDatabase } from './sqlite-db'
 import { openFileStore } from './file-store'
 
@@ -44,10 +48,18 @@ import { openFileStore } from './file-store'
 const PORT = Number(process.env.PORT ?? 3000)
 const HOST = process.env.HOST ?? '0.0.0.0'
 const APP_ORIGIN = (process.env.APP_ORIGIN ?? `http://localhost:${PORT}`).replace(/\/+$/, '')
-const DATA_DIR = process.env.DATA_DIR ?? join(process.cwd(), 'data')
-const CLIENT_DIR = process.env.CLIENT_DIR ?? join(process.cwd(), 'dist', 'client')
-const DB_PATH = process.env.DB_PATH ?? join(DATA_DIR, 'adventurnext.db')
-const FILES_DIR = process.env.FILES_DIR ?? join(DATA_DIR, 'files')
+const DATA_DIR = resolve(process.env.DATA_DIR ?? join(process.cwd(), 'data'))
+const CLIENT_DIR = resolve(process.env.CLIENT_DIR ?? join(process.cwd(), 'dist', 'client'))
+const DB_PATH = resolve(process.env.DB_PATH ?? join(DATA_DIR, 'adventurnext.db'))
+const FILES_DIR = resolve(process.env.FILES_DIR ?? join(DATA_DIR, 'files'))
+
+// Hostinger replaces public_html and the build folder on every deploy. Refuse
+// to start before creating files when the data folder is inside either one.
+const dataPathProblem = dataDirProblem({ dataDir: DATA_DIR, dbPath: DB_PATH, filesDir: FILES_DIR, clientDir: CLIENT_DIR })
+if (dataPathProblem) {
+  console.error(`[server] refusing to start: ${dataPathProblem}`)
+  process.exit(1)
+}
 
 mkdirSync(DATA_DIR, { recursive: true })
 mkdirSync(FILES_DIR, { recursive: true })
@@ -149,6 +161,8 @@ const env: Env = {
   MASTER_ADMIN_EMAIL: process.env.MASTER_ADMIN_EMAIL,
   GOOGLE_PLACES_API_KEY: process.env.GOOGLE_PLACES_API_KEY,
   GOOGLE_PLACE_ID: process.env.GOOGLE_PLACE_ID,
+  GOOGLE_SITE_VERIFICATION: process.env.GOOGLE_SITE_VERIFICATION,
+  GA_MEASUREMENT_ID: process.env.GA_MEASUREMENT_ID,
   SENT_API_KEY: process.env.SENT_API_KEY,
   SENT_TEMPLATE_ID: process.env.SENT_TEMPLATE_ID,
   SENT_REMINDER_TEMPLATE_ID: process.env.SENT_REMINDER_TEMPLATE_ID,
@@ -162,8 +176,9 @@ const env: Env = {
   INSTAGRAM_ACCESS_TOKEN: process.env.INSTAGRAM_ACCESS_TOKEN,
   INSTAGRAM_API_VERSION: process.env.INSTAGRAM_API_VERSION,
   YOUTUBE_CHANNEL_ID: process.env.YOUTUBE_CHANNEL_ID,
-  // REALTIME is intentionally absent: it is a Cloudflare Durable Object, and
-  // the app already treats it as optional.
+  // REALTIME (the Cloudflare Durable Object) is absent on this host. The
+  // in-process hub below carries the same rooms over long polling instead.
+  REALTIME_HUB: realtimeHub,
 }
 
 // --- Execution context -------------------------------------------------------
@@ -201,7 +216,10 @@ const server = serve(
     if (!existsSync(shellPath)) {
       console.warn('[server] WARNING: no client build found; run the build first (bun run build).')
     }
-    console.log('[server] realtime live updates are not available on this host; everything else works.')
+    console.log('[server] live updates on (long polling, in-process hub); everything else works.')
+    if (!process.env.RESEND_API_KEY?.trim()) {
+      console.warn('[server] WARNING: RESEND_API_KEY is not set. Email is off on this host: Junior Hiker approval and reminder emails cannot be sent. Set RESEND_API_KEY (and EMAIL_FROM) to turn email on.')
+    }
     if (process.env.LOCAL_AUTH?.trim() === 'on') {
       console.log('[server] LOCAL_AUTH=on: members sign in with email and password on this host.')
     } else if (!process.env.FREEBUFF_CLIENT_ID) {

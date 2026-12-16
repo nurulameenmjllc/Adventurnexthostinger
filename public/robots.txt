@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /settings/
+Disallow: /schedule?plan=*
+Disallow: /hikers/
+Disallow: /passport/
+Disallow: /hiker-profile/
+Disallow: /settings/
+Disallow: /account/
+Disallow: /api/
+
+# Sitemap
+Sitemap: https://www.adventurnext.com/sitemap.xml
+
+# Google-specific
+Googlebot: *
+Allow: /
+
+# Bing
+Bingbot: *
+Allow: /

@@ -1,7 +1,8 @@
-import { createFreebuffAuth, isSameOriginRequest } from '@freebuff/auth'
+import { createFreebuffAuth } from '@freebuff/auth'
 import type { FreebuffAuth, FreebuffUser } from '@freebuff/auth'
 import type { Context, MiddlewareHandler } from 'hono'
 
+import { isAllowedOriginRequest } from './cors'
 import type { AppContext, Env } from './env'
 import { localAuthEnabled, userFromSessionRequest } from './local-auth'
 
@@ -139,7 +140,7 @@ export function appOrigin(env: Env, request: Request): string {
 /** Requires a signed-in user and, for mutations, a same-origin request. */
 export const requireUser: MiddlewareHandler<AppContext> = async (c, next) => {
   const request = c.req.raw
-  if (request.method !== 'GET' && request.method !== 'HEAD' && !isSameOriginRequest(request, appOrigin(c.env, request))) {
+  if (request.method !== 'GET' && request.method !== 'HEAD' && !isAllowedOriginRequest(request, c.env)) {
     return c.json({ error: 'Cross-origin request refused.' }, 403)
   }
   const user = await currentUser(c.env, request)

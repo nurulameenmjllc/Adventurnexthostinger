@@ -37,7 +37,7 @@ function fixture() {
       id TEXT PRIMARY KEY, name TEXT NOT NULL, region TEXT, distance_km REAL, elevation_m INTEGER,
       duration_min INTEGER, difficulty TEXT, wikiloc_url TEXT, parking_url TEXT, four_by_four TEXT,
       family_friendly INTEGER DEFAULT 0, photo_key TEXT, updated_at INTEGER DEFAULT 0,
-      hue INTEGER, library_override INTEGER DEFAULT 0
+      hue INTEGER, library_override INTEGER DEFAULT 0, is_summit INTEGER DEFAULT 0, summit_name TEXT
     );
     CREATE TABLE trips (
       id TEXT PRIMARY KEY, trail_id TEXT NOT NULL, organizer_sub TEXT NOT NULL, title TEXT NOT NULL,

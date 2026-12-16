@@ -5,6 +5,7 @@ import { recordAudit } from '../audit'
 import { requireRegisteredMember } from '../access'
 import { ensureSchema, now } from '../db'
 import type { AppContext } from '../env'
+import { readImageUpload, stripImageMetadata, stripSvgMetadata } from '../image-metadata'
 import { GALLERY } from '../../shared/community'
 
 const GALLERY_SET = new Set(GALLERY)
@@ -458,7 +459,8 @@ async function uploadImage(c: Context<AppContext>, kind: ImageKind) {
     return c.json({ error: `That image is too large (max ${Math.round(spec.maxBytes / 1024 / 1024)} MB).` }, 400)
   }
 
-  await bucket.put(spec.objectKey, file.stream(), { httpMetadata: { contentType: file.type } })
+  const body = await readImageUpload(file)
+  await bucket.put(spec.objectKey, body, { httpMetadata: { contentType: file.type } })
   const t = now()
   await c
     .get('db')
@@ -493,8 +495,11 @@ async function stageLogo(c: Context<AppContext>, slot: LogoSlot) {
   if (detected === 'image/svg+xml') {
     const clean = sanitiseSvg(new TextDecoder('utf-8', { fatal: false }).decode(bytes))
     if (!clean) return c.json({ error: 'That SVG could not be read safely. Please fix the file and try again.' }, 400)
-    body = clean
+    body = stripSvgMetadata(clean)
     contentType = 'image/svg+xml'
+  } else {
+    const clean = stripImageMetadata(bytes, detected)
+    body = clean.buffer.slice(clean.byteOffset, clean.byteOffset + clean.byteLength) as ArrayBuffer
   }
   const t = now()
   const stagedKey = `brand/staged/${slot}-${t}`

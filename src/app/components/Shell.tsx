@@ -1,4 +1,4 @@
-import { ArrowRight, LogOut, Menu as MenuIcon, Paintbrush, Settings, ShieldAlert, UserRound, X } from 'lucide-react'
+import { ArrowRight, Award, LogOut, Menu as MenuIcon, Paintbrush, Settings, ShieldAlert, UserRound, X } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 
@@ -161,8 +161,8 @@ export function Shell() {
 
   // `drawer` reserves room for the close button that only the mobile drawer has.
   const sidebar = (drawer = false) => (
-    <div className={cx('flex min-h-full flex-col px-3', drawer ? 'py-2' : 'py-4')}>
-      <div className={cx('flex items-center justify-between', drawer ? 'pl-1.5 pr-10' : 'px-1.5')}>
+    <div className={cx('flex min-h-full flex-col px-3.5', drawer ? 'py-2.5' : 'py-4')}>
+      <div className={cx('flex items-center justify-between', drawer ? 'pl-2 pr-10' : 'px-1.5')}>
         <Wordmark name={siteName} />
         {(me?.user.isAdmin || me?.user.isMasterAdmin) && !drawer && <NotificationBell />}
       </div>
@@ -182,16 +182,18 @@ export function Shell() {
         </Link>
       )}
 
-      <nav className={cx('flex flex-col', drawer ? 'mt-2.5 gap-0' : 'mt-5 gap-0.5')}>
+      <nav className={cx('flex flex-col', drawer ? 'mt-3 gap-0' : 'mt-5 gap-0.5')}>
         {NAV_LINKS.filter((entry) => navEntryVisible(entry, site ?? {})).map((entry) => {
           if (isNavGroup(entry)) {
             return <SidebarGroup key={entry.label} group={entry} drawer={drawer} content={site ?? {}} subItemClass={navSubItem(drawer)} />
           }
           const Icon = navIcon(entry.to)
+          const featured = (entry as { featured?: boolean }).featured
           return (
-            <NavLink key={entry.to} to={entry.to} end={entry.end} className={navItem(drawer)}>
-              <Icon className="size-4" />
+            <NavLink key={entry.to} to={entry.to} end={entry.end} className={({ isActive }) => cx('flex items-center gap-2.5 rounded-control px-2.5 font-medium transition-colors', drawer ? 'h-8 text-[13px]' : 'h-9 text-[13.5px]', featured ? (isActive ? 'bg-[#17352a] text-[#f6f1e4] shadow-[inset_0_0_0_1px_rgba(201,178,115,0.65)]' : 'bg-[#17352a]/85 text-[#e9d9a8] hover:bg-[#17352a] hover:text-[#f6f1e4]') : (isActive ? 'bg-surface text-fg shadow-card' : 'text-muted hover:bg-raised/50 hover:text-fg'))}>
+              <Icon className="size-4 shrink-0" />
               {entry.labelKey ? site?.[entry.labelKey] || entry.label : entry.label}
+              {featured && <span className="ml-auto text-[9px] font-bold uppercase tracking-[0.14em] text-[#c9b273]" aria-hidden>★</span>}
             </NavLink>
           )
         })}
@@ -199,7 +201,7 @@ export function Shell() {
 
       {/* Divider so the utility links read as a separate group, not more menu
           items, especially when the drawer is short. */}
-      <div className={cx('mt-auto flex flex-col border-t border-line', drawer ? 'gap-0 pt-2' : 'gap-0.5 pt-3')}>
+      <div className={cx('mt-auto flex flex-col border-t border-line', drawer ? 'gap-0 pt-2.5' : 'gap-0.5 pt-4')}>
         {/* Appearance sits with the utility rows, one tap from any page. */}
         <div className={cx('flex items-center justify-between gap-2 px-1.5', drawer ? 'h-8' : 'h-9')}>
           <span className="text-[12.5px] font-medium text-muted">Appearance</span>
@@ -217,6 +219,9 @@ export function Shell() {
         )}
         <NavLink to="/settings" className={navItem(drawer)}>
           <Settings className="size-4" /> Settings
+        </NavLink>
+        <NavLink to="/passport" className={navItem(drawer)}>
+          <Award className="size-4" /> My Adventure Passport
         </NavLink>
         {me && (
           <div className="mt-1 flex items-center gap-1.5">
@@ -260,14 +265,14 @@ export function Shell() {
 
       {/* Frosted glass bar: the trail photo behind it stays readable as colour
           while the wordmark and controls keep their contrast. */}
-      <div className="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between gap-1 border-b border-line/70 bg-bg/72 px-2.5 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
-        <button type="button" aria-label="Open menu" onClick={() => setMobileOpen(true)} className="grid size-9 shrink-0 place-items-center rounded-control">
+      <div className="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-line/70 bg-bg/72 px-3 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
+        <button type="button" aria-label="Open menu" onClick={() => setMobileOpen(true)} className="grid size-9 shrink-0 place-items-center rounded-control transition-colors hover:bg-raised/50">
           <MenuIcon className="size-5" />
         </button>
-        <div className="flex min-w-0 flex-1 justify-center px-1">
+        <div className="flex min-w-0 flex-1 justify-center px-2">
           <Wordmark name={siteName} slot="mobile" />
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           {(me?.user.isAdmin || me?.user.isMasterAdmin) && <NotificationBell />}
           <ThemeToggle compact />
           <Link to={`/hikers/${encodeURIComponent(me?.hiker.sub ?? '')}`} aria-label="Your profile" className="grid size-8 place-items-center">

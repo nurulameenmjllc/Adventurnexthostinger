@@ -346,6 +346,12 @@ export interface HikerStats {
   seasonTrails: number
   /** Hikes logged against a trip that set off after dark. */
   nightHikes: number
+  /** Confirmed Photo of the Month wins, from announced results only. */
+  photoWins: number
+  /** Approved Photo of the Month entries. */
+  photoApproved: number
+  /** Votes on the member's best winning photograph. */
+  photoBestVotes: number
   lastHikeOn: string | null
 }
 
@@ -463,6 +469,9 @@ export interface Trail {
   bestSeason: string | null
   /** Shared Wikiloc recording; the trail page previews it as a GPS map. */
   wikilocUrl: string | null
+  /** Verified summit destination trail; set by the Master Admin only. */
+  isSummit: boolean
+  summitName: string | null
   hue: number
   createdAt: number
   updatedAt: number
@@ -473,6 +482,8 @@ export interface Trail {
 }
 
 export interface TrailRef {
+  isSummit?: boolean
+  summitName?: string | null
   id: string
   name: string
   region: string | null
@@ -628,10 +639,11 @@ export interface Trip {
   capacity: number | null
   /** Under-18 policy for this hike; null on plans that predate the choice. */
   under18?: Under18Policy | null
-  /** The child-safety supervision summary for this hike; cleanTrip() also sends `supervision` on writes. */
-  juniorSupervision?: TripJuniorSupervision | null
+  /** The child-safety supervision mode stored on this hike; cleanTrip() sets it on writes. */
   supervision?: 'parent_mandatory' | 'alternative_supervision' | null
   supervisionVersion?: number
+  /** Organiser-defined sunrise hike; false unless the organiser flagged it. */
+  isSunriseHike?: boolean
   /** Optional hike age limits in years; checked for every joiner when set. */
   minAge?: number | null
   maxAge?: number | null
@@ -841,6 +853,15 @@ export interface HikerProfile {
   badges: Badge[]
   /** Nearest unearned badge, or null once every badge is earned. */
   nextBadge: NextBadge | null
+  /** Photo of the Month record, only when the member shares it or views their own profile. */
+  photography?: PhotographyRecord | null
+}
+
+export interface PhotographyRecord {
+  wins: number
+  runnerUps: number
+  approved: number
+  winningPhotos: { monthKey: string; monthLabel: string; title: string; src: string }[]
 }
 
 export type TripScope = 'upcoming' | 'past' | 'going'
@@ -1097,13 +1118,18 @@ export interface PassportStats {
   longestHike: { title: string; date: string; distanceKm: number } | null
   highestClimb: { title: string; date: string; elevationM: number } | null
   ramblerCompletions?: number
-  ramblerEditions?: RamblerCompletion[]
   /** Verified environmental contributions (env_contributions) only. */
   envTotal?: number
   envCleanup?: number
   envWadi?: number
   envMountain?: number
   envAwareness?: number
+  /** Confirmed Photo of the Month wins only. */
+  photoWins?: number
+  /** Approved Photo of the Month entries. */
+  photoApproved?: number
+  /** Votes on the member's best winning photograph. */
+  photoBestVotes?: number
 }
 
 export interface RamblerCompletion {
@@ -1128,7 +1154,6 @@ export interface PassportBadge {
   qualifyingTitle?: string | null
   qualifyingDate?: string | null
   source?: string
-  favourite?: boolean
   unit?: string
   activeByDefault?: boolean
 }
@@ -1186,12 +1211,15 @@ export interface PassportData {
   share: PassportShareSettings
 }
 
-export interface PassportRuleView {
-  key: string
-  label: string
-  detail: string
-  stat: string
-  threshold: number
+export interface PassportSharedView {
+  name: string
+  picture: string | null
+  membershipNumber: string | null
+  joinedAt: number
+  stats: Pick<PassportStats, 'hikes' | 'distanceKm' | 'elevationM' | 'trails' | 'places' | 'regions' | 'ramblerCompletions' | 'envTotal'>
+  ramblerEditions?: RamblerCompletion[]
+  badges: { key: string; label: string; earnedOn: string | null }[]
+  hikes: { title: string; date: string; distanceKm: number | null; elevationM: number | null }[]
 }
 
 export interface PassportAdminMember {
@@ -1202,15 +1230,4 @@ export interface PassportAdminMember {
   logs: number
   marks: number
   logsWithoutDistance: number
-}
-
-export interface PassportSharedView {
-  name: string
-  picture: string | null
-  membershipNumber: string | null
-  joinedAt: number
-  stats: Pick<PassportStats, 'hikes' | 'distanceKm' | 'elevationM' | 'trails' | 'places' | 'regions' | 'ramblerCompletions'>
-  ramblerEditions?: RamblerCompletion[]
-  badges: { key: string; label: string; earnedOn: string | null }[]
-  hikes: { title: string; date: string; distanceKm: number | null; elevationM: number | null }[]
 }

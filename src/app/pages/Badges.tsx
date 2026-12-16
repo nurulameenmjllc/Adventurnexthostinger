@@ -1,6 +1,7 @@
 import {
   Award,
   Bell,
+  Camera,
   Footprints,
   CalendarDays,
   Compass,
@@ -11,7 +12,6 @@ import {
   Mountain,
   Route,
   Share2,
-  Star,
   Sun,
   TrendingUp,
   Waves,
@@ -41,6 +41,7 @@ const CATEGORIES: { key: string; title: string }[] = [
   { key: 'community', title: 'Community' },
   { key: 'rambler', title: 'RAMBLER' },
   { key: 'environment', title: 'Nature Guardians' },
+  { key: 'photography', title: 'Photography' },
 ]
 
 const DATE = (value: string | null) => {
@@ -69,6 +70,7 @@ function BadgeIcon({ badge, size = 40 }: { badge: PassportBadge; size?: number }
     case 'leader': return <Flag {...props} />
     case 'leaf': return <Leaf {...props} />
     case 'rambler': return <Flag {...props} />
+    case 'camera': return <Camera {...props} />
     default: return <Footprints {...props} />
   }
 }
@@ -82,14 +84,10 @@ const METAL_RING: Record<string, string> = {
 
 function BadgeCard({
   badge,
-  isFavourite,
-  onToggleFavourite,
   onShare,
   onCelebrate,
 }: {
   badge: PassportBadge
-  isFavourite: boolean
-  onToggleFavourite?: (badge: PassportBadge) => void
   onShare?: (badge: PassportBadge) => void
   onCelebrate?: (badge: PassportBadge) => void
 }) {
@@ -130,17 +128,6 @@ function BadgeCard({
             </div>
           )}
         </div>
-        {onToggleFavourite && earned && (
-          <button
-            type="button"
-            onClick={() => onToggleFavourite(badge)}
-            aria-pressed={isFavourite}
-            title={isFavourite ? 'Remove from profile favourites' : 'Show on your profile'}
-            className={`shrink-0 rounded-full border p-1.5 ${isFavourite ? 'border-[#c9b273] bg-[#c9b273]/20 text-[#c9b273]' : 'border-white/20 text-white/60 hover:text-white'}`}
-          >
-            <Star className="size-4" fill={isFavourite ? 'currentColor' : 'none'} />
-          </button>
-        )}
       </div>
       {earned && (onShare || onCelebrate) && (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -218,11 +205,10 @@ export function Badges() {
   const [artworkFor, setArtworkFor] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const collection = useMemo(() => passport?.collection ?? passport?.badges ?? [], [passport])
+  const collection = useMemo(() => passport?.collection ?? [], [passport])
   const earned = collection.filter((b) => b.earnedOn)
   const recent = [...earned].sort((a, b) => String(b.earnedOn).localeCompare(String(a.earnedOn))).slice(0, 3)
   const next = nextMilestone(collection)
-  const favourites = collection.filter((b) => b.favourite)
 
   if (isLoading) {
     return (
@@ -237,18 +223,6 @@ export function Badges() {
   }
 
   const invalidate = () => client.invalidateQueries({ queryKey: ['passport'] })
-
-  const toggleFavourite = async (badge: PassportBadge) => {
-    const current = collection.filter((b) => b.favourite).map((b) => b.key)
-    const nextFavs = current.includes(badge.key) ? current.filter((k) => k !== badge.key) : [...current, badge.key].slice(-5)
-    try {
-      await saveBadgePrefs({ favourites: nextFavs })
-      toast(badge.favourite ? 'Removed from your profile favourites.' : 'Added to your profile favourites.')
-      invalidate()
-    } catch (error) {
-      toast((error as Error).message)
-    }
-  }
 
   const toggleNotify = async (on: boolean) => {
     try {
@@ -334,9 +308,6 @@ export function Badges() {
           <input type="checkbox" checked={passport.notifyBadges !== false} onChange={(e) => void toggleNotify(e.target.checked)} className="size-4 accent-[#c9b273]" />
           <Bell className="size-4 text-[#c9b273]" /> Notify me when I earn a badge
         </label>
-        {favourites.length > 0 && (
-          <p className="mt-2 text-[12.5px] text-[#a8bdb0]">On your profile: {favourites.map((b) => b.label).join(', ')}</p>
-        )}
       </section>
 
       {earned.length === 0 ? (
@@ -351,12 +322,12 @@ export function Badges() {
         return (
           <section key={group.key}>
             <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-              {group.key === 'milestone' ? <Footprints className="size-4 text-pine" /> : group.key === 'community' ? <HandHeart className="size-4 text-pine" /> : group.key === 'environment' ? <Leaf className="size-4 text-pine" /> : <Mountain className="size-4 text-pine" />}
+              {group.key === 'milestone' ? <Footprints className="size-4 text-pine" /> : group.key === 'community' ? <HandHeart className="size-4 text-pine" /> : group.key === 'environment' ? <Leaf className="size-4 text-pine" /> : group.key === 'photography' ? <Camera className="size-4 text-pine" /> : <Mountain className="size-4 text-pine" />}
               {group.title}
             </h2>
             <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((badge) => (
-                <BadgeCard key={badge.key} badge={badge} isFavourite={Boolean(badge.favourite)} onToggleFavourite={toggleFavourite} onShare={shareCard} onCelebrate={celebrate} />
+                <BadgeCard key={badge.key} badge={badge} onShare={shareCard} onCelebrate={celebrate} />
               ))}
             </ul>
           </section>

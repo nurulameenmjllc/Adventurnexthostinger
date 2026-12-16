@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema } from '../db'
-import { sqliteD1 } from '../test-d1'
+import { dateYearsAgo, sqliteD1 } from '../test-d1'
 import { background, run, tripsApp } from './trips-test-helpers'
 
 vi.mock('../seed', () => ({
@@ -13,12 +13,6 @@ const ENV = { APP_ORIGIN: 'http://localhost', RESEND_API_KEY: 'test-key' } as ne
 const TRAIL_ID = 'trail-gate'
 
 let db: DatabaseSync
-
-function dobYearsAgo(years: number): string {
-  const d = new Date()
-  d.setFullYear(d.getFullYear() - years)
-  return d.toISOString().slice(0, 10)
-}
 
 beforeEach(async () => {
   db = new DatabaseSync(':memory:')
@@ -145,7 +139,7 @@ describe('meeting point check', () => {
       db,
       `INSERT INTO hikers (sub, name, date_of_birth, email, registration_complete, junior_status, parent_sub, created_at, updated_at)
        VALUES ('junior', 'Arjun Nair', ?, 'junior@example.com', 1, 'approved', 'amina', ?, ?)`,
-      dobYearsAgo(15),
+      dateYearsAgo(15),
       now,
       now,
     )

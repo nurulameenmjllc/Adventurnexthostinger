@@ -35,8 +35,11 @@ export type PassportStatKey =
   | 'envMountain'
   | 'envAwareness'
   | 'envSpecial'
+  | 'photoWins'
+  | 'photoApproved'
+  | 'photoBestVotes'
 
-export type BadgeCategory = 'milestone' | 'exploration' | 'distance' | 'elevation' | 'community' | 'rambler' | 'environment'
+export type BadgeCategory = 'milestone' | 'exploration' | 'distance' | 'elevation' | 'community' | 'rambler' | 'environment' | 'photography'
 
 export interface PassportRule {
   key: string
@@ -103,9 +106,17 @@ export const DEFAULT_PASSPORT_RULES: PassportRule[] = [
   { key: 'env-champion', label: 'Environmental Champion', detail: 'Exceptional environmental contribution, verified by the Master Admin with a recorded reason.', stat: 'envSpecial', threshold: 1, category: 'environment', metal: 'special', icon: 'crown', activeByDefault: false, unit: 'special environmental recognitions' },
   // RAMBLER badges come only from organiser-verified finisher records
   // (rambler_finishers). Registered/confirmed attendance never counts.
-  { key: 'rambler-finisher', label: 'RAMBLER Finisher', detail: 'Officially verified completion of a RAMBLER annual expedition.', stat: 'ramblerCompletions', threshold: 1, category: 'rambler', metal: 'gold', icon: 'rambler', activeByDefault: true, unit: 'RAMBLER editions completed' },
-  { key: 'rambler-2-time', label: '2-Time RAMBLER', detail: 'Officially verified completion of two RAMBLER annual expeditions.', stat: 'ramblerCompletions', threshold: 2, category: 'rambler', metal: 'silver', icon: 'rambler', activeByDefault: true, unit: 'RAMBLER editions completed' },
-  { key: 'rambler-3-time', label: '3-Time RAMBLER', detail: 'Officially verified completion of three RAMBLER annual expeditions.', stat: 'ramblerCompletions', threshold: 3, category: 'rambler', metal: 'special', icon: 'rambler', activeByDefault: true, unit: 'RAMBLER editions completed' },
+  { key: 'rambler-finisher', label: 'RAMBLER Finisher', detail: 'Officially verified completion of a RAMBLER annual expedition. Adults only: Junior Hikers do not earn RAMBLER badges.', stat: 'ramblerCompletions', threshold: 1, category: 'rambler', metal: 'gold', icon: 'rambler', activeByDefault: true, unit: 'RAMBLER editions completed' },
+  { key: 'rambler-2-time', label: '2-Time RAMBLER', detail: 'Officially verified completion of two RAMBLER annual expeditions. Adults only: Junior Hikers do not earn RAMBLER badges.', stat: 'ramblerCompletions', threshold: 2, category: 'rambler', metal: 'silver', icon: 'rambler', activeByDefault: true, unit: 'RAMBLER editions completed' },
+  { key: 'rambler-3-time', label: '3-Time RAMBLER', detail: 'Officially verified completion of three RAMBLER annual expeditions. Adults only: Junior Hikers do not earn RAMBLER badges.', stat: 'ramblerCompletions', threshold: 3, category: 'rambler', metal: 'special', icon: 'rambler', activeByDefault: true, unit: 'RAMBLER editions completed' },
+  // Photography badges come from confirmed Photo of the Month results and
+  // approved entries only (photo_contests / photo_contest_entries), the same
+  // records the profile photography panel reads. An entered or pending photo
+  // earns nothing.
+  { key: 'photo-winner', label: 'Photo of the Month Winner', detail: 'Won a monthly photography competition', stat: 'photoWins', threshold: 1, category: 'photography', metal: 'gold', icon: 'camera', activeByDefault: true, unit: 'wins' },
+  { key: 'photo-multiple', label: 'Multiple-Time Winner', detail: 'Won two monthly photography competitions', stat: 'photoWins', threshold: 2, category: 'photography', metal: 'silver', icon: 'camera', activeByDefault: true, unit: 'wins' },
+  { key: 'photo-contributor', label: 'Photography Contributor', detail: 'Three approved photographs in the gallery', stat: 'photoApproved', threshold: 3, category: 'photography', metal: 'bronze', icon: 'camera', activeByDefault: true, unit: 'approved photographs' },
+  { key: 'photo-favourite', label: 'Community Favourite', detail: 'A winning photograph with ten or more votes', stat: 'photoBestVotes', threshold: 10, category: 'photography', metal: 'special', icon: 'camera', activeByDefault: true, unit: 'votes' },
 ]
 
 /** The brief is explicit about threshold changes; older keys keep their
@@ -165,14 +176,18 @@ export interface PassportStats {
   highestClimb: { title: string; date: string; elevationM: number } | null
   /** Verified RAMBLER completions only (rambler_finishers, not revoked). */
   ramblerCompletions: number
-  /** Verified RAMBLER editions, oldest first, for the Passport. */
-  ramblerEditions: RamblerCompletion[]
   /** Verified environmental contributions (env_contributions) only. */
   envTotal: number
   envCleanup: number
   envWadi: number
   envMountain: number
   envAwareness: number
+  /** Confirmed Photo of the Month wins only. */
+  photoWins: number
+  /** Approved Photo of the Month entries. */
+  photoApproved: number
+  /** Votes on the member's best winning photograph. */
+  photoBestVotes: number
 }
 
 export interface RamblerCompletion {
@@ -193,86 +208,6 @@ export const ENV_BADGE_KEYS_LIST = [
   'conservation-volunteer',
 ] as const
 
-export const ENV_BADGE_KEYS_SQL = ENV_BADGE_KEYS_LIST.map((k) => `'${k}'`).join(', ')
-
-/**
- * Passport env stats published to *other* members and visitors. A member's
- * own Passport read may know more, but the shared/public passport is capped
- * at envTotal — the same posture as hike history (private per member).
- */
-export function publicPassportStats(stats: PassportStats): PassportStats {
-  return {
-    ...stats,
-    envCleanup: 0,
-    envWadi: 0,
-    envMountain: 0,
-    envAwareness: 0,
-  }
-}
-
-/**
- * The member's verified environmental record for their own profile and the
- * Leave No Trace page. Derived live from env_contributions — never a copy.
- */
-export interface MemberEnvSummary {
-  /** Verified contributions only; registrations never count. */
-  total: number
-  cleanups: number
-  wadi: number
-  mountain: number
-  awareness: number
-  /** Sum of organiser-recorded hours only. Null when nobody recorded hours. */
-  hours: number | null
-  badgesEarned: { key: string; label: string; earnedOn: string | null }[]
-  contributions: { tripId: string; title: string; kind: string; date: string; hours: number | null }[]
-}
-
-export async function loadMemberEnvSummary(db: D1Database, sub: string): Promise<MemberEnvSummary> {
-  const rows = await db
-    .prepare(
-      `SELECT c.trip_id, c.kind, c.hours, tr.title, tr.meet_at, tr.timezone
-       FROM env_contributions c JOIN trips tr ON tr.id = c.trip_id
-       WHERE c.hiker_sub = ? ORDER BY tr.meet_at DESC`,
-    )
-    .bind(sub)
-    .all<Record<string, unknown>>()
-    .catch(() => ({ results: [] as Record<string, unknown>[] }))
-  const list = rows.results ?? []
-  let cleanups = 0
-  let wadi = 0
-  let mountain = 0
-  let awareness = 0
-  let hours: number | null = null
-  const contributions = list.map((row) => {
-    const kind = String(row.kind ?? '')
-    if (kind === 'cleanup_hike' || kind === 'trail_cleanup') { cleanups += 1; mountain += 1 }
-    if (kind === 'wadi_cleanup') { wadi += 1 }
-    if (kind === 'awareness' || kind === 'education' || kind === 'wildlife') awareness += 1
-    if (kind === 'conservation' || kind === 'volunteering' || kind === 'campaign') mountain += 1
-    if (row.hours != null) hours = (hours ?? 0) + Number(row.hours)
-    return {
-      tripId: String(row.trip_id ?? ''),
-      title: String(row.title ?? 'Environmental activity'),
-      kind,
-      date: localDay(Number(row.meet_at ?? 0), (row.timezone as string | null) ?? null),
-      hours: row.hours == null ? null : Number(row.hours),
-    }
-  })
-  const badges = await db
-    .prepare(
-      `SELECT key, earned_on FROM passport_achievements
-       WHERE hiker_sub = ? AND revoked_at IS NULL AND key IN (${ENV_BADGE_KEYS_SQL}) ORDER BY earned_on ASC`,
-    )
-    .bind(sub)
-    .all<Record<string, unknown>>()
-    .catch(() => ({ results: [] as Record<string, unknown>[] }))
-  const badgesByKey = new Map((badges.results ?? []).map((r) => [String(r.key), String(r.earned_on ?? '')]))
-  const badgesEarned = ENV_BADGE_KEYS_LIST.map((key) => {
-    const rule = DEFAULT_PASSPORT_RULES.find((r) => r.key === key)
-    return { key, label: rule?.label ?? key, earnedOn: badgesByKey.get(key) ?? null }
-  })
-  return { total: list.length, cleanups, wadi, mountain, awareness, hours, badgesEarned, contributions }
-}
 
 export interface PassportBadge extends PassportRule {
   earnedOn: string | null
@@ -282,7 +217,6 @@ export interface PassportBadge extends PassportRule {
   qualifyingTitle: string | null
   qualifyingDate: string | null
   source: string
-  favourite: boolean
 }
 
 export interface PassportYear {
@@ -320,18 +254,6 @@ export interface PassportData {
   milestones: PassportMilestone[]
   issues: PassportIssue[]
   notifyBadges: boolean
-}
-
-/** What the collection needs per badge, before earned dates are known. */
-export interface RuleState {
-  rules: PassportRule[]
-  active: Map<string, boolean>
-  artwork: Map<string, string | null>
-}
-
-export function badgeProgressText(badge: PassportBadge): string {
-  if (badge.earnedOn) return `Earned ${badge.earnedOn}`
-  return `${badge.progress} of ${badge.threshold} ${badge.unit}`
 }
 
 interface LogRow {
@@ -373,6 +295,8 @@ const positive = (value: number | null | undefined): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+import { isJuniorForDisplay } from '../shared/junior'
+
 /** The member's local calendar day for a moment, using the hike's own zone. */
 export function localDay(ts: number, timeZone: string | null | undefined): string {
   const date = new Date(ts)
@@ -393,6 +317,14 @@ export function localDay(ts: number, timeZone: string | null | undefined): strin
 }
 
 const normalise = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ')
+
+/** Count one verified environmental activity into the per-kind tallies. */
+function bumpEnv(counts: { envCleanup: number; envWadi: number; envMountain: number; envAwareness: number }, kind: string) {
+  if (kind === 'cleanup_hike' || kind === 'trail_cleanup') { counts.envCleanup += 1; counts.envMountain += 1 }
+  if (kind === 'wadi_cleanup') counts.envWadi += 1
+  if (kind === 'awareness' || kind === 'education' || kind === 'wildlife') counts.envAwareness += 1
+  if (kind === 'conservation' || kind === 'volunteering' || kind === 'campaign') counts.envMountain += 1
+}
 
 function placeKind(name: string): PassportPlaceKind {
   const lower = normalise(name)
@@ -452,7 +384,7 @@ function monthLabel(month: string): string {
 }
 
 export async function loadPassport(db: D1Database, sub: string): Promise<PassportData> {
-  const [logResult, markResult, hostedResult, ramblerResult, envResult] = await Promise.all([
+  const [logResult, markResult, hostedResult, ramblerResult, envResult, photoWinResult, photoApprovedResult] = await Promise.all([
     db
       .prepare(
         `SELECT l.id, l.trail_id, l.trail_name, l.hiked_on, l.distance_km, l.elevation_m, l.duration_min, l.region,
@@ -504,6 +436,30 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
       .bind(sub)
       .all<Record<string, unknown>>()
       .catch(() => ({ results: [] as Record<string, unknown>[] })),
+    // Confirmed Photo of the Month wins, oldest first: the earned date of a
+    // photography badge is the day its results were confirmed.
+    db
+      .prepare(
+        `SELECT c.results_confirmed_at, e.title, e.caption,
+                (SELECT COUNT(*) FROM photo_contest_votes v WHERE v.entry_id = e.id) AS votes
+         FROM photo_contests c JOIN photo_contest_entries e ON e.id = c.winner_entry_id
+         WHERE c.results_confirmed_at IS NOT NULL AND e.submitter_sub = ?
+         ORDER BY c.results_confirmed_at ASC`,
+      )
+      .bind(sub)
+      .all<{ results_confirmed_at: number; title: string | null; caption: string | null; votes: number }>()
+      .catch(() => ({ results: [] as { results_confirmed_at: number; title: string | null; caption: string | null; votes: number }[] })),
+    // Approved entries only, oldest first, for the contributor badge date.
+    db
+      .prepare(
+        `SELECT COALESCE(moderated_at, created_at) AS at_ms
+         FROM photo_contest_entries
+         WHERE submitter_sub = ? AND status = 'approved'
+         ORDER BY COALESCE(moderated_at, created_at) ASC`,
+      )
+      .bind(sub)
+      .all<{ at_ms: number }>()
+      .catch(() => ({ results: [] as { at_ms: number }[] })),
   ])
 
   const issues: PassportIssue[] = []
@@ -616,22 +572,17 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
 
   // Environmental counts from verified contributions, each activity once.
   const envSeen = new Set<string>()
-  let envCleanup = 0
-  let envWadi = 0
-  let envMountain = 0
-  let envAwareness = 0
+  const envCounts = { envCleanup: 0, envWadi: 0, envMountain: 0, envAwareness: 0 }
   const envDates: { date: string; kind: string }[] = []
   for (const row of envResult.results ?? []) {
     const tripId = String(row.trip_id ?? '')
     if (!tripId || envSeen.has(tripId)) continue
     envSeen.add(tripId)
     const kind = String(row.kind ?? '')
-    if (kind === 'cleanup_hike' || kind === 'trail_cleanup') { envCleanup += 1; envMountain += 1 }
-    if (kind === 'wadi_cleanup') { envWadi += 1 }
-    if (kind === 'awareness' || kind === 'education' || kind === 'wildlife') envAwareness += 1
-    if (kind === 'conservation' || kind === 'volunteering' || kind === 'campaign') envMountain += 1
+    bumpEnv(envCounts, kind)
     envDates.push({ date: localDay(Number(row.meet_at ?? 0), (row.timezone as string | null) ?? null), kind })
   }
+  const { envCleanup, envWadi, envMountain, envAwareness } = envCounts
   const envTotal = envSeen.size
 
   const ramblerCompletions: RamblerCompletion[] = (ramblerResult.results ?? []).map((row) => ({
@@ -639,6 +590,14 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
     name: String(row.name ?? ''),
     completedOn: String(row.completed_on ?? ''),
   }))
+
+  const photoWinsList = (photoWinResult.results ?? []).map((row) => ({
+    at: Number(row.results_confirmed_at),
+    title: (row.title as string | null) ?? (row.caption as string | null) ?? 'Winning photograph',
+    votes: Number(row.votes ?? 0),
+  }))
+  const photoApprovedDates = (photoApprovedResult.results ?? []).map((row) => Number(row.at_ms))
+  const photoBestVotes = photoWinsList.reduce((best, win) => Math.max(best, win.votes), 0)
 
   const stats: PassportStats = {
     hikes: hikes.length,
@@ -657,7 +616,9 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
     longestHike: longest && longest.distanceKm !== null ? { title: longest.title, date: longest.date, distanceKm: longest.distanceKm } : null,
     highestClimb: highest && highest.elevationM !== null ? { title: highest.title, date: highest.date, elevationM: highest.elevationM } : null,
     ramblerCompletions: ramblerCompletions.length,
-    ramblerEditions: ramblerCompletions,
+    photoWins: photoWinsList.length,
+    photoApproved: photoApprovedDates.length,
+    photoBestVotes,
     envTotal,
     envCleanup,
     envWadi,
@@ -684,11 +645,23 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
   const byYear = [...byYearMap.values()].sort((a, b) => a.year - b.year)
 
   const hostedDates = (hostedResult.results ?? []).map((row) => localDay(Number(row.meet_at), row.timezone))
+  // Junior Hikers keep their verified RAMBLER finish in this private Passport
+  // only. It never goes on the public share link, and they earn no RAMBLER
+  // badge. The completions above are unchanged; only the badge award is blocked.
+  const juniorRow = await db
+    .prepare(`SELECT date_of_birth, junior_status FROM hikers WHERE sub = ?`)
+    .bind(sub)
+    .first<{ date_of_birth: string | null; junior_status: string | null }>()
+    .catch(() => null)
+  const isJunior = juniorRow ? isJuniorForDisplay(juniorRow.date_of_birth, juniorRow.junior_status) : false
   const { rules: allRules, stored: ruleOverrides } = await loadRuleStates(db)
   const activeRules = allRules.filter((rule) => isRuleActive(rule, ruleOverrides))
+  // A junior never earns a RAMBLER badge: skip those rules in every pass
+  // below, so no stored award is created and no earned badge is shown.
+  const badgeRules = isJunior ? activeRules.filter((rule) => rule.category !== 'rambler') : activeRules
   const cum: Record<PassportStatKey, number> = {
     hikes: 0, distanceKm: 0, elevationM: 0, durationMin: 0, trails: 0, regions: 0, places: 0,
-    wadiPlaces: 0, mountainPlaces: 0, sunriseHikes: 0, hosted: 0, emirates: 0, summits: 0, monthlyConsistency: 0, ramblerCompletions: 0, envTotal: 0, envCleanup: 0, envWadi: 0, envMountain: 0, envAwareness: 0, envSpecial: 0,
+    wadiPlaces: 0, mountainPlaces: 0, sunriseHikes: 0, hosted: 0, emirates: 0, summits: 0, monthlyConsistency: 0, ramblerCompletions: 0, envTotal: 0, envCleanup: 0, envWadi: 0, envMountain: 0, envAwareness: 0, envSpecial: 0, photoWins: 0, photoApproved: 0, photoBestVotes: 0,
   }
   const earnedOn = new Map<string, string>()
   const qualifying = new Map<string, { title: string; date: string }>()
@@ -725,7 +698,7 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
     cum.summits = summitsSoFar.size
     cum.monthlyConsistency = Math.max(0, ...monthCounts.values())
     cum.hosted = hostedDates.filter((date) => date <= hike.date).length
-    for (const rule of activeRules) {
+    for (const rule of badgeRules) {
       if (earnedOn.has(rule.key)) continue
       if (cum[rule.stat] >= rule.threshold) {
         earnedOn.set(rule.key, hike.date)
@@ -733,7 +706,7 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
       }
     }
   }
-  for (const rule of activeRules) {
+  for (const rule of badgeRules) {
     if (earnedOn.has(rule.key)) continue
     if (rule.stat === 'hosted' && hostedDates.length >= rule.threshold && hostedDates[0]) {
       earnedOn.set(rule.key, hostedDates[0])
@@ -742,7 +715,9 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
   }
   // RAMBLER badges: evaluated from verified completions in date order, so the
   // earned date is the completion date of the qualifying edition.
-  for (const rule of activeRules) {
+  // Junior Hikers are filtered out above (badgeRules), so a junior finisher
+  // keeps the completion but earns no RAMBLER badge.
+  for (const rule of badgeRules) {
     if (earnedOn.has(rule.key) || rule.stat !== 'ramblerCompletions') continue
     const hit = ramblerCompletions[rule.threshold - 1]
     if (hit) {
@@ -750,17 +725,41 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
       qualifying.set(rule.key, { title: `RAMBLER ${hit.year} — ${hit.name}`, date: hit.completedOn })
     }
   }
+  // Photography badges: evaluated from confirmed wins and approved entries
+  // in date order, so the earned date is the confirmation/approval day.
+  for (const rule of badgeRules) {
+    if (earnedOn.has(rule.key)) continue
+    if (rule.stat === 'photoWins') {
+      const hit = photoWinsList[rule.threshold - 1]
+      if (hit) {
+        const date = localDay(hit.at, null)
+        earnedOn.set(rule.key, date)
+        qualifying.set(rule.key, { title: hit.title, date })
+      }
+    } else if (rule.stat === 'photoApproved') {
+      const hitAt = photoApprovedDates[rule.threshold - 1]
+      if (hitAt) {
+        const date = localDay(hitAt, null)
+        earnedOn.set(rule.key, date)
+        qualifying.set(rule.key, { title: 'Approved photograph in the gallery', date })
+      }
+    } else if (rule.stat === 'photoBestVotes') {
+      const hit = photoWinsList.find((win) => win.votes >= rule.threshold)
+      if (hit) {
+        const date = localDay(hit.at, null)
+        earnedOn.set(rule.key, date)
+        qualifying.set(rule.key, { title: hit.title, date })
+      }
+    }
+  }
   // Environmental badges: evaluated from verified contributions in date
   // order, so the earned date is the day the qualifying activity happened.
-  for (const rule of activeRules) {
+  for (const rule of badgeRules) {
     if (earnedOn.has(rule.key) || !rule.stat.startsWith('env')) continue
     const running = { envTotal: 0, envCleanup: 0, envWadi: 0, envMountain: 0, envAwareness: 0, envSpecial: 0 }
     for (const entry of envDates) {
       running.envTotal += 1
-      if (entry.kind === 'cleanup_hike' || entry.kind === 'trail_cleanup') { running.envCleanup += 1; running.envMountain += 1 }
-      if (entry.kind === 'wadi_cleanup') running.envWadi += 1
-      if (entry.kind === 'awareness' || entry.kind === 'education' || entry.kind === 'wildlife') running.envAwareness += 1
-      if (entry.kind === 'conservation' || entry.kind === 'volunteering' || entry.kind === 'campaign') running.envMountain += 1
+      bumpEnv(running, entry.kind)
       if (running[rule.stat as keyof typeof running] >= rule.threshold) {
         earnedOn.set(rule.key, entry.date)
         qualifying.set(rule.key, { title: 'Verified environmental activity', date: entry.date })
@@ -775,14 +774,14 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
     durationMin: cum.durationMin, trails: cum.trails, regions: cum.regions, places: cum.places,
     wadiPlaces: cum.wadiPlaces, mountainPlaces: cum.mountainPlaces, sunriseHikes: cum.sunriseHikes,
     hosted: hostedDates.length, emirates: cum.emirates, summits: cum.summits, monthlyConsistency: cum.monthlyConsistency,
-    ramblerCompletions: ramblerCompletions.length, envTotal, envCleanup, envWadi, envMountain, envAwareness, envSpecial: 0,
+    ramblerCompletions: ramblerCompletions.length, envTotal, envCleanup, envWadi, envMountain, envAwareness, envSpecial: 0, photoWins: photoWinsList.length, photoApproved: photoApprovedDates.length, photoBestVotes,
   }
 
   // Record each new award once, with its evidence. A stored award is never
   // rewritten or deleted here: if a later correction removes the qualifying
   // record, the Master Admin revokes it through an audited decision instead.
   const at = Date.now()
-  for (const rule of activeRules) {
+  for (const rule of badgeRules) {
     const date = earnedOn.get(rule.key)
     if (!date) continue
     const hit = qualifying.get(rule.key)
@@ -807,11 +806,9 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
   for (const row of stored.results ?? []) storedAwards.set(String(row.key), row)
 
   const prefs = await db
-    .prepare(`SELECT favourite_keys, notify_badges FROM passport_badge_prefs WHERE hiker_sub = ?`)
+    .prepare(`SELECT notify_badges FROM passport_badge_prefs WHERE hiker_sub = ?`)
     .bind(sub)
-    .first<{ favourite_keys: string; notify_badges: number }>()
-  let favourites: string[] = []
-  try { const parsed = JSON.parse(prefs?.favourite_keys ?? '[]'); if (Array.isArray(parsed)) favourites = parsed.filter((x): x is string => typeof x === 'string') } catch { /* start empty */ }
+    .first<{ notify_badges: number }>()
   const toBadge = (rule: PassportRule): PassportBadge => {
     const award = storedAwards.get(rule.key)
     const revoked = award && Number(award.revoked_at ?? 0) > 0
@@ -830,12 +827,12 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
       qualifyingTitle: (award?.qualifying_title as string | null) ?? qualifying.get(rule.key)?.title ?? null,
       qualifyingDate: (award?.qualifying_date as string | null) ?? qualifying.get(rule.key)?.date ?? null,
       source: String(award?.source ?? 'automatic'),
-      favourite: favourites.includes(rule.key),
     }
   }
 
   const collection = allRules
     .filter((rule) => isRuleActive(rule, ruleOverrides) || storedAwards.has(rule.key))
+    .filter((rule) => !(isJunior && rule.category === 'rambler'))
     .map(toBadge)
   const badges = collection.filter((badge) => badge.earnedOn !== null)
 
@@ -902,6 +899,10 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
  * The passport exactly as a public share link may show it. The caller decides
  * the switches; this function only picks the fields and never touches the
  * member's contact, medical, parent or date-of-birth details.
+ *
+ * An under-18 member gets no RAMBLER count, edition list or RAMBLER badge on
+ * the public view at all, even if sharing is on. The private Passport keeps
+ * the record, and the organiser audit list is a different read.
  */
 export function publicPassport(input: {
   name: string
@@ -912,8 +913,15 @@ export function publicPassport(input: {
   showPhoto: boolean
   showMembershipNumber: boolean
   showHistory: boolean
+  /** True only when the member is under 18 (master-admin shares excluded by the caller). */
+  hideRambler?: boolean
 }) {
   const { data } = input
+  // hideRambler is computed from the member record (date_of_birth + junior_status).
+  // When true, it means the member is a junior Hiker – they earned no RAMBLER badge.
+  // Completions and editions stay visible on the shared Passport link.
+  // Only the RAMBLER badge entry is filtered out so they do not appear to have earned one.
+  const hideRambler = input.hideRambler === true
   return {
     name: input.name,
     picture: input.showPhoto ? input.picture : null,
@@ -930,7 +938,9 @@ export function publicPassport(input: {
       envTotal: data.stats.envTotal,
     },
     ramblerEditions: data.ramblerCompletions,
-    badges: data.badges.map((badge) => ({ key: badge.key, label: badge.label, earnedOn: badge.earnedOn })),
+    badges: data.badges
+      .filter((badge) => !(hideRambler && badge.category === 'rambler'))
+      .map((badge) => ({ key: badge.key, label: badge.label, earnedOn: badge.earnedOn })),
     hikes: input.showHistory
       ? data.hikes.map((hike) => ({ title: hike.title, date: hike.date, distanceKm: hike.distanceKm, elevationM: hike.elevationM }))
       : [],

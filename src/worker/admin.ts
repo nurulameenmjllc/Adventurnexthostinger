@@ -1,4 +1,5 @@
-import { isSameOriginRequest, type FreebuffUser } from '@freebuff/auth'
+import type { FreebuffUser } from '@freebuff/auth'
+import { isAllowedOriginRequest } from './cors'
 import type { Env, AppContext } from './env'
 import { Hono, type Context } from 'hono'
 import { findDuplicateGroups, type CandidateTrip } from '../shared/trip-duplicates'
@@ -103,7 +104,7 @@ export function masterGuard(c: Context<AppContext>, requireSameOrigin = true): R
   if (!isMasterAdmin(c.env, c.get('user'))) {
     return c.json({ error: 'forbidden', message: 'Only a master admin can do this.' }, 403)
   }
-  if (requireSameOrigin && !isSameOriginRequest(c.req.raw, c.env.APP_ORIGIN?.trim() || new URL(c.req.url).origin)) {
+  if (requireSameOrigin && !isAllowedOriginRequest(c.req.raw, c.env)) {
     return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
   }
   return null
@@ -146,7 +147,10 @@ adminManager.get('/audit', async (c) => {
   const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 20), 1), 100)
   const rows = await c
     .get('db')
-    .prepare(`SELECT id, created_at, actor_sub, actor_email, action, target_type, target_id, target_label, details FROM audit_log ORDER BY created_at DESC LIMIT ?`)
+    .prepare(
+      `SELECT id, created_at, actor_sub, actor_email, action, target_type, target_id, target_label, details, ip, user_agent, method, path, status, request_id, outcome
+         FROM audit_log ORDER BY created_at DESC LIMIT ?`,
+    )
     .bind(limit)
     .all<Record<string, unknown>>()
   return c.json({ items: (rows.results ?? []).map(rowToAuditEntry) })

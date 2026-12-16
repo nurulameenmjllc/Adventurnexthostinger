@@ -21,12 +21,10 @@ import type { PassportHike, PassportPlace } from '../../shared/types'
 import { Avatar, Button, Card, Dialog, PageHeader, Skeleton, inputClass, useToast } from '../components/ui'
 import {
   rebuildPassport,
-  savePassportRules,
   savePassportShare,
   useMe,
   usePassport,
   usePassportAdminOverview,
-  usePassportRules,
 } from '../lib/api'
 
 const TAGLINE = 'LIVE • LOVE • HIKE'
@@ -141,8 +139,6 @@ export function Passport() {
 
   const isAdmin = Boolean(me.data?.user?.isAdmin)
   const { members, needingReview } = usePassportAdminOverview(isAdmin)
-  const { rules } = usePassportRules(Boolean(me.data?.user?.isMasterAdmin))
-  const [ruleDraft, setRuleDraft] = useState<Record<string, number>>({})
   const [busyMember, setBusyMember] = useState<string | null>(null)
 
   const share = passport?.share
@@ -204,7 +200,10 @@ export function Passport() {
   }
 
   const activeToken = savedToken !== undefined ? savedToken : (share?.token ?? null)
-  const shareUrl = shareOn && activeToken ? `${window.location.origin}/api/passport/public/${activeToken}` : ''
+  const shareUrl = shareOn && activeToken ? `${window.location.origin}/passport/shared/${activeToken}` : ''
+
+  const rambler = passport.ramblerCompletions ?? []
+  const nextHikeBadge = (passport.collection ?? []).filter((b) => b.stat === 'hikes' && !b.earnedOn).sort((a, b) => a.threshold - b.threshold)[0]
 
   const summary = [
     `${identity.name} — ADVENTUR NEXT Adventure Passport`,
@@ -374,10 +373,7 @@ export function Passport() {
         </div>
         <p className="mt-1 text-[12.5px] text-muted">
           {badges.length} badge{badges.length === 1 ? '' : 's'} earned
-          {(() => {
-            const next = (passport.collection ?? []).filter((b) => b.stat === 'hikes' && !b.earnedOn).sort((a, b) => a.threshold - b.threshold)[0]
-            return next ? ` · Next milestone: ${next.label} (${next.progress ?? 0} of ${next.threshold} hikes)` : ''
-          })()}
+          {nextHikeBadge ? ` · Next milestone: ${nextHikeBadge.label} (${nextHikeBadge.progress ?? 0} of ${nextHikeBadge.threshold} hikes)` : ''}
         </p>
         {badges.length === 0 ? (
           <p className="mt-3 text-[13px] text-muted">Your first achievement unlocks with your first completed hike.</p>
@@ -410,13 +406,13 @@ export function Passport() {
           <span className="text-[12.5px] font-medium text-pine">RAMBLER hall of fame</span>
         </div>
         <p className="mt-1 text-[12.5px] text-muted">
-          {(passport.ramblerCompletions ?? stats.ramblerEditions ?? []).length} verified completion{(passport.ramblerCompletions ?? stats.ramblerEditions ?? []).length === 1 ? '' : 's'} · Train for it. Prepare for it. Earn it.
+          {rambler.length} verified completion{rambler.length === 1 ? '' : 's'} · Train for it. Prepare for it. Earn it.
         </p>
-        {(passport.ramblerCompletions ?? stats.ramblerEditions ?? []).length === 0 ? (
+        {rambler.length === 0 ? (
           <p className="mt-3 text-[13px] text-muted">No verified RAMBLER completion yet. Attendance or registration alone does not count — an organiser-verified finish records the edition and date here and earns RAMBLER badges.</p>
         ) : (
           <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-            {(passport.ramblerCompletions ?? stats.ramblerEditions ?? []).map((c) => (
+            {rambler.map((c) => (
               <li key={`${c.year}-${c.completedOn}`}>
                 <div className="block relative overflow-hidden rounded-[14px] border border-[#d9c68d]/50 bg-[linear-gradient(160deg,#14352a,#0b2118)] p-3 text-[#f6f1e4]">
                   <Award className="size-5 text-[#c9b273]" />
@@ -641,42 +637,12 @@ export function Passport() {
             </table>
           </div>
 
-          {me.data?.user?.isMasterAdmin && rules.length > 0 && (
-            <div className="mt-4 border-t border-line pt-3">
-              <h3 className="text-[12.5px] font-semibold">Achievement thresholds</h3>
-              <p className="text-[11.5px] text-muted">Changing a number is recorded in the audit log.</p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {rules.map((rule) => (
-                  <label key={rule.key} className="flex items-center justify-between gap-2 text-[12.5px]">
-                    <span className="min-w-0 truncate">{rule.label}</span>
-                    <input
-                      type="number"
-                      min={1}
-                      className={inputClass + ' h-8 w-24 text-[12.5px]'}
-                      value={ruleDraft[rule.key] ?? rule.threshold}
-                      onChange={(event) => setRuleDraft({ ...ruleDraft, [rule.key]: Number(event.target.value) })}
-                    />
-                  </label>
-                ))}
-              </div>
-              <Button
-                className="mt-2"
-                size="sm"
-                variant="primary"
-                disabled={Object.keys(ruleDraft).length === 0}
-                onClick={async () => {
-                  try {
-                    await savePassportRules(Object.entries(ruleDraft).map(([key, threshold]) => ({ key, threshold })))
-                    setRuleDraft({})
-                    toast('Achievement rules saved')
-                  } catch (error) {
-                    toast((error as Error).message)
-                  }
-                }}
-              >
-                Save thresholds
-              </Button>
-            </div>
+          {me.data?.user?.isMasterAdmin && (
+            <p className="mt-3 text-[12.5px]">
+              <Link to="/badges" className="font-medium text-pine hover:underline">
+                Manage achievement thresholds on the My Achievements &amp; Badges page →
+              </Link>
+            </p>
           )}
         </Card>
       )}

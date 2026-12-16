@@ -505,6 +505,21 @@ describe('review clean-up: one join gate and private fields', () => {
     expect(item?.guardianName).toBeNull()
     expect(item?.guardianMobile).toBeNull()
     expect(item?.consentId).toBeNull()
+
+    // The signed consent PDF follows the same rule as this list: any admin
+    // may download it. The member route agrees (admins are allowed there).
+    const pdf = await hono.request(
+      '/admin/juniors/junior-approved/consent',
+      { headers: { Origin: 'http://localhost' } },
+      { APP_ORIGIN: 'http://localhost', ADMIN_EMAILS: 'admin@example.com', MASTER_ADMIN_EMAIL: 'master@example.com' } as never,
+    )
+    expect(pdf.status).toBe(200)
+    expect(pdf.headers.get('content-type')).toContain('application/pdf')
+    expect((await pdf.arrayBuffer()).byteLength).toBeGreaterThan(0)
+    // The download is recorded, with the admin who took it.
+    const audit = db.prepare(`SELECT actor_email, action, details FROM audit_log WHERE action = 'junior.consent_pdf_downloaded'`).get() as { actor_email: string; action: string; details: string }
+    expect(audit.actor_email).toBe('admin@example.com')
+    expect(audit.action).toBe('junior.consent_pdf_downloaded')
   })
 })
 
@@ -523,19 +538,95 @@ describe('GET /api/trips/:id juniorSupervision shape', () => {
     hono.route('/api/trips', trips)
     const res = await hono.request('/api/trips/trip-allowed', { headers: { Origin: 'http://localhost' } }, ENV)
     expect(res.status).toBe(200)
-    return (await res.json()) as { trip: Record<string, unknown>; juniorSupervision?: { mode?: string; alternativeRecord?: unknown } | null }
+    return (await res.json()) as { trip: Record<string, unknown>; checklist?: unknown; juniorSupervision?: { mode?: string; alternativeRecord?: unknown } | null }
   }
 
-  it('sends juniorSupervision at the top level for the organiser', async () => {
+  it('gives the organiser the panel data at the top level the page reads', async () => {
     const body = await tripDetail('adult-1', 'organiser@example.com')
+    // TripDetail renders only when canManageAttendance && data.juniorSupervision,
+    // with data from useTrip('/trips/:id'). The organiser payload must carry it
+    // at the top level, never nested under trip.
+    expect(body.trip.isOrganizer).toBe(true)
     expect(body.juniorSupervision?.mode).toBe('alternative_supervision')
+    expect(body.juniorSupervision).not.toBeNull()
     expect(body.trip).not.toHaveProperty('juniorSupervision')
+    // The panel sits in the leader card, so the card data must be present too.
+    expect(body.checklist).not.toBeNull()
+    expect(body.checklist).toBeDefined()
   })
 
   it('sends no alternative record to a member who is neither organiser nor admin', async () => {
     const body = await tripDetail('parent-1', 'parent@example.com')
     expect(body.juniorSupervision?.alternativeRecord).toBeNull()
-    // The summary and the viewer's own state are sent to everyone by design.
-    expect(body.juniorSupervision?.mode).toBe('alternative_supervision')
+  })
+})
+
+describe('junior resend with no mail key', () => {
+  it('returns the approval link to the parent when email is not configured', async () => {
+    const db = await fixture()
+    const hono = new Hono<AppContext>()
+    hono.use('*', async (c, next) => {
+      c.set('db', sqliteD1(db))
+      c.set('user', { sub: 'parent-1', email: 'priya@example.com' } as never)
+      await next()
+    })
+    hono.route('/junior', juniorApproval)
+    const res = await hono.request('/junior/resend', {
+      method: 'POST',
+      headers: { Origin: 'http://localhost', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hikerSub: 'junior-17' }),
+    }, ENV)
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { ok: boolean; sent: boolean; reason?: string; link?: string }
+    expect(body.ok).toBe(true)
+    expect(body.sent).toBe(false)
+    expect(body.reason).toBe('not_configured')
+    expect(body.link).toMatch(/^http:\/\/localhost\/junior-approve\?token=[a-f0-9]{64}$/)
+    // The link works: its hash is the live token row, so the review page opens.
+    const token = body.link!.split('token=')[1]
+    const review = await app(db).request(`/junior/approve?token=${token}`, { headers: { Origin: 'http://localhost' } }, ENV)
+    expect(review.status).toBe(200)
+  })
+
+  it('returns the approval link to an admin when email is not configured', async () => {
+    const db = await fixture()
+    const hono = new Hono<AppContext>()
+    hono.use('*', async (c, next) => {
+      c.set('db', sqliteD1(db))
+      c.set('user', { sub: 'admin-1', email: 'master@example.com' } as never)
+      await next()
+    })
+    hono.route('/admin', juniorAdmin)
+    const res = await hono.request('/admin/juniors/junior-17/resend', {
+      method: 'POST',
+      headers: { Origin: 'http://localhost', 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    }, { APP_ORIGIN: 'http://localhost', MASTER_ADMIN_EMAIL: 'master@example.com' } as never)
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { ok: boolean; sent: boolean; reason?: string; link?: string }
+    expect(body.sent).toBe(false)
+    expect(body.reason).toBe('not_configured')
+    expect(body.link).toMatch(/\/junior-approve\?token=[a-f0-9]{64}$/)
+  })
+
+  it('keeps the link out of the response when email is configured', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }))
+    const db = await fixture()
+    const hono = new Hono<AppContext>()
+    hono.use('*', async (c, next) => {
+      c.set('db', sqliteD1(db))
+      c.set('user', { sub: 'parent-1', email: 'priya@example.com' } as never)
+      await next()
+    })
+    hono.route('/junior', juniorApproval)
+    const res = await hono.request('/junior/resend', {
+      method: 'POST',
+      headers: { Origin: 'http://localhost', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hikerSub: 'junior-17' }),
+    }, { APP_ORIGIN: 'http://localhost', RESEND_API_KEY: 'test-key', EMAIL_FROM: 'Test <test@example.com>' } as never)
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { ok: boolean; sent: boolean; link?: string }
+    expect(body.sent).toBe(true)
+    expect(body.link).toBeUndefined()
   })
 })

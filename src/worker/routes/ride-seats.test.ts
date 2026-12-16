@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema } from '../db'
-import { sqliteD1 } from '../test-d1'
+import { DAY_MS, sqliteD1 } from '../test-d1'
 import { background, tripsApp } from './trips-test-helpers'
 
 vi.mock('../seed', () => ({
@@ -10,7 +10,6 @@ vi.mock('../seed', () => ({
 }))
 
 const ENV = { APP_ORIGIN: 'http://localhost' } as never
-const DAY = 86_400_000
 
 let db: DatabaseSync
 
@@ -27,7 +26,7 @@ beforeEach(async () => {
     INSERT INTO trails (id, created_by, name, region, distance_km, elevation_m, duration_min, difficulty, created_at, updated_at)
       VALUES ('trail-ride', 'organizer', 'Carpool Trail', 'RAK', 8, 320, 180, 'moderate', ${now}, ${now});
     INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, capacity, pace, status, timezone, created_at, updated_at)
-      VALUES ('ride-trip', 'trail-ride', 'organizer', 'Carpool Hike', 'hike', ${now + DAY}, ${now + DAY + 3_600_000}, 6, 'steady', 'open', 'Asia/Dubai', ${now}, ${now});
+      VALUES ('ride-trip', 'trail-ride', 'organizer', 'Carpool Hike', 'hike', ${now + DAY_MS}, ${now + DAY_MS + 3_600_000}, 6, 'steady', 'open', 'Asia/Dubai', ${now}, ${now});
     INSERT INTO rsvps (id, trip_id, hiker_sub, status, created_at) VALUES
       ('ride-trip:driver', 'ride-trip', 'driver', 'accepted', 1),
       ('ride-trip:rider-one', 'ride-trip', 'rider-one', 'accepted', 2),

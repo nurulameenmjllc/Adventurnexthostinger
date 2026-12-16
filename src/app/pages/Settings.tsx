@@ -9,7 +9,7 @@ import { canonicalCountry } from '../../shared/community'
 import { formatHikerName, formatHikerNameLive } from '../../shared/hiker-name'
 import { formatDmyDate } from '../../shared/date'
 import { UndertakingDialog, UndertakingSections } from '../components/undertaking'
-import { Avatar, Badge, Button, ConfirmDialog, Field, Input, PageHeader, Select, Textarea, useToast } from '../components/ui'
+import { Avatar, Badge, Button, ConfirmDialog, ConsentLinkBox, Field, Input, PageHeader, Select, Textarea, useToast } from '../components/ui'
 import { InternationalPhoneInput } from '../components/phone-input'
 import { LogoManager } from '../components/LogoManager'
 import { cx } from '../lib/cx'
@@ -614,11 +614,15 @@ export function Settings() {
       onSuccess: () => toast('Consent withdrawn. Future hike places were cancelled.'),
     },
   )
+  const [consentLink, setConsentLink] = useState<{ sub: string; link: string } | null>(null)
   const resendJunior = useApiMutation(
     (hikerSub: string) => resendJuniorApproval(hikerSub),
     ['junior'],
     {
-      onSuccess: () => toast('A new approval link was sent to the parent/guardian email.'),
+      onSuccess: (result, hikerSub) => {
+        if (result.link) setConsentLink({ sub: hikerSub, link: result.link })
+        else toast(result.sent ? 'A new approval link was sent to the parent/guardian email.' : 'No email was sent. Ask an organiser for the link.')
+      },
     },
   )
 
@@ -870,6 +874,7 @@ export function Settings() {
             {(juniorMine.data?.children ?? []).map((child) => (
               <JuniorCard key={child.sub} record={child} isParent onWithdraw={(sub) => withdrawJunior.mutate(sub)} onResend={(sub) => resendJunior.mutate(sub)} busy={withdrawJunior.isPending || resendJunior.isPending} />
             ))}
+            {consentLink && <ConsentLinkBox link={consentLink.link} onClose={() => setConsentLink(null)} />}
             <p className="text-[12px] leading-relaxed text-muted">
               Only an Approved Junior Hiker with signed consent can join eligible hikes. Withdrawing consent cancels future places at once.
             </p>

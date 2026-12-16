@@ -55,6 +55,27 @@ export function Button({
   )
 }
 
+/** A consent link handed back when email is off: shown once, copyable, never stored. */
+export function ConsentLinkBox({ link, onClose }: { link: string; onClose: () => void }) {
+  const toast = useToast()
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); toast('Link copied') }
+    catch { toast('Copy failed — select the link and copy it by hand', 'danger') }
+  }
+  return (
+    <div className="mt-3 rounded-tile border border-warning bg-warning-soft/60 p-3">
+      <p className="text-[12.5px] leading-relaxed">
+        Email is not set up on this host, so no email was sent. Pass this link to the parent or guardian yourself. It works once and stops after 7 days:
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <a href={link} className="min-w-0 flex-1 break-all text-[12.5px] font-medium text-accent hover:underline">{link}</a>
+        <Button size="sm" variant="primary" onClick={() => void copy()}>Copy link</Button>
+        <Button size="sm" variant="secondary" onClick={onClose}>Done</Button>
+      </div>
+    </div>
+  )
+}
+
 export const inputClass =
   'h-9 w-full min-w-0 rounded-control border border-line-strong bg-surface px-3 text-[13.5px] text-fg placeholder:text-faint transition-[border-color,box-shadow] focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15 disabled:opacity-60'
 

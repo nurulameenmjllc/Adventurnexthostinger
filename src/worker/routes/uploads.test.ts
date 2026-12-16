@@ -134,6 +134,43 @@ describe('gallery upload', () => {
     expect(served.headers.get('content-type')).toBe('image/png')
   })
 
+  it('strips image metadata before storing the uploaded photo', async () => {
+    const files = bucket()
+    const piece = (type: string, data: Uint8Array) => {
+      const out = new Uint8Array(12 + data.length)
+      out[3] = data.length
+      out.set(new TextEncoder().encode(type), 4)
+      out.set(data, 8)
+      return out
+    }
+    const sig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    const chunks = [
+      piece('IHDR', new Uint8Array(13)),
+      piece('tEXt', new TextEncoder().encode('Author\0Secret Camera Owner')),
+      piece('IDAT', new Uint8Array([1, 2, 3])),
+      piece('IEND', new Uint8Array(0)),
+    ]
+    const png = new Uint8Array(sig.length + chunks.reduce((n, c) => n + c.length, 0))
+    png.set(sig, 0)
+    let offset = sig.length
+    for (const chunk of chunks) {
+      png.set(chunk, offset)
+      offset += chunk.length
+    }
+    const form = new FormData()
+    form.set('file', new File([png], 'photo.png', { type: 'image/png' }))
+
+    const response = await upload(ADMIN, files, '/api/gallery', form)
+    expect(response.status).toBe(200)
+    const photo = ((await response.json()) as { photo: { id: string } }).photo
+    const stored = files.bodies.get(`gallery/${photo.id}`) as Uint8Array
+    const storedText = new TextDecoder().decode(stored)
+    expect(storedText).not.toContain('Secret Camera Owner')
+    expect(storedText).not.toContain('tEXt')
+    expect(storedText).toContain('IHDR')
+    expect(storedText).toContain('IDAT')
+  })
+
   it('refuses a member and writes neither the row nor the object', async () => {
     const files = bucket()
     const before = rows('gallery_photos')

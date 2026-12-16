@@ -1,10 +1,14 @@
 import type { FreebuffUser } from '@freebuff/auth'
+import type { RealtimeHub } from '../shared/realtime'
 
 export interface Env {
   ASSETS: Fetcher
   // Attached by Freebuff Sites when the environment has realtime enabled. It is
   // optional so a deployment without it still serves the rest of the app.
   REALTIME?: DurableObjectNamespace
+  // Plain Node hosts (Hostinger, VPS, Docker): in-process live updates. Set by
+  // src/server/index.ts. Polling through this hub replaces WebSockets there.
+  REALTIME_HUB?: RealtimeHub
   // Attached by Freebuff Sites once provisioned (sites_add_storage). Optional so
   // the app can explain what is missing instead of crashing.
   DB?: D1Database
@@ -13,6 +17,10 @@ export interface Env {
   FREEBUFF_CLIENT_ID?: string
   FREEBUFF_ISSUER?: string
   APP_ORIGIN?: string
+  // Optional: comma-separated browser origins allowed to call the API cross-origin.
+  // APP_ORIGIN (or the request's own origin when unset) is always allowed.
+  // Use exact origins only; a wildcard is never sent.
+  CORS_ALLOWED_ORIGINS?: string
   // Optional: 'off' refuses the local development user. The Node server sets it
   // when NODE_ENV is production, so a container never signs a visitor in as one.
   DEV_SIGN_IN?: 'on' | 'off'
@@ -23,6 +31,12 @@ export interface Env {
   // Optional: enables live Google reviews on the Reviews tab (set via Sites → Secrets).
   GOOGLE_PLACES_API_KEY?: string
   GOOGLE_PLACE_ID?: string
+  // Optional: Google Search Console HTML-tag verification token. When set,
+  // every server-rendered page carries the google-site-verification meta tag.
+  GOOGLE_SITE_VERIFICATION?: string
+  // Optional: Google Analytics 4 measurement ID (G-XXXXXXXXXX). The admin
+  // Analytics settings in site content win; this is the deployment fallback.
+  GA_MEASUREMENT_ID?: string
   // Optional: comma-separated admin emails; defaults to the community admin list.
   ADMIN_EMAILS?: string
   // Optional: comma-separated master admin emails — they can edit/delete hikers

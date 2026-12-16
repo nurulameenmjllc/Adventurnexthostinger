@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema } from './db'
 import { overdueMessage, sweepOverdueTrips } from './overdue'
-import { sqliteD1 } from './test-d1'
+import { DAY_MS, sqliteD1 } from './test-d1'
 import { background, run, tripsApp } from './routes/trips-test-helpers'
 
 const ENV = {
@@ -11,7 +11,6 @@ const ENV = {
   MASTER_ADMIN_EMAIL: 'master@example.com',
   RESEND_API_KEY: 'test-key',
 } as never
-const DAY = 86_400_000
 const MINUTE = 60_000
 
 let db: DatabaseSync
@@ -146,7 +145,7 @@ describe('overdue hike escalation', () => {
   })
 
   it('does not resurrect hikes that ended before the alert window', async () => {
-    const endedAt = Date.now() - 10 * DAY
+    const endedAt = Date.now() - 10 * DAY_MS
     insertTrip('old', endedAt - 4 * 60 * MINUTE, endedAt)
     addRsvp('old', 'ravi')
 
@@ -215,7 +214,7 @@ describe('marking the group safe', () => {
       {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ meetAt: Date.now() + DAY, endsAt: Date.now() + DAY + 3 * 60 * MINUTE }),
+        body: JSON.stringify({ meetAt: Date.now() + DAY_MS, endsAt: Date.now() + DAY_MS + 3 * 60 * MINUTE }),
       },
       ENV,
       bg.executionCtx,

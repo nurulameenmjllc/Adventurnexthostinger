@@ -479,6 +479,8 @@ export type TripFormState = {
   capacity: string
   /** Set to true when APPROVAL is required before hikers can join. Defaults to false for hikes. */
   approvalRequired: boolean
+  /** Organiser-defined sunrise classification for the Sunrise Explorer badge. */
+  isSunriseHike: boolean
   /** '' means the organiser has not said, as on plans that predate the choice. */
   under18: Under18Policy | ''
   /** Junior Hiker supervision rule paired with under18. */
@@ -519,6 +521,7 @@ function blankTrip(initial?: Trip, defaultTrailId?: string, defaultCategory?: Tr
     // Approval is opt-in: a new hike lets hikers join directly, and an existing
     // plan keeps whatever it already says.
     approvalRequired: initial?.approvalRequired ?? false,
+    isSunriseHike: initial?.isSunriseHike ?? false,
     // A new plan opens on adults-only: there is no guardian consent step yet, so
     // silence must not read as a welcome. An existing plan keeps whatever it
     // already says, including nothing, so renaming a hike cannot change its
@@ -728,6 +731,7 @@ export function TripForm({
         // The server keeps approval a hike-only policy, so this needs no
         // category check of its own.
         approvalRequired: input.approvalRequired === true,
+        isSunriseHike: input.isSunriseHike === true && input.category === 'hike',
         requiredGear: input.requiredGear,
         details: input.details || null,
         recurrence: initial ? undefined : input.repeat,
@@ -1108,6 +1112,12 @@ export function TripForm({
           <Field label="Join approval" hint="Hikers ask to join; you accept or decline each request. Turning this off accepts any request already waiting.">
             <Checkbox name="approvalRequired" checked={form.approvalRequired} onChange={(e) => setForm({ ...form, approvalRequired: e.target.checked })} />
             Require approval to join
+          </Field>
+        )}
+        {form.category === 'hike' && (
+          <Field label="Sunrise hike" hint="Tick only when this hike is planned as a sunrise hike. Members who complete it earn the Sunrise Explorer badge. An early start alone does not count.">
+            <Checkbox name="isSunriseHike" checked={form.isSunriseHike} onChange={(e) => setForm({ ...form, isSunriseHike: e.target.checked })} />
+            This is a sunrise hike
           </Field>
         )}
         <Field

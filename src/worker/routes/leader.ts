@@ -5,6 +5,7 @@ import { recordAudit } from '../audit'
 import { privateJson } from '../auth'
 import { id, now } from '../db'
 import type { AppContext } from '../env'
+import { readImageUpload } from '../image-metadata'
 import { syncMemberHall } from '../hall'
 import { canApproveEquipmentException, canCloseHike, canDecideSupervision, leaderRoleFor, type LeaderRole } from '../leader'
 import { createNotification } from '../notifications-helper'
@@ -1011,7 +1012,8 @@ leaderRoutes.post('/hikes/:id/incidents', async (c) => {
     if (!c.env.FILES) return c.json({ error: 'Photo storage is not available.' }, 503)
     photoKey = `leader-incidents/${tripId}/${incidentId}`
     photoType = photo.type
-    await c.env.FILES.put(photoKey, photo.stream(), { httpMetadata: { contentType: photo.type } })
+    const body = await readImageUpload(photo)
+    await c.env.FILES.put(photoKey, body, { httpMetadata: { contentType: photo.type } })
   }
   const at = now()
   await db

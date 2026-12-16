@@ -117,18 +117,26 @@ describe('internal links', () => {
 })
 
 /**
- * The organiser's Junior Hiker supervision panel reads `data.juniorSupervision`.
- * The trip detail payload sends that field at the top level, beside `trip` —
- * never nested inside it. Reading `data.trip.juniorSupervision` would always be
- * empty and the panel would never appear.
+ * TripDetail shows the organiser's Junior Hiker supervision panel only from
+ * data.juniorSupervision, the top-level field the trip API sends. A nested
+ * data.trip.juniorSupervision read would always be empty, so the panel would
+ * never appear for the organiser.
  */
-describe('juniorSupervision payload shape', () => {
+describe('junior supervision panel data path', () => {
   const tripDetailSource = appSources['./pages/TripDetail.tsx']
-  it('shows the supervision panel only to attendance managers with panel data', () => {
+
+  it('reads the panel data from the top level, not from trip', () => {
     if (!tripDetailSource) throw new Error('could not read TripDetail.tsx')
-    expect(tripDetailSource).toContain('canManageAttendance && data.juniorSupervision')
+    expect(tripDetailSource).toContain('{canManageAttendance && data.juniorSupervision && (')
     expect(tripDetailSource).toContain('supervision={(data.juniorSupervision) as TripJuniorSupervision}')
     expect(tripDetailSource).not.toContain('trip.juniorSupervision')
-    expect(tripDetailSource).not.toContain('trip?.juniorSupervision')
+  })
+
+  it('shows the panel even when checklist is null', () => {
+    if (!tripDetailSource) throw new Error('could not read TripDetail.tsx')
+    // The panel sits in the leader card. The card must open on supervision
+    // data alone, or a null checklist hides a present panel.
+    expect(tripDetailSource).toContain('{canManageAttendance && (checklist || data.juniorSupervision) && (')
+    expect(tripDetailSource).toContain("canPropose={(data.juniorSupervision)?.mode === 'alternative_supervision'}")
   })
 })

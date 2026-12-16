@@ -5,9 +5,10 @@ import { Link } from 'react-router'
 
 import type { DuplicateGroup } from '../../shared/trip-duplicates'
 import { AdminBackupPanel } from '../components/AdminBackupPanel'
+import { AdminStoragePanel } from '../components/AdminStoragePanel'
 import { AdminLogRepairPanel, type RepairSelection } from '../components/AdminLogRepairPanel'
 import { AdminMasterPanel } from '../components/AdminMasterPanel'
-import { Button, Card, ConfirmDialog, Field, Input, PageHeader, Skeleton, useToast } from '../components/ui'
+import { Button, Card, ConfirmDialog, ConsentLinkBox, Field, Input, PageHeader, Skeleton, useToast } from '../components/ui'
 import {
   mergeDuplicateTrip,
   useDuplicateTrips,
@@ -57,6 +58,7 @@ function JuniorManagementPanel({ master }: { master: boolean }) {
   const [guardianFor, setGuardianFor] = useState<string | null>(null)
   const [guardianDraft, setGuardianDraft] = useState({ name: '', relationship: '', email: '', mobile: '' })
   const [confirmAction, setConfirmAction] = useState<{ sub: string; action: 'suspend' | 'reinstate' } | null>(null)
+  const [consentLink, setConsentLink] = useState<{ sub: string; link: string } | null>(null)
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ['admin', 'juniors'] })
@@ -82,15 +84,18 @@ function JuniorManagementPanel({ master }: { master: boolean }) {
       }
       return api(`/admin/juniors/${encodeURIComponent(input.sub)}/status`, { method: 'PATCH', json: { action: input.kind } })
     },
-    onSuccess: async (_result, input) => {
+    onSuccess: async (result, input) => {
       await invalidate()
       setOverrideFor(null)
       setOverrideReason('')
       setGuardianFor(null)
       setConfirmAction(null)
+      const link = input.kind === 'resend' && result && typeof result === 'object' && 'link' in result ? (result as { link?: string }).link : undefined
+      const sent = result && typeof result === 'object' && 'sent' in result ? (result as { sent?: boolean }).sent : undefined
+      if (link) setConsentLink({ sub: input.sub, link })
       toast(
         input.kind === 'resend'
-          ? 'Approval link resent'
+          ? link ? 'Email is off — copy the link below' : sent ? 'Approval link resent' : 'No email was sent'
           : input.kind === 'suspend'
             ? 'Junior Hiker suspended'
             : input.kind === 'reinstate'
@@ -158,7 +163,7 @@ function JuniorManagementPanel({ master }: { master: boolean }) {
                     Resend approval link
                   </Button>
                 )}
-                {master && j.hasConsent && (
+                {j.hasConsent && (
                   <a href={juniorAdminConsentPdfUrl(j.sub)} className="inline-flex h-9 items-center rounded-control border border-line bg-surface px-3 text-[12.5px] font-medium">
                     Download signed consent (PDF)
                   </a>
@@ -183,6 +188,7 @@ function JuniorManagementPanel({ master }: { master: boolean }) {
                   </Button>
                 )}
               </div>
+              {consentLink?.sub === j.sub && <ConsentLinkBox link={consentLink.link} onClose={() => setConsentLink(null)} />}
               {guardianFor === j.sub && (
                 <div className="mt-3 grid gap-2 rounded-tile border border-line p-3 sm:grid-cols-2">
                   <Field label="Guardian full name"><Input value={guardianDraft.name} maxLength={120} onChange={(e) => setGuardianDraft({ ...guardianDraft, name: e.target.value })} /></Field>
@@ -529,6 +535,8 @@ export function AdminDashboard() {
       <JuniorManagementPanel master={master} />
 
       <AdminBackupPanel master={master} />
+
+      <AdminStoragePanel />
 
       <AdminMasterPanel master={master} ownEmail={me?.user.email ?? ''} hikerList={hikers.data?.items ?? []} />
 

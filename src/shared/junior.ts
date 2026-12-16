@@ -42,8 +42,6 @@ export const JUNIOR_NOT_APPROVED_MESSAGE =
   'Your Junior Hiker registration is not yet approved. Please ask your parent or legal guardian to complete the consent process before registering.'
 export const JUNIOR_REGISTER_MESSAGE =
   'Your date of birth indicates that you are under 18. You must register as a Junior Hiker and obtain approval from your parent or legal guardian before participating in ADVENTUR NEXT activities.'
-export const JUNIOR_GUARDIAN_ACCOMPANY_MESSAGE =
-  'A parent or legal guardian must accompany this Junior Hiker on this hike.'
 
 export const JUNIOR_CONSENT_TITLE =
   'ADVENTUR NEXT – JUNIOR HIKER PARENTAL/GUARDIAN CONSENT, PARTICIPATION & SAFETY ACKNOWLEDGEMENT'
@@ -55,8 +53,6 @@ export const JUNIOR_ALTERNATIVE_CONSENT_VERSION = '1.0'
 
 export const JUNIOR_PARENT_ACCOMPANY_MESSAGE =
   'This hike requires a parent or legal guardian to be registered for the same hike. Your parent or legal guardian must join this hike first, and stay registered, before you can register.'
-export const JUNIOR_SUPERVISION_APPROVAL_REQUIRED_MESSAGE =
-  'This hike uses an alternative supervision arrangement. A Junior Hiker may register only after the organiser has approved the arrangement for this specific hike and the parent or legal guardian has signed specific consent for this hike.'
 export const JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE =
   'Alternative supervision is not yet fully approved for this hike. Junior Hiker registration is paused until the organiser completes the approval and the parent or legal guardian signs consent for this specific hike.'
 

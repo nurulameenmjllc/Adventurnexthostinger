@@ -22,18 +22,24 @@ const loaders = {
   home: () => import('./pages/Home').then((m) => ({ default: m.Home })),
   trails: () => import('./pages/Trails').then((m) => ({ default: m.Trails })),
   trailDetail: () => import('./pages/TrailDetail').then((m) => ({ default: m.TrailDetail })),
+  schedule: () => import('./pages/Schedule').then((m) => ({ default: m.Schedule })),
   leader: () => import('./pages/LeaderDashboard').then((m) => ({ default: m.LeaderDashboard })),
   leaderHike: () => import('./pages/LeaderDashboard').then((m) => ({ default: m.LeaderHikeDashboard })),
-  schedule: () => import('./pages/Schedule').then((m) => ({ default: m.Schedule })),
   news: () => import('./pages/News').then((m) => ({ default: m.News })),
   tripDetail: () => import('./pages/TripDetail').then((m) => ({ default: m.TripDetail })),
   hikers: () => import('./pages/Hikers').then((m) => ({ default: m.Hikers })),
   hikerProfile: () => import('./pages/HikerProfile').then((m) => ({ default: m.HikerProfile })),
   logbook: () => import('./pages/Logbook').then((m) => ({ default: m.Logbook })),
   passport: () => import('./pages/Passport').then((m) => ({ default: m.Passport })),
+  publicPassport: () => import('./pages/PublicPassport').then((m) => ({ default: m.PublicPassport })),
   badges: () => import('./pages/Badges').then((m) => ({ default: m.Badges })),
   gallery: () => import('./pages/PhotoGallery').then((m) => ({ default: m.PhotoGallery })),
   achievements: () => import('./pages/Achievements').then((m) => ({ default: m.Achievements })),
+  photoOfMonth: () => import('./pages/PhotoOfMonth').then((m) => ({ default: m.PhotoOfMonth })),
+  rambler: () => import('./pages/Rambler').then((m) => ({ default: m.Rambler })),
+  hallOfFame: () => import('./pages/HallOfFame').then((m) => ({ default: m.HallOfFame })),
+  leaveNoTrace: () => import('./pages/LeaveNoTrace').then((m) => ({ default: m.LeaveNoTrace })),
+  ramblerEdition: () => import('./pages/Rambler').then((m) => ({ default: m.RamblerEditionPage })),
   social: () => import('./pages/Social').then((m) => ({ default: m.Social })),
   levels: () => import('./pages/HikingLevels').then((m) => ({ default: m.HikingLevels })),
   leadership: () => import('./pages/Leadership').then((m) => ({ default: m.Leadership })),
@@ -59,8 +65,8 @@ const loaders = {
 const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/': loaders.home,
   '/hikes': loaders.trails,
-  '/leader': loaders.leader,
   '/schedule': loaders.schedule,
+  '/leader': loaders.leader,
   '/news': loaders.news,
   '/hikers': loaders.hikers,
   '/logbook': loaders.logbook,
@@ -68,6 +74,9 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/badges': loaders.badges,
   '/gallery': loaders.gallery,
   '/achievements': loaders.achievements,
+  '/rambler': loaders.rambler,
+  '/hall-of-fame': loaders.hallOfFame,
+  '/leave-no-trace': loaders.leaveNoTrace,
   '/social': loaders.social,
   '/levels': loaders.levels,
   '/leadership': loaders.leadership,
@@ -88,11 +97,13 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
 }
 const PREFIX_LOADERS: [string, PageLoader][] = [
   ['/hikes/', loaders.trailDetail],
-  ['/leader/', loaders.leaderHike],
   ['/schedule/', loaders.tripDetail],
+  ['/leader/', loaders.leaderHike],
   ['/hikers/', loaders.hikerProfile],
   ['/discover/trails/', loaders.discoverTrailLink],
   ['/achievements/', loaders.achievements],
+  ['/rambler/', loaders.ramblerEdition],
+  ['/passport/shared/', loaders.publicPassport],
 ]
 
 function loaderFor(path: string): PageLoader | undefined {
@@ -106,20 +117,26 @@ const page = (loader: PageLoader) => lazy(loader)
 const Home = page(loaders.home)
 const Trails = page(loaders.trails)
 const TrailDetail = page(loaders.trailDetail)
+const Schedule = page(loaders.schedule)
 const LeaderDashboardPage = page(loaders.leader)
 const LeaderHikePage = page(loaders.leaderHike)
-const Schedule = page(loaders.schedule)
 const News = page(loaders.news)
 const TripDetail = page(loaders.tripDetail)
 const Hikers = page(loaders.hikers)
 const HikerProfile = page(loaders.hikerProfile)
 const Logbook = page(loaders.logbook)
 const Passport = page(loaders.passport)
+const PublicPassport = page(loaders.publicPassport)
 const Badges = page(loaders.badges)
 const PhotoGallery = page(loaders.gallery)
 const Achievements = page(loaders.achievements)
+const Rambler = page(loaders.rambler)
+const HallOfFamePage = page(loaders.hallOfFame)
+const LeaveNoTracePage = page(loaders.leaveNoTrace)
+const RamblerEditionPage = page(loaders.ramblerEdition)
 const Social = page(loaders.social)
 const HikingLevels = page(loaders.levels)
+const PhotoOfMonthPage = page(loaders.photoOfMonth)
 const Leadership = page(loaders.leadership)
 const Reviews = page(loaders.reviews)
 const SafetyCenter = page(loaders.safety)
@@ -286,6 +303,9 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 function Gate() {
   const me = useMe()
   const location = useLocation()
+  // A shared passport link is for people outside the club. It must open
+  // without a sign-in, even before the session check answers.
+  if (location.pathname.startsWith('/passport/shared/')) return <PublicPassport />
   const onSigninPage = location.pathname === '/signin'
   const onResetPage = location.pathname === '/reset-password'
   const onJuniorApprove = location.pathname === '/junior-approve' || location.pathname === '/junior-alternative-approve'
@@ -336,9 +356,9 @@ function Gate() {
         <Route path="hikes" element={<Trails />} />
         <Route path="hikes/:id" element={<TrailDetail />} />
         <Route path="schedule" element={<Schedule />} />
+        <Route path="schedule/:id" element={<TripDetail />} />
         <Route path="leader" element={<LeaderDashboardPage />} />
         <Route path="leader/:id" element={<LeaderHikePage />} />
-        <Route path="schedule/:id" element={<TripDetail />} />
         {/* A shared /discover/trails link from outside the club: valid ones land
             on the schedule, a dead one says the trail is gone. */}
         <Route path="discover/trails/:id" element={<DiscoverTrailLink />} />
@@ -351,6 +371,11 @@ function Gate() {
         <Route path="gallery" element={<PhotoGallery />} />
         <Route path="achievements" element={<Achievements />} />
         <Route path="achievements/:id" element={<Achievements />} />
+        <Route path="photo-of-month" element={<PhotoOfMonthPage />} />
+        <Route path="rambler" element={<Rambler />} />
+        <Route path="hall-of-fame" element={<HallOfFamePage />} />
+        <Route path="leave-no-trace" element={<LeaveNoTracePage />} />
+        <Route path="rambler/:year" element={<RamblerEditionPage />} />
         <Route path="social" element={<Social />} />
         <Route path="reviews" element={<Reviews />} />
         <Route path="safety" element={<SafetyCenter />} />

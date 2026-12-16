@@ -29,7 +29,7 @@ const options = {
 }
 
 // Source file name and the bundle name it is written to.
-const entries = { index: 'server', restore: 'restore', 'copy-backup': 'copy-backup' }
+const entries = { index: 'server', restore: 'restore', 'copy-backup': 'copy-backup', 'junior-test-seed': 'junior-test-seed' }
 for (const [entry, outfile] of Object.entries(entries)) {
   await build({ ...options, entryPoints: [join(root, 'src', 'server', `${entry}.ts`)], outfile: join(outdir, `${outfile}.mjs`) })
   console.log(`[build-server] wrote ${join(outdir, `${outfile}.mjs`)}`)

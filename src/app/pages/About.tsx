@@ -5,6 +5,7 @@ import { BrandLockup } from '../components/Brand'
 import { MountainScene } from '../components/trail'
 import { galleryThumb } from '../lib/images'
 import { useBrand, useSiteContent } from '../lib/api'
+import { initSeoMeta } from '../components/SeoMeta'
 import { GROUP, GALLERY } from '../../shared/community'
 import { DEFAULT_SITE_CONTENT, type SiteContent } from '../../shared/site-content'
 
@@ -48,6 +49,18 @@ function contactLinksFor(c: SiteContent): ContactLink[] {
 }
 
 export function About() {
+  // Initialize SEO meta tags
+  initSeoMeta({
+    title: 'ADVENTUR NEXT | About Us - Free UAE Hiking Community',
+    description:
+      'ADVENTUR NEXT is a free hiking community founded on 2 October 2019. What started as one man\'s passion has grown into one adventurous family, bringing people together to explore nature, discover new trails and create lasting memories. Join us for guided hikes across Sharjah, Ras Al Khaimah, Hatta and the Northern Emirates.',
+    ogTitle: 'ADVENTUR NEXT | About Us',
+    ogDescription:
+      'ADVENTUR NEXT is a free hiking community founded on 2 October 2019. What started as one man\'s passion has grown into one adventurous family, bringing people together to explore nature, discover new trails and create lasting memories.',
+    images: ['/about-image.webp'],
+    type: 'website',
+  })
+
   const { data: site } = useSiteContent()
   const { data: brand } = useBrand()
   const c = site ?? DEFAULT_SITE_CONTENT

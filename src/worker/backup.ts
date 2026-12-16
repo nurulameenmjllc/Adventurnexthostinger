@@ -36,6 +36,31 @@ export const BACKUP_TABLES = [
   'rsvps',
   'hike_attendance',
   'hike_closings',
+  'hike_leader_access',
+  'trip_equipment_checks',
+  'trip_briefing',
+  'trip_operations',
+  'trip_reports',
+  'trip_attendance_status',
+  'trip_attendance_changes',
+  'trip_checkin_codes',
+  'trip_incidents',
+  'trip_notes',
+  'trip_carpool_settings',
+  'trip_ride_offers',
+  'trip_ride_stops',
+  'trip_ride_requests',
+  'trip_ride_events',
+  'hall_categories',
+  'hall_milestones',
+  'hall_recognitions',
+  'hall_nominations',
+  'hall_events',
+  'trip_environment',
+  'env_contributions',
+  'env_campaigns',
+  'env_campaign_joins',
+  'env_articles',
   'notifications',
   'push_subscriptions',
   'heat_alerts',
@@ -58,6 +83,7 @@ export const BACKUP_TABLES = [
   'achievement_comments',
   'achievement_bookmarks',
   'export_tokens',
+  'image_optimisations',
   'digest_state',
   'safety_alerts',
   'roster_summaries',
@@ -78,6 +104,20 @@ export const BACKUP_TABLES = [
   'passport_rules',
   'passport_badge_prefs',
   'passport_badge_celebrations',
+  'achievement_comment_likes',
+  'story_mentions',
+  'story_reports',
+  'story_moderation_log',
+  'story_member_prefs',
+  'story_post_restrictions',
+  'photo_contests',
+  'photo_contest_entries',
+  'photo_contest_votes',
+  'rambler_editions',
+  'rambler_finishers',
+  'rambler_organisers',
+  'rambler_announcements',
+  'rambler_photos',
 ] as const
 
 export type BackupTable = (typeof BACKUP_TABLES)[number]
@@ -276,7 +316,8 @@ export async function referencedImageKeys(db: D1Database): Promise<string[]> {
        UNION SELECT photo_key FROM trails WHERE photo_key IS NOT NULL AND photo_key <> ''
        UNION SELECT object_key FROM gallery_photos WHERE object_key <> ''
        UNION SELECT object_key FROM trip_photos WHERE object_key <> ''
-       UNION SELECT object_key FROM achievement_media WHERE object_key IS NOT NULL AND object_key <> ''`,
+       UNION SELECT object_key FROM achievement_media WHERE object_key IS NOT NULL AND object_key <> ''
+       UNION SELECT object_key FROM rambler_photos WHERE object_key <> ''`,
     )
     .all<{ key: string }>()
   const keys = new Set((rows.results ?? []).map((row) => row.key).filter((key) => Boolean(key)))
@@ -493,6 +534,7 @@ export function keysInBackup(backup: BackupFile): string[] {
   for (const row of backup.tables.gallery_photos ?? []) add(row.object_key)
   for (const row of backup.tables.trip_photos ?? []) add(row.object_key)
   for (const row of backup.tables.achievement_media ?? []) add(row.object_key)
+  for (const row of backup.tables.rambler_photos ?? []) add(row.object_key)
   for (const row of backup.tables.site_settings ?? []) {
     if (typeof row.key === 'string' && BRAND_IMAGE_SETTINGS.has(row.key)) add(storedImageKey(row.value))
   }

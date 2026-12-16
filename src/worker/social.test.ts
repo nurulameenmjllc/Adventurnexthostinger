@@ -26,10 +26,10 @@ class TestD1 {
         params = values
         return api
       },
-      all: async () => ({ results: statement.all(...params) as Record<string, unknown>[] }),
-      first: async () => (statement.get(...params) ?? null) as Record<string, unknown> | null,
+      all: async () => ({ results: statement.all(...(params as Parameters<typeof statement.all>)) as Record<string, unknown>[] }),
+      first: async () => (statement.get(...(params as Parameters<typeof statement.get>)) ?? null) as Record<string, unknown> | null,
       run: async () => {
-        statement.run(...params)
+        statement.run(...(params as Parameters<typeof statement.run>))
         return { success: true }
       },
     }

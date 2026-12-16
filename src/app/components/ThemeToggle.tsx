@@ -6,8 +6,8 @@ import { applyTheme, rememberTheme, themeChoice } from '../lib/prefs'
 
 /**
  * Light/dark switch. The document already carries the stored theme from the
- * inline boot script in index.html, so the first render only has to read it back
- * rather than decide anything.
+ * boot script in public/theme-init.js (loaded by index.html), so the first
+ * render only has to read it back rather than decide anything.
  */
 export function ThemeToggle({ className, compact }: { className?: string; compact?: boolean }) {
   const [theme, setTheme] = useState<'light' | 'dark'>('light')

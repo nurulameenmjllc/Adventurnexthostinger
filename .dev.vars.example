@@ -21,6 +21,13 @@ SENT_TEMPLATE_ID=
 SENT_REMINDER_TEMPLATE_ID=
 ADMIN_WHATSAPP_NUMBER=
 
+# Optional: Google Search Console HTML-tag verification token (content value).
+GOOGLE_SITE_VERIFICATION=
+
+# Optional: Google Analytics 4 measurement ID (G-XXXXXXXXXX). The admin
+# Analytics settings in site content win; this is the deployment fallback.
+GA_MEASUREMENT_ID=
+
 # Optional: Resend for transactional email (pre-hike reminders, RSVP changes).
 # Without a key those sends are skipped; safety reminders fall back to WhatsApp.
 RESEND_API_KEY=

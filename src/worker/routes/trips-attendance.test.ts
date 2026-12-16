@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema } from '../db'
-import { sqliteD1 } from '../test-d1'
+import { DAY_MS, sqliteD1 } from '../test-d1'
 import { background, run, tripsApp } from './trips-test-helpers'
 
 vi.mock('../seed', () => ({
@@ -28,7 +28,6 @@ const REQUESTER_EMAIL = 'requester@example.com'
 const HOLDER = 'holder'
 const NEXT = 'next'
 const TRAIL_ID = 'trail-attendance'
-const DAY = 86_400_000
 
 let db: DatabaseSync
 
@@ -66,7 +65,7 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals())
 
 /** An approval-required hike with one place per unit of capacity. */
-function hike(id: string, capacity: number, meetAt = Date.now() + 7 * DAY) {
+function hike(id: string, capacity: number, meetAt = Date.now() + 7 * DAY_MS) {
   run(
     db,
     `INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, capacity, approval_required, status, created_at, updated_at)
@@ -308,7 +307,7 @@ describe('cancelling a hike', () => {
 
 describe('GET /api/trips/:id on a past hike', () => {
   it('clears requests and waitlist places once the hike has started', async () => {
-    hike('past', 5, Date.now() - DAY)
+    hike('past', 5, Date.now() - DAY_MS)
     RSVP('past', REQUESTER, 'pending')
     RSVP('past', HOLDER, 'waiting')
 
