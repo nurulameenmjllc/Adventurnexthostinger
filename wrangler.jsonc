@@ -1,0 +1,19 @@
+// FALLBACK CONFIG ONLY — Hostinger Node hosting is the real path
+// (see docs/hostinger.md). Deliberately minimal: no account ID, no
+// database ID, no client ID, no deploy triggers. A stray wrangler
+// command cannot target the old live database or account from this
+// file. If you ever run a deliberate Cloudflare fallback deploy,
+// fill the IDs in from the Cloudflare dashboard at that moment —
+// never commit them.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "adventurnext",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-09-29",
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "dist/client",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  }
+}

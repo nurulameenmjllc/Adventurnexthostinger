@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-server
+.git
+.wrangler
+.dev.vars
+.env
+.env.*
+!.env.example
+data
+*.log
+qa
+screenshots
+*.png
+*.csv
+import.sql

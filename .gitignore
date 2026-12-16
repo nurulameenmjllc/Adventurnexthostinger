@@ -1,0 +1,55 @@
+node_modules
+dist
+dist-server
+freebuff.manifest.json
+.tools
+.wrangler
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.DS_Store
+*.log
+
+.secrets/
+
+# Local QA screenshots and working artifacts (not app source)
+qa/
+artifacts/
+discover-*.png
+
+# Two lockfiles are tracked. Bun installs the project (package.json
+# packageManager, Docker build, local checks); package-lock.json is kept for
+# the npm-based deploy. scripts/check-package-manager.mjs accepts both.
+
+# Git bundles (durable copies, not source)
+*.bundle
+
+# Local environment files: deployment config and secrets. `.env` is written by
+# the Desktop account settings and must never be committed.
+.env
+.env.*
+!.env.example
+.tmp-dev/
+screenshots/
+
+# Local runtime cache - never track (long paths break git on Windows).
+.freebuff/sponsored-runtime/
+/freebuff-sites-build/
+
+# Portable server data (database file and uploads live here on a Node host).
+data/
+
+# Production backup export for a restore rehearsal. Holds member records and
+# photos; never commit it.
+export/
+
+# Local AllEvents import data and generated SQL. Holds member emails; never commit.
+# Shape samples live in examples/*.example.csv (tracked, @example.com only).
+/allevents-registrations.csv
+/adventur-next-events.csv
+/import.sql
+# Hostinger copy: local test data, and the earlier static mirror (not source).
+.tmp/
+*.db
+*.db-wal
+*.db-shm
