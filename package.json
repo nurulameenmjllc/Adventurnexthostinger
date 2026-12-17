@@ -47,7 +47,8 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router": "^8.5.0",
-    "web-push": "^4.0.0"
+    "web-push": "^4.0.0",
+    "ws": "^8.23.3"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.64.0",
