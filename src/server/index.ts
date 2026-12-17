@@ -45,7 +45,7 @@ import { openFileStore } from './file-store'
 
 // --- Settings ----------------------------------------------------------------
 
-const PORT = Number(process.env.PORT) || 3000
+const PORT = process.env.PORT ? Number(process.env.PORT) : 3000
 const HOST = process.env.HOST ?? '0.0.0.0'
 const APP_ORIGIN = (process.env.APP_ORIGIN ?? `http://localhost:${PORT}`).replace(/\/+$/, '')
 const DATA_DIR = resolve(process.env.DATA_DIR ?? join(process.cwd(), 'data'))
