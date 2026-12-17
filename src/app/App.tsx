@@ -49,6 +49,9 @@ const loaders = {
   trailblazers: () => import('./pages/Trailblazers').then((m) => ({ default: m.Trailblazers })),
   gear: () => import('./pages/GearGuide').then((m) => ({ default: m.GearGuide })),
   about: () => import('./pages/About').then((m) => ({ default: m.About })),
+  contact: () => import('./pages/Contact').then((m) => ({ default: m.Contact })),
+  terms: () => import('./pages/Terms').then((m) => ({ default: m.Terms })),
+  privacy: () => import('./pages/Privacy').then((m) => ({ default: m.Privacy })),
   register: () => import('./pages/Register').then((m) => ({ default: m.Register })),
   settings: () => import('./pages/Settings').then((m) => ({ default: m.Settings })),
   discoverTrailLink: () => import('./pages/Discover').then((m) => ({ default: m.DiscoverTrailLink })),
@@ -86,6 +89,9 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/trailblazers': loaders.trailblazers,
   '/gear': loaders.gear,
   '/about': loaders.about,
+  '/contact': loaders.contact,
+  '/terms': loaders.terms,
+  '/privacy': loaders.privacy,
   '/register': loaders.register,
   '/settings': loaders.settings,
   '/admin/site': loaders.adminSite,
@@ -144,6 +150,9 @@ const Entertainment = page(loaders.entertainment)
 const Trailblazers = page(loaders.trailblazers)
 const GearGuide = page(loaders.gear)
 const About = page(loaders.about)
+const Contact = page(loaders.contact)
+const Terms = page(loaders.terms)
+const Privacy = page(loaders.privacy)
 const Register = page(loaders.register)
 const Settings = page(loaders.settings)
 const DiscoverTrailLink = page(loaders.discoverTrailLink)
@@ -368,6 +377,9 @@ function Gate() {
         <Route path="levels" element={<HikingLevels />} />
         <Route path="leadership" element={<Leadership />} />
         <Route path="about" element={<About />} />
+        <Route path="contact" element={<Contact />} />
+        <Route path="terms" element={<Terms />} />
+        <Route path="privacy" element={<Privacy />} />
         <Route path="gallery" element={<PhotoGallery />} />
         <Route path="achievements" element={<Achievements />} />
         <Route path="achievements/:id" element={<Achievements />} />

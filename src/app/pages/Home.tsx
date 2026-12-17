@@ -818,6 +818,8 @@ export function Home() {
           <div className="border-t border-white/10 pt-8 flex flex-col sm:flex-row justify-between gap-4">
             <p className="text-[12px] text-white/50">2024 ADVENTUR NEXT. All rights reserved.</p>
             <div className="flex gap-4">
+              <a href="mailto:info@adventurnext.com" className="text-[13px] text-white/60 hover:text-pine transition-colors">Email</a>
+              <a href="tel:+971500000000" className="text-[13px] text-white/60 hover:text-pine transition-colors">Phone</a>
               <a href="/contact" className="text-[13px] text-white/60 hover:text-pine transition-colors">Contact</a>
               <a href="/terms" className="text-[13px] text-white/60 hover:text-pine transition-colors">Terms</a>
               <a href="/privacy" className="text-[13px] text-white/60 hover:text-pine transition-colors">Privacy</a>

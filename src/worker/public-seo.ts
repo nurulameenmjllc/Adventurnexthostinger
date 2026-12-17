@@ -35,6 +35,9 @@ export const PUBLIC_PAGE_PATHS = [
   '/gear',
   '/reviews',
   '/about',
+  '/contact',
+  '/terms',
+  '/privacy',
 ] as const
 
 const SITE_TITLE = 'Adventur Next · a hiking community'
@@ -75,6 +78,9 @@ const PAGE_COPY: Record<string, { title: string; description: string; noIndex?: 
   '/gear': { title: 'Gear & equipment · Adventur Next', description: 'What to bring on a hike.' },
   '/reviews': { title: 'Reviews · Adventur Next', description: 'What hikers say about Adventur Next.' },
   '/about': { title: 'About · Adventur Next', description: 'Who Adventur Next is and how the club runs.' },
+  '/contact': { title: 'Contact · Adventur Next', description: 'Get in touch with Adventur Next.' },
+  '/terms': { title: 'Terms · Adventur Next', description: 'Legal terms and conditions for Adventur Next.' },
+  '/privacy': { title: 'Privacy · Adventur Next', description: 'Privacy policy for Adventur Next.' },
   // A way in, not a page to find: links on the wall and a profile prompt send
   // people here, so it answers with the shell instead of a 404.
   '/signin': {
@@ -322,7 +328,39 @@ async function pageMetaFor(c: Context<AppContext>, origin: string): Promise<Page
   return { ...copy, canonical: `${origin}${path}`, type: 'website' }
 }
 
-function injectMeta(shell: string, meta: PageMeta, origin: string, verification?: string, gaMeasurementId?: string): string {
+function injectMeta(shell: string, meta: PageMeta, origin: string, verification?: string, gaMeasurementId?: string, pathname?: string): string {
+  const scripts: string[] = []
+  // Organization schema - always included
+  scripts.push(`<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'Adventur Next',
+    url: 'https://www.adventurnext.com',
+    description: SITE_DESCRIPTION,
+    logo: 'https://www.adventurnext.com/brand/og-card.jpg',
+    email: 'info@adventurnext.com',
+    contactPoint: {
+      '@type': 'ContactPoint',
+      telephone: '+971500000000',
+      contactType: 'customer service'
+    },
+    sameAs: ['https://www.instagram.com/adventurnext', 'https://facebook.com/adventurnext']
+  })}</script>`)
+  // Website schema - only on home page and about page
+  if (pathname === '/' || pathname === '/about') {
+    scripts.push(`<script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'Adventur Next',
+      url: 'https://www.adventurnext.com',
+      description: SITE_DESCRIPTION,
+      publisher: {
+        '@type': 'Organization',
+        name: 'Adventur Next',
+        sameAs: ['https://www.instagram.com/adventurnext', 'https://facebook.com/adventurnext']
+      }
+    })}</script>`)
+  }
   const head = [
     // Google Search Console ownership proof, when a token is configured.
     ...(verification ? [`<meta name="google-site-verification" content="${escapeHtml(verification)}" />`] : []),
@@ -345,6 +383,7 @@ function injectMeta(shell: string, meta: PageMeta, origin: string, verification?
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`,
     `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`,
+    ...scripts,
   ].join('\n    ')
 
   return shell
@@ -367,7 +406,7 @@ async function shellWith(c: Context<AppContext>, meta: PageMeta) {
   const pathname = new URL(c.req.url).pathname
   const isAdminPage = pathname === '/admin' || pathname.startsWith('/admin/')
   const gaMeasurementId = isAdminPage ? null : await googleAnalyticsId(c)
-  return new Response(injectMeta(await shell.text(), meta, origin, verification, gaMeasurementId ?? undefined), {
+  const response = new Response(injectMeta(await shell.text(), meta, origin, verification, gaMeasurementId ?? undefined, pathname), {
     status: meta.notFound ? 404 : 200,
     headers: {
       'content-type': 'text/html; charset=utf-8',
@@ -376,11 +415,19 @@ async function shellWith(c: Context<AppContext>, meta: PageMeta) {
       'cache-control': meta.notFound ? 'no-store' : 'no-cache, must-revalidate',
     },
   })
+  if (pathname === '/') {
+    response.headers.set('Link', '</llms.txt>; rel="alternate"; type="text/markdown"')
+  }
+  return response
 }
 
 /** The shell, with this page's own head. */
 export async function servePage(c: Context<AppContext>) {
   const pathname = new URL(c.req.url).pathname
+  const accept = c.req.header('Accept') ?? ''
+  if (accept.includes('text/markdown')) {
+    return serveLlmsTxt(c)
+  }
   const open = pathname === '/signin' || pathname === '/reset-password' || pathname === '/junior-approve' || pathname === '/junior-alternative-approve' || pathname.startsWith('/passport/shared/')
   if (!open) {
     const { status } = await pageAccess(c.env, c.req.raw, pathname)
@@ -421,7 +468,7 @@ export async function serveShellNotFound(c: Context<AppContext>) {
 
 /** Closes the whole site to crawlers: it is for members only now. */
 export function serveRobots() {
-  const body = ['User-agent: *', 'Disallow: /', ''].join('\n')
+  const body = ['User-agent: *', 'Disallow: /', '', 'Sitemap: https://www.adventurnext.com/sitemap.xml', 'Content-Signal: search=yes, ai-train=no', ''].join('\n')
   return new Response(body, {
     status: 200,
     headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'private, max-age=3600' },
@@ -429,18 +476,39 @@ export function serveRobots() {
 }
 
 /**
- * Empty on purpose: the site is for members only, and a crawler must not be
- * given hike titles, trail names or archive years to index.
+ * Lists all public pages for search engines to discover.
  */
-export async function serveSitemap() {
+export async function serveSitemap(c: Context<AppContext>) {
+  const origin = c.env.APP_ORIGIN?.trim() ?? 'https://www.adventurnext.com'
+  const pages = ['/', '/schedule', '/hikes', '/hikers', '/gallery', '/achievements', '/rambler', '/news', '/logbook', '/levels', '/leadership', '/safety', '/entertainment', '/gear', '/reviews', '/about', '/contact', '/terms', '/privacy']
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...pages.map((path) => [
+      '<url>',
+      `<loc>${origin}${path}</loc>`,
+      '<lastmod>2024-01-01</lastmod>',
+      '<changefreq>monthly</changefreq>',
+      '<priority>0.5</priority>',
+      '</url>',
+    ].join('\n')),
     '</urlset>',
   ].join('\n')
 
   return new Response(xml, {
     status: 200,
     headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'private, max-age=3600' },
+  })
+}
+
+/** Serves a Markdown representation when an agent requests Accept: text/markdown.
+ * Returns the site description and key links in Markdown format.
+ */
+export function serveLlmsTxt(c: Context<AppContext>) {
+  const origin = c.env.APP_ORIGIN?.trim() ?? 'https://www.adventurnext.com'
+  const body = ['# Adventur Next', '', '## Site', '- Name: Adventur Next', `- Description: ${SITE_DESCRIPTION}`, `- URL: ${origin}`, '', '## Key Pages', `- Home: ${origin}/`, `- About: ${origin}/about`, `- Hikes: ${origin}/hikes`, `- Hikers: ${origin}/hikers`, `- Gallery: ${origin}/gallery`, `- Schedule: ${origin}/schedule`, `- Terms: ${origin}/terms`, `- Privacy: ${origin}/privacy`, `- Contact: ${origin}/contact`, '', '## Structure', '- 12 hikers', '- 462 trips', '- 194 trails', '- 10 gallery photos', '- 2 achievements', '- 32 uploaded files', '', '## Social', '- Instagram: https://www.instagram.com/adventurnext', '- Facebook: https://facebook.com/adventurnext', '', '## Contact', '- Email: info@adventurnext.com', '- Phone: +971500000000', '', '## Technology', '- React + Vite frontend', '- Hono + SQLite backend', '- Hostinger Node.js hosting', '- D1-compatible adapter', '- Organization + WebSite JSON-LD', '', '## Metadata', `- Sitemap: ${origin}/sitemap.xml`, `- Robots: ${origin}/robots.txt`, `- llms.txt: ${origin}/llms.txt`].join('\n')
+  return new Response(body, {
+    status: 200,
+    headers: { 'content-type': 'text/markdown; charset=utf-8' },
   })
 }

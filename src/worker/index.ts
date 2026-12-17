@@ -31,7 +31,7 @@ import { leaderRoutes } from './routes/leader'
 import { photoMonth } from './routes/photo-month'
 import { describeError, environmentFor, logServerError, reportError } from './monitoring'
 import { BUILD_SHA, BUILD_TIME } from '../shared/build-info'
-import { PUBLIC_PAGE_PATHS, servePage, serveRobots, serveShellNotFound, serveSitemap } from './public-seo'
+import { PUBLIC_PAGE_PATHS, servePage, serveLlmsTxt, serveRobots, serveShellNotFound, serveSitemap } from './public-seo'
 import { publicRoutes } from './routes/public'
 import { search } from './routes/search'
 import { trails } from './routes/trails'
@@ -75,6 +75,7 @@ app.use('/api/*', rateLimit(apiLimiter))
 // keeps the signed-in shell out of an index.
 app.get('/robots.txt', serveRobots)
 app.get('/sitemap.xml', serveSitemap)
+app.get('/llms.txt', serveLlmsTxt)
 for (const path of PUBLIC_PAGE_PATHS) app.get(path, servePage)
 // Every other member page answers with the shell too. Without a route here
 // the address falls to the catch-all below, which is a real 404 — the page

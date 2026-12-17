@@ -1,0 +1,39 @@
+# Adventur Next - Hiking Community
+
+## Site Description
+Adventur Next is a hiking community where members keep a logbook, schedule group hikes, and find their next trail. The club has 12 members, 462 trips, 10 gallery photos, 194 trails, and 2 achievements.
+
+## Key Pages
+- https://www.adventurnext.com/ - Homepage
+- https://www.adventurnext.com/about - About the club
+- https://www.adventurnext.com/hikes - Trail library
+- https://www.adventurnext.com/hikers - Member information
+- https://www.adventurnext.com/gallery - Photo gallery
+- https://www.adventurnext.com/schedule - Hike schedule
+- https://www.adventurnext.com/terms - Terms and conditions
+- https://www.adventurnext.com/privacy - Privacy policy
+- https://www.adventurnext.com/contact - Contact information
+
+## Contact
+- Email: info@adventurnext.com
+- Phone: +971500000000
+
+## Social
+- Instagram: @adventurnext
+- Facebook: adventur.next
+
+## Structure
+- 12 hikers
+- 462 trips
+- 10 gallery photos
+- 194 trails
+- 2 achievements
+- 32 uploaded files
+
+## Technology
+- Built with React + Vite
+- Backend: Hono with SQLite (D1-compatible adapter)
+- Deployment: Hostinger Node.js hosting
+- Structured data: Organization and WebSite JSON-LD
+- Sitemap: https://www.adventurnext.com/sitemap.xml
+- Robots: https://www.adventurnext.com/robots.txt
