@@ -5,6 +5,7 @@ import {
   CORS_ALLOW_METHODS,
   CORS_MAX_AGE_SECONDS,
   corsAllowedOrigins,
+  corsPreflightResponse,
   isAllowedCorsOrigin,
   isAllowedOriginRequest,
   normalizeOrigin,
@@ -47,6 +48,41 @@ describe('CORS origin configuration', () => {
     ])
     const own = env({ APP_ORIGIN: '', CORS_ALLOWED_ORIGINS: '' })
     expect([...corsAllowedOrigins(own, request('/api/health'))]).toEqual(['https://www.adventurnext.com'])
+  })
+
+  it('allows the host that served the request, even when APP_ORIGIN names another form of the domain', () => {
+    // Hostinger's proxy terminates TLS, so Node sees http on the socket while
+    // the browser's Origin is https. The Host header is what the browser sent.
+    const configured = env({ APP_ORIGIN: 'https://www.adventurnext.com' })
+    const apexPost = new Request('http://adventurnext.com/auth/local/signin', {
+      method: 'POST',
+      headers: { Host: 'adventurnext.com', Origin: 'https://adventurnext.com' },
+    })
+    expect(isAllowedOriginRequest(apexPost, configured)).toBe(true)
+    const wwwPost = new Request('http://www.adventurnext.com/auth/local/signin', {
+      method: 'POST',
+      headers: { Host: 'www.adventurnext.com', Origin: 'https://www.adventurnext.com' },
+    })
+    expect(isAllowedOriginRequest(wwwPost, configured)).toBe(true)
+    const preflight = new Request('http://adventurnext.com/auth/local/signin', {
+      method: 'OPTIONS',
+      headers: { Host: 'adventurnext.com', Origin: 'https://adventurnext.com' },
+    })
+    const response = corsPreflightResponse(preflight, configured)
+    expect(response?.status).toBe(204)
+    expect(response?.headers.get('access-control-allow-origin')).toBe('https://adventurnext.com')
+    // A cross-origin site is still refused, even with the same APP_ORIGIN.
+    const evilPost = new Request('http://adventurnext.com/auth/local/signin', {
+      method: 'POST',
+      headers: { Host: 'adventurnext.com', Origin: 'https://evil.example' },
+    })
+    expect(isAllowedOriginRequest(evilPost, configured)).toBe(false)
+    // The proxy's forwarded host is honoured too.
+    const forwarded = new Request('http://127.0.0.1:3000/auth/local/signin', {
+      method: 'POST',
+      headers: { 'X-Forwarded-Host': 'adventurnext.com', Origin: 'https://adventurnext.com' },
+    })
+    expect(isAllowedOriginRequest(forwarded, configured)).toBe(true)
   })
 
   it('accepts an explicit allowed origin and refuses unknown origins', () => {

@@ -29,6 +29,39 @@ export function normalizeOrigin(raw: string | null | undefined): string | null {
   }
 }
 
+/**
+ * The origins of the host that actually served this request.
+ *
+ * A browser only sends an Origin header, and a request to the same host is
+ * same-origin by definition. Behind a TLS-terminating reverse proxy (Hostinger
+ * LiteSpeed) the Node server sees plain HTTP on the socket, so the scheme is
+ * taken as both https and http for the Host the browser addressed, and the
+ * proxy's X-Forwarded-Host is read too. A browser cannot set either header on
+ * a cross-origin request, so this adds no permission for other sites.
+ */
+function requestOwnOrigins(request: Request): string[] {
+  const origins: string[] = []
+  const add = (value: string | undefined) => {
+    const host = value?.split(',')[0]?.trim()
+    if (!host) return
+    for (const scheme of ['https', 'http']) {
+      const origin = normalizeOrigin(`${scheme}://${host}`)
+      if (origin && !origins.includes(origin)) origins.push(origin)
+    }
+  }
+  add(request.headers.get('host') ?? undefined)
+  add(request.headers.get('x-forwarded-host') ?? undefined)
+  if (!request.headers.get('host')) {
+    try {
+      const own = normalizeOrigin(new URL(request.url).origin)
+      if (own && !origins.includes(own)) origins.push(own)
+    } catch {
+      // An unreadable request URL adds no origin.
+    }
+  }
+  return origins
+}
+
 /** The exact origins allowed for this deployment. */
 export function corsAllowedOrigins(env: Env, request?: Request): Set<string> {
   const allowed = new Set<string>()
@@ -47,6 +80,7 @@ export function corsAllowedOrigins(env: Env, request?: Request): Set<string> {
     const origin = normalizeOrigin(item)
     if (origin) allowed.add(origin)
   }
+  if (request) for (const origin of requestOwnOrigins(request)) allowed.add(origin)
   return allowed
 }
 
