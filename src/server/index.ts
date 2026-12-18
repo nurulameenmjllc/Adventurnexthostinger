@@ -45,7 +45,8 @@ import { openFileStore } from './file-store'
 
 // --- Settings ----------------------------------------------------------------
 
-const PORT = process.env.PORT ? Number(process.env.PORT) : 3000
+const assignedPort = Number(process.env.PORT)
+const PORT = Number.isInteger(assignedPort) && assignedPort > 0 ? assignedPort : 3000
 const HOST = process.env.HOST ?? '0.0.0.0'
 const APP_ORIGIN = (process.env.APP_ORIGIN ?? `http://localhost:${PORT}`).replace(/\/+$/, '')
 const DATA_DIR = resolve(process.env.DATA_DIR ?? join(process.cwd(), 'data'))
@@ -136,49 +137,58 @@ const assets: Fetcher = {
 } as unknown as Fetcher
 
 // --- Bindings in the shapes the app already expects --------------------------
+// Opening the database and scanning uploads are not needed to open the port.
+// Hostinger stops an app that does not call listen() within 3 seconds, so both
+// are done lazily, after the listener is up (see the serve callback below).
 
-const db = openSqliteDatabase(DB_PATH)
+let database: D1Database | null = null
+let files: (R2Bucket & { backfillTypesInBackground(): Promise<number> }) | null = null
+let env: Env | null = null
 
-const files = openFileStore({ dir: FILES_DIR })
-// Old objects have no type sidecar. Detect their type from the bytes once
-// at boot; after the first run there is nothing left to write.
-const backfilled = files.backfillTypes()
-if (backfilled > 0) console.log(`[server] wrote ${backfilled} missing file type(s) from the file bytes.`)
+function createEnv(): Env {
+  database = openSqliteDatabase(DB_PATH)
+  const store = openFileStore({ dir: FILES_DIR })
+  files = store
+  return {
+    ASSETS: assets,
+    DB: database,
+    FILES: store,
+    APP_ORIGIN,
+    // A public host must not sign visitors in as the development user. A
+    // container runs with NODE_ENV=production, so the local APP_ORIGIN default
+    // above cannot open the local sign-in by itself (src/worker/auth.ts).
+    DEV_SIGN_IN: process.env.NODE_ENV === 'production' ? 'off' : undefined,
+    FREEBUFF_CLIENT_ID: process.env.FREEBUFF_CLIENT_ID,
+    LOCAL_AUTH: process.env.LOCAL_AUTH,
+    FREEBUFF_ISSUER: process.env.FREEBUFF_ISSUER,
+    ADMIN_EMAILS: process.env.ADMIN_EMAILS,
+    MASTER_ADMIN_EMAIL: process.env.MASTER_ADMIN_EMAIL,
+    GOOGLE_PLACES_API_KEY: process.env.GOOGLE_PLACES_API_KEY,
+    GOOGLE_PLACE_ID: process.env.GOOGLE_PLACE_ID,
+    GOOGLE_SITE_VERIFICATION: process.env.GOOGLE_SITE_VERIFICATION,
+    GA_MEASUREMENT_ID: process.env.GA_MEASUREMENT_ID,
+    SENT_API_KEY: process.env.SENT_API_KEY,
+    SENT_TEMPLATE_ID: process.env.SENT_TEMPLATE_ID,
+    SENT_REMINDER_TEMPLATE_ID: process.env.SENT_REMINDER_TEMPLATE_ID,
+    SENT_WEBHOOK_SECRET: process.env.SENT_WEBHOOK_SECRET,
+    ADMIN_WHATSAPP_NUMBER: process.env.ADMIN_WHATSAPP_NUMBER,
+    VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    SENTRY_DSN: process.env.SENTRY_DSN,
+    INSTAGRAM_USER_ID: process.env.INSTAGRAM_USER_ID,
+    INSTAGRAM_ACCESS_TOKEN: process.env.INSTAGRAM_ACCESS_TOKEN,
+    INSTAGRAM_API_VERSION: process.env.INSTAGRAM_API_VERSION,
+    YOUTUBE_CHANNEL_ID: process.env.YOUTUBE_CHANNEL_ID,
+    // REALTIME (the Cloudflare Durable Object) is absent on this host. The
+    // in-process hub below carries the same rooms over long polling instead.
+    REALTIME_HUB: realtimeHub,
+  }
+}
 
-const env: Env = {
-  ASSETS: assets,
-  DB: db,
-  FILES: files,
-  APP_ORIGIN,
-  // A public host must not sign visitors in as the development user. A
-  // container runs with NODE_ENV=production, so the local APP_ORIGIN default
-  // above cannot open the local sign-in by itself (src/worker/auth.ts).
-  DEV_SIGN_IN: process.env.NODE_ENV === 'production' ? 'off' : undefined,
-  FREEBUFF_CLIENT_ID: process.env.FREEBUFF_CLIENT_ID,
-  LOCAL_AUTH: process.env.LOCAL_AUTH,
-  FREEBUFF_ISSUER: process.env.FREEBUFF_ISSUER,
-  ADMIN_EMAILS: process.env.ADMIN_EMAILS,
-  MASTER_ADMIN_EMAIL: process.env.MASTER_ADMIN_EMAIL,
-  GOOGLE_PLACES_API_KEY: process.env.GOOGLE_PLACES_API_KEY,
-  GOOGLE_PLACE_ID: process.env.GOOGLE_PLACE_ID,
-  GOOGLE_SITE_VERIFICATION: process.env.GOOGLE_SITE_VERIFICATION,
-  GA_MEASUREMENT_ID: process.env.GA_MEASUREMENT_ID,
-  SENT_API_KEY: process.env.SENT_API_KEY,
-  SENT_TEMPLATE_ID: process.env.SENT_TEMPLATE_ID,
-  SENT_REMINDER_TEMPLATE_ID: process.env.SENT_REMINDER_TEMPLATE_ID,
-  SENT_WEBHOOK_SECRET: process.env.SENT_WEBHOOK_SECRET,
-  ADMIN_WHATSAPP_NUMBER: process.env.ADMIN_WHATSAPP_NUMBER,
-  VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
-  RESEND_API_KEY: process.env.RESEND_API_KEY,
-  EMAIL_FROM: process.env.EMAIL_FROM,
-  SENTRY_DSN: process.env.SENTRY_DSN,
-  INSTAGRAM_USER_ID: process.env.INSTAGRAM_USER_ID,
-  INSTAGRAM_ACCESS_TOKEN: process.env.INSTAGRAM_ACCESS_TOKEN,
-  INSTAGRAM_API_VERSION: process.env.INSTAGRAM_API_VERSION,
-  YOUTUBE_CHANNEL_ID: process.env.YOUTUBE_CHANNEL_ID,
-  // REALTIME (the Cloudflare Durable Object) is absent on this host. The
-  // in-process hub below carries the same rooms over long polling instead.
-  REALTIME_HUB: realtimeHub,
+function getEnv(): Env {
+  if (!env) env = createEnv()
+  return env
 }
 
 // --- Execution context -------------------------------------------------------
@@ -203,7 +213,9 @@ function nodeContext(): ExecutionContext {
 
 const server = serve(
   {
-    fetch: (request) => worker.fetch(request, env, nodeContext()),
+    // getEnv() opens the database on the first call. No database or file work
+    // runs before listen(), so the port opens at once.
+    fetch: (request) => worker.fetch(request, getEnv(), nodeContext()),
     port: PORT,
     hostname: HOST,
   },
@@ -225,6 +237,21 @@ const server = serve(
     } else if (!process.env.FREEBUFF_CLIENT_ID) {
       console.log('[server] no FREEBUFF_CLIENT_ID: sign-in is off except the local development user, never behind a proxy or in production.')
     }
+    // Non-essential work runs after the listener is open. The backfill walks
+    // the upload folder in small async steps, so requests are not blocked.
+    setImmediate(() => {
+      try {
+        getEnv()
+        files
+          ?.backfillTypesInBackground()
+          .then((count) => {
+            if (count > 0) console.log(`[server] wrote ${count} missing file type(s) from the file bytes.`)
+          })
+          .catch((error) => console.error('[server] file type backfill failed', error))
+      } catch (error) {
+        console.error('[server] background start failed', error)
+      }
+    })
   },
 )
 
@@ -237,7 +264,7 @@ const server = serve(
 async function runScheduled(cron: string): Promise<void> {
   const event = { cron, scheduledTime: Date.now() } as unknown as ScheduledController
   try {
-    await worker.scheduled(event, env, nodeContext())
+    await worker.scheduled(event, getEnv(), nodeContext())
   } catch (error) {
     console.error('[server] scheduled work failed', error)
   }
@@ -252,7 +279,7 @@ function shutdown(signal: string): void {
   console.log(`[server] ${signal} received; shutting down`)
   server.close(() => {
     try {
-      ;(db as unknown as { close?: () => void }).close?.()
+      ;(database as unknown as { close?: () => void } | null)?.close?.()
     } catch {
       // Already closed.
     }
