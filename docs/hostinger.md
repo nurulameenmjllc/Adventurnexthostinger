@@ -158,7 +158,9 @@ Without them, forgot-password answers cleanly but sends nothing.
 | Setting | Value |
 |---|---|
 | Node version | 22 |
-| Build command | `npm run build:hostinger` |
+| Framework preset | Hono (or Other) |
+| Build command | `bun run build` |
+| Entry file | `dist-server/server.mjs` |
 | Start command | `node dist-server/server.mjs` |
 | `NODE_ENV` | `production` |
 | `LOCAL_AUTH` | `on` |
@@ -187,12 +189,30 @@ the sweeps running even in quiet weeks. The cron needs the URL only.
 
 Turn on the free SSL certificate and force HTTPS before cutover.
 
+**Entry file must stay on the Node server.** Hostinger stores the entry file in
+hPanel. No file in this repository sets it. Hostinger detects it from
+`package.json`; `main` and the `start` script both point to
+`dist-server/server.mjs`, so detection picks the Node server.
+
+Never use `dist/adventurnext/index.js` as the entry file. That file is the
+Cloudflare Worker bundle, made from the `name` in `wrangler.jsonc`. Node starts
+it, but it never calls `listen()`, so Hostinger stops it after 3 seconds. If the
+Entry file field shows it, open **Deployments → Deployment settings** and set:
+
+- Framework preset: **Hono** (or **Other**)
+- Build script: **build** (`bun run build`)
+- Entry file: **`dist-server/server.mjs`**
+
+Click **Save and redeploy**. Do not click **Apply fix** on a failed build if it
+suggests `dist/adventurnext/index.js`.
+
 ## 9. Deploy steps (for the day you approve)
 
 1. Merge the tested code into the `hostinger` branch. Push to GitHub.
 2. Hostinger panel → create a Web App from the GitHub repository,
-   branch `hostinger`. Build: `npm run build:hostinger`.
-   Start: `node dist-server/server.mjs`. Node 22.
+   branch `hostinger`. Build: `bun run build`.
+   Entry file: `dist-server/server.mjs`. Start: `node dist-server/server.mjs`.
+   Node 22.
 3. Set the variables in §8. Confirm `DATA_DIR` (warning above).
 4. Restore the data (§5). Boot. Test on the temporary Hostinger URL (§10).
 5. Take a **fresh** backup of the live site. Restore again if anything changed.

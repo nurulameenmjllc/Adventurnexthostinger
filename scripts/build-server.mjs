@@ -38,6 +38,19 @@ if (!existsSync(join(root, 'dist', 'client', 'index.html'))) {
   console.warn('[build-server] no dist/client yet; run the normal build (bun run build) for the static site.')
 }
 
+// Hostinger detects the entry file from package.json. Keep both fields on the
+// Node server so a fresh detection never picks the Cloudflare Worker bundle.
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+const expectedEntry = 'dist-server/server.mjs'
+if (pkg.main !== expectedEntry || !String(pkg.scripts?.start ?? '').includes(expectedEntry)) {
+  console.error(`[build-server] package.json must have "main": "${expectedEntry}" and a "start" script that runs it.`)
+  process.exit(1)
+}
+if (!existsSync(join(outdir, 'server.mjs'))) {
+  console.error(`[build-server] ${expectedEntry} was not written.`)
+  process.exit(1)
+}
+
 // --- Build stamp -------------------------------------------------------------
 // Only server.mjs needs it: it is the bundle that answers /api/health.
 // restore.mjs and copy-backup.mjs never report a commit.
