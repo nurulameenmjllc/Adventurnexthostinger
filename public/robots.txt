@@ -11,7 +11,7 @@ Disallow: /account/
 Disallow: /api/
 
 # Sitemap
-Sitemap: https://www.adventurnext.com/sitemap.xml
+Sitemap: https://adventurnext.com/sitemap.xml
 
 # Google-specific
 Googlebot: *

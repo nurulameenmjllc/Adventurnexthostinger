@@ -361,7 +361,7 @@ describe('every client page route on the real worker', () => {
 })
 
 describe('the sitemap', () => {
-  it('is empty: a crawler gets no hike titles, trail names or archive years', async () => {
+  it('lists only the public pages and no hike titles, trail names or archive years', async () => {
     const db = await seeded()
     const response = await publicApp().request('/sitemap.xml', {}, env(db))
 
@@ -370,14 +370,20 @@ describe('the sitemap', () => {
     expect(response.headers.get('cache-control')).toBe('private, max-age=3600')
     const xml = await response.text()
     expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
-    expect(xml).not.toContain('<loc>')
+    expect(xml).toContain(`<loc>${ORIGIN}/</loc>`)
+    expect(xml).toContain(`<loc>${ORIGIN}/about</loc>`)
+    expect(xml).toContain(`<loc>${ORIGIN}/contact</loc>`)
+    expect(xml).toContain(`<loc>${ORIGIN}/terms</loc>`)
+    expect(xml).toContain(`<loc>${ORIGIN}/privacy</loc>`)
+    expect(xml).not.toContain('/schedule/')
+    expect(xml).not.toContain('/hikes/')
     expect(xml).not.toContain('Wadi Shawka')
   })
 
-  it('is empty with no database attached too', async () => {
+  it('lists the public pages with no database attached too', async () => {
     const response = await publicApp().request('/sitemap.xml', {}, { ASSETS: assets(), APP_ORIGIN: ORIGIN } as unknown as Env)
     expect(response.status).toBe(200)
-    expect(await response.text()).not.toContain('<loc>')
+    expect(await response.text()).toContain(`<loc>${ORIGIN}/</loc>`)
   })
 })
 
@@ -399,14 +405,15 @@ describe('an unknown path', () => {
 })
 
 describe('robots.txt', () => {
-  it('closes the whole site, with nothing left to index', async () => {
+  it('closes the whole site and points crawlers to the sitemap', async () => {
     const db = await seeded()
     const body = await (await publicApp().request('/robots.txt', {}, env(db))).text()
 
     expect(body).toContain('User-agent: *')
     expect(body).toContain('Disallow: /')
     expect(body).not.toContain('Allow:')
-    expect(body).not.toContain('Sitemap:')
+    expect(body).toContain('Sitemap: https://adventurnext.com/sitemap.xml')
+    expect(body).toContain('Content-Signal: search=yes, ai-train=no')
   })
 })
 

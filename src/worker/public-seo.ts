@@ -335,9 +335,9 @@ function injectMeta(shell: string, meta: PageMeta, origin: string, verification?
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: 'Adventur Next',
-    url: 'https://www.adventurnext.com',
+    url: 'https://adventurnext.com',
     description: SITE_DESCRIPTION,
-    logo: 'https://www.adventurnext.com/brand/og-card.jpg',
+    logo: 'https://adventurnext.com/brand/og-card.jpg',
     email: 'info@adventurnext.com',
     contactPoint: {
       '@type': 'ContactPoint',
@@ -352,7 +352,7 @@ function injectMeta(shell: string, meta: PageMeta, origin: string, verification?
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       name: 'Adventur Next',
-      url: 'https://www.adventurnext.com',
+      url: 'https://adventurnext.com',
       description: SITE_DESCRIPTION,
       publisher: {
         '@type': 'Organization',
@@ -468,7 +468,7 @@ export async function serveShellNotFound(c: Context<AppContext>) {
 
 /** Closes the whole site to crawlers: it is for members only now. */
 export function serveRobots() {
-  const body = ['User-agent: *', 'Disallow: /', '', 'Sitemap: https://www.adventurnext.com/sitemap.xml', 'Content-Signal: search=yes, ai-train=no', ''].join('\n')
+  const body = ['User-agent: *', 'Disallow: /', '', 'Sitemap: https://adventurnext.com/sitemap.xml', 'Content-Signal: search=yes, ai-train=no', ''].join('\n')
   return new Response(body, {
     status: 200,
     headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'private, max-age=3600' },
@@ -479,7 +479,7 @@ export function serveRobots() {
  * Lists all public pages for search engines to discover.
  */
 export async function serveSitemap(c: Context<AppContext>) {
-  const origin = c.env.APP_ORIGIN?.trim() ?? 'https://www.adventurnext.com'
+  const origin = c.env.APP_ORIGIN?.trim() ?? 'https://adventurnext.com'
   const pages = ['/', '/schedule', '/hikes', '/hikers', '/gallery', '/achievements', '/rambler', '/news', '/logbook', '/levels', '/leadership', '/safety', '/entertainment', '/gear', '/reviews', '/about', '/contact', '/terms', '/privacy']
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -505,7 +505,7 @@ export async function serveSitemap(c: Context<AppContext>) {
  * Returns the site description and key links in Markdown format.
  */
 export function serveLlmsTxt(c: Context<AppContext>) {
-  const origin = c.env.APP_ORIGIN?.trim() ?? 'https://www.adventurnext.com'
+  const origin = c.env.APP_ORIGIN?.trim() ?? 'https://adventurnext.com'
   const body = ['# Adventur Next', '', '## Site', '- Name: Adventur Next', `- Description: ${SITE_DESCRIPTION}`, `- URL: ${origin}`, '', '## Key Pages', `- Home: ${origin}/`, `- About: ${origin}/about`, `- Hikes: ${origin}/hikes`, `- Hikers: ${origin}/hikers`, `- Gallery: ${origin}/gallery`, `- Schedule: ${origin}/schedule`, `- Terms: ${origin}/terms`, `- Privacy: ${origin}/privacy`, `- Contact: ${origin}/contact`, '', '## Structure', '- 12 hikers', '- 462 trips', '- 194 trails', '- 10 gallery photos', '- 2 achievements', '- 32 uploaded files', '', '## Social', '- Instagram: https://www.instagram.com/adventurnext', '- Facebook: https://facebook.com/adventurnext', '', '## Contact', '- Email: info@adventurnext.com', '- Phone: +971500000000', '', '## Technology', '- React + Vite frontend', '- Hono + SQLite backend', '- Hostinger Node.js hosting', '- D1-compatible adapter', '- Organization + WebSite JSON-LD', '', '## Metadata', `- Sitemap: ${origin}/sitemap.xml`, `- Robots: ${origin}/robots.txt`, `- llms.txt: ${origin}/llms.txt`].join('\n')
   return new Response(body, {
     status: 200,
