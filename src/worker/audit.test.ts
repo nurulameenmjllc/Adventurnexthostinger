@@ -243,7 +243,7 @@ describe('audit middleware', () => {
     expect((await hono.request('/api/limited/item', { headers: { 'cf-connecting-ip': '198.51.100.5' } }, env)).status).toBe(429)
     expect((await hono.request('/api/private', { headers: { 'cf-connecting-ip': '198.51.100.6' } }, env)).status).toBe(401)
 
-    const rows = (await db.prepare(`SELECT action, target_id, status, outcome, actor_email FROM audit_log ORDER BY created_at ASC`).all())?.results as unknown as {
+    const rows = (await db.prepare(`SELECT action, target_id, status, outcome, actor_email FROM audit_log ORDER BY created_at ASC, rowid ASC`).all())?.results as unknown as {
       action: string
       target_id: string
       status: number
