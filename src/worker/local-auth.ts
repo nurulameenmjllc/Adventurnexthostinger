@@ -372,11 +372,37 @@ localAuthRoutes.post('/forgot-password', rateLimit(forgotPasswordLimiter), async
     return c.json(generic)
   }
   const db = c.get('db') as D1Database
+  // A member who already has a local password is in local_credentials.
+  // A migrated member may not: their account is in hikers (same sub) and they
+  // have never set a local password. Fall back to hikers so Forgot password
+  // still sends them a link and the reset creates their credential row.
   const cred = await db
     .prepare(`SELECT sub, display_name FROM local_credentials WHERE lower(email) = ?`)
     .bind(email)
     .first<{ sub: string; display_name: string | null }>()
-  if (!cred) {
+  let account: { sub: string; display_name: string | null } | null = cred ?? null
+  if (!account) {
+    // Only match hikers with a non-empty email. If several hikers share the
+    // email, refuse safely with the same generic answer instead of picking one.
+    const matches = await db
+      .prepare(`SELECT sub, name FROM hikers WHERE trim(email) <> '' AND lower(trim(email)) = ? ORDER BY sub LIMIT 2`)
+      .bind(email)
+      .all<{ sub: string; name: string | null }>()
+    if (matches.results.length === 1) {
+      account = { sub: matches.results[0].sub, display_name: matches.results[0].name }
+    } else if (matches.results.length > 1) {
+      await auditLocalAuth(c, {
+        action: 'auth.password_reset.requested',
+        targetId: 'forgot_password',
+        targetLabel: maskEmail(email),
+        details: { account_found: true, ambiguous: true, sent: false },
+        status: 200,
+        outcome: 'rejected',
+      })
+      return c.json(generic)
+    }
+  }
+  if (!account) {
     await auditLocalAuth(c, {
       action: 'auth.password_reset.requested',
       targetId: 'forgot_password',
@@ -386,13 +412,13 @@ localAuthRoutes.post('/forgot-password', rateLimit(forgotPasswordLimiter), async
     })
     return c.json(generic)
   }
-  const token = await newPasswordResetToken(db, cred.sub, email)
+  const token = await newPasswordResetToken(db, account.sub, email)
   const origin = originOf(c)
   const result = await sendEmail(c.env, {
     to: email,
     subject: 'Reset your Adventur Next password',
     text: [
-      `Hi ${cred.display_name || 'hiker'},`,
+      `Hi ${account.display_name || 'hiker'},`,
       '',
       'Use this link within 1 hour to choose a new Adventur Next password:',
       `${origin}/reset-password?token=${token}`,
