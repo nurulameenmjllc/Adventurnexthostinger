@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import type { FreebuffUser } from '@freebuff/auth'
 
 import { isAdminUser } from '../admin'
-import { notifyAllAdmins } from '../notifications-helper'
+import { upsertRequestNotification } from '../notifications-helper'
 import { recordAudit } from '../audit'
 import {
   REPORT_REASONS,
@@ -405,18 +405,17 @@ ${description ?? ''}`
     // Best effort: a mention must never fail the post itself.
   }
 
-  // Notify admins about the new pending achievement (best-effort, non-blocking).
+  // Notify admins about the new pending achievement through the shared request
+  // notification, so it also appears in the central Requests & Notifications Centre.
   if (typeof body.status !== 'string' || body.status !== 'draft') {
-    try {
-      await notifyAllAdmins(db, c.env, {
-        type: 'pending_achievement',
-        title: `New achievement: ${title}`,
-        body: `${user.name ?? user.email ?? 'A member'} submitted "${title}" for approval.`,
-        link: `/achievements/${achievementId}`,
-      })
-    } catch {
-      // Best effort.
-    }
+    await upsertRequestNotification(db, {
+      requestType: 'achievement',
+      requestId: achievementId,
+      type: 'pending_achievement',
+      title: `New Adventure Story: ${title}`,
+      body: `${user.name ?? user.email ?? 'A member'} submitted "${title}" for approval.`,
+      status: 'pending',
+    })
   }
 
   return c.json({ achievement: await loadAchievement(db, achievementId), status: 'pending' }, 201)
@@ -428,9 +427,9 @@ achievements.patch('/:id/approve', async (c) => {
   const user = c.get('user')
   const achievementId = c.req.param('id')
   const row = await db
-    .prepare(`SELECT author_sub, status, featured FROM achievements WHERE id = ?`)
+    .prepare(`SELECT author_sub, title, status, featured FROM achievements WHERE id = ?`)
     .bind(achievementId)
-    .first<{ author_sub: string; status: string | null; featured: number | null }>()
+    .first<{ author_sub: string; title: string | null; status: string | null; featured: number | null }>()
   if (!row) return c.json({ error: 'not_found', message: 'Achievement not found.' }, 404)
   const admin = isAdminUser(c.env, user)
   if (!admin) {
@@ -489,6 +488,17 @@ achievements.patch('/:id/approve', async (c) => {
       link: `/achievements/${achievementId}`,
     }).catch(() => undefined)
     await recordModeration(db, user, 'post.rejected', 'post', achievementId, achievementId, reasonText)
+  }
+  if (approved || rejected) {
+    const reviewer = user.email?.trim().toLowerCase() || user.sub
+    await upsertRequestNotification(db, {
+      requestType: 'achievement',
+      requestId: achievementId,
+      type: 'pending_achievement',
+      status: approved ? 'approved' : 'rejected',
+      title: approved ? 'Adventure Story approved' : 'Adventure Story rejected',
+      body: `"${row.title ?? 'Adventure Story'}" was ${approved ? 'approved' : 'rejected'} by ${reviewer}.`,
+    })
   }
   return c.json({ ok: true })
 })

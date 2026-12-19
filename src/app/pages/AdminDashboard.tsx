@@ -719,6 +719,7 @@ export function AdminDashboard() {
           {[
             { to: '/hikers', label: 'Manage hikers', hint: 'Profiles, safety details and badges.' },
             { to: '/schedule', label: 'Manage hikes', hint: 'Plan, edit or cancel a scheduled hike.' },
+            { to: '/admin/requests', label: 'Requests & Notifications', hint: 'Pending member requests and admin notifications in one place.' },
             { to: '/admin/site', label: 'Customize site', hint: 'Copy, colours and menu toggles.' },
             { to: '/admin/analytics', label: 'Analytics', hint: 'Hikers, hikes, RSVPs and trail popularity.' },
             { to: '/admin/safety-review', label: 'Safety review', hint: 'Open closing checklists, incidents and follow-up actions.' },

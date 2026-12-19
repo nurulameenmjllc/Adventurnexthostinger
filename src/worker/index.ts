@@ -45,6 +45,7 @@ import { changeAlerts } from './whatsapp'
 import { realtime } from './routes/realtime'
 import { socialAdmin, socialFeed } from './routes/social'
 import { notifications } from './routes/notifications'
+import { adminRequests } from './routes/admin-requests'
 import { juniorAdmin, juniorApproval } from './routes/junior'
 import { localAuthRoutes } from './local-auth'
 import { passport, publicPassportShare } from './routes/passport'
@@ -93,6 +94,7 @@ for (const path of [
   '/admin/site',
   '/admin/import-export',
   '/admin/analytics',
+  '/admin/requests',
 ]) app.get(path, servePage)
 app.get('/schedule/:id', servePage)
 // A trail page is often opened from a shared link or a bookmark, not in-app
@@ -407,6 +409,9 @@ api.route('/brand', brandAdmin)
 api.route('/site-settings', siteSettings)
 api.route('/admin/registration-form', registrationForm)
 api.route('/admin/reviews', reviewsAdmin)
+// Mounted before the master-guarded /admin routers so both Admins and Master
+// Admins can use the shared Requests & Notifications Centre.
+api.route('/admin/requests', adminRequests)
 api.route('/admin', hikeTransferRoutes)
 api.route('/admin', adminManager)
 api.route('/admin', storageStatsRoutes)

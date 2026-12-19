@@ -200,7 +200,7 @@ export function TripDetail() {
   )
 
   const claim = useApiMutation(() => claimPastHike(id ?? ''), ['trip', 'trips', 'home', 'trail', 'hiker', 'hikers', 'logs'], {
-    onSuccess: () => toast('Request sent to the master admin'),
+    onSuccess: () => toast('Request sent. It is waiting for Admin approval.'),
   })
   const markOnHike = useApiMutation(() => markAttendance(id ?? ''), ['trip', 'trips'], {
     onSuccess: () => toast('Marked — you were on this hike'),
@@ -212,8 +212,8 @@ export function TripDetail() {
   })
   const reviewClaim = useApiMutation(
     ({ sub, status }: { sub: string; status: 'accepted' | 'rejected' }) => reviewTripClaim(id ?? '', sub, status),
-    ['trip', 'trips', 'home', 'trail', 'hiker', 'hikers', 'logs'],
-    { onSuccess: () => toast('Attendance request updated') },
+    ['trip', 'trips', 'home', 'trail', 'hiker', 'hikers', 'logs', 'admin', 'requests'],
+    { onSuccess: (_, input) => toast(input.status === 'accepted' ? 'Request approved' : 'Request rejected') },
   )
   // A full hike queues the hiker instead of refusing them, so the toast has to
   // say which of the two happened.
@@ -1002,18 +1002,18 @@ export function TripDetail() {
                   <h2 className="text-[14px] font-semibold">Were you on this hike?</h2>
                   {myClaim === 'accepted' ? (
                     <p className="mt-2 text-[13px] text-muted">
-                      The master admin confirmed your attendance — this hike is on your profile and in your logbook.
+                      An Admin approved your request — this hike is on your profile and in your logbook.
                     </p>
                   ) : myClaim === 'pending' ? (
                     <p className="mt-2 text-[13px] text-muted">
-                      Your request is with the master admin. The hike appears on your profile once it is accepted.
+                      Your request is waiting for Admin approval. You will get a notification when it is reviewed.
                     </p>
                   ) : (
                     <>
                       <p className="mt-2 text-[13px] text-muted">
                         {myClaim === 'rejected'
-                          ? 'Your last request was rejected. You can ask the master admin again if you were there.'
-                          : 'Ask the master admin to credit this past hike to your profile. It stays hidden until they accept.'}
+                          ? 'Your last request was rejected. You can send the request again if you were there.'
+                          : 'Tell us you were on this hike. An Admin will review your request before it is added to your profile.'}
                       </p>
                       <Button
                         className="mt-3"
@@ -1021,7 +1021,7 @@ export function TripDetail() {
                         loading={claim.isPending}
                         onClick={() => claim.mutate(undefined)}
                       >
-                        Request credit
+                        I was on this Hike
                       </Button>
                     </>
                   )}
@@ -1053,7 +1053,7 @@ export function TripDetail() {
               {claims && claims.length > 0 && (
                 <div className={past && !isMine ? 'mt-4 border-t border-line pt-4' : ''}>
                   <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
-                    Attendance requests <span className="rounded-[6px] bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">Master admin</span>
+                    Participation requests <span className="rounded-[6px] bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">Admin review</span>
                   </h2>
                   <p className="mt-1 text-[12px] text-muted">
                     Accepting a request adds the hike to that hiker's profile and logbook.
@@ -1073,7 +1073,7 @@ export function TripDetail() {
                               loading={reviewClaim.isPending && reviewClaim.variables?.sub === entry.hiker.sub}
                               onClick={() => reviewClaim.mutate({ sub: entry.hiker.sub, status: 'accepted' })}
                             >
-                              Accept
+                              Approve
                             </Button>
                             <Button
                               size="sm"

@@ -23,7 +23,9 @@ siteContent.get('/', async (c) => {
       .prepare(`SELECT key, value, updated_at FROM site_settings`)
       .all<{ key: string; value: string; updated_at: number }>()
     const updatedAt = rows.results.reduce((latest, row) => Math.max(latest, Number(row.updated_at ?? 0)), 0) || null
-    c.header('Cache-Control', 'private, max-age=300')
+    // Menu toggles and site words change at admin request. A cached copy here
+    // showed the old Published/Unpublished status after a refresh.
+    c.header('Cache-Control', 'private, no-store')
     return c.json({ content: mergeSiteContent(rows.results), updatedAt })
   } catch (error) {
     console.error(error)

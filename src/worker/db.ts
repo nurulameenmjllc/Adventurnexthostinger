@@ -234,6 +234,7 @@ const SCHEMA = [
     note TEXT,
     created_at INTEGER NOT NULL,
     reviewed_at INTEGER,
+    reviewed_by TEXT,
     UNIQUE(trip_id, hiker_sub)
   )`,
   `CREATE TABLE IF NOT EXISTS rsvps (
@@ -629,7 +630,11 @@ const SCHEMA = [
     body TEXT NOT NULL,
     link TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    read_at INTEGER
+    read_at INTEGER,
+    request_type TEXT,
+    request_id TEXT,
+    request_status TEXT,
+    resolved_at INTEGER
   )`,
   // Web Push subscriptions: one per browser and member. push-sender.ts and the
   // push route write them when a member turns notifications on, and the trip
@@ -1425,6 +1430,14 @@ const TRAIL_ALTERS = [
   // record, never from a member claim alone (see passport.ts).
   `ALTER TABLE trails ADD COLUMN is_summit INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE trails ADD COLUMN summit_name TEXT`,
+  `ALTER TABLE trails ADD COLUMN terrain_types TEXT`,
+  `ALTER TABLE trails ADD COLUMN best_season_from_month INTEGER`,
+  `ALTER TABLE trails ADD COLUMN best_season_to_month INTEGER`,
+  `ALTER TABLE trails ADD COLUMN parking_name TEXT`,
+  `ALTER TABLE trails ADD COLUMN parking_address TEXT`,
+  `ALTER TABLE trails ADD COLUMN parking_lat REAL`,
+  `ALTER TABLE trails ADD COLUMN parking_lng REAL`,
+  `ALTER TABLE trails ADD COLUMN parking_place_id TEXT`,
 ]
 
 // Photo of the Month adds fields to the two contest tables that already exist.
@@ -1483,6 +1496,20 @@ const POTM_ALTERS = [
   `ALTER TABLE photo_contest_entries ADD COLUMN disqualified_reason TEXT`,
 ]
 
+// Request workflow columns. Both lists are guarded by the duplicate-column
+// check in runSchema, so existing databases keep every row and add only the
+// new columns on their next start.
+const CLAIM_ALTERS = [
+  `ALTER TABLE ascent_claims ADD COLUMN reviewed_by TEXT`,
+]
+
+const NOTIFICATION_ALTERS = [
+  `ALTER TABLE notifications ADD COLUMN request_type TEXT`,
+  `ALTER TABLE notifications ADD COLUMN request_id TEXT`,
+  `ALTER TABLE notifications ADD COLUMN request_status TEXT`,
+  `ALTER TABLE notifications ADD COLUMN resolved_at INTEGER`,
+]
+
 const AUDIT_ALTERS = [
   `ALTER TABLE audit_log ADD COLUMN ip TEXT`,
   `ALTER TABLE audit_log ADD COLUMN user_agent TEXT`,
@@ -1497,6 +1524,8 @@ async function runSchema(db: D1Database): Promise<void> {
   await db.batch(SCHEMA.map((sql) => db.prepare(sql)))
   for (const sql of [
     ...AUDIT_ALTERS,
+    ...CLAIM_ALTERS,
+    ...NOTIFICATION_ALTERS,
     ...HIKER_ALTERS,
     ...TRIP_ALTERS,
     ...TRAIL_ALTERS,
@@ -1516,6 +1545,19 @@ async function runSchema(db: D1Database): Promise<void> {
       if (!/duplicate column name/i.test(message)) throw error
     }
   }
+  // Backfill the new multi-select terrain column from the old single value,
+  // once, so older trails keep their original terrain text.
+  try {
+    await db.prepare(`UPDATE trails SET terrain_types = json_array(terrain) WHERE terrain_types IS NULL AND terrain IS NOT NULL AND trim(terrain) <> ''`).run()
+  } catch {
+    // Ignore: json1 may be unavailable on some hosts; mapTrail falls back to terrain.
+  }
+  // The request columns exist after the ALTER pass above, including on older
+  // databases. The index is created here, not in SCHEMA, so an existing
+  // notifications table without those columns cannot fail the schema batch.
+  await db
+    .prepare(`CREATE INDEX IF NOT EXISTS notifications_request ON notifications(request_type, request_id)`)
+    .run()
   // One ballot per member per monthly contest: the unique index is the real
   // guard, so a repeated click, a refresh or a direct API call cannot add a
   // second vote. Old rows keep a NULL contest_id and are backfilled by a read.
@@ -2087,6 +2129,20 @@ export function mapStats(r: Row | undefined | null): HikerStats {
   }
 }
 
+function parseTrailTerrainTypes(raw: unknown, legacy: unknown): string[] {
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) return parsed.map((v) => String(v)).filter((v) => v.trim() !== '')
+    } catch {
+      return [raw.trim()]
+    }
+    return [raw.trim()]
+  }
+  if (typeof legacy === 'string' && legacy.trim()) return [legacy.trim()]
+  return []
+}
+
 export function mapTrail(r: Row) {
   return {
     id: r.id as string,
@@ -2100,16 +2156,27 @@ export function mapTrail(r: Row) {
     durationMin: Number(r.duration_min ?? 0),
     difficulty: ((r.difficulty as string | null) ?? 'moderate') as Difficulty,
     trailType: (r.trail_type as string | null) === 'loop' || r.trail_type === 'out-and-back' || r.trail_type === 'point-to-point' ? (r.trail_type as TrailType) : null,
-    trailMarking: (r.trail_marking as string | null) === 'marked' || r.trail_marking === 'unmarked' ? (r.trail_marking as TrailMarking) : null,
+    trailMarking:
+      r.trail_marking === 'marked' || r.trail_marking === 'partially_marked' || r.trail_marking === 'unmarked'
+        ? (r.trail_marking as TrailMarking)
+        : null,
     emirate: typeof r.emirate === 'string' && UAE_EMIRATES.some((name) => name === r.emirate) ? (r.emirate as UaeEmirate) : null,
     parkingUrl: (r.parking_url as string | null) ?? null,
+    parkingName: (r.parking_name as string | null) ?? null,
+    parkingAddress: (r.parking_address as string | null) ?? null,
+    parkingLat: r.parking_lat === null || r.parking_lat === undefined ? null : Number(r.parking_lat),
+    parkingLng: r.parking_lng === null || r.parking_lng === undefined ? null : Number(r.parking_lng),
+    parkingPlaceId: (r.parking_place_id as string | null) ?? null,
     photoUrl: r.photo_key ? `/api/public/trails/${r.id}/photo?v=${Number(r.updated_at ?? 0)}` : null,
     fourByFour: (r.four_by_four as string | null) === 'required' || r.four_by_four === 'not-required' ? (r.four_by_four as FourByFour) : null,
     familyFriendly: Boolean(r.family_friendly),
     terrain: (r.terrain as string | null) ?? null,
+    terrainTypes: parseTrailTerrainTypes(r.terrain_types, r.terrain),
     summary: (r.summary as string | null) ?? null,
     description: (r.description as string | null) ?? null,
     bestSeason: (r.best_season as string | null) ?? null,
+    bestSeasonFromMonth: r.best_season_from_month === null || r.best_season_from_month === undefined ? null : Number(r.best_season_from_month),
+    bestSeasonToMonth: r.best_season_to_month === null || r.best_season_to_month === undefined ? null : Number(r.best_season_to_month),
     wikilocUrl: (r.wikiloc_url as string | null) ?? null,
     isSummit: Boolean(r.is_summit),
     summitName: (r.summit_name as string | null) ?? null,

@@ -50,7 +50,6 @@ const ROUTES: [name: string, method: string, path: string][] = [
   ['hiker edit', 'PATCH', '/api/hikers/praveen'],
   ['hiker delete', 'DELETE', '/api/hikers/praveen'],
   ['password request', 'POST', '/api/hikers/praveen/password-request'],
-  ['attendance review', 'PATCH', '/api/trips/trip-1/claims/praveen'],
 ]
 
 const FILES = {

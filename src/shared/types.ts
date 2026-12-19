@@ -25,15 +25,34 @@ export const TRAIL_TYPE_LABEL: Record<TrailType, string> = {
 }
 
 /** Whether the route carries waymarks or has to be followed by GPS. */
-export type TrailMarking = 'marked' | 'unmarked'
+export type TrailMarking = 'marked' | 'partially_marked' | 'unmarked'
 export const TRAIL_MARKINGS: { key: TrailMarking; label: string }[] = [
   { key: 'marked', label: 'Marked' },
+  { key: 'partially_marked', label: 'Partially Marked' },
   { key: 'unmarked', label: 'Unmarked' },
 ]
 export const TRAIL_MARKING_LABEL: Record<TrailMarking, string> = {
   marked: 'Marked',
+  partially_marked: 'Partially Marked',
   unmarked: 'Unmarked',
 }
+
+export const MONTHS = [
+  'January','February','March','April','May','June',
+  'July','August','September','October','November','December',
+] as const
+export type MonthName = (typeof MONTHS)[number]
+
+/** Grouped terrain types for the trail form's multi-select dropdown. */
+export const TRAIL_TERRAIN_GROUPS: { label: string; options: string[] }[] = [
+  { label: 'Natural terrain', options: ['Rocky','Boulders','Gravel','Loose Stones','Sandy','Desert Sand','Dunes','Muddy','Clay','Earth / Dirt','Compacted Soil','Loose Soil'] },
+  { label: 'Mountain and climbing terrain', options: ['Steep Rocky Slopes','Scrambling','Scree','Slabs / Smooth Rock','Ridge','Mountain Pass','Cliffside','Exposed Rock'] },
+  { label: 'Wadi and water-related terrain', options: ['Wadi Bed','Dry Riverbed','Riverbed','Pebbles','Wet Rocks','Stream Crossing','Water Crossing','Shallow Water','Marshy / Wet Ground'] },
+  { label: 'Vegetation and natural obstacles', options: ['Vegetated Trail','Grassland','Forest / Woodland','Thorny Bushes','Dense Vegetation','Root-covered Ground'] },
+  { label: 'Man-made and developed surfaces', options: ['Paved Road','Asphalt','Concrete','Gravel Road','Dirt Road','Footpath','Steps / Stairs','Wooden Boardwalk','Railway / Track Bed'] },
+  { label: 'Other', options: ['Mixed Terrain','Other'] },
+]
+export const TRAIL_TERRAINS: string[] = TRAIL_TERRAIN_GROUPS.flatMap((g) => g.options)
 
 /** The seven emirates, the UAE's first-level administrative divisions. */
 /** Whether reaching the trailhead needs a four-wheel drive. */
@@ -459,14 +478,30 @@ export interface Trail {
   emirate: UaeEmirate | null
   /** Shared map link to where hikers should park. */
   parkingUrl: string | null
+  /** Saved parking location name. */
+  parkingName?: string | null
+  /** Saved parking full address. */
+  parkingAddress?: string | null
+  /** Saved parking latitude. */
+  parkingLat?: number | null
+  /** Saved parking longitude. */
+  parkingLng?: number | null
+  /** Google Maps Place ID for the saved parking location. */
+  parkingPlaceId?: string | null
   /** The one uploaded photo that shows hikers what this trail looks like. */
   photoUrl: string | null
   fourByFour: FourByFour | null
   familyFriendly: boolean
   terrain: string | null
+  /** Multi-select terrain types; falls back to `terrain` on older rows. */
+  terrainTypes?: string[]
   summary: string | null
   description: string | null
   bestSeason: string | null
+  /** Start month (1-12) of the best season, when selected. */
+  bestSeasonFromMonth?: number | null
+  /** End month (1-12) of the best season, when selected. */
+  bestSeasonToMonth?: number | null
   /** Shared Wikiloc recording; the trail page previews it as a GPS map. */
   wikilocUrl: string | null
   /** Verified summit destination trail; set by the Master Admin only. */
@@ -803,6 +838,7 @@ export interface TripClaim {
   status: AscentClaimStatus
   createdAt: number
   reviewedAt: number | null
+  reviewedBy?: string | null
 }
 
 export interface TripDetail {
@@ -822,7 +858,7 @@ export interface TripDetail {
   myAttendance?: boolean
   /** Admin-only: members who marked attendance, with the time they did. */
   attendance?: { hiker: HikerRef; createdAt: number }[] | null
-  /** Master admin only: every request made for this hike. */
+  /** Admin and Master Admin only: every request made for this hike. */
   claims: TripClaim[] | null
   notes: { sub: string; note: string }[]
   photos: GalleryPhoto[]

@@ -114,6 +114,78 @@ export async function notifyAllAdmins(
   }
 }
 
+/** A shared admin notification id, so a request can never create duplicates. */
+export function requestNotificationId(requestType: string, requestId: string): string {
+  return `req:${requestType}:${requestId}`
+}
+
+/** The central page URL that opens one request. */
+export function adminRequestLink(requestType: string, requestId: string): string {
+  return `/admin/requests?request=${encodeURIComponent(`${requestType}:${requestId}`)}`
+}
+
+/**
+ * Create or update the one shared admin notification for a request. One row is
+ * shared by all Admins and Master Admins, so two Admins cannot see conflicting
+ * statuses and the same request can never create duplicate notifications.
+ */
+export async function upsertRequestNotification(
+  db: D1Database,
+  input: {
+    requestType: string
+    requestId: string
+    type: string
+    title: string
+    body?: string
+    link?: string
+    status?: 'pending' | 'approved' | 'rejected' | 'resolved'
+    createdAt?: number
+  },
+): Promise<string | null> {
+  try {
+    const id = requestNotificationId(input.requestType, input.requestId)
+    const status = input.status ?? 'pending'
+    const at = Date.now()
+    const createdAt = input.createdAt ?? at
+    const link = input.link ?? adminRequestLink(input.requestType, input.requestId)
+    const resolvedAt = status === 'pending' ? null : at
+    await db
+      .prepare(
+        `INSERT INTO notifications
+           (id, recipient_sub, recipient_role, type, title, body, link, created_at, read_at, request_type, request_id, request_status, resolved_at)
+         VALUES (?, 'admins', 'admin', ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           type = excluded.type,
+           title = excluded.title,
+           body = excluded.body,
+           link = excluded.link,
+           request_status = excluded.request_status,
+           resolved_at = excluded.resolved_at,
+           read_at = CASE
+             WHEN excluded.request_status = 'pending' AND notifications.request_status <> 'pending' THEN NULL
+             ELSE notifications.read_at
+           END`,
+      )
+      .bind(
+        id,
+        input.type,
+        input.title,
+        input.body ?? '',
+        link,
+        createdAt,
+        input.requestType,
+        input.requestId,
+        status,
+        resolvedAt,
+      )
+      .run()
+    return id
+  } catch (error) {
+    console.error('[notifications] could not save request notification', error)
+    return null
+  }
+}
+
 /**
  * Generate "attention" notifications for a specific admin.
  * Called when an admin fetches their notifications.

@@ -48,6 +48,7 @@ import type {
 import type { CarpoolBoard } from '../../shared/carpool'
 import type { HallAward, HallBoard, HallMemberProfile } from '../../shared/hall-of-fame'
 import type { SafetyReviewData } from '../../shared/safety-review'
+import type { AdminRequestCentreData } from '../../shared/admin-requests'
 
 export class ApiError extends Error {
   constructor(
@@ -152,6 +153,45 @@ export const useAdminNotifications = (enabled: boolean) =>
     // The full list loads only when the bell panel is open.
     staleTime: 0,
   })
+
+/** The central Admin Requests & Notifications Centre. The bell reads the same data. */
+export const useAdminRequestCentre = (enabled = true) =>
+  useQuery({
+    queryKey: ['admin', 'requests'],
+    queryFn: () => api<AdminRequestCentreData>('/admin/requests'),
+    enabled,
+    retry: false,
+    staleTime: 0,
+  })
+
+/** Lightweight pending count for the bell badge. */
+export const useAdminRequestSummary = (enabled = true) =>
+  useQuery({
+    queryKey: ['admin', 'requests', 'summary'],
+    queryFn: () => api<{ pendingCount: number; pendingByType: Record<string, number> }>('/admin/requests/summary'),
+    enabled,
+    retry: false,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  })
+
+/** Admin or Master Admin: approve or reject a central request. */
+export async function decideAdminRequest(type: string, id: string, action: 'approve' | 'reject') {
+  return api<{ ok: boolean; status: string; reviewedAt?: number; reviewedBy?: string }>(
+    `/admin/requests/${encodeURIComponent(type)}/${encodeURIComponent(id)}`,
+    { method: 'PATCH', json: { action } },
+  )
+}
+
+/** Admin or Master Admin: mark one admin notification as read. Never resolves a request. */
+export async function markAdminNotificationRead(id: string) {
+  await api(`/admin/requests/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' })
+}
+
+/** Admin or Master Admin: resolve a general notification. */
+export async function resolveAdminNotification(id: string) {
+  await api(`/admin/requests/notifications/${encodeURIComponent(id)}/resolve`, { method: 'PATCH' })
+}
 
 export const useAdminUnreadCount = (enabled: boolean) =>
   useQuery({
@@ -625,9 +665,13 @@ export async function sendAlternativeConsentLink(tripId: string, hikerSub: strin
   return api(`/trips/${encodeURIComponent(tripId)}/alternative-supervision/consent-link`, { method: 'POST', json: { hikerSub } })
 }
 
-/** Master admin: accept or reject a hiker's past-hike attendance request. */
-export async function reviewTripClaim(tripId: string, sub: string, status: 'accepted' | 'rejected'): Promise<void> {
-  await api(`/trips/${encodeURIComponent(tripId)}/claims/${encodeURIComponent(sub)}`, { method: 'PATCH', json: { status } })
+/** Admin or Master Admin: accept or reject a hiker's past-hike attendance request. */
+export async function reviewTripClaim(
+  tripId: string,
+  sub: string,
+  status: 'accepted' | 'rejected',
+): Promise<{ ok: boolean; status: 'accepted' | 'rejected'; reviewedAt?: number; reviewedBy?: string }> {
+  return api(`/trips/${encodeURIComponent(tripId)}/claims/${encodeURIComponent(sub)}`, { method: 'PATCH', json: { status } })
 }
 
 export async function adminUpdateHiker(sub: string, input: Record<string, unknown>): Promise<void> {
@@ -1234,21 +1278,26 @@ export const useSiteContent = () =>
   useQuery({
     queryKey: ['site-content'],
     queryFn: async (): Promise<SiteContent> => {
-      const response = await fetch('/api/site-content', { credentials: 'same-origin' })
+      // Always read the saved status from the server, never from the browser cache.
+      const response = await fetch('/api/site-content', { credentials: 'same-origin', cache: 'no-store' })
       if (!response.ok) return DEFAULT_SITE_CONTENT
       const body = (await response.json()) as { content?: SiteContent }
       return { ...DEFAULT_SITE_CONTENT, ...(body.content ?? {}) }
     },
     placeholderData: DEFAULT_SITE_CONTENT,
-    staleTime: 5 * 60_000,
+    staleTime: 0,
   })
 
-export async function saveSiteContent(values: SiteContent): Promise<void> {
-  await api('/site-settings', { method: 'PUT', json: { values } })
+/** Saves site content and returns the content the server stored. */
+export async function saveSiteContent(values: SiteContent): Promise<SiteContent> {
+  const result = await api<{ ok: boolean; content?: SiteContent }>('/site-settings', { method: 'PUT', json: { values } })
+  return { ...DEFAULT_SITE_CONTENT, ...(result.content ?? {}) }
 }
 
-export async function resetSiteContent(): Promise<void> {
-  await api('/site-settings', { method: 'DELETE' })
+/** Restores the shipped copy and returns the content the server stored. */
+export async function resetSiteContent(): Promise<SiteContent> {
+  const result = await api<{ ok: boolean; content?: SiteContent }>('/site-settings', { method: 'DELETE' })
+  return { ...DEFAULT_SITE_CONTENT, ...(result.content ?? {}) }
 }
 
 /** The published registration form members fill in. Falls back to the shipped form offline. */

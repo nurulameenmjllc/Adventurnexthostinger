@@ -1,6 +1,6 @@
 import { Hono, type Handler } from 'hono'
 
-import { isAdminUser, isMasterAdmin, masterGuard, adminManager, recordAudit } from '../admin'
+import { isAdminUser, isMasterAdmin, adminGuard, adminManager, recordAudit } from '../admin'
 import { leaderRoleFor } from '../leader'
 import { isAllowedOriginRequest } from '../cors'
 import { privateJson } from '../auth'
@@ -60,7 +60,7 @@ import {
 } from '../../shared/junior'
 import { advanceWaitlist } from '../waitlist'
 import { loadTripHeat } from '../heat'
-import { createNotification } from '../notifications-helper'
+import { createNotification, upsertRequestNotification } from '../notifications-helper'
 import { notifyHikeLeaders } from '../leader'
 import { publishRealtime } from '../freebuff-realtime-server'
 import type { Env } from '../env'
@@ -1152,7 +1152,7 @@ trips.get('/:id', async (c) => {
     : []
   const claimRows = await db
     .prepare(
-      `SELECT c.hiker_sub AS sub, c.hiker_sub, c.status, c.created_at AS claim_created_at, c.reviewed_at,
+      `SELECT c.hiker_sub AS sub, c.hiker_sub, c.status, c.created_at AS claim_created_at, c.reviewed_at, c.reviewed_by,
               h.name, h.hue, h.picture, h.avatar_key
        FROM ascent_claims c JOIN hikers h ON h.sub = c.hiker_sub
        WHERE c.trip_id = ? ORDER BY c.created_at ASC`,
@@ -1275,12 +1275,13 @@ trips.get('/:id', async (c) => {
           createdAt: Number(row.attendance_created_at),
         }))
       : null,
-    claims: isMasterAdmin(c.env, c.get('user'))
+    claims: admin
       ? claimList.map((row) => ({
           hiker: mapRef(row),
           status: row.status as AscentClaimStatus,
           createdAt: Number(row.claim_created_at),
           reviewedAt: row.reviewed_at == null ? null : Number(row.reviewed_at),
+          reviewedBy: (row.reviewed_by as string | null) ?? null,
         }))
       : null,
     photos,
@@ -2070,8 +2071,8 @@ trips.patch('/:id', async (c) => {
 
 /**
  * A hiker asks to be credited for a past group hike. The request stays pending
- * until the master admin accepts it; only then does the ascent reach their
- * profile, because accepting is what writes the logbook entry.
+ * until an Admin or Master Admin accepts it; only then does the ascent reach
+ * their profile, because accepting is what writes the logbook entry.
  *
  * This is the credit route, separate from the "I Was on This Hike" mark, and it
  * is deliberately not gated on the hike being completed: imported past hikes
@@ -2082,9 +2083,9 @@ trips.post('/:id/claim', async (c) => {
   const viewer = c.get('user').sub
   const tripId = c.req.param('id')
   const trip = await db
-    .prepare(`SELECT id, organizer_sub, meet_at, status, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
+    .prepare(`SELECT id, title, organizer_sub, meet_at, status, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ id: string; organizer_sub: string; meet_at: number; status: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
+    .first<{ id: string; title: string; organizer_sub: string; meet_at: number; status: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
   if (Number(trip.meet_at) >= now()) return c.json({ error: 'This hike has not happened yet.' }, 400)
   if (trip.organizer_sub === viewer) return c.json({ error: 'You organised this hike, so it is already yours.' }, 400)
@@ -2111,15 +2112,32 @@ trips.post('/:id/claim', async (c) => {
     )
   }
 
+  const at = now()
   await db
     .prepare(
-      `INSERT INTO ascent_claims (id, trip_id, hiker_sub, status, note, created_at, reviewed_at)
-       VALUES (?, ?, ?, 'pending', NULL, ?, NULL)
+      `INSERT INTO ascent_claims (id, trip_id, hiker_sub, status, note, created_at, reviewed_at, reviewed_by)
+       VALUES (?, ?, ?, 'pending', NULL, ?, NULL, NULL)
        ON CONFLICT(trip_id, hiker_sub)
-       DO UPDATE SET status = 'pending', note = NULL, created_at = excluded.created_at, reviewed_at = NULL`,
+       DO UPDATE SET status = 'pending', note = NULL, created_at = excluded.created_at, reviewed_at = NULL, reviewed_by = NULL`,
     )
-    .bind(id(), tripId, viewer, now())
+    .bind(id(), tripId, viewer, at)
     .run()
+  const claim = await db
+    .prepare(`SELECT id FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, viewer)
+    .first<{ id: string }>()
+  const hiker = await db.prepare(`SELECT name FROM hikers WHERE sub = ?`).bind(viewer).first<{ name: string }>()
+  if (claim) {
+    await upsertRequestNotification(db, {
+      requestType: 'hike_credit',
+      requestId: claim.id,
+      type: 'hike_credit_request',
+      title: 'New hike participation request',
+      body: `${hiker?.name ?? 'A member'} asked to be credited for "${trip.title}".`,
+      status: 'pending',
+      createdAt: at,
+    })
+  }
   return privateJson(c, { ok: true, status: 'pending' as AscentClaimStatus })
 })
 
@@ -2212,40 +2230,63 @@ trips.delete('/:id/attendance', async (c) => {
   return privateJson(c, { ok: true, myAttendance: false })
 })
 
-/** Master admin accepts or rejects a hiker's past-hike attendance request. */
-trips.patch('/:id/claims/:sub', async (c) => {
-  const denied = masterGuard(c)
-  if (denied) return denied
-  const db = c.get('db')
-  const tripId = c.req.param('id')
-  const target = c.req.param('sub')
-  const body = await c.req
-    .json<{ status?: string }>()
-    .catch(() => ({}) as { status?: string })
-  if (body.status !== 'accepted' && body.status !== 'rejected') {
-    return c.json({ error: 'Choose accepted or rejected.' }, 400)
-  }
+/**
+ * One decision path for past-hike participation requests, shared by the hike
+ * page and the central Admin Requests & Notifications Centre. Only a pending
+ * request can be decided, so two Admins cannot process the same request twice.
+ */
+export type PastHikeClaimDecision =
+  | { ok: true; status: 'accepted' | 'rejected'; reviewedAt: number; reviewedBy: string }
+  | { ok: false; httpStatus: number; error: string; message?: string }
+
+export async function decidePastHikeClaim(
+  db: D1Database,
+  _env: Env,
+  user: { sub: string; email?: string | null },
+  tripId: string,
+  targetSub: string,
+  decision: 'accepted' | 'rejected',
+): Promise<PastHikeClaimDecision> {
   const trip = await db
     .prepare(`SELECT id, title, trail_id, meet_at, category, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
     .first<{ id: string; title: string; trail_id: string | null; meet_at: number; category: string | null; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
-  if (!trip) return c.json({ error: 'Not found.' }, 404)
+  if (!trip) return { ok: false, httpStatus: 404, error: 'Not found.' }
   const claim = await db
-    .prepare(`SELECT status FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ?`)
-    .bind(tripId, target)
-    .first<{ status: string }>()
-  if (!claim) return c.json({ error: 'That hiker has not requested this hike.' }, 404)
-
-  if (body.status === 'accepted') {
-    // Accepting puts the hike on the profile, so a moved consent blocks it.
-    const recordBlock = await juniorRecordBlock(db, target, trip)
-    if (recordBlock) {
-      return c.json({ error: recordBlock.error, message: recordBlock.message }, recordBlock.status as 403)
+    .prepare(`SELECT id, status FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, targetSub)
+    .first<{ id: string; status: string }>()
+  if (!claim) return { ok: false, httpStatus: 404, error: 'That hiker has not requested this hike.' }
+  if (claim.status !== 'pending') {
+    return {
+      ok: false,
+      httpStatus: 409,
+      error: 'already_reviewed',
+      message: `This request was already ${claim.status === 'accepted' ? 'approved' : 'rejected'}.`,
     }
-    // Accepting is what puts the hike on the hiker's profile.
+  }
+  if (decision === 'accepted') {
+    // Accepting puts the hike on the profile, so a moved consent blocks it.
+    const recordBlock = await juniorRecordBlock(db, targetSub, trip)
+    if (recordBlock) {
+      return { ok: false, httpStatus: recordBlock.status as number, error: recordBlock.error, message: recordBlock.message }
+    }
+  }
+
+  const at = now()
+  const reviewer = user.email?.trim().toLowerCase() || user.sub
+  const changed = await db
+    .prepare(`UPDATE ascent_claims SET status = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ? AND status = 'pending'`)
+    .bind(decision, at, reviewer, claim.id)
+    .run()
+  if (Number(changed.meta.changes ?? 0) !== 1) {
+    return { ok: false, httpStatus: 409, error: 'already_reviewed', message: 'Another Admin already reviewed this request.' }
+  }
+
+  if (decision === 'accepted') {
     const already = await db
       .prepare(`SELECT 1 AS ok FROM logs WHERE trip_id = ? AND hiker_sub = ? LIMIT 1`)
-      .bind(tripId, target)
+      .bind(tripId, targetSub)
       .first<{ ok: number }>()
     if (!already) {
       const trail = trip.trail_id
@@ -2263,7 +2304,7 @@ trips.patch('/:id/claims/:sub', async (c) => {
         )
         .bind(
           id(),
-          target,
+          targetSub,
           trip.trail_id ?? null,
           trail?.name ?? trip.title,
           hikedOn,
@@ -2272,17 +2313,58 @@ trips.patch('/:id/claims/:sub', async (c) => {
           isSocial ? 0 : Math.round(Number(trail?.durationMin ?? 0)),
           `Group hike: ${trip.title}`,
           tripId,
-          now(),
+          at,
         )
         .run()
     }
   }
 
-  await db
-    .prepare(`UPDATE ascent_claims SET status = ?, reviewed_at = ? WHERE trip_id = ? AND hiker_sub = ?`)
-    .bind(body.status, now(), tripId, target)
-    .run()
-  return privateJson(c, { ok: true, status: body.status })
+  const approved = decision === 'accepted'
+  await upsertRequestNotification(db, {
+    requestType: 'hike_credit',
+    requestId: claim.id,
+    type: 'hike_credit_request',
+    status: approved ? 'approved' : 'rejected',
+    title: approved ? 'Hike participation request approved' : 'Hike participation request rejected',
+    body: `"${trip.title}" was ${approved ? 'approved' : 'rejected'} by ${reviewer}.`,
+  })
+  await createNotification(db, {
+    recipientSub: targetSub,
+    recipientRole: 'member',
+    type: approved ? 'hike_credit_approved' : 'hike_credit_rejected',
+    title: approved ? 'Hike participation approved' : 'Hike participation request not approved',
+    body: approved
+      ? `Your request to be credited for "${trip.title}" was approved. The hike is now in your logbook.`
+      : `Your request to be credited for "${trip.title}" was reviewed and not approved.`,
+    link: `/schedule/${encodeURIComponent(tripId)}`,
+  })
+  await recordAudit(db, {
+    actor: user as never,
+    action: approved ? 'trip.claim_accepted' : 'trip.claim_rejected',
+    targetType: 'trip',
+    targetId: tripId,
+    targetLabel: trip.title,
+    details: { hikerSub: targetSub, reviewer },
+  })
+  return { ok: true, status: decision, reviewedAt: at, reviewedBy: reviewer }
+}
+
+/** Admin or Master Admin accepts or rejects a hiker's past-hike request. */
+trips.patch('/:id/claims/:sub', async (c) => {
+  const denied = adminGuard(c)
+  if (denied) return denied
+  const db = c.get('db')
+  const tripId = c.req.param('id')
+  const target = c.req.param('sub')
+  const body = await c.req
+    .json<{ status?: string }>()
+    .catch(() => ({}) as { status?: string })
+  if (body.status !== 'accepted' && body.status !== 'rejected') {
+    return c.json({ error: 'Choose accepted or rejected.' }, 400)
+  }
+  const result = await decidePastHikeClaim(db, c.env, c.get('user'), tripId, target, body.status)
+  if (!result.ok) return c.json({ error: result.error, ...(result.message ? { message: result.message } : {}) }, result.httpStatus as 400)
+  return privateJson(c, { ok: true, status: result.status, reviewedAt: result.reviewedAt, reviewedBy: result.reviewedBy })
 })
 
 trips.post('/:id/join', async (c) => {
@@ -2419,6 +2501,18 @@ trips.post('/:id/join', async (c) => {
         link: `/schedule/${tripId}`,
       }),
     )
+    const rsvpRow = await db
+      .prepare(`SELECT id FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
+      .bind(tripId, viewer)
+      .first<{ id: string }>()
+    await upsertRequestNotification(db, {
+      requestType: 'join_request',
+      requestId: rsvpRow?.id ?? `${tripId}:${viewer}`,
+      type: 'join_request',
+      status: 'pending',
+      title: 'New hike join request',
+      body: `${profile.name ?? 'A member'} asked to join "${String(trip.title)}".`,
+    })
   }
   // Broadcast the RSVP update in real time so all connected clients see the
   // new going_count / is_going without a page refresh.
@@ -2677,9 +2771,9 @@ trips.patch('/:id/attendees/:sub', async (c) => {
     return c.json({ error: GATE_ERROR }, 400)
   }
   const current = await db
-    .prepare(`SELECT status, gate_status FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
+    .prepare(`SELECT id, status, gate_status FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
     .bind(tripId, target)
-    .first<{ status: string; gate_status: string | null }>()
+    .first<{ id: string; status: string; gate_status: string | null }>()
   if (!current) return c.json({ error: 'That hiker has not joined this hike.' }, 404)
   const prevGateStatus = (current.gate_status as GateStatus | null | undefined) ?? null
   // Approving a request gives a place, not a free pass past capacity: if the
@@ -2750,10 +2844,21 @@ trips.patch('/:id/attendees/:sub', async (c) => {
   // filled up in the meantime.
   if (
     currentStatus === 'pending' &&
-    target !== user.sub &&
     (nextStatus === 'accepted' || nextStatus === 'waiting' || nextStatus === 'rejected')
   ) {
-    notifyLater(c, notifyJoinDecision(c.env, db, { tripId, hikerSub: target, status: nextStatus }))
+    if (target !== user.sub) {
+      notifyLater(c, notifyJoinDecision(c.env, db, { tripId, hikerSub: target, status: nextStatus }))
+    }
+    const decisionStatus = nextStatus === 'rejected' ? 'rejected' : 'approved'
+    const hikerName = (await db.prepare(`SELECT name FROM hikers WHERE sub = ?`).bind(target).first<{ name: string }>())?.name ?? 'A member'
+    await upsertRequestNotification(db, {
+      requestType: 'join_request',
+      requestId: current.id ?? `${tripId}:${target}`,
+      type: 'join_request',
+      status: decisionStatus,
+      title: decisionStatus === 'approved' ? 'Hike join request approved' : 'Hike join request rejected',
+      body: `${hikerName}'s request to join "${trip.title}" was ${decisionStatus} by ${user.email?.trim().toLowerCase() || user.sub}.`,
+    })
   }
   // A check-in (from a meeting-point result) is the one change worth telling
   // the hiker about: it is their record of being on the hike.

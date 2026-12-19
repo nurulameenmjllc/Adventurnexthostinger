@@ -110,6 +110,20 @@ export function masterGuard(c: Context<AppContext>, requireSameOrigin = true): R
   return null
 }
 
+/**
+ * The gate for admin-level, same-origin actions that both ordinary admins and
+ * master admins may perform (for example reviewing participation requests).
+ */
+export function adminGuard(c: Context<AppContext>, requireSameOrigin = true): Response | null {
+  if (!isAdminUser(c.env, c.get('user'))) {
+    return c.json({ error: 'forbidden', message: 'Only an admin or master admin can do this.' }, 403)
+  }
+  if (requireSameOrigin && !isAllowedOriginRequest(c.req.raw, c.env)) {
+    return c.json({ error: 'forbidden', message: 'Cross-origin request refused.' }, 403)
+  }
+  return null
+}
+
 export function isMasterAdmin(env: Env, user: Pick<FreebuffUser, 'email'> | null | undefined): boolean {
   const email = user?.email?.trim().toLowerCase()
   if (!email) return false

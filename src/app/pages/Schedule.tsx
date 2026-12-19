@@ -287,7 +287,7 @@ export function Schedule() {
   }
 
   const claim = useApiMutation((tripId: string) => claimPastHike(tripId), ['trip', 'trips', 'home', 'trail', 'hiker', 'hikers', 'logs'], {
-    onSuccess: () => toast('Request sent to the master admin'),
+    onSuccess: () => toast('Request sent. It is waiting for Admin approval.'),
     onError: (error) => toast(error.message),
   })
 
@@ -705,7 +705,7 @@ export function Schedule() {
                               />
                             ) : trip.myClaim === 'pending' ? (
                               <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">
-                                Request pending
+                                Waiting for Admin approval
                               </span>
                             ) : trip.myClaim === 'accepted' ? (
                               <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
@@ -718,7 +718,7 @@ export function Schedule() {
                                 loading={claim.isPending && claim.variables === trip.id}
                                 onClick={() => claim.mutate(trip.id)}
                               >
-                                Request credit
+                                I was on this Hike
                               </Button>
                             ))
                           ) : (

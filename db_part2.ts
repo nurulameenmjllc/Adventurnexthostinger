@@ -254,7 +254,10 @@ export function mapTrail(r: Row) {
     durationMin: Number(r.duration_min ?? 0),
     difficulty: ((r.difficulty as string | null) ?? 'moderate') as Difficulty,
     trailType: (r.trail_type as string | null) === 'loop' || r.trail_type === 'out-and-back' || r.trail_type === 'point-to-point' ? (r.trail_type as TrailType) : null,
-    trailMarking: (r.trail_marking as string | null) === 'marked' || r.trail_marking === 'unmarked' ? (r.trail_marking as TrailMarking) : null,
+    trailMarking:
+      r.trail_marking === 'marked' || r.trail_marking === 'partially_marked' || r.trail_marking === 'unmarked'
+        ? (r.trail_marking as TrailMarking)
+        : null,
     emirate: typeof r.emirate === 'string' && UAE_EMIRATES.some((name) => name === r.emirate) ? (r.emirate as UaeEmirate) : null,
     parkingUrl: (r.parking_url as string | null) ?? null,
     photoUrl: r.photo_key ? `/api/public/trails/${r.id}/photo?v=${Number(r.updated_at ?? 0)}` : null,

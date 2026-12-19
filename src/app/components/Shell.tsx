@@ -1,4 +1,4 @@
-import { ArrowRight, Award, LogOut, Menu as MenuIcon, Paintbrush, Settings, ShieldAlert, UserRound, X } from 'lucide-react'
+import { ArrowRight, Award, Inbox, LogOut, Menu as MenuIcon, Paintbrush, Settings, ShieldAlert, UserRound, X } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 
@@ -207,6 +207,11 @@ export function Shell() {
           <span className="text-[12.5px] font-medium text-muted">Appearance</span>
           <ThemeToggle compact={drawer} />
         </div>
+        {me?.user.isAdmin && (
+          <NavLink to="/admin/requests" className={navItem(drawer)}>
+            <Inbox className="size-4" /> Requests &amp; Notifications
+          </NavLink>
+        )}
         {me?.user.isAdmin && (
           <NavLink to="/admin/site" className={navItem(drawer)}>
             <Paintbrush className="size-4" /> Customize site
