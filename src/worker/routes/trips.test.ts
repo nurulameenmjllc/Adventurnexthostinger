@@ -142,7 +142,7 @@ function leaveDb(meetAt = MEET_AT) {
           if (sql.includes('SELECT id, organizer_sub, title, capacity, status')) {
             return { ...trip, id: TRIP_ID, capacity: null, status: 'open', under_18: null, supervision: null, min_age: null, max_age: null }
           }
-          if (sql.includes('SELECT status, gate_status FROM rsvps')) {
+          if (sql.includes('SELECT id, status, gate_status FROM rsvps') || sql.includes('SELECT status, gate_status FROM rsvps')) {
             return { status: 'accepted', gate_status: null }
           }
           if (sql.includes('COUNT(*) AS n FROM rsvps')) return { n: 1 }
