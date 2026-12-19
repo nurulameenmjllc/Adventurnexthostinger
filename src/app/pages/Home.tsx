@@ -34,6 +34,7 @@ import {
   DEFAULT_PHOTO_BAND,
   GALLERY,
   GOOGLE_REVIEWS,
+  GROUP,
 } from '../../shared/community'
 import { DEFAULT_SITE_CONTENT, isFeatureHidden } from '../../shared/site-content'
 import { TRIP_CATEGORY_LABEL, type TripCategory } from '../../shared/types'
@@ -245,6 +246,7 @@ export function Home() {
   const firstName = me?.hiker.name.split(' ')[0]
   const isAdmin = Boolean(me?.user.isAdmin)
   const featured = data?.upcoming?.[0]
+  const upcomingAfterFeatured = (data?.upcoming ?? []).filter((trip) => trip.id !== featured?.id).slice(0, 4)
   // Each section reads its own list from the API. Filtering the shared slice hid
   // a category whose trips fell outside its 12-item window while the count still
   // said there were some.
@@ -260,6 +262,8 @@ export function Home() {
     DEFAULT_CATEGORY_TILES.find((tile) => tile.key === key)?.photo ??
     photo(7)
   const quotes: Array<{ name: string; quote: string }> = []
+  const contactPhone = c.contactPhone.trim()
+  const phoneHref = contactPhone ? `tel:${contactPhone.replace(/[^+\d]/g, '')}` : GROUP.contact.phoneHref
   const stats = [
     { label: 'Hikers', value: data ? count(data.stats.members) : '—', icon: <Users /> },
     { label: 'Trails mapped', value: data ? count(data.stats.trails) : '—', icon: <Mountain /> },
@@ -269,13 +273,16 @@ export function Home() {
 
   return (
     <div className="pb-0">
-      <BrandLockup
-        hideMark={lockup !== 'both' && lockup !== 'logo'}
-        hideWordmark={lockup === 'logo'}
-        hideTagline={!showTagline}
-        wordmarkSize={wordmarkSize}
-        className="items-center text-center"
-      />
+      <div className="mx-auto max-w-[1120px] px-5 pb-5 pt-6 sm:px-8 sm:pb-7 sm:pt-8">
+        <BrandLockup
+          markSize={56}
+          hideMark={lockup !== 'both' && lockup !== 'logo'}
+          hideWordmark={lockup === 'logo'}
+          hideTagline={!showTagline}
+          wordmarkSize={wordmarkSize}
+          className="items-center text-center"
+        />
+      </div>
       {/* Hero */}
       <section className="relative isolate overflow-hidden bg-[#071f2b]">
         <img
@@ -290,7 +297,7 @@ export function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_85%_10%,rgba(242,227,189,0.16),transparent_60%)]" />
         <Contours className="absolute inset-0 h-full w-full" />
 
-        <div className="relative mx-auto flex min-h-[420px] max-w-[1120px] flex-col justify-end px-5 pb-16 pt-12 sm:min-h-[480px] sm:px-8 sm:pb-20 sm:pt-16">
+        <div className="relative mx-auto flex min-h-[380px] max-w-[1120px] flex-col justify-end px-5 pb-12 pt-10 sm:min-h-[460px] sm:px-8 sm:pb-16 sm:pt-14">
           <div className="animate-rise max-w-[640px]">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/85 backdrop-blur-sm">
@@ -304,7 +311,7 @@ export function Home() {
               </span>
             </div>
 
-            <h1 className="display mt-4 whitespace-nowrap text-[27px] font-semibold leading-[1.02] tracking-[-0.035em] text-white sm:text-[44px] lg:text-[56px]">
+            <h1 className="display mt-4 text-[27px] font-semibold leading-[1.02] tracking-[-0.035em] text-white sm:whitespace-nowrap sm:text-[44px] lg:text-[56px]">
               {c.heroTitle}
             </h1>
             <p className="display mt-2 text-[19px] font-medium leading-snug tracking-[-0.02em] text-white/85 sm:text-[25px]">
@@ -355,23 +362,21 @@ export function Home() {
         </div>
       </section>
 
-      <section className="mt-6 max-w-[1120px] mx-auto px-4 sm:px-6">
+      <section className="mx-auto mt-6 max-w-[1120px] px-5 sm:mt-8 sm:px-8">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {stats.map((stat, i) => (
             <div
               key={i}
-              className="flex flex-col items-center gap-2 px-2.5 py-2.5 rounded-card border border-line bg-surface shadow-sm sm:gap-3 sm:px-3.5"
+              className="flex items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-3.5 shadow-sm sm:gap-3.5 sm:px-4"
             >
-              <span
-                className="grid size-9 shrink-0 place-items-center rounded-tile bg-pine/[0.07] text-pine [&_svg]:size-4"
-              >
+              <span className="grid size-10 shrink-0 place-items-center rounded-tile bg-pine/[0.07] text-pine [&_svg]:size-[18px]">
                 {stat.icon}
               </span>
-              <div>
-                <p className="display text-[19px] font-semibold leading-none tabular-nums text-fg sm:text-[21px]">
+              <div className="min-w-0">
+                <p className="display text-[20px] font-semibold leading-none tabular-nums text-fg sm:text-[22px]">
                   {stat.value}
                 </p>
-                <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.1em] text-faint">
+                <p className="mt-1 text-[9.5px] font-semibold uppercase leading-tight tracking-[0.08em] text-faint">
                   {stat.label}
                 </p>
               </div>
@@ -388,12 +393,12 @@ export function Home() {
             title={c.adventuresTitle}
             sub={c.adventuresSub}
           />
-          <div className="grid gap-3 sm:grid-cols-3 sm:gap-3">
+          <div className={cx('mt-4 grid gap-3', homeTiles.length > 1 && 'sm:grid-cols-3')}>
             {homeTiles.map((item) => (
               <Link
                 key={item.key}
                 to={`/schedule?category=${item.key}`}
-                className="group relative isolate flex h-[172px] flex-col justify-end overflow-hidden rounded-card p-4 text-white shadow-card sm:h-[230px]"
+                className="group relative isolate flex min-h-[190px] flex-col justify-end overflow-hidden rounded-card p-5 text-white shadow-card sm:min-h-[220px] sm:p-6"
               >
                 <img
                   src={tilePhoto(item.key)}
@@ -402,16 +407,18 @@ export function Home() {
                   loading="lazy"
                   decoding="async"
                 />
-                <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#071f2b] via-[#071f2b]/55 to-[#071f2b]/10" />
-                <span className="text-[18px]" aria-hidden>
-                  {item.emoji}
-                </span>
-                <p className="display mt-0.5 text-[18px] font-semibold tracking-[-0.02em]">{item.title}</p>
-                <p className="mt-0.5 max-w-[34ch] text-[12px] leading-snug text-white/72">{item.blurb}</p>
-                <span className="mt-2 inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#f3c9b8]">
-                  See dates
-                  <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-                </span>
+                <div className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,#071f2b_5%,rgba(7,31,43,0.72)_55%,rgba(7,31,43,0.25)_100%)] sm:bg-[linear-gradient(to_right,#071f2b_5%,rgba(7,31,43,0.78)_55%,rgba(7,31,43,0.28)_100%)]" />
+                <div className="max-w-[460px]">
+                  <span className="text-[18px]" aria-hidden>
+                    {item.emoji}
+                  </span>
+                  <p className="display mt-0.5 text-[20px] font-semibold tracking-[-0.02em] sm:text-[22px]">{item.title}</p>
+                  <p className="mt-1 max-w-[44ch] text-[12.5px] leading-relaxed text-white/80">{item.blurb}</p>
+                  <span className="mt-3 inline-flex h-9 w-fit items-center gap-1.5 rounded-control bg-white/95 px-3.5 text-[12.5px] font-semibold text-pine">
+                    See dates
+                    <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </div>
               </Link>
             ))}
           </div>
@@ -431,13 +438,13 @@ export function Home() {
           ) : featured ? (
             <Link
               to={`/schedule/${featured.id}`}
-              className="group grid grid-cols-1 overflow-hidden rounded-card border border-line bg-surface shadow-card transition-shadow hover:shadow-pop sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
+              className="group mt-4 grid grid-cols-1 overflow-hidden rounded-card border border-line bg-surface shadow-card transition-shadow hover:shadow-pop sm:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]"
             >
-              <div className="relative h-44 sm:h-full">
+              <div className="relative h-48 sm:h-auto sm:min-h-[320px]">
                 <img
                   src={brand?.featuredPhoto ?? photo(CATEGORY_PHOTO[featured.category] ?? 7)}
                   alt=""
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                   loading="lazy"
                   decoding="async"
                 />
@@ -455,7 +462,7 @@ export function Home() {
                 </span>
               </div>
 
-              <div className="flex flex-col p-4 sm:p-5">
+              <div className="flex flex-col p-4 sm:p-6">
                 <div className="flex items-start gap-3">
                   <span className="hidden sm:block">
                     <DateBlock ts={featured.meetAt} timeZone={featured.timezone} />
@@ -564,7 +571,7 @@ export function Home() {
         <EnvImpactCard hidden={isFeatureHidden('showEnvImpactHome', site ?? DEFAULT_SITE_CONTENT)} />
 
         {/* Calendar + logbook */}
-        <div className="mt-12 grid gap-6 lg:grid-cols-[1.12fr_1fr]">
+        <div className="mt-12 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
           <Card className="min-w-0 p-5 sm:p-6">
             <SectionHead title="Coming up" sub="Group hikes and community events." to="/schedule" link="Full calendar" />
             {isLoading ? (
@@ -573,9 +580,9 @@ export function Home() {
                   <Skeleton key={i} className="h-16" />
                 ))}
               </div>
-            ) : data && data.upcoming.length > 0 ? (
+            ) : upcomingAfterFeatured.length > 0 ? (
               <ul className="mt-3 divide-y divide-line">
-                {data.upcoming.slice(0, 4).map((trip) => (
+                {upcomingAfterFeatured.map((trip) => (
                   <li key={trip.id}>
                     <Link
                       to={`/schedule/${trip.id}`}
@@ -583,7 +590,7 @@ export function Home() {
                     >
                       <DateBlock ts={trip.meetAt} timeZone={trip.timezone} />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13.5px] font-semibold text-fg group-hover:text-accent">{trip.title}</p>
+                        <p className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-fg group-hover:text-accent">{trip.title}</p>
                         <p className="mt-0.5 truncate text-[12px] text-muted">
                           {trip.trail.name.trim().toLowerCase() !== trip.title.trim().toLowerCase() && trip.trail.name
                             ? `${trip.trail.name} · `
@@ -597,7 +604,9 @@ export function Home() {
                         </p>
                       </div>
                       {trip.category !== 'social' && (
-                        <DifficultyChip difficulty={trip.trail.difficulty} className="hidden shrink-0 sm:inline-flex" />
+                        <span className="hidden shrink-0 sm:block">
+                          <DifficultyChip difficulty={trip.trail.difficulty} />
+                        </span>
                       )}
                     </Link>
                     <KitChecklist
@@ -612,8 +621,8 @@ export function Home() {
             ) : (
               <EmptyState
                 icon={<Mountain />}
-                title="Nothing on the calendar"
-                description="New hikes are posted most weeks."
+                title={featured ? 'More hikes are being planned' : 'Nothing on the calendar'}
+                description={featured ? 'The next hike is featured above. Open the calendar for every upcoming date.' : 'New hikes are posted most weeks.'}
                 action={
                   <Link
                     to="/schedule"
@@ -625,34 +634,32 @@ export function Home() {
               />
             )}
           </Card>
-
-          <div className="grid min-w-0 gap-4">
-          <Card className="min-w-0 p-5 sm:p-6">
-            <SectionHead
-              title="From the logbook"
-              sub="Recent walks from the community."
-              to="/logbook"
-              link="Your logbook"
-            />
-            {isLoading ? (
-              <div className="mt-4 space-y-3">
-                {[0, 1, 2].map((i) => (
-                  <Skeleton key={i} className="h-16" />
-                ))}
-              </div>
-            ) : data && data.feed.length > 0 ? (
-              <ul className="mt-2 divide-y divide-line">
-                {data.feed.slice(0, 4).map((entry) => (
-                  <LogRow key={entry.id} entry={entry} />
-                ))}
-              </ul>
-            ) : (
-              <EmptyState icon={<Mountain />} title="No hikes logged yet" description="Log a walk and start the record." />
-            )}
-          </Card>
           <HomeNewsSidebar />
-          </div>
         </div>
+
+        <Card className="mt-4 min-w-0 p-5 sm:p-6">
+          <SectionHead
+            title="From the logbook"
+            sub="Recent walks from the community."
+            to="/logbook"
+            link="Your logbook"
+          />
+          {isLoading ? (
+            <div className="mt-4 space-y-3">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-16" />
+              ))}
+            </div>
+          ) : data && data.feed.length > 0 ? (
+            <ul className="mt-2 divide-y divide-line lg:grid lg:grid-cols-2 lg:gap-x-6 lg:divide-y-0">
+              {data.feed.slice(0, 4).map((entry, index) => (
+                <LogRow key={entry.id} entry={entry} className={index >= 2 ? 'lg:border-t' : undefined} />
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={<Mountain />} title="No hikes logged yet" description="Log a walk and start the record." />
+          )}
+        </Card>
 
         {/* Popular trails */}
         <section className="mt-12">
@@ -663,7 +670,7 @@ export function Home() {
             to="/hikes"
             link="All trails"
           />
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
             {isLoading
               ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-[262px] rounded-card" />)
               : data?.popular?.map((trail) => <TrailCard key={trail.id} trail={trail} />)}
@@ -694,48 +701,60 @@ export function Home() {
             to="/reviews"
             link="All reviews"
           />
-          <div className="grid gap-3 md:grid-cols-3">
-            {quotes.map((q) => (
-              <Card key={q.name} className="relative p-5">
-                <div className="flex items-center justify-between">
-                  <Quote className="size-5 text-accent/30" aria-hidden />
-                  <span className="inline-flex gap-0.5 text-cta">
-                    {[0, 1, 2, 3, 4].map((i) => (
-                      <Star key={i} className="size-3 fill-current" aria-hidden />
-                    ))}
-                  </span>
-                </div>
-                <p className="mt-2 text-[13px] leading-relaxed text-muted">“{q.quote}”</p>
-                <p className="mt-3.5 text-[12.5px] font-semibold text-fg">{q.name}</p>
-                <p className="text-[11px] text-faint">Google review</p>
-              </Card>
-            ))}
-          </div>
+          {quotes.length > 0 ? (
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              {quotes.map((q) => (
+                <Card key={q.name} className="relative p-5">
+                  <div className="flex items-center justify-between">
+                    <Quote className="size-5 text-accent/30" aria-hidden />
+                    <span className="inline-flex gap-0.5 text-cta">
+                      {[0, 1, 2, 3, 4].map((i) => (
+                        <Star key={i} className="size-3 fill-current" aria-hidden />
+                      ))}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-[13px] leading-relaxed text-muted">“{q.quote}”</p>
+                  <p className="mt-3.5 text-[12.5px] font-semibold text-fg">{q.name}</p>
+                  <p className="text-[11px] text-faint">Google review</p>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <Link
+              to="/reviews"
+              className="group mt-4 flex items-center justify-between gap-3 rounded-card border border-line bg-surface px-5 py-4 shadow-card transition-colors hover:border-pine/25 sm:px-6"
+            >
+              <span className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex gap-0.5 text-cta" aria-hidden>
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <Star key={i} className="size-3 fill-current" />
+                  ))}
+                </span>
+                <span className="text-[13px] font-medium text-fg">Read the reviews</span>
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-accent transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          )}
         </section>
       </div>
 
-      {/* Contour rule: a topographic band instead of a hard section divider. */}
-      <div className="relative mx-auto mt-8 h-10 max-w-[1120px] overflow-hidden px-5 sm:px-8" aria-hidden>
-        <div className="topo-lines h-full opacity-80 [mask-image:linear-gradient(to_right,transparent,black_18%,black_82%,transparent)]" />
-      </div>
-
       {/* Photo band */}
-      <section className="relative mt-4 isolate overflow-hidden">
-        <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+      <section className="relative mt-10 isolate overflow-hidden sm:mt-12">
+        <div className="grid grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-6">
           {bandPhotos.map((src) => (
-                          <img
+            <img
               key={src}
               src={galleryThumb(src)}
               alt=""
-              className="h-28 w-full object-cover sm:h-40"
+              className="h-24 w-full object-cover sm:h-28 lg:h-32"
               loading="lazy"
               decoding="async"
             />
           ))}
         </div>
-        <div className="absolute inset-0 bg-[linear-gradient(to_top,#071f2b_2%,rgba(7,31,43,0.72)_45%,rgba(7,31,43,0.25)_100%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_top,#071f2b_5%,rgba(7,31,43,0.78)_48%,rgba(7,31,43,0.18)_100%)]" />
         <Contours className="absolute inset-0 h-full w-full" />
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-5 pb-4 text-center">
+        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-5 pb-5 text-center sm:pb-6">
           <Eyebrow light>From the trail</Eyebrow>
           <p className="display max-w-[20ch] text-[18px] font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[22px]">
             {c.photoBandCaption}
@@ -750,15 +769,15 @@ export function Home() {
       </section>
 
       {/* Closing CTA */}
-      <section className="relative isolate overflow-hidden bg-[#0b2a36] py-8 sm:py-12 text-white">
+      <section className="relative isolate overflow-hidden bg-[#0b2a36] py-10 text-white sm:py-14">
         <div className="absolute inset-x-0 bottom-0 h-24 opacity-25">
           <MountainScene hue={198} seed="adventur-next-home-cta" muted />
         </div>
         <Contours className="absolute inset-0 h-full w-full" />
         <div className="relative mx-auto max-w-[720px] px-5 text-center sm:px-8">
-          <div className="flex justify-center">
-            <Eyebrow light>OUR HIKES ARE FREE OF ALL THE CHARGES AS WE ARE FREE COMMUNITY</Eyebrow>
-          </div>
+          <p className="mx-auto max-w-[520px] text-center text-[10.5px] font-semibold uppercase leading-relaxed tracking-[0.18em] text-white/60">
+            OUR HIKES ARE FREE OF ALL THE CHARGES AS WE ARE FREE COMMUNITY
+          </p>
           <h2 className="display mt-3 text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-[38px]">
             {c.closingTitle}
           </h2>
@@ -781,49 +800,55 @@ export function Home() {
           </div>
         </div>
       </section>
-    </div>
-  )
-}
 
       {/* Footer */}
-      <footer className="bg-[#071f2b] py-12 sm:py-16 text-white">
-        <div className="max-w-[1120px] mx-auto px-5 sm:px-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 mb-12">
+      <footer className="bg-[#071f2b] text-white">
+        <div className="mx-auto max-w-[1120px] px-5 py-10 sm:px-8 sm:py-12">
+          <div className="grid gap-8 border-b border-white/10 pb-8 md:grid-cols-[1.5fr_0.8fr_0.8fr]">
             <div>
-              <h3 className="text-[18px] font-semibold mb-4">About Us</h3>
-              <p className="text-[13px] text-white/60 leading-relaxed">
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">About Us</h3>
+              <p className="mt-3 max-w-[46ch] text-[13px] leading-relaxed text-white/65">
                 ADVENTUR NEXT is a free hiking community founded on 2 October 2019. What started as one man's passion has grown into one adventurous family, bringing people together to explore nature, discover new trails and create lasting memories.
               </p>
             </div>
             <div>
-              <h3 className="text-[18px] font-semibold mb-4">Upcoming Hikes</h3>
-              <ul className="space-y-2">
-                <li className="text-[13px] text-white/60 hover:text-pine transition-colors">
-                  <Link to="/schedule" className="underline">View calendar</Link>
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Upcoming Hikes</h3>
+              <ul className="mt-3 space-y-2.5">
+                <li>
+                  <Link to="/schedule" className="text-[13px] text-white/70 transition-colors hover:text-white">
+                    View calendar
+                  </Link>
                 </li>
               </ul>
             </div>
             <div>
-              <h3 className="text-[18px] font-semibold mb-4">Community</h3>
-              <ul className="space-y-2">
-                <li className="text-[13px] text-white/60 hover:text-pine transition-colors">
-                  <Link to="/hall-of-fame" className="underline">Hall of Fame</Link>
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Community</h3>
+              <ul className="mt-3 space-y-2.5">
+                <li>
+                  <Link to="/hall-of-fame" className="text-[13px] text-white/70 transition-colors hover:text-white">
+                    Hall of Fame
+                  </Link>
                 </li>
-                <li className="text-[13px] text-white/60 hover:text-pine transition-colors">
-                  <Link to="/rambler" className="underline">RAMBLER Expedition</Link>
+                <li>
+                  <Link to="/rambler" className="text-[13px] text-white/70 transition-colors hover:text-white">
+                    RAMBLER Expedition
+                  </Link>
                 </li>
               </ul>
             </div>
           </div>
-          <div className="border-t border-white/10 pt-8 flex flex-col sm:flex-row justify-between gap-4">
-            <p className="text-[12px] text-white/50">2024 ADVENTUR NEXT. All rights reserved.</p>
-            <div className="flex gap-4">
-              <a href="mailto:info@adventurnext.com" className="text-[13px] text-white/60 hover:text-pine transition-colors">Email</a>
-              <a href="tel:+971500000000" className="text-[13px] text-white/60 hover:text-pine transition-colors">Phone</a>
-              <a href="/contact" className="text-[13px] text-white/60 hover:text-pine transition-colors">Contact</a>
-              <a href="/terms" className="text-[13px] text-white/60 hover:text-pine transition-colors">Terms</a>
-              <a href="/privacy" className="text-[13px] text-white/60 hover:text-pine transition-colors">Privacy</a>
+          <div className="flex flex-col gap-3 pt-6 text-[12px] text-white/50 sm:flex-row sm:items-center sm:justify-between">
+            <p>2024 ADVENTUR NEXT. All rights reserved.</p>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <a href="mailto:info@adventurnext.com" className="transition-colors hover:text-white">Email</a>
+              <a href={phoneHref} className="transition-colors hover:text-white">Phone</a>
+              <Link to="/contact" className="transition-colors hover:text-white">Contact</Link>
+              <Link to="/terms" className="transition-colors hover:text-white">Terms</Link>
+              <Link to="/privacy" className="transition-colors hover:text-white">Privacy</Link>
             </div>
           </div>
         </div>
       </footer>
+    </div>
+  )
+}
