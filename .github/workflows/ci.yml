@@ -30,25 +30,24 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
-          cache: npm
+          bun-version: latest
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Typecheck
-        run: npm run typecheck
+        run: bun run typecheck
 
       - name: Tests
-        run: npm test
+        run: bun run test
 
       - name: Build
-        run: npm run build
+        run: bun run build
 
       # A dist/ built from a different commit is how production once served a
       # ten-day-old bundle; --strict also refuses uncommitted source.
       - name: Check the build matches this commit
-        run: npm run check:build -- --strict
+        run: bun run check:build -- --strict
