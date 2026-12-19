@@ -1234,21 +1234,26 @@ export const useSiteContent = () =>
   useQuery({
     queryKey: ['site-content'],
     queryFn: async (): Promise<SiteContent> => {
-      const response = await fetch('/api/site-content', { credentials: 'same-origin' })
+      // Always read the saved status from the server, never from the browser cache.
+      const response = await fetch('/api/site-content', { credentials: 'same-origin', cache: 'no-store' })
       if (!response.ok) return DEFAULT_SITE_CONTENT
       const body = (await response.json()) as { content?: SiteContent }
       return { ...DEFAULT_SITE_CONTENT, ...(body.content ?? {}) }
     },
     placeholderData: DEFAULT_SITE_CONTENT,
-    staleTime: 5 * 60_000,
+    staleTime: 0,
   })
 
-export async function saveSiteContent(values: SiteContent): Promise<void> {
-  await api('/site-settings', { method: 'PUT', json: { values } })
+/** Saves site content and returns the content the server stored. */
+export async function saveSiteContent(values: SiteContent): Promise<SiteContent> {
+  const result = await api<{ ok: boolean; content?: SiteContent }>('/site-settings', { method: 'PUT', json: { values } })
+  return { ...DEFAULT_SITE_CONTENT, ...(result.content ?? {}) }
 }
 
-export async function resetSiteContent(): Promise<void> {
-  await api('/site-settings', { method: 'DELETE' })
+/** Restores the shipped copy and returns the content the server stored. */
+export async function resetSiteContent(): Promise<SiteContent> {
+  const result = await api<{ ok: boolean; content?: SiteContent }>('/site-settings', { method: 'DELETE' })
+  return { ...DEFAULT_SITE_CONTENT, ...(result.content ?? {}) }
 }
 
 /** The published registration form members fill in. Falls back to the shipped form offline. */

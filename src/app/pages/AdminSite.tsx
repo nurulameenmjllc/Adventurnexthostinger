@@ -337,9 +337,11 @@ export function AdminSite() {
 
   const save = useMutation({
     mutationFn: () => saveSiteContent(values),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['site-content'] })
+    onSuccess: async (content) => {
+      // Use the saved rows straight away, then refresh from the server.
+      client.setQueryData(['site-content'], content)
       setDraft(null)
+      await client.invalidateQueries({ queryKey: ['site-content'] })
       toast('Site updated')
     },
     onError: (error: Error) => toast(error.message, 'danger'),
@@ -347,10 +349,11 @@ export function AdminSite() {
 
   const reset = useMutation({
     mutationFn: resetSiteContent,
-    onSuccess: async () => {
+    onSuccess: async (content) => {
       setConfirmReset(false)
-      await client.invalidateQueries({ queryKey: ['site-content'] })
+      client.setQueryData(['site-content'], content)
       setDraft(null)
+      await client.invalidateQueries({ queryKey: ['site-content'] })
       toast('Shipped copy restored')
     },
     onError: (error: Error) => toast(error.message, 'danger'),
