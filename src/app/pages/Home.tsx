@@ -34,6 +34,7 @@ import {
   DEFAULT_PHOTO_BAND,
   GALLERY,
   GOOGLE_REVIEWS,
+  GROUP,
 } from '../../shared/community'
 import { DEFAULT_SITE_CONTENT, isFeatureHidden } from '../../shared/site-content'
 import { TRIP_CATEGORY_LABEL, type TripCategory } from '../../shared/types'
@@ -261,6 +262,8 @@ export function Home() {
     DEFAULT_CATEGORY_TILES.find((tile) => tile.key === key)?.photo ??
     photo(7)
   const quotes: Array<{ name: string; quote: string }> = []
+  const contactPhone = c.contactPhone.trim()
+  const phoneHref = contactPhone ? `tel:${contactPhone.replace(/[^+\d]/g, '')}` : GROUP.contact.phoneHref
   const stats = [
     { label: 'Hikers', value: data ? count(data.stats.members) : '—', icon: <Users /> },
     { label: 'Trails mapped', value: data ? count(data.stats.trails) : '—', icon: <Mountain /> },
@@ -838,7 +841,7 @@ export function Home() {
             <p>2024 ADVENTUR NEXT. All rights reserved.</p>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <a href="mailto:info@adventurnext.com" className="transition-colors hover:text-white">Email</a>
-              <a href="tel:+971500000000" className="transition-colors hover:text-white">Phone</a>
+              <a href={phoneHref} className="transition-colors hover:text-white">Phone</a>
               <Link to="/contact" className="transition-colors hover:text-white">Contact</Link>
               <Link to="/terms" className="transition-colors hover:text-white">Terms</Link>
               <Link to="/privacy" className="transition-colors hover:text-white">Privacy</Link>
