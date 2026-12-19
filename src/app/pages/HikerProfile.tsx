@@ -21,6 +21,9 @@ import {
   useHikers,
   useMemberAchievements,
   useMemberPastTrips,
+  useAchievements,
+  useMemberRambler,
+  useHallMember,
   useTrails,
   useApiMutation,
   api,
@@ -43,6 +46,9 @@ export function HikerProfile() {
   const canAdmin = Boolean(me?.user.isAdmin) || Boolean(me?.user.isMasterAdmin)
   const memberPastTrips = useMemberPastTrips(sub!, canAdmin)
   const memberAchievements = useMemberAchievements(sub)
+  const memberStories = useAchievements({ author: sub, status: 'published', limit: 6, sort: 'latest' })
+  const memberRambler = useMemberRambler(sub)
+  const hallMember = useHallMember(sub ?? null)
   const allHikers = useHikers()
   const pastHikesLoading = memberPastTrips.isLoading
 
@@ -307,6 +313,17 @@ export function HikerProfile() {
             <div className="min-w-0 flex-1 pb-1">
               <h1 className="display truncate text-[27px] font-semibold leading-tight tracking-[-0.02em]">{hiker.name} <span className="text-[16px] font-medium text-muted">· {count(hiker.stats.hikes)} {hiker.stats.hikes === 1 ? 'hike' : 'hikes'}</span></h1>
               <BadgeChips badges={hiker.badges ?? []} className="mt-1.5" />
+              {(hallMember.profile?.awards.length ?? 0) > 0 && (
+                <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px]">
+                  <Award className="size-3.5 text-[#d8b45a]" />
+                  {hallMember.profile!.awards.map((award) => (
+                    <span key={award.id} className="rounded-full border border-[#d8b45a]/40 px-2 py-0.5 font-medium text-[#d8b45a]">
+                      {award.title}
+                    </span>
+                  ))}
+                  <Link to="/hall-of-fame" className="text-accent hover:underline">Hall of Fame</Link>
+                </p>
+              )}
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted">
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="size-3.5" /> {hiker.homeBase ?? 'Location not set'}</span>
@@ -442,6 +459,45 @@ export function HikerProfile() {
         ))}
       </section>
 
+      {/* A member's own profile is the door to their passport. The numbers here
+          are the profile's existing stats, so nothing is fetched twice. */}
+      {isSelf && (
+        <Link
+          to="/badges"
+          className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-[#d9c68d]/40 bg-[linear-gradient(150deg,#14352a,#081a13)] p-5 text-[#f6f1e4] transition-shadow hover:shadow-[0_18px_40px_-28px_rgba(8,26,19,0.9)]"
+        >
+          <div>
+            <p className="text-[9.5px] font-semibold uppercase tracking-[0.28em] text-[#c9b273]">ADVENTUR NEXT</p>
+            <p className="mt-1 font-serif text-[19px] leading-tight">MY ACHIEVEMENTS &amp; BADGES</p>
+            <p className="mt-1 text-[12px] text-[#a8bdb0]">
+              Your earned and locked badges, progress and shareable achievement cards · LIVE • LOVE • HIKE
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c9b273]/50 px-3.5 py-1.5 text-[12px] font-semibold text-[#c9b273]">
+            View badges <Award className="size-3.5" />
+          </span>
+        </Link>
+      )}
+
+      {isSelf && (
+        <Link
+          to="/passport"
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-[#1d3a2c] bg-[linear-gradient(150deg,#12372a,#081a13)] p-5 text-[#f6f1e4] transition-shadow hover:shadow-[0_18px_40px_-28px_rgba(8,26,19,0.9)]"
+        >
+          <div>
+            <p className="text-[9.5px] font-semibold uppercase tracking-[0.28em] text-[#c9b273]">ADVENTUR NEXT</p>
+            <p className="mt-1 font-serif text-[19px] leading-tight">My Adventure Passport</p>
+            <p className="mt-1 text-[12px] text-[#a8bdb0]">
+              {hiker.stats.hikes} completed hikes · {km(hiker.stats.distanceKm)} ·{' '}
+              {hiker.stats.trails} trails · LIVE • LOVE • HIKE
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c9b273]/50 px-3.5 py-1.5 text-[12px] font-semibold text-[#c9b273]">
+            Open passport <Compass className="size-3.5" />
+          </span>
+        </Link>
+      )}
+
       <Card className="mt-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -554,6 +610,36 @@ export function HikerProfile() {
         </Card>
 
         <aside className="space-y-4">
+          {data.photography && (data.photography.wins > 0 || data.photography.approved > 0) && (
+            <Card className="p-5">
+              <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
+                <Award className="size-4 text-accent" /> Photo of the Month
+              </h2>
+              <dl className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+                {[
+                  { label: 'Wins', value: data.photography.wins },
+                  { label: 'Podiums', value: data.photography.runnerUps },
+                  { label: 'Approved', value: data.photography.approved },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-tile bg-surface-2 py-2">
+                    <dd className="text-[15px] font-semibold text-fg">{item.value}</dd>
+                    <dt className="text-[10.5px] uppercase tracking-wide text-faint">{item.label}</dt>
+                  </div>
+                ))}
+              </dl>
+              {data.photography.winningPhotos.length > 0 && (
+                <ul className="mt-3 grid grid-cols-2 gap-2">
+                  {data.photography.winningPhotos.map((photo) => (
+                    <li key={photo.monthKey} className="overflow-hidden rounded-tile border border-line">
+                      <img src={photo.src} alt={photo.title} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+                      <p className="truncate px-2 py-1.5 text-[11px] text-muted">{photo.monthLabel}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+
           {nextBadge && (
             <Card className="p-5">
               <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
@@ -648,6 +734,64 @@ export function HikerProfile() {
           </Card>
         </aside>
       </div>
+
+      {/* Adventure Stories */}
+      <section className="mt-7">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[14px] font-semibold">{isSelf ? 'My Adventure Stories' : 'Adventure Stories'}</h2>
+          <Link to="/achievements" className="text-[12px] font-medium text-accent hover:underline">
+            Open the ADVENTURE STORIES feed
+          </Link>
+        </div>
+        {memberStories.isPending ? (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((n) => <Skeleton key={n} className="h-28" />)}
+          </div>
+        ) : (memberStories.data?.achievements?.length ?? 0) === 0 ? (
+          <p className="mt-2 text-[12.5px] text-muted">
+            {isSelf ? 'No published stories yet. Share your first adventure from the ADVENTURE STORIES feed.' : 'This member has not shared any Adventure Stories yet, or keeps them private.'}
+          </p>
+        ) : (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(memberStories.data?.achievements ?? []).map((story: any) => (
+              <Link key={story.id} to={`/achievements/${story.id}`} className="group overflow-hidden rounded-card border border-line bg-surface shadow-card">
+                {story.media?.[0] && (
+                  <img src={story.media[0].src ?? story.media[0].url} alt="" className="aspect-[16/9] w-full object-cover" loading="lazy" />
+                )}
+                <span className="block px-3.5 py-3">
+                  <span className="block truncate text-[13.5px] font-semibold text-fg group-hover:text-accent">{story.title}</span>
+                  <span className="mt-0.5 block line-clamp-2 text-[12.5px] leading-relaxed text-muted">{story.body}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* RAMBLER history: verified completions only. The server returns this
+          for the member themselves, staff, or members who opted in to public
+          activity — everyone else sees only the private note below. */}
+      {(memberRambler.data?.completions.length ?? 0) > 0 || isSelf ? (
+        <section className="mt-7">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[14px] font-semibold">{isSelf ? 'My RAMBLER history' : 'RAMBLER history'}</h2>
+            <Link to="/rambler" className="text-[12px] font-medium text-accent hover:underline">RAMBLER – The Annual Mountain Expedition</Link>
+          </div>
+          {(memberRambler.data?.completions.length ?? 0) === 0 ? (
+            <p className="mt-2 text-[12.5px] text-muted">No verified RAMBLER completions yet. Registered or attended does not count — only an organiser-verified finish appears here.</p>
+          ) : (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {(memberRambler.data?.completions ?? []).map((c) => (
+                <Link key={`${c.year}-${c.completedOn}`} to={`/rambler/${c.year}`} className="group rounded-card border border-[#17352a] bg-[linear-gradient(150deg,#14352a,#081a13)] p-4 text-[#f6f1e4]">
+                  <span className="block text-[10px] font-semibold uppercase tracking-[0.24em] text-[#c9b273]">RAMBLER finisher</span>
+                  <span className="mt-1 block text-[15px] font-bold group-hover:underline">{c.name}</span>
+                  <span className="mt-0.5 block text-[12px] text-[#a8bdb0]">Verified completion · {fullDate(new Date(`${c.completedOn}T00:00:00Z`).getTime())}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
 
       {/* Achievements gallery */}
       {achievements.length > 0 && (

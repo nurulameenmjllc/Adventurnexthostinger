@@ -13,7 +13,12 @@ import { trips } from './trips'
 const TRIP_ID = 'trip-1'
 const LEADER_SUB = 'leader-1'
 const VIEWER = { sub: 'hiker-viewer', email: 'ravi@example.com' }
-const MEET_AT = Date.UTC(2026, 11, 15, 5)
+// A fixed date stops working once that day passes, so the test hike is
+// always seven days from today at 05:00 UTC (09:00 in Dubai).
+const MEET_AT = (() => {
+  const d = new Date(Date.now() + 7 * 86_400_000)
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 5)
+})()
 
 const env = (overrides: Partial<Env> = {}) =>
   ({ RESEND_API_KEY: 'test-key', APP_ORIGIN: 'https://hikes.example', ...overrides }) as unknown as Env
@@ -133,6 +138,14 @@ function leaveDb(meetAt = MEET_AT) {
         },
         first: async () => {
           if (sql.includes('SELECT capacity')) return { capacity: null }
+          // The attendees request reads its trip and the current RSVP row.
+          if (sql.includes('SELECT id, organizer_sub, title, capacity, status')) {
+            return { ...trip, id: TRIP_ID, capacity: null, status: 'open', under_18: null, supervision: null, min_age: null, max_age: null }
+          }
+          if (sql.includes('SELECT status, gate_status FROM rsvps')) {
+            return { status: 'accepted', gate_status: null }
+          }
+          if (sql.includes('COUNT(*) AS n FROM rsvps')) return { n: 1 }
           if (sql.includes('FROM hikers')) return people[bound] ?? null
           if (sql.includes('FROM trips p')) return tripRow
           if (sql.includes('FROM trips')) return trip
@@ -198,8 +211,11 @@ describe('opening a hike with an incomplete emergency contact', () => {
     const body = emailBody(fetchMock)
     expect(body.to).toEqual(['layla@example.com'])
     expect(body.subject).toBe('Safety alert: Ravi Kumar has no complete emergency contact')
-    // 05:00 UTC on 15 Dec is 09:00 in Dubai, matching the RSVP emails.
-    expect(body.text).toContain('has joined "Wadi Shawka loop" (15/12/2026 09:00)')
+    // 05:00 UTC is 09:00 in Dubai, matching the RSVP emails.
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const m = new Date(MEET_AT + 4 * 3_600_000)
+    const when = `${pad(m.getUTCDate())}/${pad(m.getUTCMonth() + 1)}/${m.getUTCFullYear()} ${pad(m.getUTCHours())}:${pad(m.getUTCMinutes())}`
+    expect(body.text).toContain(`has joined "Wadi Shawka loop" (${when})`)
     expect(body.text).toContain('missing phone number')
     expect(body.text).toContain('https://hikes.example/schedule/trip-1')
   })
@@ -478,10 +494,12 @@ describe('dropping out of a hike', () => {
 })
 
 describe('marking a hiker checked in', () => {
-  const mark = (status: string, executionCtx: ExecutionContext) =>
+  // The meeting-point result is one form of the attendees request: it proves
+  // here that the checked-in notice still reaches the hiker.
+  const mark = (gate: string, executionCtx: ExecutionContext) =>
     appFor(leaveDb(), { sub: LEADER_SUB, email: leader.email }).request(
       `/api/trips/${TRIP_ID}/attendees/${VIEWER.sub}`,
-      { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status }) },
+      { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ gate }) },
       env(),
       executionCtx,
     )
@@ -490,7 +508,7 @@ describe('marking a hiker checked in', () => {
     const fetchMock = stubEmail()
     const { pending, executionCtx } = background()
 
-    const response = await mark('checked_in', executionCtx)
+    const response = await mark('cleared', executionCtx)
     expect(response.status).toBe(200)
     await Promise.all(pending)
 
@@ -506,10 +524,22 @@ describe('marking a hiker checked in', () => {
     const fetchMock = stubEmail()
     const { pending, executionCtx } = background()
 
-    const response = await mark('no_show', executionCtx)
+    const response = await mark('absent', executionCtx)
     expect(response.status).toBe(200)
     await Promise.all(pending)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses a bare checked-in status on the roster endpoint', async () => {
+    const { executionCtx } = background()
+
+    const response = await appFor(leaveDb(), { sub: LEADER_SUB, email: leader.email }).request(
+      `/api/trips/${TRIP_ID}/attendees/${VIEWER.sub}`,
+      { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'checked_in' }) },
+      env(),
+      executionCtx,
+    )
+    expect(response.status).toBe(400)
   })
 })
 

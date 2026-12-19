@@ -46,6 +46,9 @@ function statsFor(db: DatabaseSync, sub: string): HikerStats {
     hardHikes: 0,
     seasonTrails: 0,
     nightHikes: 0,
+    photoWins: 0,
+    photoApproved: 0,
+    photoBestVotes: 0,
     lastHikeOn: (row.last_hike_on as string | null) ?? null,
   }
 }

@@ -734,6 +734,79 @@ export async function notifyOrganiser(
   return deliver(env, to, organiserMessage(toNotice(loaded.trip, loaded.hiker, input.tripId, env.APP_ORIGIN)))
 }
 
+/**
+ * Words for the closing follow-up reminder. The organiser writes the action in
+ * the closing checklist. This reminder puts that same text back in front of
+ * them after the hike, so the action is not forgotten.
+ */
+export function closingFollowUpMessage(input: {
+  organiserName: string
+  tripTitle: string
+  tripId: string
+  followUpNotes: string
+  origin?: string
+}): { subject: string; text: string } {
+  const link = tripUrl(input.origin, input.tripId)
+  return {
+    subject: `Follow-up still needed: ${input.tripTitle}`,
+    text: [
+      `Hi ${input.organiserName},`,
+      '',
+      `You saved the closing checklist for "${input.tripTitle}" with a follow-up action still needed:`,
+      '',
+      input.followUpNotes,
+      '',
+      'Please do this action after the hike. When the action is done, open the hike and save the closing checklist again without the follow-up action.',
+      ...(link ? ['', `Open the hike: ${link}`] : []),
+    ].join('\n'),
+  }
+}
+
+/**
+ * Remind the organiser about a follow-up action saved in the closing checklist.
+ * The reminder always goes to the organiser. It does not matter who saved the
+ * checklist. Callers schedule this with waitUntil, so a failed send never fails
+ * the save.
+ */
+export async function notifyClosingFollowUp(
+  env: Env,
+  db: D1Database,
+  input: { tripId: string; followUpNotes: string },
+): Promise<NotifyResult> {
+  const trip = await db
+    .prepare(`SELECT title, organizer_sub FROM trips WHERE id = ?`)
+    .bind(input.tripId)
+    .first<{ title: string; organizer_sub: string }>()
+  if (!trip) return { sent: false, reason: 'no-trip' }
+  const organiser = await db
+    .prepare(`SELECT name, email FROM hikers WHERE sub = ?`)
+    .bind(trip.organizer_sub)
+    .first<{ name: string; email: string | null }>()
+  const followUpNotes = input.followUpNotes.trim()
+  if (!followUpNotes) return { sent: false, reason: 'no-email' }
+  const organiserName = organiser?.name?.trim() || 'there'
+  const message = closingFollowUpMessage({
+    organiserName,
+    tripTitle: String(trip.title),
+    tripId: input.tripId,
+    followUpNotes,
+    origin: env.APP_ORIGIN,
+  })
+  // The in-app reminder is written first. The organiser still gets the reminder
+  // when there is no email address, and an email failure cannot lose it.
+  await createNotification(db, {
+    recipientSub: trip.organizer_sub,
+    recipientRole: 'organiser',
+    type: 'closing_follow_up',
+    title: message.subject,
+    body: followUpNotes,
+    link: `/schedule/${encodeURIComponent(input.tripId)}`,
+  })
+  const to = organiser?.email?.trim()
+  if (!to) return { sent: false, reason: 'no-email' }
+  return deliver(env, to, message)
+}
+
 // ---------------------------------------------------------------------------
 // Achievement notifications: a shared achievement is social, so the member
 // should hear when it is approved, featured, congratulated or commented on,
@@ -779,7 +852,7 @@ export function achievementApprovedMessage(notice: AchievementNotice): { subject
     text: [
       `Hi ${notice.hikerName},`,
       '',
-      `Your achievement "${notice.achievementTitle}" has been approved and is now live on the Hikers' Achievements wall.`,
+      `Your achievement "${notice.achievementTitle}" has been approved and is now live on the ADVENTURE STORIES feed.`,
       '',
       'Other hikers can now see it, react to it and leave comments.',
       ...(link ? ['', `Open your achievement: ${link}`] : []),
@@ -795,7 +868,7 @@ export function achievementFeaturedMessage(notice: AchievementNotice): { subject
     text: [
       `Hi ${notice.hikerName},`,
       '',
-      `"${notice.achievementTitle}" has been featured on the Hikers' Achievements wall, where everyone in the community can see it first.`,
+      `"${notice.achievementTitle}" has been featured on the ADVENTURE STORIES feed, where everyone in the community can see it first.`,
       ...(link ? ['', `Open your achievement: ${link}`] : []),
     ].join('\n'),
   }
@@ -868,7 +941,7 @@ export function achievementMilestoneMessage(notice: {
     text: [
       `Hi ${notice.hikerName},`,
       '',
-      `You have now shared ${notice.count} achievement${notice.count === 1 ? '' : 's'} on the Hikers' Achievements wall, which earns you the "${notice.badge}" badge.`,
+      `You have now shared ${notice.count} achievement${notice.count === 1 ? '' : 's'} on the ADVENTURE STORIES feed, which earns you the "${notice.badge}" badge.`,
       '',
       'Keep sharing your hikes and summits — the next badge is waiting.',
       ...(link ? ['', `Open the achievements wall: ${link}`] : []),

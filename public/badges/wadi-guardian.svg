@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Wadi Guardian badge">
+  <circle cx="100" cy="100" r="96" fill="#0f2a33"/>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#9fd8e8" stroke-width="3"/>
+  <circle cx="100" cy="100" r="74" fill="#173f4d"/>
+  <path d="M30 120c18-30 30-44 44-56 16 18 24 30 38 38 14 8 30 10 58 6v52H30Z" fill="#b08659"/>
+  <path d="M30 136q18-10 35 0t35 0 35 0 35 0v14H30Z" fill="#7fd4e6"/>
+  <path d="M30 152q18-10 35 0t35 0 35 0 35 0v10H30Z" fill="#4fb3cf"/>
+  <circle cx="140" cy="58" r="12" fill="#d9c68d"/>
+</svg>

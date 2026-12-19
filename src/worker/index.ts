@@ -1,12 +1,12 @@
 import { Hono } from 'hono'
 
-import { authMode, getAuth, requireUser, sessionCookiesFor, withSessionCookies } from './auth'
+import { authMode, currentUser, getAuth, requireUser, sessionCookiesFor, withSessionCookies } from './auth'
 import { requireFinishedRegistration, requireRegisteredMember } from './access'
 import { requireDb } from './db'
 import type { AppContext, Env } from './env'
 import { community } from './routes/community'
 import { gallery } from './routes/gallery'
-import { achievements, getAchievement, listAchievements } from './routes/achievements'
+import { achievements, adminCommunity, getAchievement, hikeAlbum, listAchievements, memberSearch, myHikes, myPrefs, putPrefs } from './routes/achievements'
 import { reviews } from './routes/reviews'
 import { reviewsAdmin } from './routes/reviews-admin'
 import { hikers } from './routes/hikers'
@@ -21,13 +21,19 @@ import { siteContent } from './routes/site-content'
 import { adminManager, refreshStoredAdmins } from './admin'
 import { hikeTransferRoutes } from './routes/hike-transfer'
 import { backupRoutes, backupStatus, scheduledBackup, type BackupStatus } from './backup'
+import { storageStatsRoutes } from './routes/storage-stats'
 import { fetchAndParseFeed, getActiveFeeds, pruneOldArticles } from './services/rss.service'
 import { logRepairRoutes } from './log-repair'
+import { carpoolRoutes } from './routes/carpool'
+import { hallRoutes } from './routes/hall'
+import { envRoutes } from './routes/leave-no-trace'
+import { leaderRoutes } from './routes/leader'
+import { photoMonth } from './routes/photo-month'
 import { describeError, environmentFor, logServerError, reportError } from './monitoring'
 import { BUILD_SHA, BUILD_TIME } from '../shared/build-info'
-import { notGeneratedTripSql } from './db'
-import { PUBLIC_PAGE_PATHS, servePage, serveRobots, serveShellNotFound, serveSitemap } from './public-seo'
+import { PUBLIC_PAGE_PATHS, servePage, serveLlmsTxt, serveRobots, serveShellNotFound, serveSitemap } from './public-seo'
 import { publicRoutes } from './routes/public'
+import { search } from './routes/search'
 import { trails } from './routes/trails'
 import { trips } from './routes/trips'
 import { rssFeeds } from './routes/rss-feeds'
@@ -39,26 +45,30 @@ import { changeAlerts } from './whatsapp'
 import { realtime } from './routes/realtime'
 import { socialAdmin, socialFeed } from './routes/social'
 import { notifications } from './routes/notifications'
+import { adminRequests } from './routes/admin-requests'
+import { juniorAdmin, juniorApproval } from './routes/junior'
 import { localAuthRoutes } from './local-auth'
+import { passport, publicPassportShare } from './routes/passport'
+import { rambler } from './routes/rambler'
+import { securityHeaders, withSecurityHeaders } from './security-headers'
+import { apiLimiter, freebuffAuthLimiter, rateLimit, rateLimitRequest } from './rate-limit'
+import { recordAudit, requestAuditMeta } from './audit'
+import { auditApiRequests } from './audit-middleware'
+import { cors, corsPreflightResponse, withCors } from './cors'
 export const app = new Hono<AppContext>()
 
-// Security headers: applied to every Hono-handled response.
-// These are safe for all content types (HTML, JSON, images, etc.).
-// Note: Assets served by Cloudflare edge bypass the worker (run_worker_first: false),
-// so these headers apply to API routes and server-rendered pages only.
-app.use(
-  '*',
-  async (c, next) => {
-    await next()
-    c.header('X-Content-Type-Options', 'nosniff')
-    c.header('X-Frame-Options', 'DENY')
-    c.header('Referrer-Policy', 'strict-origin-when-cross-origin')
-    c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
-    c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload')
-    // Modern recommendation: disable the deprecated XSS auditor (can introduce vulnerabilities)
-    c.header('X-XSS-Protection', '0')
-  },
-)
+// Security headers: CSP, HSTS and the browser hardening headers apply to every
+// response, including API errors, pages, redirects and Node static files.
+app.use('*', securityHeaders)
+// Strict CORS: only exact configured origins get cross-origin access. Preflight
+// requests are answered before auth, rate limits and route handlers run.
+app.use('*', cors)
+// Audit wraps the API limiter so a 429 is audited too. It logs mutations and
+// refused or failed calls; it never reads request bodies or query strings.
+app.use('/api/*', auditApiRequests())
+// Per-caller volume cap for every API route. Login and registration routes add
+// their own tighter limits inside local-auth.ts and the Freebuff handler below.
+app.use('/api/*', rateLimit(apiLimiter))
 
 // A link is shared far more often than a page is typed, and the shell carries a
 // single title, so each public page answers with its own name, summary, canonical
@@ -66,17 +76,49 @@ app.use(
 // keeps the signed-in shell out of an index.
 app.get('/robots.txt', serveRobots)
 app.get('/sitemap.xml', serveSitemap)
+app.get('/llms.txt', serveLlmsTxt)
 for (const path of PUBLIC_PAGE_PATHS) app.get(path, servePage)
+// Every other member page answers with the shell too. Without a route here
+// the address falls to the catch-all below, which is a real 404 — the page
+// still draws, but the status lies and a refresh or bookmark reads as
+// missing. Add the path here whenever the client router gains a page.
+for (const path of [
+  '/leader',
+  '/passport',
+  '/badges',
+  '/hall-of-fame',
+  '/leave-no-trace',
+  '/trailblazers',
+  '/settings',
+  '/photo-of-month',
+  '/admin/site',
+  '/admin/import-export',
+  '/admin/analytics',
+  '/admin/requests',
+]) app.get(path, servePage)
 app.get('/schedule/:id', servePage)
 // A trail page is often opened from a shared link or a bookmark, not in-app
 // navigation, so its address must serve the shell with a 200 like a hike does.
 app.get('/hikes/:id', servePage)
 app.get('/achievements/:id', servePage)
+app.get('/rambler/:year', servePage)
 app.get('/admin/registration-form', servePage)
+// The master admin dashboard is reached by a shared link or a bookmark too,
+// so its address must serve the shell like the other admin pages.
+app.get('/admin/dashboard', servePage)
+app.get('/admin/safety-review', servePage)
 // The achievements wall and a profile prompt send a visitor here, so it is a
 // page of the shell, not a missing path. It stays out of the sitemap.
 app.get('/signin', servePage)
 app.get('/reset-password', servePage)
+app.get('/hikers/:sub', servePage)
+app.get('/passport/shared/:token', servePage)
+app.get('/leader/:id', servePage)
+app.get('/discover/trails/:id', servePage)
+// The parental approval page is public-but-tokenised: a signed-out parent
+// opens it from the email link, and the token alone authorises the review.
+app.get('/junior-approve', servePage)
+app.get('/junior-alternative-approve', servePage)
 // The door an unfinished member is sent to: the registration form. It stays
 // a guarded page, so a signed-out visitor is still sent to sign in first.
 app.get('/register', servePage)
@@ -91,8 +133,8 @@ app.get('/api/auth/status', (c) => {
   return c.json({ mode, database: Boolean(c.env.DB), files: Boolean(c.env.FILES) })
 })
 
-// Public realtime ticket and publish endpoints: requires DB, no auth required so visitors can connect.
-// The realtime router (src/worker/routes/realtime.ts) provides both /ticket and /publish.
+// Realtime ticket endpoint. Publishing stays server-side in routes/trips.ts.
+// The realtime router provides /ticket only.
 app.route('/api/realtime', realtime)
 
 // The build stamp is what makes "which commit is live?" answerable: postbuild
@@ -150,6 +192,17 @@ app.route('/api/registration-form', registrationForm)
 // Members only and read-only, registered before the authenticated API: a
 // registered member can look at the upcoming hikes and the trail library.
 app.route('/api/public', publicRoutes)
+// The tokenised parental approval routes are public-but-tokenised: a
+// signed-out parent opens them from the email link, and the token alone
+// authorises the review. The member-only junior actions are guarded
+// inside their handlers.
+app.use('/api/junior/*', requireDb)
+app.use('/api/junior/*', async (c, next) => {
+  const user = await currentUser(c.env, c.req.raw)
+  if (user) c.set('user', user)
+  await next()
+})
+app.route('/api/junior', juniorApproval)
 app.route('/brand', brandPublic)
 
 /**
@@ -284,65 +337,7 @@ app.post('/api/signin-analytics', async (c) => {
 // Members-only search: registered before the authenticated `/api` router so
 // the gate here is the one that runs. It still needs the database, which
 // requireDb attaches and initialises on its own.
-app.get('/api/search', requireRegisteredMember, requireDb, async (c) => {
-  const q = (c.req.query('q') ?? '').trim()
-  if (!q) return c.json({ items: [], total: 0 })
-  const escaped = q.replace(/[%_]/g, '')
-  const like = `%${escaped}%`
-  const limit = Math.min(50, Math.max(1, Number.parseInt(c.req.query('limit') ?? '20', 10) || 20))
-  const db = c.get('db')
-  // A logbook row belongs to a member: it carries their hike dates and
-  // conditions in its body and its id opens the entry. The gate above has
-  // already signed the caller in, so the rows are theirs to search.
-  const viewer = c.get('user')
-
-  const trailRows = await db.prepare
-    (`SELECT id, name AS title, 'trail' AS type,
-        NULL AS trail_id,
-        0 AS score
-     FROM trails t
-     WHERE t.name LIKE ? OR t.description LIKE ? OR t.summary LIKE ?
-     ORDER BY t.name COLLATE NOCASE LIMIT ?`)
-    .bind(like, like, like, limit)
-    .all()
-
-  const tripRows = await db.prepare
-         (`SELECT p.id, p.title, 'trip' AS type,
-        p.trail_id AS trail_id,
-        0 AS score
-     FROM trips p
-     WHERE (p.title LIKE ? OR p.details LIKE ?) AND ${notGeneratedTripSql('p')}
-     ORDER BY p.title COLLATE NOCASE LIMIT ?`)
-    .bind(like, like, limit)
-    .all()
-
-  const logRows = viewer
-    ? await db.prepare
-         (`SELECT id, trail_name AS title, 'log' AS type,
-        trail_id AS trail_id,
-        0 AS score
-     FROM logs
-     WHERE trail_name LIKE ? OR conditions LIKE ? OR notes LIKE ?
-     ORDER BY trail_name COLLATE NOCASE LIMIT ?`)
-    .bind(like, like, like, limit)
-    .all()
-    : { results: [] as Record<string, unknown>[] }
-
-
-  const all = [
-    ...(trailRows?.results ?? []),
-    ...(tripRows?.results ?? []),
-    ...(logRows?.results ?? [])
-  ]
-    .sort((a, b) => {
-      const at = a.type as string | undefined
-      const bt = b.type as string | undefined
-      if (at !== bt) return at!.localeCompare(bt!)
-      return Number(a.score) - Number(b.score)
-    })
-
-  return c.json({ items: all, total: all.length })
-})
+app.get('/api/search', requireRegisteredMember, requireDb, search)
 
 // The social hub's feed is for members: the gate keeps a signed-out visitor
 // at the sign-in page. The admin routes under it live inside the
@@ -352,8 +347,22 @@ app.get('/api/social', requireRegisteredMember, requireDb, socialFeed)
 // The achievement wall and a published permalink are for members: the gate
 // refuses a signed-out request. The handlers keep non-published statuses to
 // admins, so a member's ?status=pending still answers with the published wall.
+// The literal-segment reads are registered BEFORE the :id permalink so Hono
+// never mistakes "me", "members", "hike" or "admin" for
+// an achievement id; each handler enforces its own member/admin rules.
 app.get('/api/achievements', requireRegisteredMember, requireDb, listAchievements)
+app.get('/api/achievements/me/prefs', requireRegisteredMember, requireDb, myPrefs)
+app.put('/api/achievements/me/prefs', requireRegisteredMember, requireDb, putPrefs)
+app.get('/api/achievements/me/hikes', requireRegisteredMember, requireDb, myHikes)
+app.get('/api/achievements/members/search', requireRegisteredMember, requireDb, memberSearch)
+app.get('/api/achievements/hike/:tripId/album', requireRegisteredMember, requireDb, hikeAlbum)
+app.get('/api/achievements/admin/community', requireRegisteredMember, requireDb, adminCommunity)
 app.get('/api/achievements/:id', requireRegisteredMember, requireDb, getAchievement)
+
+// A shared passport link is opened by family and friends who are not signed in,
+// so this one read sits outside the member gate. It answers only while the
+// member keeps sharing on (see routes/passport.ts).
+app.get('/api/passport/public/:token', requireDb, publicPassportShare)
 
 const api = new Hono<AppContext>()
 api.use('*', requireUser, requireDb)
@@ -376,6 +385,8 @@ api.use('*', async (c, next) => {
   scheduleTrafficWork(c)
 })
 api.route('/me', me)
+api.route('/passport', passport)
+api.route('/rambler', rambler)
 api.route('/avatars', avatars)
 api.route('/community', community)
 api.route('/social', socialAdmin)
@@ -383,6 +394,11 @@ api.route('/gallery', gallery)
 api.route('/achievements', achievements)
 api.route('/trails', trails)
 api.route('/trips', trips)
+api.route('/carpool', carpoolRoutes)
+api.route('/hall', hallRoutes)
+api.route('/leave-no-trace', envRoutes)
+api.route('/leader', leaderRoutes)
+api.route('/photo-month', photoMonth)
 api.route('/rss-feeds', rssFeeds)
 api.route('/hikers', hikers)
 api.route('/logs', logs)
@@ -393,10 +409,15 @@ api.route('/brand', brandAdmin)
 api.route('/site-settings', siteSettings)
 api.route('/admin/registration-form', registrationForm)
 api.route('/admin/reviews', reviewsAdmin)
+// Mounted before the master-guarded /admin routers so both Admins and Master
+// Admins can use the shared Requests & Notifications Centre.
+api.route('/admin/requests', adminRequests)
 api.route('/admin', hikeTransferRoutes)
 api.route('/admin', adminManager)
+api.route('/admin', storageStatsRoutes)
 api.route('/admin', backupRoutes)
 api.route('/admin', logRepairRoutes)
+api.route('/admin', juniorAdmin)
 api.route('/notifications', notifications)
 app.route('/api', api)
 
@@ -450,12 +471,55 @@ export default {
     // ourselves means a failed lookup is a clean 401, not an SDK wrapper error.
     // Without a client ID the app falls back to the loopback development user
     // (see auth.ts).
+    const preflight = corsPreflightResponse(request, env)
+    if (preflight) return withSecurityHeaders(preflight)
     const auth = getAuth(env, request)
+    // Sign in with Freebuff owns /auth/freebuff/* outside Hono, so limit that
+    // prefix here before the SDK does any work.
+    let pathname = ''
+    try {
+      pathname = new URL(request.url).pathname
+      if (pathname.startsWith('/auth/freebuff')) {
+        const limited = rateLimitRequest(request, freebuffAuthLimiter)
+        if (limited) {
+          if (env.DB) {
+            const meta = requestAuditMeta(request)
+            await recordAudit(env.DB, {
+              action: 'auth.rate_limited',
+              targetType: 'auth',
+              targetId: pathname,
+              details: { method: meta.method, path: pathname, status: 429, outcome: 'rate_limited' },
+              ...meta,
+              status: 429,
+              outcome: 'rate_limited',
+            })
+          }
+          return withSecurityHeaders(withCors(request, env, limited))
+        }
+      }
+    } catch {
+      // An unreadable URL falls through to the normal handler.
+    }
     try {
       const own = auth ? await auth.handle(request) : null
-      if (own) return own
+      if (own) {
+        if (env.DB && pathname.startsWith('/auth/freebuff') && !pathname.startsWith('/auth/freebuff/session')) {
+          const route = pathname.slice('/auth/freebuff'.length).replace(/^\/+/, '').split('/')[0] || 'request'
+          const meta = requestAuditMeta(request)
+          await recordAudit(env.DB, {
+            action: `auth.freebuff.${route}`,
+            targetType: 'auth',
+            targetId: pathname,
+            details: { method: meta.method, path: pathname, status: own.status },
+            ...meta,
+            status: own.status,
+            outcome: own.status < 400 ? 'success' : 'failed',
+          })
+        }
+        return withSecurityHeaders(withCors(request, env, own))
+      }
       const response = await app.fetch(request, env, ctx)
-      return withSessionCookies(response, sessionCookiesFor(request))
+      return withSecurityHeaders(withCors(request, env, withSessionCookies(response, sessionCookiesFor(request))))
     } catch (error) {
       // Only failures thrown outside Hono reach here (the auth wrapper and
       // anything catastrophic); Hono's own errors are handled by onError.
@@ -485,10 +549,16 @@ export default {
           request: { url: request.url, method: request.method },
         }),
       )
-      return new Response(JSON.stringify({ error: 'Something went wrong.' }), {
-        status: 500,
-        headers: { 'content-type': 'application/json' },
-      })
+      return withSecurityHeaders(
+        withCors(
+          request,
+          env,
+          new Response(JSON.stringify({ error: 'Something went wrong.' }), {
+            status: 500,
+            headers: { 'content-type': 'application/json' },
+          }),
+        ),
+      )
     }
   },
 

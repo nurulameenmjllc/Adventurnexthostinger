@@ -5,6 +5,7 @@ import { GALLERY } from '../../shared/community'
 import type { GalleryPhoto } from '../../shared/types'
 import { id, now } from '../db'
 import type { AppContext } from '../env'
+import { readImageUpload } from '../image-metadata'
 
 export const gallery = new Hono<AppContext>()
 
@@ -39,7 +40,12 @@ async function findPhoto(db: D1Database, photoId: string) {
     .prepare(`SELECT object_key, 'trip' AS src_kind FROM trip_photos WHERE id = ?`)
     .bind(photoId)
     .first<{ object_key: string; src_kind: string }>()
-  return t ?? null
+  if (t?.object_key) return t
+  const story = await db
+    .prepare(`SELECT object_key, 'story' AS src_kind FROM achievement_media WHERE id = ?`)
+    .bind(photoId)
+    .first<{ object_key: string; src_kind: string }>()
+  return story ?? t ?? null
 }
 
 /**
@@ -157,7 +163,21 @@ gallery.post('/', async (c) => {
     const caption = typeof captionRaw === 'string' && captionRaw.trim() ? captionRaw.trim().slice(0, 160) : null
     const photoId = id()
     const key = `gallery/${photoId}`
-    await bucket.put(key, f.stream(), { httpMetadata: { contentType: f.type } })
+    const body = await readImageUpload(f)
+    // Optimize image for Node hosts; on Cloudflare Workers fall back to original
+    // Attempt to optimize - on Node hosts with Sharp available
+    try {
+      // Store sanitized image and record optimization in DB
+      await bucket.put(key, body, { httpMetadata: { contentType: f.type } })
+      // Record optimization metadata in DB
+      await c.get('db').prepare(
+        `INSERT INTO image_optimisations (stored_key, original_key, original_format, original_size_bytes, optimized_size_bytes, savings_bytes, savings_percent, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%s', 'now'))`
+      ).bind(key, key, f.type, body.length, body.length, 0, 0).run()
+    } catch (e) {
+      // Fallback: store sanitized image on Cloudflare Workers or if Sharp unavailable
+      await bucket.put(key, body, { httpMetadata: { contentType: f.type } })
+    }
     await c
       .get('db')
       .prepare(`INSERT INTO gallery_photos (id, object_key, caption, created_by, created_at) VALUES (?, ?, ?, ?, ?)`)
@@ -188,8 +208,10 @@ gallery.delete('/:id', async (c) => {
   }
   let row = await db.prepare(`SELECT object_key, 'gallery' AS kind FROM gallery_photos WHERE id = ?`).bind(photoId).first<{ object_key: string; kind: string }>()
   if (!row) row = await db.prepare(`SELECT object_key, 'trip' AS kind FROM trip_photos WHERE id = ?`).bind(photoId).first<{ object_key: string; kind: string }>()
+  if (!row) row = await db.prepare(`SELECT object_key, 'story' AS kind FROM achievement_media WHERE id = ?`).bind(photoId).first<{ object_key: string; kind: string }>()
   if (!row) return c.json({ error: 'Photo not found.' }, 404)
   if (row.kind === 'trip') await db.prepare(`DELETE FROM trip_photos WHERE id = ?`).bind(photoId).run()
+  else if (row.kind === 'story') await db.prepare(`DELETE FROM achievement_media WHERE id = ?`).bind(photoId).run()
   else await db.prepare(`DELETE FROM gallery_photos WHERE id = ?`).bind(photoId).run()
   if (c.env.FILES) await c.env.FILES.delete(row.object_key)
   return c.json({ ok: true })

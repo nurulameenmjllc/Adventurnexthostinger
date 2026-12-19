@@ -23,6 +23,7 @@
 // type from the file bytes and writes the sidecar, so an old PNG avatar reads
 // back as image/png again instead of the route's image/jpeg fallback.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { open as openFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 
 export interface FileStoreOptions {
@@ -139,6 +140,66 @@ export class LocalFileStore {
     return written
   }
 
+  /**
+   * Same job as backfillTypes(), but after the server starts listening and
+   * without blocking it: the folder is walked asynchronously, only the first
+   * bytes of each file are read, and the loop yields between files. A large
+   * upload folder can hold thousands of files, so a sync scan here would delay
+   * every request (and once stopped Hostinger's 3-second listen check).
+   */
+  async backfillTypesInBackground(): Promise<number> {
+    let written = 0
+    let seen = 0
+    const visit = async (dir: string): Promise<void> => {
+      let names: string[]
+      try {
+        names = await readdir(dir)
+      } catch {
+        return
+      }
+      for (const name of names) {
+        if (name.endsWith(TYPE_SUFFIX)) continue
+        const path = join(dir, name)
+        let info
+        try {
+          info = await stat(path)
+        } catch {
+          continue
+        }
+        if (info.isDirectory()) {
+          await visit(path)
+          continue
+        }
+        seen += 1
+        if (seen % 25 === 0) await new Promise<void>((done) => setImmediate(done))
+        if (existsSync(path + TYPE_SUFFIX)) continue
+        let head: Uint8Array
+        try {
+          const handle = await openFile(path, 'r')
+          try {
+            const buffer = new Uint8Array(512)
+            const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
+            head = buffer.subarray(0, bytesRead)
+          } finally {
+            await handle.close()
+          }
+        } catch {
+          continue
+        }
+        const type = detectImageType(head)
+        if (!type) continue
+        try {
+          await writeFile(path + TYPE_SUFFIX, type)
+          written += 1
+        } catch {
+          // A read-only file is left as it was; get() falls back to the extension.
+        }
+      }
+    }
+    await visit(this.#root)
+    return written
+  }
+
   async list(options: { prefix?: string; limit?: number; cursor?: string } = {}): Promise<{
     objects: ListEntry[]
     truncated: boolean
@@ -219,6 +280,12 @@ async function toBytes(body: unknown): Promise<Uint8Array> {
   throw new Error('Unsupported file body type for the local file store.')
 }
 
-export function openFileStore(options: FileStoreOptions): R2Bucket & { backfillTypes(): number } {
-  return new LocalFileStore(options.dir) as unknown as R2Bucket & { backfillTypes(): number }
+export function openFileStore(options: FileStoreOptions): R2Bucket & {
+  backfillTypes(): number
+  backfillTypesInBackground(): Promise<number>
+} {
+  return new LocalFileStore(options.dir) as unknown as R2Bucket & {
+    backfillTypes(): number
+    backfillTypesInBackground(): Promise<number>
+  }
 }

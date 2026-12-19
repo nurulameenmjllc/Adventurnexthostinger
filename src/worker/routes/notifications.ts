@@ -32,8 +32,11 @@ notifications.get('/', async (c) => {
 
   const limit = Math.min(Number(c.req.query('limit') ?? '50'), 100)
   const unreadOnly = c.req.query('unread') === 'true'
+  const admin = isAdminUser(c.env, user) || isMasterAdmin(c.env, user)
 
-  let sql = `SELECT id, type, title, body, link, read_at, created_at FROM notifications WHERE recipient_sub = ?`
+  let sql = `SELECT id, type, title, body, link, read_at, created_at, request_type, request_id, request_status, resolved_at
+             FROM notifications
+             WHERE (${admin ? "recipient_sub = ? OR recipient_sub = 'admins'" : 'recipient_sub = ?'})`
   const binds: unknown[] = [user.sub ?? user.email ?? '']
   if (unreadOnly) {
     sql += ` AND read_at IS NULL`
@@ -49,6 +52,10 @@ notifications.get('/', async (c) => {
     link: string | null
     read_at: number | null
     created_at: number
+    request_type: string | null
+    request_id: string | null
+    request_status: string | null
+    resolved_at: number | null
   }>()
 
   const items = (rows.results ?? []).map((r) => ({
@@ -59,6 +66,10 @@ notifications.get('/', async (c) => {
     link: r.link,
     readAt: r.read_at,
     createdAt: r.created_at,
+    requestType: r.request_type,
+    requestId: r.request_id,
+    requestStatus: r.request_status,
+    resolvedAt: r.resolved_at,
   }))
 
   return c.json({ items })
@@ -69,8 +80,12 @@ notifications.get('/unread-count', async (c) => {
   const db = c.get('db')
   const user = c.get('user')
   const sub = user.sub ?? user.email ?? ''
+  const admin = isAdminUser(c.env, user) || isMasterAdmin(c.env, user)
   const row = await db
-    .prepare(`SELECT COUNT(*) AS n FROM notifications WHERE recipient_sub = ? AND read_at IS NULL`)
+    .prepare(
+      `SELECT COUNT(*) AS n FROM notifications
+       WHERE (${admin ? "recipient_sub = ? OR recipient_sub = 'admins'" : 'recipient_sub = ?'}) AND read_at IS NULL`,
+    )
     .bind(sub)
     .first<{ n: number }>()
   return c.json({ count: Number(row?.n ?? 0) })
@@ -82,8 +97,12 @@ notifications.patch('/:id/read', async (c) => {
   const user = c.get('user')
   const id = c.req.param('id')
   const sub = user.sub ?? user.email ?? ''
+  const admin = isAdminUser(c.env, user) || isMasterAdmin(c.env, user)
   await db
-    .prepare(`UPDATE notifications SET read_at = ? WHERE id = ? AND recipient_sub = ?`)
+    .prepare(
+      `UPDATE notifications SET read_at = ?
+       WHERE id = ? AND (${admin ? "recipient_sub = ? OR recipient_sub = 'admins'" : 'recipient_sub = ?'})`,
+    )
     .bind(now(), id, sub)
     .run()
   return c.json({ ok: true })
@@ -94,8 +113,12 @@ notifications.patch('/read-all', async (c) => {
   const db = c.get('db')
   const user = c.get('user')
   const sub = user.sub ?? user.email ?? ''
+  const admin = isAdminUser(c.env, user) || isMasterAdmin(c.env, user)
   await db
-    .prepare(`UPDATE notifications SET read_at = ? WHERE recipient_sub = ? AND read_at IS NULL`)
+    .prepare(
+      `UPDATE notifications SET read_at = ?
+       WHERE (${admin ? "recipient_sub = ? OR recipient_sub = 'admins'" : 'recipient_sub = ?'}) AND read_at IS NULL`,
+    )
     .bind(now(), sub)
     .run()
   return c.json({ ok: true })

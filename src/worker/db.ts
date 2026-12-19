@@ -19,11 +19,91 @@ import type {
 import { UAE_EMIRATES } from '../shared/types'
 import { parseGear } from '../shared/gear'
 import { formatHikerName } from '../shared/hiker-name'
+import { displayNameWithJr, isUnder18 } from '../shared/junior'
 
 // Schema lives with the Worker: D1 has no migration tool on Freebuff Sites, so
 // tables are created on the first request of each isolate (cheap: one batch of
 // IF NOT EXISTS statements). Append new statements for new tables or columns.
 const SCHEMA = [
+  // Junior Hiker parental consent: one signed record per approval. The PDF
+  // copy lives in FILES under consent_file_key; this row is the evidence.
+  `CREATE TABLE IF NOT EXISTS junior_consents (
+    id TEXT PRIMARY KEY,
+    hiker_sub TEXT NOT NULL,
+    parent_sub TEXT,
+    guardian_name TEXT NOT NULL,
+    guardian_email TEXT NOT NULL,
+    guardian_mobile TEXT,
+    relationship TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    document_version TEXT NOT NULL,
+    consent_file_key TEXT,
+    consented_at INTEGER NOT NULL,
+    source TEXT NOT NULL DEFAULT 'parent_link'
+  )`,
+  `CREATE INDEX IF NOT EXISTS junior_consents_hiker ON junior_consents(hiker_sub, consented_at)`,
+  // Single-use, hashed, expiring parental approval links. Only the hash is
+  // stored, so a database copy cannot be used to approve a child.
+  `CREATE TABLE IF NOT EXISTS junior_approval_tokens (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    hiker_sub TEXT NOT NULL,
+    parent_sub TEXT,
+    guardian_email TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_at INTEGER,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS junior_tokens_hiker ON junior_approval_tokens(hiker_sub, created_at)`,
+  // One alternative supervision record per hike. It never carries across hikes, and a
+  // Junior Hiker joins through it only after a specific parent consent for that hike.
+  `CREATE TABLE IF NOT EXISTS junior_alternative_supervision (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL UNIQUE,
+    reason TEXT NOT NULL,
+    supervisor_sub TEXT,
+    supervisor_name TEXT NOT NULL,
+    supervisor_role TEXT,
+    age_appropriateness TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    proposed_by TEXT NOT NULL,
+    organiser_approved_by TEXT,
+    organiser_approved_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    expires_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS junior_alternative_consents (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL,
+    arrangement_id TEXT NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    parent_sub TEXT,
+    guardian_name TEXT NOT NULL,
+    guardian_email TEXT NOT NULL,
+    guardian_mobile TEXT,
+    relationship TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    document_version TEXT NOT NULL,
+    arrangement_version INTEGER NOT NULL,
+    consented_at INTEGER NOT NULL,
+    withdrawn_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS junior_alt_consents_hiker ON junior_alternative_consents(hiker_sub, trip_id, consented_at)`,
+  `CREATE TABLE IF NOT EXISTS junior_alternative_tokens (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    trip_id TEXT NOT NULL,
+    arrangement_id TEXT NOT NULL,
+    arrangement_version INTEGER NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    parent_sub TEXT,
+    guardian_email TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_at INTEGER,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS junior_alt_tokens_hiker ON junior_alternative_tokens(hiker_sub, trip_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS community_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -154,6 +234,7 @@ const SCHEMA = [
     note TEXT,
     created_at INTEGER NOT NULL,
     reviewed_at INTEGER,
+    reviewed_by TEXT,
     UNIQUE(trip_id, hiker_sub)
   )`,
   `CREATE TABLE IF NOT EXISTS rsvps (
@@ -171,6 +252,21 @@ const SCHEMA = [
     created_at INTEGER NOT NULL
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS rsvps_unique ON rsvps(trip_id, hiker_sub)`,
+  // The leader's closing checklist, one row per hike. It is written after the
+  // hike and never feeds the going counts; it is the safety record of the day.
+  `CREATE TABLE IF NOT EXISTS hike_closings (
+    trip_id TEXT PRIMARY KEY,
+    leader_sub TEXT NOT NULL,
+    all_accounted INTEGER NOT NULL DEFAULT 0,
+    accounted_note TEXT,
+    outcome TEXT NOT NULL,
+    incidents INTEGER NOT NULL DEFAULT 0,
+    incident_notes TEXT,
+    follow_up INTEGER NOT NULL DEFAULT 0,
+    follow_up_notes TEXT,
+    closed_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS hike_attendance (
     id TEXT PRIMARY KEY,
     trip_id TEXT NOT NULL,
@@ -180,6 +276,351 @@ const SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS hike_attendance_trip ON hike_attendance(trip_id)`,
   `CREATE INDEX IF NOT EXISTS hike_attendance_hiker ON hike_attendance(hiker_sub)`,
+  // Operational access for the Hike Leader Dashboard. The organiser of a hike
+  // always has it; this table adds a leader the master admin has assigned. It
+  // grants nothing else: no member row, no attendance row, no RSVP.
+  `CREATE TABLE IF NOT EXISTS hike_leader_access (
+    trip_id TEXT NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    granted_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (trip_id, hiker_sub)
+  )`,
+  `CREATE INDEX IF NOT EXISTS hike_leader_access_hiker ON hike_leader_access(hiker_sub)`,
+  // Per-hike equipment verification, one row per participant and mandatory item.
+  // It never changes the hike's required list and never rewrites the member's
+  // registration gear: it records what the leader saw at the meeting point.
+  `CREATE TABLE IF NOT EXISTS trip_equipment_checks (
+    trip_id TEXT NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    item TEXT NOT NULL,
+    status TEXT NOT NULL,
+    note TEXT,
+    checked_by TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (trip_id, hiker_sub, item)
+  )`,
+  // The leader's pre-departure briefing ticks, one row per hike and item.
+  `CREATE TABLE IF NOT EXISTS trip_briefing (
+    trip_id TEXT NOT NULL,
+    item TEXT NOT NULL,
+    done_by TEXT NOT NULL,
+    done_at INTEGER NOT NULL,
+    PRIMARY KEY (trip_id, item)
+  )`,
+  // Timestamped operational updates the leader enters by hand. No location is
+  // ever recorded or inferred.
+  `CREATE TABLE IF NOT EXISTS trip_operations (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    note TEXT,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS trip_operations_trip ON trip_operations(trip_id, created_at DESC)`,
+  // HALL OF FAME. A recognition records something the community verified. Hike
+  // and leader milestones are calculated from records that already exist, so no
+  // attendance or badge row is copied here.
+  `CREATE TABLE IF NOT EXISTS hall_categories (
+    key TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1
+  )`,
+  `CREATE TABLE IF NOT EXISTS hall_milestones (
+    key TEXT PRIMARY KEY,
+    category TEXT NOT NULL,
+    label TEXT NOT NULL,
+    threshold INTEGER NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    updated_by TEXT,
+    updated_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS hall_recognitions (
+    id TEXT PRIMARY KEY,
+    member_sub TEXT NOT NULL,
+    category TEXT NOT NULL,
+    award_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    achieved_at INTEGER NOT NULL,
+    verified_by TEXT,
+    verified_at INTEGER,
+    status TEXT NOT NULL DEFAULT 'published',
+    story TEXT,
+    reference TEXT NOT NULL UNIQUE,
+    note TEXT,
+    hike_count INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(member_sub, category, award_key)
+  )`,
+  `CREATE INDEX IF NOT EXISTS hall_recognitions_member ON hall_recognitions(member_sub, status)`,
+  `CREATE INDEX IF NOT EXISTS hall_recognitions_category ON hall_recognitions(category, status, achieved_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS hall_nominations (
+    id TEXT PRIMARY KEY,
+    nominee_sub TEXT NOT NULL,
+    nominated_by TEXT NOT NULL,
+    category TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    evidence TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    reviewed_by TEXT,
+    reviewed_at INTEGER,
+    review_note TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS hall_nominations_status ON hall_nominations(status, created_at DESC)`,
+  // Who verified, changed or revoked a recognition, and why.
+  `CREATE TABLE IF NOT EXISTS hall_events (
+    id TEXT PRIMARY KEY,
+    actor_sub TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target_type TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    detail TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS hall_events_created ON hall_events(created_at DESC)`,
+  // LEAVE NO TRACE. An environmental activity is a normal trip; this single
+  // row per trip holds only what a hike does not need (what kind of work, the
+  // supply and safety lists, the measured result). Registration, attendance
+  // and photos stay in rsvps, trip_attendance_status and trip_photos.
+  `CREATE TABLE IF NOT EXISTS trip_environment (
+    trip_id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL DEFAULT 'cleanup_hike',
+    objective TEXT,
+    area_boundaries TEXT,
+    supplies TEXT,
+    disposal TEXT,
+    safety_notes TEXT,
+    permissions_checked INTEGER NOT NULL DEFAULT 0,
+    report_status TEXT NOT NULL DEFAULT 'none',
+    report_text TEXT,
+    bags_collected INTEGER,
+    waste_weight_kg REAL,
+    waste_measured INTEGER NOT NULL DEFAULT 0,
+    recycled_note TEXT,
+    outcomes TEXT,
+    issues TEXT,
+    follow_up TEXT,
+    report_by TEXT,
+    report_at INTEGER,
+    approved_by TEXT,
+    approved_at INTEGER,
+    before_photo_id TEXT,
+    after_photo_id TEXT,
+    recycled_weight_kg REAL,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS trip_environment_kind ON trip_environment(kind, report_status)`,
+  // One verified contribution per member per activity. The row is written by
+  // the organiser verification step, never by registration or by a photo.
+  `CREATE TABLE IF NOT EXISTS env_contributions (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'participant',
+    hours REAL,
+    verified_by TEXT NOT NULL,
+    verified_at INTEGER NOT NULL,
+    note TEXT,
+    UNIQUE(trip_id, hiker_sub)
+  )`,
+  `CREATE INDEX IF NOT EXISTS env_contributions_member ON env_contributions(hiker_sub, verified_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS env_campaigns (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    objective TEXT NOT NULL,
+    starts_at INTEGER NOT NULL,
+    ends_at INTEGER NOT NULL,
+    instructions TEXT,
+    result_summary TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS env_campaign_joins (
+    campaign_id TEXT NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    joined_at INTEGER NOT NULL,
+    verified INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (campaign_id, hiker_sub)
+  )`,
+  `CREATE TABLE IF NOT EXISTS env_articles (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    topic TEXT NOT NULL DEFAULT 'guidance',
+    sort INTEGER NOT NULL DEFAULT 0,
+    published INTEGER NOT NULL DEFAULT 1,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  // SMART CARPOOLING. The seat counts stay on `rsvps`; these tables add the
+  // details a ride needs and the request history. One offer per driver per hike.
+  `CREATE TABLE IF NOT EXISTS trip_carpool_settings (
+    trip_id TEXT PRIMARY KEY,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    booking_mode TEXT NOT NULL DEFAULT 'driver_approval',
+    max_seats INTEGER NOT NULL DEFAULT 6,
+    booking_deadline INTEGER,
+    allow_waitlist INTEGER NOT NULL DEFAULT 1,
+    require_pickup INTEGER NOT NULL DEFAULT 0,
+    updated_by TEXT,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS trip_ride_offers (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL,
+    driver_sub TEXT NOT NULL,
+    start_location TEXT NOT NULL,
+    meeting_point TEXT,
+    departure_at INTEGER,
+    vehicle_make TEXT,
+    vehicle_model TEXT,
+    vehicle_colour TEXT,
+    seats INTEGER NOT NULL,
+    note TEXT,
+    status TEXT NOT NULL DEFAULT 'active',
+    cancel_reason TEXT,
+    cancelled_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(trip_id, driver_sub)
+  )`,
+  `CREATE INDEX IF NOT EXISTS trip_ride_offers_trip ON trip_ride_offers(trip_id, status)`,
+  `CREATE TABLE IF NOT EXISTS trip_ride_stops (
+    id TEXT PRIMARY KEY,
+    offer_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    pickup_at INTEGER,
+    note TEXT,
+    sort INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(offer_id, name)
+  )`,
+  `CREATE INDEX IF NOT EXISTS trip_ride_stops_offer ON trip_ride_stops(offer_id, sort)`,
+  `CREATE TABLE IF NOT EXISTS trip_ride_requests (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL,
+    offer_id TEXT NOT NULL,
+    passenger_sub TEXT NOT NULL,
+    seats INTEGER NOT NULL DEFAULT 1,
+    pickup TEXT,
+    note TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    decided_by TEXT,
+    decided_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(trip_id, passenger_sub)
+  )`,
+  `CREATE INDEX IF NOT EXISTS trip_ride_requests_offer ON trip_ride_requests(offer_id, status)`,
+  `CREATE INDEX IF NOT EXISTS trip_ride_requests_trip ON trip_ride_requests(trip_id, status)`,
+  // Every offer change, cancellation and organiser correction, kept for audit.
+  `CREATE TABLE IF NOT EXISTS trip_ride_events (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL,
+    offer_id TEXT,
+    actor_sub TEXT NOT NULL,
+    action TEXT NOT NULL,
+    detail TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS trip_ride_events_trip ON trip_ride_events(trip_id, created_at DESC)`,
+  // The leader's attendance decision for one participant, kept apart from the
+  // RSVP and from hike_attendance so a "not arrived" mark never inflates the
+  // attendance count. A present mark also writes the existing hike_attendance
+  // row; a correction removes it again.
+  `CREATE TABLE IF NOT EXISTS trip_attendance_status (
+    trip_id TEXT NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    status TEXT NOT NULL,
+    note TEXT,
+    recorded_by TEXT NOT NULL,
+    recorded_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (trip_id, hiker_sub)
+  )`,
+  `CREATE INDEX IF NOT EXISTS trip_attendance_status_trip ON trip_attendance_status(trip_id)`,
+  // Every correction of an attendance mark, with the reason the leader gave.
+  `CREATE TABLE IF NOT EXISTS trip_attendance_changes (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    from_status TEXT,
+    to_status TEXT NOT NULL,
+    reason TEXT,
+    changed_by TEXT NOT NULL,
+    changed_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS trip_attendance_changes_trip ON trip_attendance_changes(trip_id, changed_at DESC)`,
+  // A short-lived, participant-specific check-in code. Only its hash is stored,
+  // so a database copy cannot be used to check anyone in.
+  `CREATE TABLE IF NOT EXISTS trip_checkin_codes (
+    trip_id TEXT NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_at INTEGER,
+    PRIMARY KEY (trip_id, hiker_sub)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS trip_checkin_codes_hash ON trip_checkin_codes(code_hash)`,
+  // Incident reports. Restricted to the operational roles of that one hike.
+  `CREATE TABLE IF NOT EXISTS trip_incidents (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    people TEXT,
+    immediate_action TEXT,
+    escalation TEXT,
+    follow_up TEXT,
+    occurred_at INTEGER NOT NULL,
+    photo_key TEXT,
+    photo_type TEXT,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS trip_incidents_trip ON trip_incidents(trip_id, occurred_at DESC)`,
+  // Private operational notes and handover notes. Never part of the public hike.
+  `CREATE TABLE IF NOT EXISTS trip_notes (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    body TEXT NOT NULL,
+    participant_sub TEXT,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS trip_notes_trip ON trip_notes(trip_id, created_at DESC)`,
+  // The leader's post-hike report. One row per hike, so a report is replaced, not
+  // duplicated. Submitting it never marks the hike complete: completion keeps
+  // its existing organiser/admin rule.
+  `CREATE TABLE IF NOT EXISTS trip_reports (
+    trip_id TEXT PRIMARY KEY,
+    headcount INTEGER,
+    withdrawn INTEGER,
+    incidents INTEGER NOT NULL DEFAULT 0,
+    incidents_note TEXT,
+    lost_gear TEXT,
+    observations TEXT,
+    status TEXT NOT NULL DEFAULT 'draft',
+    submitted_by TEXT NOT NULL,
+    submitted_at INTEGER NOT NULL,
+    verified_by TEXT,
+    verified_at INTEGER,
+    updated_at INTEGER NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,
     recipient_sub TEXT NOT NULL,
@@ -189,7 +630,11 @@ const SCHEMA = [
     body TEXT NOT NULL,
     link TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    read_at INTEGER
+    read_at INTEGER,
+    request_type TEXT,
+    request_id TEXT,
+    request_status TEXT,
+    resolved_at INTEGER
   )`,
   // Web Push subscriptions: one per browser and member. push-sender.ts and the
   // push route write them when a member turns notifications on, and the trip
@@ -381,6 +826,186 @@ const SCHEMA = [
     created_at INTEGER NOT NULL,
     PRIMARY KEY (achievement_id, hiker_sub)
   )`,
+
+  // ADVENTURE STORIES extensions (the achievements tables above are the post
+  // records; these hang off them). One like per member per comment, mentions,
+  // member reports, the moderation history and each member's story choices.
+  `CREATE TABLE IF NOT EXISTS achievement_comment_likes (
+    comment_id TEXT NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (comment_id, hiker_sub)
+  )`,
+  `CREATE INDEX IF NOT EXISTS achievement_comment_likes_comment ON achievement_comment_likes(comment_id)`,
+  `CREATE TABLE IF NOT EXISTS story_mentions (
+    id TEXT PRIMARY KEY,
+    achievement_id TEXT NOT NULL,
+    comment_id TEXT,
+    mentioned_sub TEXT NOT NULL,
+    author_sub TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS story_mentions_member ON story_mentions(mentioned_sub, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS story_reports (
+    id TEXT PRIMARY KEY,
+    reporter_sub TEXT NOT NULL,
+    target_type TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    achievement_id TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    details TEXT,
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at INTEGER NOT NULL,
+    resolved_at INTEGER,
+    resolved_by TEXT
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS story_reports_unique ON story_reports(reporter_sub, target_type, target_id)`,
+  `CREATE INDEX IF NOT EXISTS story_reports_status ON story_reports(status, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS story_moderation_log (
+    id TEXT PRIMARY KEY,
+    actor_sub TEXT,
+    actor_email TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target_type TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    achievement_id TEXT,
+    reason TEXT,
+    details TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS story_moderation_created ON story_moderation_log(created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS story_member_prefs (
+    hiker_sub TEXT PRIMARY KEY,
+    notify_likes INTEGER NOT NULL DEFAULT 1,
+    notify_comments INTEGER NOT NULL DEFAULT 1,
+    notify_replies INTEGER NOT NULL DEFAULT 1,
+    notify_mentions INTEGER NOT NULL DEFAULT 1,
+    notify_moderation INTEGER NOT NULL DEFAULT 1,
+    show_liked_by INTEGER NOT NULL DEFAULT 1,
+    share_posts_publicly INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS story_post_restrictions (
+    hiker_sub TEXT PRIMARY KEY,
+    restricted_until INTEGER NOT NULL,
+    reason TEXT,
+    restricted_by TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS photo_contests (
+    id TEXT PRIMARY KEY,
+    month_key TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    submission_deadline INTEGER NOT NULL,
+    voting_deadline INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    winner_entry_id TEXT,
+    created_by TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS photo_contest_entries (
+    id TEXT PRIMARY KEY,
+    contest_id TEXT NOT NULL,
+    achievement_id TEXT NOT NULL,
+    media_id TEXT NOT NULL,
+    submitter_sub TEXT NOT NULL,
+    caption TEXT,
+    status TEXT NOT NULL DEFAULT 'submitted',
+    created_at INTEGER NOT NULL,
+    UNIQUE(contest_id, media_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS photo_contest_entries_contest ON photo_contest_entries(contest_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS photo_contest_votes (
+    entry_id TEXT NOT NULL,
+    voter_sub TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (entry_id, voter_sub)
+  )`,
+  // A monthly contest reads its entries by submitter (the monthly limit) and by
+  // status (the public gallery and voting). Both are plain index lookups.
+  `CREATE INDEX IF NOT EXISTS photo_contest_entries_submitter ON photo_contest_entries(contest_id, submitter_sub)`,
+  `CREATE INDEX IF NOT EXISTS photo_contest_entries_status ON photo_contest_entries(contest_id, status)`,
+  // RAMBLER – the annual mountain expedition. Editions are permanent records;
+  // unverified fields stay NULL and read as "Not yet announced"/"Not recorded".
+  // Finishers are only from organiser verification — never from attendance.
+  `CREATE TABLE IF NOT EXISTS rambler_editions (
+    id TEXT PRIMARY KEY,
+    year INTEGER NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    edition_at INTEGER,
+    timezone TEXT,
+    location TEXT,
+    meeting_point TEXT,
+    description TEXT,
+    route_name TEXT,
+    route_url TEXT,
+    trail_id TEXT,
+    trip_id TEXT,
+    distance_km REAL,
+    elevation_m INTEGER,
+    duration_min INTEGER,
+    expected_duration_text TEXT,
+    difficulty TEXT,
+    required_equipment TEXT,
+    eligibility TEXT,
+    safety_instructions TEXT,
+    registration_status TEXT NOT NULL DEFAULT 'not_announced',
+    registration_url TEXT,
+    report_text TEXT,
+    published INTEGER NOT NULL DEFAULT 0,
+    archived INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS rambler_editions_year ON rambler_editions(year DESC)`,
+  `CREATE TABLE IF NOT EXISTS rambler_finishers (
+    id TEXT PRIMARY KEY,
+    edition_id TEXT NOT NULL,
+    hiker_sub TEXT NOT NULL,
+    completed_on TEXT NOT NULL,
+    verified_by TEXT NOT NULL,
+    verified_at INTEGER NOT NULL,
+    verification_note TEXT,
+    revoked_at INTEGER,
+    revoked_by TEXT,
+    revoke_reason TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(edition_id, hiker_sub)
+  )`,
+  `CREATE INDEX IF NOT EXISTS rambler_finishers_hiker ON rambler_finishers(hiker_sub)`,
+  `CREATE INDEX IF NOT EXISTS rambler_finishers_edition ON rambler_finishers(edition_id)`,
+  `CREATE TABLE IF NOT EXISTS rambler_organisers (
+    id TEXT PRIMARY KEY,
+    edition_id TEXT NOT NULL,
+    hiker_sub TEXT,
+    display_name TEXT NOT NULL,
+    role TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS rambler_organisers_edition ON rambler_organisers(edition_id, sort_order)`,
+  `CREATE TABLE IF NOT EXISTS rambler_announcements (
+    id TEXT PRIMARY KEY,
+    edition_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    published_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS rambler_announcements_edition ON rambler_announcements(edition_id, published_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS rambler_photos (
+    id TEXT PRIMARY KEY,
+    edition_id TEXT NOT NULL,
+    object_key TEXT NOT NULL,
+    caption TEXT,
+    is_banner INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    uploaded_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS rambler_photos_edition ON rambler_photos(edition_id, sort_order)`,
   `CREATE TABLE IF NOT EXISTS site_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
@@ -433,9 +1058,19 @@ const SCHEMA = [
     target_type TEXT NOT NULL,
     target_id TEXT NOT NULL,
     target_label TEXT,
-    details TEXT
+    details TEXT,
+    ip TEXT,
+    user_agent TEXT,
+    method TEXT,
+    path TEXT,
+    status INTEGER,
+    request_id TEXT,
+    outcome TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS audit_log_created ON audit_log(created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS audit_log_actor ON audit_log(actor_sub, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS audit_log_action ON audit_log(action, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS audit_log_target ON audit_log(target_type, target_id, created_at DESC)`,
   // One row, maintained by triggers on `logs`, so the home stats read a single
   // row instead of scanning the whole logbook on every rebuild.
   `CREATE TABLE IF NOT EXISTS log_totals (
@@ -551,6 +1186,8 @@ const SCHEMA = [
 const schemaRuns = new WeakMap<D1Database, Promise<void>>()
 
 const HIKER_ALTERS = [
+  // The note a leader writes when someone is not accounted for at closing.
+  `ALTER TABLE hike_closings ADD COLUMN accounted_note TEXT`,
   `ALTER TABLE hikers ADD COLUMN phone TEXT`,
   `ALTER TABLE hikers ADD COLUMN emergency_name TEXT`,
   `ALTER TABLE hikers ADD COLUMN emergency_phone TEXT`,
@@ -593,6 +1230,17 @@ const HIKER_ALTERS = [
   `ALTER TABLE hikers ADD COLUMN registration_approval_status TEXT`,
   `ALTER TABLE hikers ADD COLUMN email_opt_in INTEGER`,
   `ALTER TABLE hikers ADD COLUMN in_app_opt_in INTEGER`,
+  // Junior Hiker system: status plus the guardian details given at junior
+  // registration. junior_approved_at / junior_consent_version copy the latest
+  // signed consent for quick reads; junior_consents stays the evidence.
+  `ALTER TABLE hikers ADD COLUMN junior_status TEXT`,
+  `ALTER TABLE hikers ADD COLUMN guardian_name TEXT`,
+  `ALTER TABLE hikers ADD COLUMN guardian_relationship TEXT`,
+  `ALTER TABLE hikers ADD COLUMN guardian_email TEXT`,
+  `ALTER TABLE hikers ADD COLUMN guardian_mobile TEXT`,
+  `ALTER TABLE hikers ADD COLUMN junior_approved_at INTEGER`,
+  `ALTER TABLE hikers ADD COLUMN junior_consent_version TEXT`,
+  `ALTER TABLE hikers ADD COLUMN junior_withdrawn_at INTEGER`,
 ]
 
 const LOG_ALTERS = [
@@ -631,6 +1279,9 @@ const RSVP_ALTERS = [`ALTER TABLE rsvps ADD COLUMN status TEXT NOT NULL DEFAULT 
   // the restore skips columns this copy does not know (see backup.ts).
   `ALTER TABLE rsvps ADD COLUMN parent_approval TEXT`,
   `ALTER TABLE rsvps ADD COLUMN invite_status TEXT`,
+  // The leader's meeting-point result: 'cleared', 'equipment_issue' or 'refused'.
+  // NULL means not checked yet; 'no_show' is the RSVP status for not present.
+  `ALTER TABLE rsvps ADD COLUMN gate_status TEXT`,
 ]
 
 // A report's expiry is measured from the last confirmation, so databases that
@@ -662,6 +1313,92 @@ const TRIP_ALTERS = [
   `ALTER TABLE trips ADD COLUMN safe_at INTEGER`,
   // One-time overdue escalation, so cron and traffic cannot both alert.
   `ALTER TABLE trips ADD COLUMN overdue_alerted_at INTEGER`,
+  // Optional hike age limits in years. NULL means no extra limit beyond the
+  // under-18 policy above.
+  `ALTER TABLE trips ADD COLUMN min_age INTEGER`,
+  `ALTER TABLE trips ADD COLUMN max_age INTEGER`,
+  // Official completion, set by hand by the organiser or an admin. NULL until
+  // then; reopening a hike clears only this marker, never attendance rows.
+  `ALTER TABLE trips ADD COLUMN completed_at INTEGER`,
+  // Child-safety supervision for a hike: 'parent_mandatory' (default) or
+  // 'alternative_supervision'. Legacy rows keep under_18 only and read through it.
+  `ALTER TABLE trips ADD COLUMN supervision TEXT`,
+  `ALTER TABLE trips ADD COLUMN supervision_version INTEGER NOT NULL DEFAULT 0`,
+  // My Adventure Passport: one row per member once they switch sharing on. The
+  // token is created only for a share link; deleting the row turns the link off.
+  `CREATE TABLE IF NOT EXISTS passport_shares (
+    hiker_sub TEXT PRIMARY KEY,
+    token TEXT NOT NULL UNIQUE,
+    show_photo INTEGER NOT NULL DEFAULT 1,
+    show_membership_number INTEGER NOT NULL DEFAULT 0,
+    show_history INTEGER NOT NULL DEFAULT 1,
+    enabled_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  // Awards are written once so the earned date survives later corrections.
+  // The figures behind them are always recalculated from logs and marks.
+  `CREATE TABLE IF NOT EXISTS passport_achievements (
+    hiker_sub TEXT NOT NULL,
+    key TEXT NOT NULL,
+    earned_on TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (hiker_sub, key)
+  )`,
+  `CREATE INDEX IF NOT EXISTS passport_achievements_hiker ON passport_achievements(hiker_sub)`,
+  // Live achievement thresholds. Labels and order stay in code so the wording
+  // is reviewed like any other text; only the numbers are configurable.
+  `CREATE TABLE IF NOT EXISTS passport_rules (
+    key TEXT PRIMARY KEY,
+    threshold REAL NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  // Organiser-defined sunrise classification. A hike is a sunrise hike only
+  // when its organiser says so when planning it; the start time alone never
+  // counts (see passport.ts).
+  `ALTER TABLE trips ADD COLUMN is_sunrise_hike INTEGER NOT NULL DEFAULT 0`,
+  // Award evidence, kept with the award so a correction can be explained.
+  // Existing awards keep their earned date; new columns start empty.
+  `ALTER TABLE passport_achievements ADD COLUMN criteria TEXT`,
+  `ALTER TABLE passport_achievements ADD COLUMN qualifying_title TEXT`,
+  `ALTER TABLE passport_achievements ADD COLUMN qualifying_date TEXT`,
+  `ALTER TABLE passport_achievements ADD COLUMN rule_version TEXT`,
+  `ALTER TABLE passport_achievements ADD COLUMN source TEXT NOT NULL DEFAULT 'automatic'`,
+  `ALTER TABLE passport_achievements ADD COLUMN awarded_by TEXT`,
+  `ALTER TABLE passport_achievements ADD COLUMN award_reason TEXT`,
+  `ALTER TABLE passport_achievements ADD COLUMN notified_at INTEGER`,
+  `ALTER TABLE passport_achievements ADD COLUMN revoked_at INTEGER`,
+  `ALTER TABLE passport_achievements ADD COLUMN revoke_reason TEXT`,
+  // Master-Admin overrides for a badge: on/off, wording and uploaded artwork.
+  `ALTER TABLE passport_rules ADD COLUMN active INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE passport_rules ADD COLUMN label TEXT`,
+  `ALTER TABLE passport_rules ADD COLUMN detail TEXT`,
+  `ALTER TABLE passport_rules ADD COLUMN artwork_key TEXT`,
+  // Member choices for badges: favourite badges for the profile, and whether
+  // achievement notifications and public celebrations are wanted.
+  `CREATE TABLE IF NOT EXISTS passport_badge_prefs (
+    hiker_sub TEXT PRIMARY KEY,
+    favourite_keys TEXT NOT NULL DEFAULT '[]',
+    notify_badges INTEGER NOT NULL DEFAULT 1,
+    updated_at INTEGER NOT NULL
+  )`,
+  // One Adventure Story celebration per badge, offered only with consent.
+  `CREATE TABLE IF NOT EXISTS passport_badge_celebrations (
+    hiker_sub TEXT NOT NULL,
+    badge_key TEXT NOT NULL,
+    achievement_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (hiker_sub, badge_key)
+  )`,
+]
+
+const STORY_ALTERS = [
+  // ADVENTURE STORIES columns on the existing post/comment records.
+  `ALTER TABLE achievements ADD COLUMN trip_id TEXT`,
+  `ALTER TABLE achievements ADD COLUMN comments_disabled INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE achievements ADD COLUMN hidden_at INTEGER`,
+  `ALTER TABLE achievements ADD COLUMN hidden_by TEXT`,
+  `ALTER TABLE achievements ADD COLUMN moderation_reason TEXT`,
+  `ALTER TABLE achievement_comments ADD COLUMN hidden_at INTEGER`,
 ]
 
 const TRAIL_ALTERS = [
@@ -689,11 +1426,106 @@ const TRAIL_ALTERS = [
   // Live trail rows carry optional start/end times; keep them on restore.
   `ALTER TABLE trails ADD COLUMN start_at INTEGER`,
   `ALTER TABLE trails ADD COLUMN end_at INTEGER`,
+  // Verified summit destination: set by the Master Admin on the trail library
+  // record, never from a member claim alone (see passport.ts).
+  `ALTER TABLE trails ADD COLUMN is_summit INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE trails ADD COLUMN summit_name TEXT`,
+  `ALTER TABLE trails ADD COLUMN terrain_types TEXT`,
+  `ALTER TABLE trails ADD COLUMN best_season_from_month INTEGER`,
+  `ALTER TABLE trails ADD COLUMN best_season_to_month INTEGER`,
+  `ALTER TABLE trails ADD COLUMN parking_name TEXT`,
+  `ALTER TABLE trails ADD COLUMN parking_address TEXT`,
+  `ALTER TABLE trails ADD COLUMN parking_lat REAL`,
+  `ALTER TABLE trails ADD COLUMN parking_lng REAL`,
+  `ALTER TABLE trails ADD COLUMN parking_place_id TEXT`,
+]
+
+// Photo of the Month adds fields to the two contest tables that already exist.
+const ENV_ALTERS = [
+  // Measured recycling weight (kg). NULL means nobody recorded it; the free-
+  // text recycled_note stays for detail, and no figure is ever inferred.
+  `ALTER TABLE trip_environment ADD COLUMN recycled_weight_kg REAL`,
+]
+
+// Photo of the Month adds fields to the two contest tables that already exist.
+// Columns are added, never replaced, so existing contests, entries and votes
+// keep their values.
+// The leader dashboard adds detail to two tables it already owns.
+const LEADER_ALTERS = [
+  // Which participant an operational update is about, when it names one.
+  `ALTER TABLE trip_operations ADD COLUMN subject_sub TEXT`,
+  // The leader's own remark on an equipment item. The exception note stays the
+  // organiser's, in its own column.
+  `ALTER TABLE trip_equipment_checks ADD COLUMN remarks TEXT`,
+]
+
+const POTM_ALTERS = [
+  `ALTER TABLE photo_contest_votes ADD COLUMN contest_id TEXT`,
+  `ALTER TABLE photo_contest_votes ADD COLUMN updated_at INTEGER`,
+  `ALTER TABLE photo_contest_votes ADD COLUMN changes INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE photo_contests ADD COLUMN description TEXT`,
+  `ALTER TABLE photo_contests ADD COLUMN submission_opens_at INTEGER`,
+  `ALTER TABLE photo_contests ADD COLUMN voting_opens_at INTEGER`,
+  `ALTER TABLE photo_contests ADD COLUMN max_entries INTEGER NOT NULL DEFAULT 3`,
+  `ALTER TABLE photo_contests ADD COLUMN max_bytes INTEGER NOT NULL DEFAULT 10485760`,
+  `ALTER TABLE photo_contests ADD COLUMN show_votes INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE photo_contests ADD COLUMN allow_vote_change INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE photo_contests ADD COLUMN tie_rule TEXT NOT NULL DEFAULT 'earliest'`,
+  `ALTER TABLE photo_contests ADD COLUMN runner_up_entry_id TEXT`,
+  `ALTER TABLE photo_contests ADD COLUMN third_entry_id TEXT`,
+  `ALTER TABLE photo_contests ADD COLUMN results_confirmed_at INTEGER`,
+  `ALTER TABLE photo_contests ADD COLUMN results_confirmed_by TEXT`,
+  `ALTER TABLE photo_contests ADD COLUMN archived_at INTEGER`,
+  `ALTER TABLE photo_contests ADD COLUMN featured_on_home INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE photo_contests ADD COLUMN updated_at INTEGER`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN title TEXT`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN description TEXT`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN category TEXT`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN location TEXT`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN trip_id TEXT`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN object_key TEXT`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN content_type TEXT`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN file_size INTEGER`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN own_work INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN rules_accepted INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN junior_permission INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN rejection_reason TEXT`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN moderated_by TEXT`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN moderated_at INTEGER`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN withdrawn_at INTEGER`,
+  `ALTER TABLE photo_contest_entries ADD COLUMN disqualified_reason TEXT`,
+]
+
+// Request workflow columns. Both lists are guarded by the duplicate-column
+// check in runSchema, so existing databases keep every row and add only the
+// new columns on their next start.
+const CLAIM_ALTERS = [
+  `ALTER TABLE ascent_claims ADD COLUMN reviewed_by TEXT`,
+]
+
+const NOTIFICATION_ALTERS = [
+  `ALTER TABLE notifications ADD COLUMN request_type TEXT`,
+  `ALTER TABLE notifications ADD COLUMN request_id TEXT`,
+  `ALTER TABLE notifications ADD COLUMN request_status TEXT`,
+  `ALTER TABLE notifications ADD COLUMN resolved_at INTEGER`,
+]
+
+const AUDIT_ALTERS = [
+  `ALTER TABLE audit_log ADD COLUMN ip TEXT`,
+  `ALTER TABLE audit_log ADD COLUMN user_agent TEXT`,
+  `ALTER TABLE audit_log ADD COLUMN method TEXT`,
+  `ALTER TABLE audit_log ADD COLUMN path TEXT`,
+  `ALTER TABLE audit_log ADD COLUMN status INTEGER`,
+  `ALTER TABLE audit_log ADD COLUMN request_id TEXT`,
+  `ALTER TABLE audit_log ADD COLUMN outcome TEXT`,
 ]
 
 async function runSchema(db: D1Database): Promise<void> {
   await db.batch(SCHEMA.map((sql) => db.prepare(sql)))
   for (const sql of [
+    ...AUDIT_ALTERS,
+    ...CLAIM_ALTERS,
+    ...NOTIFICATION_ALTERS,
     ...HIKER_ALTERS,
     ...TRIP_ALTERS,
     ...TRAIL_ALTERS,
@@ -701,6 +1533,10 @@ async function runSchema(db: D1Database): Promise<void> {
     ...LOG_ALTERS,
     ...TRIP_PHOTO_ALTERS,
     ...TRAIL_REPORT_ALTERS,
+    ...STORY_ALTERS,
+    ...POTM_ALTERS,
+    ...LEADER_ALTERS,
+    ...ENV_ALTERS,
   ]) {
     try {
       await db.prepare(sql).run()
@@ -708,6 +1544,30 @@ async function runSchema(db: D1Database): Promise<void> {
       const message = error instanceof Error ? error.message : String(error)
       if (!/duplicate column name/i.test(message)) throw error
     }
+  }
+  // Backfill the new multi-select terrain column from the old single value,
+  // once, so older trails keep their original terrain text.
+  try {
+    await db.prepare(`UPDATE trails SET terrain_types = json_array(terrain) WHERE terrain_types IS NULL AND terrain IS NOT NULL AND trim(terrain) <> ''`).run()
+  } catch {
+    // Ignore: json1 may be unavailable on some hosts; mapTrail falls back to terrain.
+  }
+  // The request columns exist after the ALTER pass above, including on older
+  // databases. The index is created here, not in SCHEMA, so an existing
+  // notifications table without those columns cannot fail the schema batch.
+  await db
+    .prepare(`CREATE INDEX IF NOT EXISTS notifications_request ON notifications(request_type, request_id)`)
+    .run()
+  // One ballot per member per monthly contest: the unique index is the real
+  // guard, so a repeated click, a refresh or a direct API call cannot add a
+  // second vote. Old rows keep a NULL contest_id and are backfilled by a read.
+  try {
+    await db
+      .prepare(`CREATE UNIQUE INDEX IF NOT EXISTS photo_contest_votes_ballot ON photo_contest_votes(contest_id, voter_sub)`)
+      .run()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!/unique|constraint/i.test(message)) throw error
   }
   // One AN Membership Number per member. Upper case so AN00125 and an00125
   // cannot both exist. Empty values are allowed. If old data already holds a
@@ -1013,13 +1873,68 @@ async function runSchema(db: D1Database): Promise<void> {
     used_at INTEGER,
     created_at INTEGER NOT NULL
   )`).run()
+
+  await db.prepare(`CREATE TABLE IF NOT EXISTS image_optimisations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    stored_key TEXT NOT NULL UNIQUE,
+    original_key TEXT NOT NULL,
+    original_format TEXT NOT NULL,
+    original_size_bytes INTEGER NOT NULL,
+    optimized_size_bytes INTEGER NOT NULL,
+    savings_bytes INTEGER NOT NULL,
+    savings_percent INTEGER NOT NULL,
+    created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
+  )`).run()
+}
+/** The Hall of Fame starts with the suggested categories and ladder. Each row
+ *  is created once; a renamed title or a switched-off step stays as the admin
+ *  left it. */
+export async function seedHallDefaults(db: D1Database, at = Date.now()): Promise<void> {
+  const categories: [string, string, number][] = [
+    ['hikes', 'The 100 Hikes Club', 1],
+    ['volunteers', 'Outstanding Volunteers', 2],
+    ['leaders', 'Outstanding Hike Leaders', 3],
+    ['explorers', 'Trail Explorers', 4],
+    ['rambler', 'RAMBLER Achievers', 5],
+    ['community', 'Special Community Achievements', 6],
+    ['annual', 'Annual Community Recognition', 7],
+    ['environment', 'Nature Guardians', 8],
+  ]
+  const milestones: [string, string, string, number, number][] = [
+    ['hikes-100', 'hikes', 'Century Hiker', 100, 1],
+    ['hikes-150', 'hikes', 'Dedicated Explorer', 150, 2],
+    ['hikes-200', 'hikes', 'Elite Explorer', 200, 3],
+    ['hikes-250', 'hikes', 'Mountain Veteran', 250, 4],
+    ['hikes-300', 'hikes', 'Legendary Explorer', 300, 5],
+    ['hikes-400', 'hikes', 'Ultimate Explorer', 400, 6],
+    ['hikes-500', 'hikes', 'Hall of Fame Legend', 500, 7],
+    ['leaders-1', 'leaders', 'Trail Leader', 1, 11],
+    ['leaders-10', 'leaders', 'Senior Trail Leader', 10, 12],
+    ['leaders-25', 'leaders', 'Outstanding Hike Leader', 25, 13],
+    ['leaders-50', 'leaders', 'Expedition Leader', 50, 14],
+    ['explorers-10', 'explorers', 'Trail Collector', 10, 21],
+    ['explorers-25', 'explorers', 'Mountain Explorer', 25, 22],
+    ['explorers-50', 'explorers', 'UAE Trail Explorer', 50, 23],
+  ]
+  await db.batch([
+    ...categories.map(([key, label, sort]) =>
+      db.prepare(`INSERT OR IGNORE INTO hall_categories (key, label, sort, active) VALUES (?, ?, ?, 1)`).bind(key, label, sort),
+    ),
+    ...milestones.map(([key, category, label, threshold, sort]) =>
+      db
+        .prepare(`INSERT OR IGNORE INTO hall_milestones (key, category, label, threshold, sort, active, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?)`)
+        .bind(key, category, label, threshold, sort, at),
+    ),
+  ])
 }
 
 export function ensureSchema(db: D1Database): Promise<void> {
   const running = schemaRuns.get(db)
   if (running) return running
   const run = runSchema(db).then(
-    () => undefined,
+    async () => {
+      await seedHallDefaults(db)
+    },
     (error) => {
       schemaRuns.delete(db)
       throw error
@@ -1072,9 +1987,13 @@ function parseCustomFields(value: unknown): Record<string, string | number | boo
 }
 
 export function mapHiker(r: Row) {
+  const storedName = formatHikerName(r.name as string)
+  const dob = (r.date_of_birth as string | null) ?? null
+  const juniorStatus = (r.junior_status as string | null) ?? null
   return {
     sub: r.sub as string,
-    name: formatHikerName(r.name as string),
+    // The Jr. suffix is a display label only; the stored legal name is untouched.
+    name: displayNameWithJr(storedName, dob, juniorStatus),
     bio: (r.bio as string | null) ?? null,
     homeBase: (r.home_base as string | null) ?? null,
     level: ((r.level as string | null) ?? 'curious') as HikerLevel,
@@ -1112,6 +2031,11 @@ export function mapHiker(r: Row) {
     hue: Number(r.hue ?? 140),
     createdAt: Number(r.created_at),
     parentSub: (r.parent_sub as string | null) ?? null,
+    juniorStatus: juniorStatus ?? (isUnder18(dob) ? 'pending_parent_approval' : 'adult'),
+    guardianName: (r.guardian_name as string | null) ?? null,
+    guardianRelationship: (r.guardian_relationship as string | null) ?? null,
+    guardianEmail: (r.guardian_email as string | null) ?? null,
+    guardianMobile: (r.guardian_mobile as string | null) ?? null,
   }
 }
 
@@ -1139,6 +2063,11 @@ export function mapHikerPublic(r: Row) {
     // they leave the record under the same rule.
     fitnessNotes: null,
     membershipNumber: null,
+    parentSub: null,
+    guardianName: null,
+    guardianRelationship: null,
+    guardianEmail: null,
+    guardianMobile: null,
     dateOfBirth: null,
     email: null,
     gender: null,
@@ -1152,7 +2081,11 @@ export function mapHikerPublic(r: Row) {
 export function mapRef(r: Row) {
   return {
     sub: r.sub as string,
-    name: formatHikerName(r.name as string),
+    name: displayNameWithJr(
+      formatHikerName(r.name as string),
+      (r.date_of_birth as string | null) ?? null,
+      (r.junior_status as string | null) ?? null,
+    ),
     hue: Number(r.hue ?? 140),
     avatarKey: (r.avatar_key as string | null) ?? null,
     picture: (r.picture as string | null) ?? null,
@@ -1170,6 +2103,9 @@ export function emptyStats(): HikerStats {
     hardHikes: 0,
     seasonTrails: 0,
     nightHikes: 0,
+    photoWins: 0,
+    photoApproved: 0,
+    photoBestVotes: 0,
     lastHikeOn: null,
   }
 }
@@ -1186,8 +2122,25 @@ export function mapStats(r: Row | undefined | null): HikerStats {
     hardHikes: Number(r.hard_count ?? 0),
     seasonTrails: Number(r.season_trails ?? 0),
     nightHikes: Number(r.night_count ?? 0),
+    photoWins: Number(r.photo_wins ?? 0),
+    photoApproved: Number(r.photo_approved ?? 0),
+    photoBestVotes: Number(r.photo_best_votes ?? 0),
     lastHikeOn: (r.last_hike_on as string | null) ?? null,
   }
+}
+
+function parseTrailTerrainTypes(raw: unknown, legacy: unknown): string[] {
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) return parsed.map((v) => String(v)).filter((v) => v.trim() !== '')
+    } catch {
+      return [raw.trim()]
+    }
+    return [raw.trim()]
+  }
+  if (typeof legacy === 'string' && legacy.trim()) return [legacy.trim()]
+  return []
 }
 
 export function mapTrail(r: Row) {
@@ -1203,17 +2156,30 @@ export function mapTrail(r: Row) {
     durationMin: Number(r.duration_min ?? 0),
     difficulty: ((r.difficulty as string | null) ?? 'moderate') as Difficulty,
     trailType: (r.trail_type as string | null) === 'loop' || r.trail_type === 'out-and-back' || r.trail_type === 'point-to-point' ? (r.trail_type as TrailType) : null,
-    trailMarking: (r.trail_marking as string | null) === 'marked' || r.trail_marking === 'unmarked' ? (r.trail_marking as TrailMarking) : null,
+    trailMarking:
+      r.trail_marking === 'marked' || r.trail_marking === 'partially_marked' || r.trail_marking === 'unmarked'
+        ? (r.trail_marking as TrailMarking)
+        : null,
     emirate: typeof r.emirate === 'string' && UAE_EMIRATES.some((name) => name === r.emirate) ? (r.emirate as UaeEmirate) : null,
     parkingUrl: (r.parking_url as string | null) ?? null,
+    parkingName: (r.parking_name as string | null) ?? null,
+    parkingAddress: (r.parking_address as string | null) ?? null,
+    parkingLat: r.parking_lat === null || r.parking_lat === undefined ? null : Number(r.parking_lat),
+    parkingLng: r.parking_lng === null || r.parking_lng === undefined ? null : Number(r.parking_lng),
+    parkingPlaceId: (r.parking_place_id as string | null) ?? null,
     photoUrl: r.photo_key ? `/api/public/trails/${r.id}/photo?v=${Number(r.updated_at ?? 0)}` : null,
     fourByFour: (r.four_by_four as string | null) === 'required' || r.four_by_four === 'not-required' ? (r.four_by_four as FourByFour) : null,
     familyFriendly: Boolean(r.family_friendly),
     terrain: (r.terrain as string | null) ?? null,
+    terrainTypes: parseTrailTerrainTypes(r.terrain_types, r.terrain),
     summary: (r.summary as string | null) ?? null,
     description: (r.description as string | null) ?? null,
     bestSeason: (r.best_season as string | null) ?? null,
+    bestSeasonFromMonth: r.best_season_from_month === null || r.best_season_from_month === undefined ? null : Number(r.best_season_from_month),
+    bestSeasonToMonth: r.best_season_to_month === null || r.best_season_to_month === undefined ? null : Number(r.best_season_to_month),
     wikilocUrl: (r.wikiloc_url as string | null) ?? null,
+    isSummit: Boolean(r.is_summit),
+    summitName: (r.summit_name as string | null) ?? null,
     hue: Number(r.hue ?? 140),
     createdAt: Number(r.created_at),
     updatedAt: Number(r.updated_at),
@@ -1242,11 +2208,23 @@ export function mapTrip(r: Row) {
     meetAt: Number(r.meet_at),
     endsAt: r.ends_at === null || r.ends_at === undefined ? null : Number(r.ends_at),
     safeAt: r.safe_at === null || r.safe_at === undefined ? null : Number(r.safe_at),
+    completedAt: r.completed_at === null || r.completed_at === undefined ? null : Number(r.completed_at),
     whatsappUrl: (r.whatsapp_url as string | null) ?? null,
     meetingPoint: (r.meeting_point as string | null) ?? null,
     pace: ((r.pace as string | null) ?? 'steady') as Pace,
     capacity,
-    under18: r.under_18 === 'allowed' || r.under_18 === 'not_allowed' ? (r.under_18 as Under18Policy) : null,
+    under18:
+      r.under_18 === 'allowed' || r.under_18 === 'not_allowed' || r.under_18 === 'parent_accompanying' || r.under_18 === 'supervised'
+        ? (r.under_18 as Under18Policy)
+        : null,
+    supervision:
+      r.supervision === 'parent_mandatory' || r.supervision === 'alternative_supervision'
+        ? (r.supervision as 'parent_mandatory' | 'alternative_supervision')
+        : null,
+    supervisionVersion: Number(r.supervision_version ?? 0),
+    isSunriseHike: Boolean(r.is_sunrise_hike),
+    minAge: r.min_age == null ? null : Number(r.min_age),
+    maxAge: r.max_age == null ? null : Number(r.max_age),
     approvalRequired: Boolean(r.approval_required),
     requiredGear: parseGear(r.required_gear),
     details: (r.details as string | null) ?? null,
@@ -1274,11 +2252,13 @@ export function mapTrip(r: Row) {
       fourByFour: (r.trail_four_by_four as string | null) === 'required' || r.trail_four_by_four === 'not-required' ? (r.trail_four_by_four as FourByFour) : null,
       familyFriendly: Boolean(r.trail_family_friendly),
       wikilocUrl: (r.trail_wikiloc as string | null) ?? null,
+      isSummit: Boolean(r.trail_is_summit),
+      summitName: (r.trail_summit_name as string | null) ?? null,
       hue: Number(r.trail_hue ?? 140),
     },
     organizer: {
       sub: r.organizer_sub as string,
-      name: r.organizer_name == null ? 'Organiser' : formatHikerName(r.organizer_name as string),
+      name: r.organizer_name == null ? 'Organiser' : displayNameWithJr(formatHikerName(r.organizer_name as string), (r.organizer_date_of_birth as string | null) ?? null, (r.organizer_junior_status as string | null) ?? null),
       hue: Number(r.organizer_hue ?? 140),
       avatarKey: (r.organizer_avatar as string | null) ?? null,
       picture: (r.organizer_picture as string | null) ?? null,
@@ -1290,7 +2270,7 @@ export function mapLog(r: Row) {
   return {
     id: r.id as string,
     hikerSub: r.hiker_sub as string,
-    hikerName: r.hiker_name == null ? 'A hiker' : formatHikerName(r.hiker_name as string),
+    hikerName: r.hiker_name == null ? 'A hiker' : displayNameWithJr(formatHikerName(r.hiker_name as string), (r.hiker_date_of_birth as string | null) ?? null, (r.hiker_junior_status as string | null) ?? null),
     hikerHue: Number(r.hiker_hue ?? 140),
     hikerPicture: (r.hiker_picture as string | null) ?? null,
     hikerAvatarKey: (r.hiker_avatar as string | null) ?? null,
@@ -1322,7 +2302,7 @@ export function mapReview(r: Row) {
     tripId: (r.trip_id as string | null) ?? null,
     trailId: (r.trail_id as string | null) ?? null,
     hikerSub: r.hiker_sub as string,
-    hikerName: r.hiker_name == null ? 'A hiker' : formatHikerName(r.hiker_name as string),
+    hikerName: r.hiker_name == null ? 'A hiker' : displayNameWithJr(formatHikerName(r.hiker_name as string), (r.hiker_date_of_birth as string | null) ?? null, (r.hiker_junior_status as string | null) ?? null),
     hikerHue: Number(r.hiker_hue ?? 140),
     hikerPicture: (r.hiker_picture as string | null) ?? null,
     hikerAvatarKey: (r.hiker_avatar as string | null) ?? null,
@@ -1347,6 +2327,10 @@ const SOCIAL_EVENT_SQL = `(${SOCIAL_EVENT_CATEGORIES.map((key) => `'${key}'`).jo
 
 /** SQL, for a joined trips row: this event is not a hike. */
 export const isSocialEventSql = (alias: string) => `LOWER(TRIM(${alias}.category)) IN ${SOCIAL_EVENT_SQL}`
+
+/** Escape a member search term for a LIKE pattern with ESCAPE '\'.
+ *  Without this, "%" matches every row and "_" matches any one character. */
+export const likeContains = (term: string): string => `%${term.replace(/[\\%_]/g, (char) => `\\${char}`)}%`
 
 /** SQL, for a joined trips row: this is a real hike. */
 export const notSocialEventSql = (alias: string) => `NOT ${isSocialEventSql(alias)}`
@@ -1608,11 +2592,33 @@ export const HIKER_STATS_SQL = `
  * one counter cannot silently break another.
  */
 export async function hikerStats(db: D1Database, sub: string): Promise<HikerStats> {
-  const [row] = await db.batch([
+  const [row, photo] = await db.batch([
     db.prepare(HIKER_STATS_SQL).bind(sub),
+    // Photography counters come from confirmed results and approved entries, so
+    // a badge can never come from a story, a claim or an unconfirmed tally.
+    db.prepare(PHOTO_STATS_SQL).bind(sub, sub, sub),
   ])
-  return mapStats(row.results[0] as Row | undefined)
+  const base = mapStats(row.results[0] as Row | undefined)
+  const counts = (photo.results[0] ?? {}) as Row
+  return {
+    ...base,
+    photoWins: Number(counts.photo_wins ?? 0),
+    photoApproved: Number(counts.photo_approved ?? 0),
+    photoBestVotes: Number(counts.photo_best_votes ?? 0),
+  }
 }
+
+export const PHOTO_STATS_SQL = `
+  SELECT
+    (SELECT COUNT(*) FROM photo_contests c
+      WHERE c.results_confirmed_at IS NOT NULL
+        AND EXISTS (SELECT 1 FROM photo_contest_entries e WHERE e.id = c.winner_entry_id AND e.submitter_sub = ?)) AS photo_wins,
+    (SELECT COUNT(*) FROM photo_contest_entries e WHERE e.submitter_sub = ? AND e.status = 'approved') AS photo_approved,
+    (SELECT COALESCE(MAX((SELECT COUNT(*) FROM photo_contest_votes v WHERE v.entry_id = c.winner_entry_id)), 0)
+       FROM photo_contests c
+      WHERE c.results_confirmed_at IS NOT NULL
+        AND EXISTS (SELECT 1 FROM photo_contest_entries e WHERE e.id = c.winner_entry_id AND e.submitter_sub = ?)) AS photo_best_votes
+`
 
 export const TRAIL_SELECT = `
   SELECT t.*,
@@ -1644,8 +2650,8 @@ export const TRIP_SELECT = `
     t.wikiloc_url AS trail_wikiloc, t.parking_url AS trail_parking_url,
     t.photo_key AS trail_photo_key, t.updated_at AS trail_updated_at,
     t.four_by_four AS trail_four_by_four, t.family_friendly AS trail_family_friendly,
-    t.hue AS trail_hue,
-    h.name AS organizer_name, h.hue AS organizer_hue, h.avatar_key AS organizer_avatar, h.picture AS organizer_picture,
+    t.hue AS trail_hue, t.is_summit AS trail_is_summit, t.summit_name AS trail_summit_name,
+    h.name AS organizer_name, h.date_of_birth AS organizer_date_of_birth, h.junior_status AS organizer_junior_status, h.hue AS organizer_hue, h.avatar_key AS organizer_avatar, h.picture AS organizer_picture,
     COALESCE(gc.going_count, 0) AS going_count,
     EXISTS(SELECT 1 FROM rsvps r WHERE r.trip_id = p.id AND r.hiker_sub = ? AND r.status IN ('accepted', 'checked_in')) AS is_going,
     (p.organizer_sub = ?) AS is_organizer
@@ -1665,7 +2671,7 @@ export const HIKES_SELECT = `SELECT h.*, t.name AS trail_name, t.region AS trail
   t.photo_key AS trail_photo_key, t.updated_at AS trail_updated_at,
   t.four_by_four AS trail_four_by_four, t.family_friendly AS trail_family_friendly,
   t.hue AS trail_hue,
-  organ.name AS organizer_name, organ.hue AS organizer_hue, organ.avatar_key AS organizer_avatar, organ.picture AS organizer_picture,
+  organ.name AS organizer_name, organ.date_of_birth AS organizer_date_of_birth, organ.junior_status AS organizer_junior_status, organ.hue AS organizer_hue, organ.avatar_key AS organizer_avatar, organ.picture AS organizer_picture,
   COALESCE(hc.going_count, 0) AS going_count,
   EXISTS(SELECT 1 FROM rsvps r WHERE r.trip_id = h.id AND r.hiker_sub = ? AND r.status IN ('accepted', 'checked_in')) AS is_going,
   (h.organizer_sub = ?) AS is_organizer
@@ -1686,7 +2692,7 @@ export const URBAN_HIKES_SELECT = `SELECT uh.*, t.name AS trail_name, t.region A
   t.photo_key AS trail_photo_key, t.updated_at AS trail_updated_at,
   t.four_by_four AS trail_four_by_four, t.family_friendly AS trail_family_friendly,
   t.hue AS trail_hue,
-  organ.name AS organizer_name, organ.hue AS organizer_hue, organ.avatar_key AS organizer_avatar, organ.picture AS organizer_picture,
+  organ.name AS organizer_name, organ.date_of_birth AS organizer_date_of_birth, organ.junior_status AS organizer_junior_status, organ.hue AS organizer_hue, organ.avatar_key AS organizer_avatar, organ.picture AS organizer_picture,
   COALESCE(uhc.going_count, 0) AS going_count,
   EXISTS(SELECT 1 FROM rsvps r WHERE r.trip_id = uh.id AND r.hiker_sub = ? AND r.status IN ('accepted', 'checked_in')) AS is_going,
   (uh.organizer_sub = ?) AS is_organizer
@@ -1702,7 +2708,7 @@ export const URBAN_HIKES_SELECT = `SELECT uh.*, t.name AS trail_name, t.region A
 `
 
 export const LOG_SELECT = `
-  SELECT l.*, h.name AS hiker_name, h.hue AS hiker_hue, h.picture AS hiker_picture, h.avatar_key AS hiker_avatar,
+  SELECT l.*, h.name AS hiker_name, h.date_of_birth AS hiker_date_of_birth, h.junior_status AS hiker_junior_status, h.hue AS hiker_hue, h.picture AS hiker_picture, h.avatar_key AS hiker_avatar,
     t.difficulty AS trail_difficulty, t.hue AS trail_hue,
     p.meet_at AS trip_meet_at, p.timezone AS trip_timezone
   FROM logs l

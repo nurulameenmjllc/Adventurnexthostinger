@@ -1,5 +1,6 @@
 import type { Env } from './env'
 import { notifyWaitlistOffer, notifyWaitlistOfferExpired } from './notify'
+import { juniorJoinBlock } from './routes/trips'
 
 /** How long a hiker has to claim a freed place before it moves on. */
 export const WAITLIST_CLAIM_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -56,9 +57,9 @@ export async function offerNextWaiting(
   at = Date.now(),
 ): Promise<WaitlistOffer | null> {
   const trip = await db
-    .prepare(`SELECT capacity, meet_at, status FROM trips WHERE id = ?`)
+    .prepare(`SELECT capacity, meet_at, status, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ capacity: number | null; meet_at: number; status: string }>()
+    .first<{ capacity: number | null; meet_at: number; status: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip || trip.status !== 'open') return null
   const capacity = trip.capacity == null ? null : Number(trip.capacity)
   if (!capacity) return null
@@ -79,14 +80,25 @@ export async function offerNextWaiting(
     .first<{ n: number }>()
   if (Number(reserved?.n ?? 0) >= capacity) return null
 
-  const next = await db
-    .prepare(
-      `SELECT hiker_sub FROM rsvps
-       WHERE trip_id = ? AND status = 'waiting' AND offer_expires_at IS NULL
-       ORDER BY created_at ASC LIMIT 1`,
-    )
-    .bind(tripId)
-    .first<{ hiker_sub: string }>()
+  const waiting = (
+    await db
+      .prepare(
+        `SELECT hiker_sub FROM rsvps
+         WHERE trip_id = ? AND status = 'waiting' AND offer_expires_at IS NULL
+         ORDER BY created_at ASC LIMIT 50`,
+      )
+      .bind(tripId)
+      .all<{ hiker_sub: string }>()
+  ).results ?? []
+  let next: { hiker_sub: string } | null = null
+  for (const candidate of waiting) {
+    // A junior whose consent is missing, withdrawn or suspended (or whose
+    // hike no longer allows juniors) is skipped, never offered the place.
+    if (!(await juniorJoinBlock(db, candidate.hiker_sub, { id: tripId, under_18: trip.under_18, supervision: trip.supervision, min_age: trip.min_age, max_age: trip.max_age }))) {
+      next = candidate
+      break
+    }
+  }
   if (!next) return null
 
   // Do not offer a place that would expire after the hike has started.

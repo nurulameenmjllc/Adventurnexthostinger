@@ -20,6 +20,8 @@ export interface NavLink {
   end?: boolean
   /** Site-content field that can rename the label, falling back to `label`. */
   labelKey?: string
+  /** Drawn as the flagship entry: distinct gold styling, still one sidebar row. */
+  featured?: boolean
 }
 
 /**
@@ -54,12 +56,17 @@ export const NAV_LINKS: NavEntry[] = [
   { to: '/', label: 'Home', key: 'showHome', end: true },
   { to: '/hikes', label: 'Trails', key: 'showTrails' },
   { to: '/schedule', label: 'Schedule', key: 'showSchedule' },
+  { to: '/leader', label: 'Hike Leader Dashboard', key: 'showLeaderDashboard' },
   { to: '/hikers', label: 'Hikers', key: 'showHikers' },
   { to: '/logbook', label: 'Logbook', key: 'showLogbook' },
   { to: '/trailblazers', label: 'Trailblazers', key: 'showTrailblazers' },
   { to: '/social', label: 'Social media', key: 'showSocial' },
   { to: '/gallery', label: 'Photo Gallery', key: 'showGallery' },
-  { to: '/achievements', label: "Hikers' Achievements", key: 'showAchievements' },
+  { to: '/achievements', label: 'Adventure Stories', key: 'showAchievements' },
+  { to: '/photo-of-month', label: 'Photo of the Month', key: 'showPhotoOfMonth' },
+  { to: '/rambler', label: 'RAMBLER', key: 'showRambler', featured: true },
+  { to: '/hall-of-fame', label: 'Hall of Fame', key: 'showHallOfFame', featured: true },
+  { to: '/leave-no-trace', label: 'Leave No Trace', key: 'showLeaveNoTrace', featured: true },
   {
     label: 'All About Hiking',
     submenu: [

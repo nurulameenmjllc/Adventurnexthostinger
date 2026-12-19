@@ -11,16 +11,16 @@ type FakeStatement = {
 }
 
 class ReadOnlyD1Db {
-  rows: Record<string, { id: string; meet_at: number; under_18: string | null }> = {}
+  rows: Record<string, { id: string; meet_at: number; under_18: string | null; supervision: string | null }> = {}
 
   constructor(rows: { id: string; under_18: string | null }[]) {
     for (const row of rows) {
-      this.rows[row.id] = { id: row.id, meet_at: Date.now(), under_18: row.under_18 }
+      this.rows[row.id] = { id: row.id, meet_at: Date.now(), under_18: row.under_18, supervision: null }
     }
   }
 
   prepare(sql: string) {
-    if (!sql.includes(`UPDATE trips SET under_18 = NULL`)) {
+    if (!sql.includes(`UPDATE trips SET under_18 = 'parent_accompanying', supervision = 'parent_mandatory'`)) {
       throw new Error(`Unexpected SQL: ${sql}`)
     }
     if (!sql.includes(`WHERE under_18 = 'allowed'`)) {
@@ -32,7 +32,8 @@ class ReadOnlyD1Db {
         let changed = 0
         for (const id of Object.keys(self.rows)) {
           if (self.rows[id].under_18 === 'allowed') {
-            self.rows[id].under_18 = null
+            self.rows[id].under_18 = 'parent_accompanying'
+            self.rows[id].supervision = 'parent_mandatory'
             changed++
           }
         }
@@ -63,10 +64,12 @@ describe('resetStaleUnder18Defaults', () => {
     const changed = await resetStaleUnder18Defaults(db.asD1())
 
     expect(changed).toBe(2)
-    expect(db.rows['seed-allowed'].under_18).toBeNull()
+    expect(db.rows['seed-allowed'].under_18).toBe('parent_accompanying')
+    expect(db.rows['seed-allowed'].supervision).toBe('parent_mandatory')
     expect(db.rows['seed-not_allowed'].under_18).toBe('not_allowed')
     expect(db.rows['seed-null'].under_18).toBeNull()
-    expect(db.rows['legacy-allowed'].under_18).toBeNull()
+    expect(db.rows['legacy-allowed'].under_18).toBe('parent_accompanying')
+    expect(db.rows['legacy-allowed'].supervision).toBe('parent_mandatory')
   })
 
   it('is a no-op on a database that has none of the stale rows', async () => {
@@ -89,8 +92,10 @@ describe('resetStaleUnder18Defaults', () => {
     ])
 
     expect(await resetStaleUnder18Defaults(db.asD1())).toBe(2)
-    expect(db.rows['ae-trip-1'].under_18).toBeNull()
-    expect(db.rows['member-1'].under_18).toBeNull()
+    expect(db.rows['ae-trip-1'].under_18).toBe('parent_accompanying')
+    expect(db.rows['ae-trip-1'].supervision).toBe('parent_mandatory')
+    expect(db.rows['member-1'].under_18).toBe('parent_accompanying')
+    expect(db.rows['member-1'].supervision).toBe('parent_mandatory')
   })
 
   // Regression: a freshly created hike must default to adults-only. This guards
@@ -102,9 +107,22 @@ describe('resetStaleUnder18Defaults', () => {
       expect(plan.under18).toBe('not_allowed')
     })
 
-    it('cleanTrip() with an explicit allowed keeps allowed', () => {
+    it('cleanTrip() with an explicit allowed defaults to not_allowed with parent_mandatory supervision', () => {
       const plan = cleanTrip({ under18: 'allowed' } as TripInput)
-      expect(plan.under18).toBe('allowed')
+      expect(plan.under18).toBe('not_allowed')
+      expect(plan.supervision).toBe('parent_mandatory')
+    })
+
+    it('cleanTrip() defaults a junior-permitting hike to parent_mandatory supervision', () => {
+      const plan = cleanTrip({ under18: 'parent_accompanying' } as TripInput)
+      expect(plan.under18).toBe('parent_accompanying')
+      expect(plan.supervision).toBe('parent_mandatory')
+    })
+
+    it('cleanTrip() keeps an explicitly chosen alternative supervision', () => {
+      const plan = cleanTrip({ under18: 'supervised', supervision: 'alternative_supervision' } as TripInput)
+      expect(plan.under18).toBe('supervised')
+      expect(plan.supervision).toBe('alternative_supervision')
     })
 
     it('cleanTrip() with an explicit not_allowed keeps not_allowed', () => {

@@ -43,6 +43,41 @@ function timeLabel(trip: Pick<Trip, 'meetAt' | 'timezone'>) {
   return `${timeOfDayIn(trip.meetAt, trip.timezone)}${trip.timezone ? ` ${zoneLabel(trip.timezone, trip.meetAt)}` : ''}`
 }
 
+/**
+ * The "I Was on This Hike" action for one row. Marking stays behind the
+ * completed-only gate; a mark that already exists always offers undo, so a
+ * mistaken tap (or a reopened hike) never strands it.
+ */
+function AttendanceControl({
+  marked,
+  open,
+  markBusy,
+  undoBusy,
+  onMark,
+  onUndo,
+}: {
+  marked: boolean
+  open: boolean
+  markBusy: boolean
+  undoBusy: boolean
+  onMark: () => void
+  onUndo: () => void
+}) {
+  if (marked) {
+    return (
+      <Button size="sm" variant="secondary" className="shrink-0 whitespace-nowrap" loading={undoBusy} onClick={onUndo}>
+        <Check className="size-3" /> Marked — undo
+      </Button>
+    )
+  }
+  if (!open) return null
+  return (
+    <Button size="sm" variant="secondary" className="shrink-0 whitespace-nowrap" loading={markBusy} onClick={onMark}>
+      Mark I was there
+    </Button>
+  )
+}
+
 export function Schedule() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -252,7 +287,7 @@ export function Schedule() {
   }
 
   const claim = useApiMutation((tripId: string) => claimPastHike(tripId), ['trip', 'trips', 'home', 'trail', 'hiker', 'hikers', 'logs'], {
-    onSuccess: () => toast('Request sent to the master admin'),
+    onSuccess: () => toast('Request sent. It is waiting for Admin approval.'),
     onError: (error) => toast(error.message),
   })
 
@@ -260,11 +295,12 @@ export function Schedule() {
     onSuccess: () => toast('Marked — you were on this hike'),
     onError: (error) => toast(error.message),
   })
+  // A mistaken tap must never be permanent: undo is offered while the mark
+  // exists, even after the organiser reopens the hike.
   const unmark = useApiMutation((tripId: string) => unmarkAttendance(tripId), ['trip', 'trips'], {
-    onSuccess: () => toast('Your mark was removed'),
+    onSuccess: () => toast('Mark removed — you are no longer counted'),
     onError: (error) => toast(error.message),
   })
-
   const remove = useApiMutation((tripId: string) => api(`/trips/${encodeURIComponent(tripId)}`, { method: 'DELETE' }), ['trips', 'trip', 'home', 'trail', 'hiker', 'hikers'], {
     onSuccess: () => toast('Hike deleted'),
   })
@@ -356,6 +392,8 @@ export function Schedule() {
               const full = trip.spotsLeft !== null && trip.spotsLeft === 0
               const canJoin = !trip.isGoing && trip.myRsvpStatus !== 'pending' && !trip.isOrganizer && trip.status === 'open' && !full
               const past = trip.meetAt < Date.now()
+              const attendanceOpen =
+                trip.status === 'open' && trip.completedAt != null && (trip.endsAt ?? trip.meetAt) <= Date.now()
               return (
                 <li key={trip.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:flex-nowrap">
                   <DateBlock ts={trip.meetAt} past={past} timeZone={trip.timezone} />
@@ -368,7 +406,7 @@ export function Schedule() {
                   </Link>
                   <div className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto">
                   {!past &&
-                    (trip.under18 === 'allowed' || trip.under18 === 'not_allowed' ? (
+                    (trip.under18 === 'allowed' || trip.under18 === 'not_allowed' || trip.under18 === 'parent_accompanying' || trip.under18 === 'supervised' ? (
                       <Under18Chip policy={trip.under18} className="h-5 px-2 text-[10px]" />
                     ) : null)}
                   {!past &&
@@ -397,27 +435,14 @@ export function Schedule() {
                         {full ? 'Full' : trip.approvalRequired ? 'Request' : 'Join'}
                       </Button>
                     ))}
-                  {trip.status !== 'cancelled' && (trip.myAttendance ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="shrink-0 whitespace-nowrap"
-                      loading={unmark.isPending && unmark.variables === trip.id}
-                      onClick={() => unmark.mutate(trip.id)}
-                    >
-                      <Check className="size-3" /> Marked — undo
-                    </Button>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="shrink-0 whitespace-nowrap"
-                      loading={mark.isPending && mark.variables === trip.id}
-                      onClick={() => mark.mutate(trip.id)}
-                    >
-                      I Was on This Hike
-                    </Button>
-                  ))}
+                  <AttendanceControl
+                    marked={Boolean(trip.myAttendance)}
+                    open={attendanceOpen}
+                    markBusy={mark.isPending && mark.variables === trip.id}
+                    undoBusy={unmark.isPending && unmark.variables === trip.id}
+                    onMark={() => mark.mutate(trip.id)}
+                    onUndo={() => unmark.mutate(trip.id)}
+                  />
                   </div>
                 </li>
               )
@@ -561,6 +586,8 @@ export function Schedule() {
                       const full = trip.spotsLeft !== null && trip.spotsLeft === 0
                       const canJoin = !trip.isGoing && trip.myRsvpStatus !== 'pending' && !trip.isOrganizer && trip.status === 'open' && !full
                       const isPast = trip.meetAt < Date.now()
+                      const attendanceOpen =
+                        trip.status === 'open' && trip.completedAt != null && (trip.endsAt ?? trip.meetAt) <= Date.now()
                       // Imported past hikes are titled after their trail, so only
                       // show the trail when it adds something.
                       const repeatsTrailName = trip.trail.name.trim().toLowerCase() === trip.title.trim().toLowerCase()
@@ -658,14 +685,27 @@ export function Schedule() {
                             </span>
                           )}
                           {isPast ? (
+                            // The credit request is not gated on completion: imported
+                            // past hikes are never completed. It follows the server
+                            // rule instead — past, not cancelled, not the organiser,
+                            // and no mark yet.
                             !trip.isOrganizer &&
-                            (trip.myAttendance ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                                <Check className="size-3.5" /> Marked
-                              </span>
+                            trip.status === 'open' &&
+                            // One action per completed past row: the direct mark
+                            // below already covers it, so the credit request
+                            // (for hikes never completed) must not show too.
+                            (trip.myAttendance || attendanceOpen ? (
+                              <AttendanceControl
+                                marked={Boolean(trip.myAttendance)}
+                                open={attendanceOpen}
+                                markBusy={mark.isPending && mark.variables === trip.id}
+                                undoBusy={unmark.isPending && unmark.variables === trip.id}
+                                onMark={() => mark.mutate(trip.id)}
+                                onUndo={() => unmark.mutate(trip.id)}
+                              />
                             ) : trip.myClaim === 'pending' ? (
                               <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">
-                                Request pending
+                                Waiting for Admin approval
                               </span>
                             ) : trip.myClaim === 'accepted' ? (
                               <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
@@ -678,7 +718,7 @@ export function Schedule() {
                                 loading={claim.isPending && claim.variables === trip.id}
                                 onClick={() => claim.mutate(trip.id)}
                               >
-                                I was on this hike
+                                I was on this Hike
                               </Button>
                             ))
                           ) : (
@@ -710,27 +750,14 @@ export function Schedule() {
                               </Button>
                             )
                           )}
-                          {(!isPast || trip.isOrganizer) && trip.status !== 'cancelled' && (trip.myAttendance ? (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              className="shrink-0 whitespace-nowrap"
-                              loading={unmark.isPending && unmark.variables === trip.id}
-                              onClick={() => unmark.mutate(trip.id)}
-                            >
-                              <Check className="size-3.5" /> Marked — undo
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              className="shrink-0 whitespace-nowrap"
-                              loading={mark.isPending && mark.variables === trip.id}
-                              onClick={() => mark.mutate(trip.id)}
-                            >
-                              I Was on This Hike
-                            </Button>
-                          ))}
+                          <AttendanceControl
+                            marked={Boolean(trip.myAttendance)}
+                            open={attendanceOpen}
+                            markBusy={mark.isPending && mark.variables === trip.id}
+                            undoBusy={unmark.isPending && unmark.variables === trip.id}
+                            onMark={() => mark.mutate(trip.id)}
+                            onUndo={() => unmark.mutate(trip.id)}
+                          />
                           </div>
                         </li>
 

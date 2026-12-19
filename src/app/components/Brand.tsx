@@ -1,21 +1,44 @@
+import { useState } from 'react'
+
 import { cx } from '../lib/cx'
 import { useBrand, useSiteContent } from '../lib/api'
 
 const DEFAULT_MARK = '/brand/adventur-next-mark.svg'
 
-/** The site mark. Uses the admin-configured logo image when set, otherwise the default emblem. */
-export function BrandMark({ size = 32, className }: { size?: number; className?: string }) {
+/**
+ * The site mark. Uses the admin-configured logo image when set, otherwise the
+ * default badge. The custom image keeps its aspect ratio but is capped in
+ * height and width, so a missing or very wide upload cannot push the
+ * wordmark out of the header. If the custom file cannot load (for example
+ * its media file did not come across in a backup), the default badge shows
+ * instead of a broken-image icon.
+ */
+export function BrandMark({
+  size = 32,
+  className,
+  slot = 'main',
+}: {
+  size?: number
+  className?: string
+  /** Which managed logo to show: header, phone header, or sign-in page. */
+  slot?: 'main' | 'mobile' | 'login'
+}) {
   const { data } = useBrand()
-  const custom = data?.logoUrl ?? null
-  if (custom) {
+  const custom =
+    slot === 'mobile' ? (data?.mobileLogoUrl ?? data?.logoUrl ?? null)
+    : slot === 'login' ? (data?.loginLogoUrl ?? data?.logoUrl ?? null)
+    : (data?.logoUrl ?? null)
+  const [broken, setBroken] = useState(false)
+  if (custom && !broken) {
     return (
       <img
         src={custom}
         alt="Adventur Next"
         height={size}
         draggable={false}
-        className={cx('block w-auto max-w-[220px] shrink-0 select-none object-contain', className, 'transition-transform hover:scale-[1.05]')}
-        style={{ height: size }}
+        onError={() => setBroken(true)}
+        className={cx('block h-auto w-auto shrink-0 select-none object-contain', className, 'transition-transform hover:scale-[1.05]')}
+        style={{ height: size, maxWidth: Math.max(size * 2.5, 160) }}
       />
     )
   }
@@ -23,7 +46,7 @@ export function BrandMark({ size = 32, className }: { size?: number; className?:
     <img
       src={DEFAULT_MARK}
       alt=""
-      width={Math.round(size * (600 / 420))}
+      width={size}
       height={size}
       draggable={false}
       aria-hidden
@@ -32,7 +55,15 @@ export function BrandMark({ size = 32, className }: { size?: number; className?:
   )
 }
 
-/** Emblem, wordmark and tagline rule, as one stacked lockup. */
+/**
+ * Emblem, wordmark and tagline rule, as one stacked lockup.
+ *
+ * The wordmark takes two colours: the deep pine of the badge for the first
+ * word, terracotta for the rest, so the name stays readable on the light
+ * mist paper and in dark mode. On an inverse (dark photo) background the
+ * second word switches to sun sand. The tagline is the fixed club tagline;
+ * content edits to it are ignored so the brand stays the same everywhere.
+ */
 export function BrandLockup({
   markSize = 72,
   tone = 'default',
@@ -60,7 +91,12 @@ export function BrandLockup({
   const { data: site } = useSiteContent()
   const name = site?.siteName?.trim() || 'Adventur Next'
   const [firstWord, ...restWords] = name.split(' ')
-  const tagline = site?.tagline?.trim() || 'Live • Love • Hike'
+  const tagline = 'Live • Love • Hike'
+  // One name, two colours: pine for the first word, terracotta for the rest.
+  // The fallback name splits the same way, so the lockup never depends on the
+  // content service having answered.
+  const primary = firstWord.toUpperCase()
+  const rest = restWords.join(' ').toUpperCase()
   return (
     <div className={cx('flex flex-col items-center text-center', className)}>
       {!hideMark && <BrandMark size={markSize} />}
@@ -73,15 +109,14 @@ export function BrandLockup({
           }
           className={cx(
             'whitespace-nowrap font-extrabold uppercase leading-none',
-            'bg-gradient-to-r from-pine via-accent to-info bg-clip-text text-transparent',
-            'drop-shadow-[0_2px_8px_rgba(21,128,61,0.25)]',
+            inverse ? 'text-white' : 'text-pine',
+            'drop-shadow-[0_2px_8px_rgba(10,50,72,0.18)]',
             hideMark ? 'tracking-[0.01em]' : 'mt-3 text-[21px] tracking-[-0.01em]',
             wordmarkClassName,
-            inverse && 'from-white via-emerald-200 to-blue-200',
           )}
         >
-          {firstWord}
-          {restWords.length > 0 && <span className="text-transparent bg-gradient-to-r from-accent to-info bg-clip-text"> {restWords.join(' ')}</span>}
+          {primary}
+          {rest && <span className={inverse ? 'text-sand' : 'text-cta'}> {rest}</span>}
         </p>
       )}
       {!hideTagline && (

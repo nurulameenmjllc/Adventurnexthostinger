@@ -1,4 +1,4 @@
-import { ArrowRight, LogOut, Menu as MenuIcon, Paintbrush, Settings, ShieldAlert, UserRound, X } from 'lucide-react'
+import { ArrowRight, Award, Inbox, LogOut, Menu as MenuIcon, Paintbrush, Settings, ShieldAlert, UserRound, X } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 
@@ -93,11 +93,29 @@ function GenderPrompt({ sub }: { sub: string }) {
   )
 }
 
-function Wordmark({ name }: { name: string }) {
+/**
+ * The top-left brand: badge, ADVENTUR NEXT and the LIVE • LOVE • HIKE
+ * tagline. The name is set a step larger than the controls beside it so
+ * the brand reads first; the tagline stays small and muted. On a phone
+ * the tagline hides, because the wordmark and the menu button need the
+ * width more.
+ */
+function Wordmark({ name, slot = 'main' }: { name: string; slot?: 'main' | 'mobile' }) {
+  const [firstWord, ...restWords] = name.split(' ')
+  const rest = restWords.join(' ')
   return (
-    <Link to="/" className="flex min-w-0 items-center gap-2.5">
-      <BrandMark size={32} className="shrink-0" />
-      <span className="display truncate text-[17px] font-semibold tracking-[-0.02em]">{name}</span>
+    <Link to="/" className="group flex min-w-0 items-center gap-3" aria-label="Adventur Next home">
+      <BrandMark size={40} slot={slot} className="shrink-0 shadow-card transition-transform group-hover:scale-[1.05]" />
+      <span className="min-w-0 flex-1 leading-none">
+        <span className="display block text-[18px] font-bold tracking-[-0.02em] text-pine sm:text-[19px] dark:text-white">
+          {firstWord.toUpperCase()}
+          {rest && <span className="text-cta"> {rest.toUpperCase()}</span>}
+        </span>
+        <span className="mt-1.5 hidden items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.24em] text-muted sm:flex">
+          <span className="h-px w-3.5 bg-cta" aria-hidden />
+          Live • Love • Hike
+        </span>
+      </span>
     </Link>
   )
 }
@@ -143,8 +161,8 @@ export function Shell() {
 
   // `drawer` reserves room for the close button that only the mobile drawer has.
   const sidebar = (drawer = false) => (
-    <div className={cx('flex min-h-full flex-col px-3', drawer ? 'py-2' : 'py-4')}>
-      <div className={cx('flex items-center justify-between', drawer ? 'pl-1.5 pr-10' : 'px-1.5')}>
+    <div className={cx('flex min-h-full flex-col px-3.5', drawer ? 'py-2.5' : 'py-4')}>
+      <div className={cx('flex items-center justify-between', drawer ? 'pl-2 pr-10' : 'px-1.5')}>
         <Wordmark name={siteName} />
         {(me?.user.isAdmin || me?.user.isMasterAdmin) && !drawer && <NotificationBell />}
       </div>
@@ -153,7 +171,7 @@ export function Shell() {
         <Link
           to="/schedule?plan=1"
           className={cx(
-            'flex items-center justify-center gap-1.5 rounded-control bg-cta text-[13px] font-semibold text-white shadow-[0_8px_18px_-12px_rgb(234_88_12/0.9)] transition-colors hover:bg-cta-2',
+            'flex items-center justify-center gap-1.5 rounded-control bg-cta text-[13px] font-semibold text-cta-ink shadow-[0_8px_18px_-12px_rgb(234_88_12/0.9)] transition-colors hover:bg-cta-2',
             drawer ? 'mt-2.5 h-8' : 'mt-5 h-9',
           )}
         >
@@ -164,16 +182,18 @@ export function Shell() {
         </Link>
       )}
 
-      <nav className={cx('flex flex-col', drawer ? 'mt-2.5 gap-0' : 'mt-5 gap-0.5')}>
+      <nav className={cx('flex flex-col', drawer ? 'mt-3 gap-0' : 'mt-5 gap-0.5')}>
         {NAV_LINKS.filter((entry) => navEntryVisible(entry, site ?? {})).map((entry) => {
           if (isNavGroup(entry)) {
             return <SidebarGroup key={entry.label} group={entry} drawer={drawer} content={site ?? {}} subItemClass={navSubItem(drawer)} />
           }
           const Icon = navIcon(entry.to)
+          const featured = (entry as { featured?: boolean }).featured
           return (
-            <NavLink key={entry.to} to={entry.to} end={entry.end} className={navItem(drawer)}>
-              <Icon className="size-4" />
+            <NavLink key={entry.to} to={entry.to} end={entry.end} className={({ isActive }) => cx('flex items-center gap-2.5 rounded-control px-2.5 font-medium transition-colors', drawer ? 'h-8 text-[13px]' : 'h-9 text-[13.5px]', featured ? (isActive ? 'bg-[#17352a] text-[#f6f1e4] shadow-[inset_0_0_0_1px_rgba(201,178,115,0.65)]' : 'bg-[#17352a]/85 text-[#e9d9a8] hover:bg-[#17352a] hover:text-[#f6f1e4]') : (isActive ? 'bg-surface text-fg shadow-card' : 'text-muted hover:bg-raised/50 hover:text-fg'))}>
+              <Icon className="size-4 shrink-0" />
               {entry.labelKey ? site?.[entry.labelKey] || entry.label : entry.label}
+              {featured && <span className="ml-auto text-[9px] font-bold uppercase tracking-[0.14em] text-[#c9b273]" aria-hidden>★</span>}
             </NavLink>
           )
         })}
@@ -181,19 +201,32 @@ export function Shell() {
 
       {/* Divider so the utility links read as a separate group, not more menu
           items, especially when the drawer is short. */}
-      <div className={cx('mt-auto flex flex-col border-t border-line', drawer ? 'gap-0 pt-2' : 'gap-0.5 pt-3')}>
+      <div className={cx('mt-auto flex flex-col border-t border-line', drawer ? 'gap-0 pt-2.5' : 'gap-0.5 pt-4')}>
         {/* Appearance sits with the utility rows, one tap from any page. */}
         <div className={cx('flex items-center justify-between gap-2 px-1.5', drawer ? 'h-8' : 'h-9')}>
           <span className="text-[12.5px] font-medium text-muted">Appearance</span>
           <ThemeToggle compact={drawer} />
         </div>
         {me?.user.isAdmin && (
+          <NavLink to="/admin/requests" className={navItem(drawer)}>
+            <Inbox className="size-4" /> Requests &amp; Notifications
+          </NavLink>
+        )}
+        {me?.user.isAdmin && (
           <NavLink to="/admin/site" className={navItem(drawer)}>
             <Paintbrush className="size-4" /> Customize site
           </NavLink>
         )}
+        {me?.user.isMasterAdmin && (
+          <NavLink to="/admin/safety-review" className={navItem(drawer)}>
+            <ShieldAlert className="size-4" /> Safety review
+          </NavLink>
+        )}
         <NavLink to="/settings" className={navItem(drawer)}>
           <Settings className="size-4" /> Settings
+        </NavLink>
+        <NavLink to="/passport" className={navItem(drawer)}>
+          <Award className="size-4" /> My Adventure Passport
         </NavLink>
         {me && (
           <div className="mt-1 flex items-center gap-1.5">
@@ -237,14 +270,14 @@ export function Shell() {
 
       {/* Frosted glass bar: the trail photo behind it stays readable as colour
           while the wordmark and controls keep their contrast. */}
-      <div className="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between gap-1 border-b border-line/70 bg-bg/72 px-2.5 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
-        <button type="button" aria-label="Open menu" onClick={() => setMobileOpen(true)} className="grid size-9 shrink-0 place-items-center rounded-control">
+      <div className="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-line/70 bg-bg/72 px-3 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
+        <button type="button" aria-label="Open menu" onClick={() => setMobileOpen(true)} className="grid size-9 shrink-0 place-items-center rounded-control transition-colors hover:bg-raised/50">
           <MenuIcon className="size-5" />
         </button>
-        <div className="flex min-w-0 flex-1 justify-center px-1">
-          <Wordmark name={siteName} />
+        <div className="flex min-w-0 flex-1 justify-center px-2">
+          <Wordmark name={siteName} slot="mobile" />
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           {(me?.user.isAdmin || me?.user.isMasterAdmin) && <NotificationBell />}
           <ThemeToggle compact />
           <Link to={`/hikers/${encodeURIComponent(me?.hiker.sub ?? '')}`} aria-label="Your profile" className="grid size-8 place-items-center">

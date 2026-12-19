@@ -22,7 +22,7 @@ export const difficultyStyle: Record<Difficulty, string> = {
   easy: 'bg-[#fff7ed] text-[#c2410c] ring-1 ring-inset ring-[#fdba74]/60',
   moderate: 'bg-[#ffedd5] text-[#9a3412] ring-1 ring-inset ring-[#fdba74]/70',
   hard: 'bg-[#fed7aa] text-[#7c2d12] ring-1 ring-inset ring-[#fb923c]/70',
-  expert: 'bg-cta text-white ring-1 ring-inset ring-white/20',
+  expert: 'bg-cta text-cta-ink ring-1 ring-inset ring-white/20',
 }
 
 export function DifficultyChip({ difficulty, className }: { difficulty: Difficulty; className?: string }) {
@@ -44,20 +44,45 @@ export function DifficultyChip({ difficulty, className }: { difficulty: Difficul
  * Whether a hike welcomes under-18s, on a list row or card. Plans that predate
  * the choice have no answer, so they carry no chip rather than claiming one.
  */
-export function Under18Chip({ policy, className }: { policy?: Under18Policy | null; className?: string }) {
-  if (policy !== 'allowed' && policy !== 'not_allowed') return null
-  const allowed = policy === 'allowed'
+export function Under18Chip({ policy, className, minAge, maxAge }: { policy?: Under18Policy | null; className?: string; minAge?: number | null; maxAge?: number | null }) {
+  const known = policy === 'allowed' || policy === 'not_allowed' || policy === 'parent_accompanying' || policy === 'supervised'
+  const hasAges = minAge != null || maxAge != null
+  if (!known && !hasAges) return null
+  const label =
+    policy === 'parent_accompanying'
+      ? 'Junior Hikers with parent/guardian'
+      : policy === 'supervised'
+        ? 'Junior Hikers with approved supervision'
+        : policy === 'allowed'
+          ? 'Under 18s welcome'
+          : policy === 'not_allowed'
+            ? 'Adults only'
+            : null
+  const title =
+    policy === 'parent_accompanying'
+      ? 'Junior Hikers may join only with a parent or legal guardian on this hike'
+      : policy === 'supervised'
+        ? 'Junior Hikers may join with approved alternative supervision'
+        : policy === 'allowed'
+          ? 'Junior Hikers under 18 may join this hike with signed parental consent'
+          : policy === 'not_allowed'
+            ? 'This hike is for participants aged 18 and above'
+            : 'Age limits apply to this hike'
+  const ageLabel = hasAges
+    ? `Ages ${minAge ?? '0'}${maxAge != null ? `–${maxAge}` : '+'}`
+    : null
   return (
     <span
       className={cx(
         'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[10.5px] font-bold uppercase tracking-[0.08em] ring-1 ring-inset',
-        allowed ? 'bg-pine/10 text-pine ring-pine/25' : 'bg-surface-2 text-muted ring-line',
+        label ? 'bg-pine/10 text-pine ring-pine/25' : 'bg-surface-2 text-muted ring-line',
         className,
       )}
-      title={allowed ? 'Children under 18 may join this hike' : 'This hike is for adults only'}
+      title={title}
     >
       <span className="round size-1.5 bg-current" />
-      {allowed ? 'Under 18s welcome' : 'Adults only'}
+      {label ?? ageLabel}
+      {label && ageLabel ? <span className="normal-case tracking-normal">· {ageLabel}</span> : null}
     </span>
   )
 }
@@ -187,7 +212,7 @@ export function Stars({ value, size = 13 }: { value: number; size?: number }) {
 export function StatTile({ label, value, hint, className }: { label: string; value: ReactNode; hint?: string; className?: string }) {
   return (
     <div className={cx('rounded-tile bg-surface-2 px-3.5 py-3', className)}>
-      <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-faint">{label}</p>
+      <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">{label}</p>
       <p className="metric mt-1.5 text-[19px] font-semibold leading-none">{value}</p>
       {hint && <p className="mt-1.5 text-[11.5px] text-muted">{hint}</p>}
     </div>
@@ -221,7 +246,7 @@ export function TrailCard({ trail, to }: { trail: Trail; to?: string }) {
             )}
           </div>
           {trail.upcoming > 0 && (
-            <span className="inline-flex h-6 items-center gap-1 rounded-full bg-cta px-2.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-white shadow-sm">
+            <span className="inline-flex h-6 items-center gap-1 rounded-full bg-cta px-2.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-cta-ink shadow-sm">
               {trail.upcoming} scheduled
             </span>
           )}

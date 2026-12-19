@@ -27,7 +27,7 @@ const buttonBase =
   'inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] active:duration-75 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0'
 const buttonVariants: Record<ButtonVariant, string> = {
   // Safety orange is reserved for the primary action on a screen.
-  primary: 'bg-cta text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_8px_18px_-12px_rgb(234_88_12/0.9)] hover:bg-cta-2',
+  primary: 'bg-cta text-cta-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_8px_18px_-12px_rgb(234_88_12/0.9)] hover:bg-cta-2',
   secondary: 'border border-line-strong bg-surface text-fg shadow-[0_1px_1px_rgb(20_20_24/0.04)] hover:bg-surface-2',
   ghost: 'text-muted hover:bg-surface-2 hover:text-fg',
       danger: 'bg-danger text-danger-ink hover:opacity-90',
@@ -52,6 +52,27 @@ export function Button({
     <button type="button" className={cx(buttonBase, buttonVariants[variant], buttonSizes[size], className)} disabled={loading || rest.disabled} {...rest}>
       {loading ? <Loader2 className="animate-spin" /> : children}
     </button>
+  )
+}
+
+/** A consent link handed back when email is off: shown once, copyable, never stored. */
+export function ConsentLinkBox({ link, onClose }: { link: string; onClose: () => void }) {
+  const toast = useToast()
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); toast('Link copied') }
+    catch { toast('Copy failed — select the link and copy it by hand', 'danger') }
+  }
+  return (
+    <div className="mt-3 rounded-tile border border-warning bg-warning-soft/60 p-3">
+      <p className="text-[12.5px] leading-relaxed">
+        Email is not set up on this host, so no email was sent. Pass this link to the parent or guardian yourself. It works once and stops after 7 days:
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <a href={link} className="min-w-0 flex-1 break-all text-[12.5px] font-medium text-accent hover:underline">{link}</a>
+        <Button size="sm" variant="primary" onClick={() => void copy()}>Copy link</Button>
+        <Button size="sm" variant="secondary" onClick={onClose}>Done</Button>
+      </div>
+    </div>
   )
 }
 
@@ -115,7 +136,7 @@ export function Field({
     <label htmlFor={id} className={cx('flex min-w-0 flex-col gap-1.5', className)}>
       <span className="text-[13px] font-medium text-fg">{label}</span>
       <FieldIdContext.Provider value={id}>{children}</FieldIdContext.Provider>
-      {error ? <span className="text-[12px] text-danger">{error}</span> : hint && <span className="text-[12px] text-faint">{hint}</span>}
+      {error ? <span className="text-[12px] text-danger">{error}</span> : hint && <span className="text-[12px] text-muted">{hint}</span>}
     </label>
   )
 }

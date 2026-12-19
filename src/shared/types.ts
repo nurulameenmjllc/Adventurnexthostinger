@@ -25,15 +25,34 @@ export const TRAIL_TYPE_LABEL: Record<TrailType, string> = {
 }
 
 /** Whether the route carries waymarks or has to be followed by GPS. */
-export type TrailMarking = 'marked' | 'unmarked'
+export type TrailMarking = 'marked' | 'partially_marked' | 'unmarked'
 export const TRAIL_MARKINGS: { key: TrailMarking; label: string }[] = [
   { key: 'marked', label: 'Marked' },
+  { key: 'partially_marked', label: 'Partially Marked' },
   { key: 'unmarked', label: 'Unmarked' },
 ]
 export const TRAIL_MARKING_LABEL: Record<TrailMarking, string> = {
   marked: 'Marked',
+  partially_marked: 'Partially Marked',
   unmarked: 'Unmarked',
 }
+
+export const MONTHS = [
+  'January','February','March','April','May','June',
+  'July','August','September','October','November','December',
+] as const
+export type MonthName = (typeof MONTHS)[number]
+
+/** Grouped terrain types for the trail form's multi-select dropdown. */
+export const TRAIL_TERRAIN_GROUPS: { label: string; options: string[] }[] = [
+  { label: 'Natural terrain', options: ['Rocky','Boulders','Gravel','Loose Stones','Sandy','Desert Sand','Dunes','Muddy','Clay','Earth / Dirt','Compacted Soil','Loose Soil'] },
+  { label: 'Mountain and climbing terrain', options: ['Steep Rocky Slopes','Scrambling','Scree','Slabs / Smooth Rock','Ridge','Mountain Pass','Cliffside','Exposed Rock'] },
+  { label: 'Wadi and water-related terrain', options: ['Wadi Bed','Dry Riverbed','Riverbed','Pebbles','Wet Rocks','Stream Crossing','Water Crossing','Shallow Water','Marshy / Wet Ground'] },
+  { label: 'Vegetation and natural obstacles', options: ['Vegetated Trail','Grassland','Forest / Woodland','Thorny Bushes','Dense Vegetation','Root-covered Ground'] },
+  { label: 'Man-made and developed surfaces', options: ['Paved Road','Asphalt','Concrete','Gravel Road','Dirt Road','Footpath','Steps / Stairs','Wooden Boardwalk','Railway / Track Bed'] },
+  { label: 'Other', options: ['Mixed Terrain','Other'] },
+]
+export const TRAIL_TERRAINS: string[] = TRAIL_TERRAIN_GROUPS.flatMap((g) => g.options)
 
 /** The seven emirates, the UAE's first-level administrative divisions. */
 /** Whether reaching the trailhead needs a four-wheel drive. */
@@ -73,8 +92,10 @@ export type TripStatus = 'open' | 'cancelled' | 'postponed'
 /** What the organiser has decided about one hiker who joined. */
 export type RsvpStatus = 'accepted' | 'pending' | 'rejected' | 'cancelled' | 'checked_in' | 'no_show' | 'waiting'
 /**
- * The statuses an organiser picks in the roster. `pending` is not one of them:
- * the join flow sets it, and the organiser moves it on by accepting or declining.
+ * Every status a roster row can hold, in the order the old roster list showed.
+ * The roster list itself no longer offers all of these: attendance at the
+ * meeting point (`checked_in`, `no_show`) is set only by the meeting-point
+ * check. See `RSVP_PLACE_STATUSES`.
  */
 export const RSVP_STATUSES: { key: RsvpStatus; label: string }[] = [
   { key: 'accepted', label: 'Accepted' },
@@ -82,6 +103,17 @@ export const RSVP_STATUSES: { key: RsvpStatus; label: string }[] = [
   { key: 'cancelled', label: 'Cancelled' },
   { key: 'checked_in', label: 'Checked In' },
   { key: 'no_show', label: 'No Show' },
+  { key: 'waiting', label: 'Waiting' },
+]
+/**
+ * The statuses the roster list may set: the place decisions only. Attendance
+ * (`checked_in`, `no_show`) has one control, the meeting-point check, so the
+ * roster can never set it or contradict it.
+ */
+export const RSVP_PLACE_STATUSES: { key: RsvpStatus; label: string }[] = [
+  { key: 'accepted', label: 'Accepted' },
+  { key: 'rejected', label: 'Rejected' },
+  { key: 'cancelled', label: 'Cancelled' },
   { key: 'waiting', label: 'Waiting' },
 ]
 export const RSVP_STATUS_LABEL: Record<RsvpStatus, string> = {
@@ -94,6 +126,36 @@ export const RSVP_STATUS_LABEL: Record<RsvpStatus, string> = {
   no_show: 'No Show',
 }
 
+/** The leader's meeting-point result for one participant. */
+export type GateStatus = 'cleared' | 'equipment_issue' | 'refused'
+
+export const GATE_STATUS_LABEL: Record<GateStatus, string> = {
+  cleared: 'Present and cleared',
+  equipment_issue: 'Present – equipment issue',
+  refused: 'Participation refused for safety reasons',
+}
+
+/**
+ * The four choices a leader sets at the meeting point, in that order. Each one
+ * also sets the attendee status, so the two controls can never disagree.
+ */
+export const GATE_CHOICES: { key: GateStatus | 'absent'; label: string; status: RsvpStatus; gateStatus: GateStatus | null }[] = [
+  { key: 'cleared', label: 'Present and cleared', status: 'checked_in', gateStatus: 'cleared' },
+  { key: 'equipment_issue', label: 'Present – equipment issue', status: 'checked_in', gateStatus: 'equipment_issue' },
+  { key: 'absent', label: 'Not present', status: 'no_show', gateStatus: null },
+  { key: 'refused', label: 'Participation refused for safety reasons', status: 'rejected', gateStatus: 'refused' },
+]
+
+/**
+ * The meeting-point result for one person, as words for a leader. An absent
+ * person has the no-show status and no gate result. Null means not marked yet.
+ */
+export function gateResultLabel(status: RsvpStatus, gateStatus?: GateStatus | null): string | null {
+  if (status === 'no_show') return 'Not present'
+  if (gateStatus) return GATE_STATUS_LABEL[gateStatus]
+  return status === 'checked_in' ? GATE_STATUS_LABEL.cleared : null
+}
+
 /** A hiker on a hike, with the organiser's attendance decision. */
 export interface TripAttendee extends HikerRef {
   rsvpStatus: RsvpStatus
@@ -101,6 +163,34 @@ export interface TripAttendee extends HikerRef {
   dateOfBirth: string | null
   /** Set while a freed place is being held for this waiting hiker. */
   offerExpiresAt?: number | null
+  /** The leader's meeting-point result; null until the leader marks it. */
+  gateStatus?: GateStatus | null
+}
+
+/**
+ * The leader's closing checklist for one hike. "Completed" or "stopped early"
+ * describes the day; incidents and follow-up notes are free text the leader
+ * writes on the spot.
+ */
+export type HikeOutcome = 'completed' | 'stopped_early'
+
+export const HIKE_OUTCOME_LABEL: Record<HikeOutcome, string> = {
+  completed: 'Hike completed',
+  stopped_early: 'Stopped early',
+}
+
+export interface HikeClosing {
+  tripId: string
+  allAccounted: boolean
+  /** Who was not accounted for, and what the leader did. Only when some person was not accounted for. */
+  accountedNote: string | null
+  outcome: HikeOutcome
+  incidents: boolean
+  incidentNotes: string | null
+  followUp: boolean
+  followUpNotes: string | null
+  closedAt: number
+  updatedAt: number
 }
 
 /**
@@ -113,6 +203,38 @@ export interface TripReadiness {
   missing: number
   /** Names of the attendees who still need to fill something in. */
   missingNames: string[]
+}
+
+/** One participant who still has something to complete before the hike. */
+export interface TripChecklistGap {
+  sub: string
+  name: string
+  /** Plain phrases for what is missing, e.g. "Emergency contact phone number". */
+  missing: string[]
+}
+
+/**
+ * The organiser's pre-hike checklist. Counts stay small and private: names and
+ * missing items only, never emergency contact details, which live in the leader
+ * manifest for the leader and master admin alone.
+ */
+export interface TripChecklist {
+  /** Everyone with a live RSVP: accepted, checked in, pending and waiting. */
+  totalRegistered: number
+  /** Accepted plus checked in: the people actually coming. */
+  confirmed: number
+  pendingRequests: number
+  waiting: number
+  /** Confirmed participants who accepted the participant undertaking in force. */
+  safetyAcknowledged: number
+  juniors: number
+  juniorsSupervisionConfirmed: number
+  /** Confirmed participants with at least one missing item. */
+  incomplete: number
+  gaps: TripChecklistGap[]
+  emergencyContactsAvailable: number
+  /** The same confirmed people counted only on emergency contact and medical notes, for the small badge at the top of the page. */
+  readiness: TripReadiness
 }
 
 export type TripRecurrence = 'none' | 'weekly' | 'biweekly' | 'monthly'
@@ -243,6 +365,12 @@ export interface HikerStats {
   seasonTrails: number
   /** Hikes logged against a trip that set off after dark. */
   nightHikes: number
+  /** Confirmed Photo of the Month wins, from announced results only. */
+  photoWins: number
+  /** Approved Photo of the Month entries. */
+  photoApproved: number
+  /** Votes on the member's best winning photograph. */
+  photoBestVotes: number
   lastHikeOn: string | null
 }
 
@@ -253,6 +381,8 @@ export interface HikerRef {
   avatarKey: string | null
   picture: string | null
   dateOfBirth?: string | null
+  /** Junior status for the Jr. display suffix; absent on older payloads. */
+  juniorStatus?: string | null
 }
 
 export interface Hiker extends HikerRef {
@@ -298,6 +428,13 @@ export interface Hiker extends HikerRef {
   registrationComplete: boolean
   /** Parent sub for under-18 hikers who need approval. */
   parentSub?: string | null
+  /** Junior Hiker status; 'adult' once the member turns 18 (or was never a junior). */
+  juniorStatus?: string | null
+  /** Guardian details supplied at junior registration; admin/master only. */
+  guardianName?: string | null
+  guardianRelationship?: string | null
+  guardianEmail?: string | null
+  guardianMobile?: string | null
   registeredAt: number | null
   /** Version of the participant undertaking this member accepted, and when. */
   undertakingVersion: string | null
@@ -341,16 +478,35 @@ export interface Trail {
   emirate: UaeEmirate | null
   /** Shared map link to where hikers should park. */
   parkingUrl: string | null
+  /** Saved parking location name. */
+  parkingName?: string | null
+  /** Saved parking full address. */
+  parkingAddress?: string | null
+  /** Saved parking latitude. */
+  parkingLat?: number | null
+  /** Saved parking longitude. */
+  parkingLng?: number | null
+  /** Google Maps Place ID for the saved parking location. */
+  parkingPlaceId?: string | null
   /** The one uploaded photo that shows hikers what this trail looks like. */
   photoUrl: string | null
   fourByFour: FourByFour | null
   familyFriendly: boolean
   terrain: string | null
+  /** Multi-select terrain types; falls back to `terrain` on older rows. */
+  terrainTypes?: string[]
   summary: string | null
   description: string | null
   bestSeason: string | null
+  /** Start month (1-12) of the best season, when selected. */
+  bestSeasonFromMonth?: number | null
+  /** End month (1-12) of the best season, when selected. */
+  bestSeasonToMonth?: number | null
   /** Shared Wikiloc recording; the trail page previews it as a GPS map. */
   wikilocUrl: string | null
+  /** Verified summit destination trail; set by the Master Admin only. */
+  isSummit: boolean
+  summitName: string | null
   hue: number
   createdAt: number
   updatedAt: number
@@ -361,6 +517,8 @@ export interface Trail {
 }
 
 export interface TrailRef {
+  isSummit?: boolean
+  summitName?: string | null
   id: string
   name: string
   region: string | null
@@ -415,7 +573,87 @@ export interface TrailReport {
 export type TripProvenance = 'member' | 'seed' | 'imported' | 'generated'
 
 /** Whether a plan welcomes under-18s; null when the organiser has not said. */
-export type Under18Policy = 'allowed' | 'not_allowed'
+/**
+ * Who may join a hike, by age:
+ * - 'not_allowed' / null: Adults only – 18+ (the default for every hike).
+ * - 'allowed': Junior Hikers allowed – under 18.
+ * - 'parent_accompanying': Junior Hikers allowed only with a parent/legal
+ *   guardian accompanying (the consenting guardian must be on the hike).
+ * - 'supervised': Junior Hikers allowed with approved alternative supervision.
+ * Older rows carry only 'allowed'/'not_allowed', and NULL reads as adults-only.
+ */
+export type Under18Policy = 'allowed' | 'not_allowed' | 'parent_accompanying' | 'supervised'
+
+/**
+ * The child-safety rule for a hike, seen by the page:
+ * - 'parent_mandatory': Junior Hikers may join only with parent/guardian on the hike.
+ * - 'alternative_supervision': an approved alternative may apply, hike by hike.
+ * - 'adults_only': no Junior Hikers.
+ * - 'legacy_unknown': an older setting whose exact rule is unclear; treated as parent_mandatory.
+ */
+export type JuniorSupervisionMode = 'parent_mandatory' | 'alternative_supervision' | 'adults_only' | 'legacy_unknown'
+
+export interface TripJuniorSupervision {
+  mode: JuniorSupervisionMode
+  /** The exact route a Junior Hiker can use after all checks. */
+  effectiveRoute: 'parent_accompanying' | 'alternative' | 'blocked'
+  /** Why registration is blocked, with what is needed next. */
+  blockReason: string | null
+  alternative: {
+    id: string | null
+    status: 'none' | 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'revoked' | 'expired'
+    /** The designated responsible adult, shown to organisers and admins only. */
+    supervisorName: string | null
+    /** True once a specific parent consent for this hike is signed. */
+    parentConsentSigned: boolean
+    /** True once an organiser has approved the record for this hike. */
+    organiserApproved: boolean
+    /** How many Junior Hikers this approved record covers on this hike. */
+    juniorCount: number
+    /** When a signed consent expires, if it is time-limited. */
+    expiresAt: number | null
+  }
+  /** The viewer's own supervision state, when the viewer is a Junior Hiker. */
+  mine: {
+    isJunior: boolean
+    approved: boolean
+    consentValid: boolean
+    parentRegistered: boolean
+    alternativeApproved: boolean
+    blockReason: string | null
+  } | null
+  /** Organiser/admin only: the full hike-specific alternative record, when one exists. */
+  alternativeRecord?: TripAlternativeSupervision | null
+}
+
+/** One Junior Hiker line in the organiser-only supervision list. No date of birth, contacts or medical detail. */
+export interface TripJuniorParticipant {
+  sub: string
+  name: string
+  status: string
+  parentName: string | null
+  parentRegistered: boolean
+  route: 'parent_accompanying' | 'alternative' | 'blocked'
+  blockReason: string | null
+}
+
+/** The hike-specific alternative supervision record, for organisers and admins. */
+export interface TripAlternativeSupervision {
+  id: string | null
+  tripId: string
+  status: 'none' | 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'revoked' | 'expired'
+  reason: string | null
+  supervisorName: string | null
+  supervisorRole: string | null
+  ageAppropriateness: string | null
+  parentConsentSigned: boolean
+  organiserApproved: boolean
+  proposedBy: string | null
+  createdAt: number | null
+  updatedAt: number | null
+  expiresAt: number | null
+  juniorCount: number
+}
 
 export interface Trip {
   id: string
@@ -427,6 +665,8 @@ export interface Trip {
   endsAt: number | null
   /** When the organiser marked the whole group back safely; null until then. */
   safeAt?: number | null
+  /** When the organiser officially marked this hike completed; null until then. Attendance opens only after this. */
+  completedAt?: number | null
   /** Invite link to the WhatsApp group that belongs to this one hike. */
   whatsappUrl: string | null
   meetingPoint: string | null
@@ -434,6 +674,14 @@ export interface Trip {
   capacity: number | null
   /** Under-18 policy for this hike; null on plans that predate the choice. */
   under18?: Under18Policy | null
+  /** The child-safety supervision mode stored on this hike; cleanTrip() sets it on writes. */
+  supervision?: 'parent_mandatory' | 'alternative_supervision' | null
+  supervisionVersion?: number
+  /** Organiser-defined sunrise hike; false unless the organiser flagged it. */
+  isSunriseHike?: boolean
+  /** Optional hike age limits in years; checked for every joiner when set. */
+  minAge?: number | null
+  maxAge?: number | null
   /** Gear a joiner has to confirm before taking a place on this hike. */
   requiredGear: GearKey[]
   /** Set to true when APPROVAL is required before hikers can join. Defaults to false for hikes. */
@@ -590,6 +838,7 @@ export interface TripClaim {
   status: AscentClaimStatus
   createdAt: number
   reviewedAt: number | null
+  reviewedBy?: string | null
 }
 
 export interface TripDetail {
@@ -609,7 +858,7 @@ export interface TripDetail {
   myAttendance?: boolean
   /** Admin-only: members who marked attendance, with the time they did. */
   attendance?: { hiker: HikerRef; createdAt: number }[] | null
-  /** Master admin only: every request made for this hike. */
+  /** Admin and Master Admin only: every request made for this hike. */
   claims: TripClaim[] | null
   notes: { sub: string; note: string }[]
   photos: GalleryPhoto[]
@@ -620,6 +869,16 @@ export interface TripDetail {
   canManagePoster: boolean
   /** Every event of this hike's repeating plan, oldest first. Empty for a one-off. */
   seriesEvents: { id: string; meetAt: number; status: TripStatus }[]
+  /** Organiser/admin only: the supervision summary and the alternative record. */
+  juniorSupervision?: (TripJuniorSupervision & { alternativeRecord: TripAlternativeSupervision | null }) | null
+  /** Organiser/admin only: each Junior Hiker on this hike and their supervision state. */
+  juniorParticipants?: TripJuniorParticipant[] | null
+  /** Organiser/admin only: the pre-hike checklist counts and gaps. */
+  checklist?: TripChecklist | null
+  /** The viewer's own open pre-hike items, when the viewer has joined this hike. Null for everyone else. */
+  myChecklist?: { missing: string[] } | null
+  /** Organiser/admin only: the leader's closing checklist, once it is saved. */
+  closing?: HikeClosing | null
 }
 
 export interface HikerProfile {
@@ -630,6 +889,15 @@ export interface HikerProfile {
   badges: Badge[]
   /** Nearest unearned badge, or null once every badge is earned. */
   nextBadge: NextBadge | null
+  /** Photo of the Month record, only when the member shares it or views their own profile. */
+  photography?: PhotographyRecord | null
+}
+
+export interface PhotographyRecord {
+  wins: number
+  runnerUps: number
+  approved: number
+  winningPhotos: { monthKey: string; monthLabel: string; title: string; src: string }[]
 }
 
 export type TripScope = 'upcoming' | 'past' | 'going'
@@ -837,3 +1105,165 @@ export interface AchievementSharePayload {
   titleEncoded?: string
 }
 
+
+// ---------------------------------------------------------------------------
+// My Adventure Passport
+// ---------------------------------------------------------------------------
+
+export type PassportPlaceKind = 'mountain' | 'wadi' | 'trail' | 'region'
+
+export interface PassportHike {
+  id: string
+  source: 'log' | 'attendance'
+  title: string
+  date: string
+  tripId: string | null
+  trailId: string | null
+  region: string | null
+  emirate: string | null
+  distanceKm: number | null
+  elevationM: number | null
+  durationMin: number | null
+  photoUrl: string | null
+  hue: number | null
+}
+
+export interface PassportPlace {
+  key: string
+  name: string
+  kind: PassportPlaceKind
+  region: string | null
+  firstOn: string
+  visits: number
+}
+
+export interface PassportStats {
+  emirates?: number
+  summits?: number
+  sunriseHikes?: number
+  bestMonth?: { month: string; hikes: number } | null
+  hikes: number
+  distanceKm: number | null
+  elevationM: number | null
+  durationMin: number | null
+  trails: number
+  places: number
+  regions: number
+  firstHike: string | null
+  lastHike: string | null
+  longestHike: { title: string; date: string; distanceKm: number } | null
+  highestClimb: { title: string; date: string; elevationM: number } | null
+  ramblerCompletions?: number
+  /** Verified environmental contributions (env_contributions) only. */
+  envTotal?: number
+  envCleanup?: number
+  envWadi?: number
+  envMountain?: number
+  envAwareness?: number
+  /** Confirmed Photo of the Month wins only. */
+  photoWins?: number
+  /** Approved Photo of the Month entries. */
+  photoApproved?: number
+  /** Votes on the member's best winning photograph. */
+  photoBestVotes?: number
+}
+
+export interface RamblerCompletion {
+  year: number
+  name: string
+  completedOn: string
+}
+
+export interface PassportBadge {
+  key: string
+  label: string
+  detail: string
+  stat: string
+  threshold: number
+  earnedOn: string | null
+  category?: string
+  metal?: 'bronze' | 'silver' | 'gold' | 'special' | string
+  icon?: string
+  active?: boolean
+  progress?: number
+  artworkUrl?: string | null
+  qualifyingTitle?: string | null
+  qualifyingDate?: string | null
+  source?: string
+  unit?: string
+  activeByDefault?: boolean
+}
+
+export interface PassportYear {
+  year: number
+  hikes: number
+  distanceKm: number
+  elevationM: number
+  newTrails: number
+}
+
+export interface PassportMilestone {
+  yearNumber: number
+  from: string
+  to: string
+  hikes: number
+}
+
+export interface PassportIssue {
+  hikeTitle: string
+  date: string
+  issue: string
+}
+
+export interface PassportIdentity {
+  sub: string
+  name: string
+  picture: string | null
+  avatarKey: string | null
+  membershipNumber: string | null
+  joinedAt: number
+  issuedAt: number
+}
+
+export interface PassportShareSettings {
+  token: string | null
+  showPhoto: boolean
+  showMembershipNumber: boolean
+  showHistory: boolean
+}
+
+export interface PassportData {
+  identity: PassportIdentity
+  stats: PassportStats
+  hikes: PassportHike[]
+  places: PassportPlace[]
+  ramblerCompletions?: RamblerCompletion[]
+  badges: PassportBadge[]
+  collection?: PassportBadge[]
+  notifyBadges?: boolean
+  byYear: PassportYear[]
+  milestones: PassportMilestone[]
+  issues?: PassportIssue[]
+  share: PassportShareSettings
+}
+
+export interface PassportSharedView {
+  name: string
+  picture: string | null
+  membershipNumber: string | null
+  joinedAt: number
+  stats: Pick<PassportStats, 'hikes' | 'distanceKm' | 'elevationM' | 'trails' | 'places' | 'regions' | 'ramblerCompletions' | 'envTotal'>
+  ramblerEditions?: RamblerCompletion[]
+  badges: { key: string; label: string; earnedOn: string | null }[]
+  hikes: { title: string; date: string; distanceKm: number | null; elevationM: number | null }[]
+}
+
+export interface PassportAdminMember {
+  sub: string
+  name: string
+  membershipNumber: string | null
+  joinedAt: number
+  logs: number
+  marks: number
+  logsWithoutDistance: number
+}

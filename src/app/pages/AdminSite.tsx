@@ -5,6 +5,8 @@ import { Link } from 'react-router'
 
 import { AdminNewsPanel } from '../components/AdminNewsPanel'
 import { AdminReviewsPanel } from '../components/AdminReviewsPanel'
+import { AdminCommunityPanel } from '../components/AdminCommunityPanel'
+import { AdminRamblerPanel } from '../components/AdminRamblerPanel'
 import { Button, ConfirmDialog, Field, Input, PageHeader, Textarea, useToast } from '../components/ui'
 import { resetSiteContent, saveSiteContent, useMe, useSiteContent } from '../lib/api'
 import { cx } from '../lib/cx'
@@ -312,6 +314,7 @@ function HiddenFeaturesEditor({ value, onChange }: { value: string; onChange: (n
 
 export function AdminSite() {
   const { data: me } = useMe()
+  const isMasterAdmin = Boolean(me?.user.isMasterAdmin)
   const { data: site } = useSiteContent()
   const [draft, setDraft] = useState<SiteContent | null>(null)
   const [group, setGroup] = useState<SiteGroupKey>('identity')
@@ -334,9 +337,11 @@ export function AdminSite() {
 
   const save = useMutation({
     mutationFn: () => saveSiteContent(values),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['site-content'] })
+    onSuccess: async (content) => {
+      // Use the saved rows straight away, then refresh from the server.
+      client.setQueryData(['site-content'], content)
       setDraft(null)
+      await client.invalidateQueries({ queryKey: ['site-content'] })
       toast('Site updated')
     },
     onError: (error: Error) => toast(error.message, 'danger'),
@@ -344,10 +349,11 @@ export function AdminSite() {
 
   const reset = useMutation({
     mutationFn: resetSiteContent,
-    onSuccess: async () => {
+    onSuccess: async (content) => {
       setConfirmReset(false)
-      await client.invalidateQueries({ queryKey: ['site-content'] })
+      client.setQueryData(['site-content'], content)
       setDraft(null)
+      await client.invalidateQueries({ queryKey: ['site-content'] })
       toast('Shipped copy restored')
     },
     onError: (error: Error) => toast(error.message, 'danger'),
@@ -478,6 +484,8 @@ export function AdminSite() {
       <div className="mt-7 border-t border-line pt-1">
         <AdminNewsPanel />
         <AdminReviewsPanel />
+        <AdminCommunityPanel />
+        {isMasterAdmin && <AdminRamblerPanel />}
       </div>
 
       <div className="sticky bottom-0 z-20 -mx-5 mt-5 flex flex-wrap items-center gap-2 border-t border-line bg-surface/95 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8">

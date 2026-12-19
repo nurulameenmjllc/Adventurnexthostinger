@@ -1,0 +1,13 @@
+{
+  "name": "Adventur Next",
+  "version": "1.0.0",
+  "endpoints": {
+    "services": "https://www.adventurnext.com/api/services"
+  },
+  "capabilities": {
+    "hike_search": true,
+    "trail_browsing": true,
+    "member_management": true,
+    "photo_gallery": true
+  }
+}

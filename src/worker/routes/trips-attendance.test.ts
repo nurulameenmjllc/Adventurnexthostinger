@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema } from '../db'
-import { sqliteD1 } from '../test-d1'
+import { DAY_MS, sqliteD1 } from '../test-d1'
 import { background, run, tripsApp } from './trips-test-helpers'
 
 vi.mock('../seed', () => ({
@@ -28,7 +28,6 @@ const REQUESTER_EMAIL = 'requester@example.com'
 const HOLDER = 'holder'
 const NEXT = 'next'
 const TRAIL_ID = 'trail-attendance'
-const DAY = 86_400_000
 
 let db: DatabaseSync
 
@@ -66,7 +65,7 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals())
 
 /** An approval-required hike with one place per unit of capacity. */
-function hike(id: string, capacity: number, meetAt = Date.now() + 7 * DAY) {
+function hike(id: string, capacity: number, meetAt = Date.now() + 7 * DAY_MS) {
   run(
     db,
     `INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, capacity, approval_required, status, created_at, updated_at)
@@ -236,6 +235,22 @@ describe('PATCH /api/trips/:id/attendees/:sub', () => {
     expect(JSON.stringify(whatsapp?.body)).toContain('Your place is cancelled')
   })
 
+  it('refuses bare attendance statuses on the roster endpoint', async () => {
+    hike('gate-only', 3)
+    RSVP('gate-only', REQUESTER, 'accepted')
+
+    for (const status of ['checked_in', 'no_show'] as const) {
+      const { response } = await send(`/api/trips/gate-only/attendees/${REQUESTER}`, { status })
+      expect(response.status).toBe(400)
+      expect(statusOf('gate-only', REQUESTER)).toBe('accepted')
+    }
+    // No audit row was written for the refused attempts.
+    const audit = (db.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE target_id = ?`) as unknown as {
+      get(...values: unknown[]): { n: number } | undefined
+    }).get('gate-only') as { n: number }
+    expect(Number(audit.n)).toBe(0)
+  })
+
   it('does not let the roster put a hiker back into pending', async () => {
     hike('room', 3)
     RSVP('room', REQUESTER, 'accepted')
@@ -292,7 +307,7 @@ describe('cancelling a hike', () => {
 
 describe('GET /api/trips/:id on a past hike', () => {
   it('clears requests and waitlist places once the hike has started', async () => {
-    hike('past', 5, Date.now() - DAY)
+    hike('past', 5, Date.now() - DAY_MS)
     RSVP('past', REQUESTER, 'pending')
     RSVP('past', HOLDER, 'waiting')
 

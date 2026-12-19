@@ -12,7 +12,19 @@ import { trips } from './trips'
 const TRIP_ID = 'trip-1'
 const LEADER_SUB = 'leader-1'
 const LEADER = { sub: LEADER_SUB, email: 'layla@example.com' }
-const MEET_AT = Date.UTC(2026, 11, 15, 5)
+// A week from today, so the fixture hike is always still ahead of any date the
+// suite runs on. A fixed date silently changes meaning once it passes.
+const MEET_AT = (() => {
+  const d = new Date(Date.now() + 7 * 86_400_000)
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 5)
+})()
+
+/** A dd/mm/yyyy hh:mm stamp in Dubai time, for a moment in UTC. */
+const dubaiStamp = (ms: number) => {
+  const m = new Date(ms + 4 * 3_600_000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(m.getUTCDate())}/${pad(m.getUTCMonth() + 1)}/${m.getUTCFullYear()} ${pad(m.getUTCHours())}:${pad(m.getUTCMinutes())}`
+}
 
 const env = () => ({ RESEND_API_KEY: 'test-key', APP_ORIGIN: 'https://hikes.example' }) as unknown as Env
 
@@ -112,8 +124,8 @@ describe('cancelling a hike', () => {
     const sent = sentBodies(fetchMock)
     expect(sent.map((mail) => mail.to[0])).toEqual(['ravi@example.com', 'sam@example.com'])
     expect(sent[0].subject).toBe('Hike cancelled: Wadi Shawka loop')
-    // 05:00 UTC on 15 Dec is 09:00 in Dubai.
-    expect(sent[0].text).toContain('15/12/2026 09:00, at Wadi Shawka car park has been cancelled')
+    // 05:00 UTC is 09:00 in Dubai. The stamp follows the fixture date.
+    expect(sent[0].text).toContain(`${dubaiStamp(MEET_AT)}, at Wadi Shawka car park has been cancelled`)
   })
 
   it('stays quiet for a hike that already happened', async () => {

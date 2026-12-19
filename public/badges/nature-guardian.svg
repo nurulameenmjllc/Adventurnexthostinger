@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Nature Guardian badge">
+  <circle cx="100" cy="100" r="96" fill="#0b2118"/>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#d9c68d" stroke-width="3"/>
+  <circle cx="100" cy="100" r="74" fill="#123527"/>
+  <path d="M100 148c0-26 4-46 20-62-2 22-8 34-20 44-12-10-18-22-20-44 16 16 20 36 20 62Z" fill="#7fb069"/>
+  <path d="M100 148c0-14 10-24 26-28-4 14-12 24-26 28Z" fill="#c9b273"/>
+  <path d="M100 148c0-14-10-24-26-28 4 14 12 24 26 28Z" fill="#e9d8a6"/>
+  <path d="M42 150q58-34 116 0" fill="none" stroke="#8a6d3b" stroke-width="6" stroke-linecap="round"/>
+  <path d="M52 158q48-26 96 0" fill="none" stroke="#8a6d3b" stroke-width="4" stroke-linecap="round"/>
+</svg>

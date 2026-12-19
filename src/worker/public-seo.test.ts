@@ -1,4 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 
@@ -6,7 +9,7 @@ import { ensureSchema } from './db'
 import type { AppContext, Env } from './env'
 import { app } from './index'
 import { PUBLIC_PAGE_PATHS, servePage, serveRobots, serveShellNotFound, serveSitemap } from './public-seo'
-import { sqliteD1 } from './test-d1'
+import { DAY_MS, sqliteD1 } from './test-d1'
 
 /**
  * A member's shared link gets the shell with the page's own name, summary and
@@ -40,7 +43,10 @@ function publicApp() {
   app.get('/sitemap.xml', serveSitemap)
   for (const path of PUBLIC_PAGE_PATHS) app.get(path, servePage)
   app.get('/schedule/:id', servePage)
+  // The real worker also registers the trail detail route (index.ts).
+  app.get('/hikes/:id', servePage)
   app.get('/achievements/:id', servePage)
+  app.get('/admin/site', servePage)
   return app
 }
 
@@ -48,6 +54,13 @@ function publicApp() {
 // the gate lets them through and the shell still gets its named head. The
 // sitemap and robots tests below assert the closed side of that change.
 const LOOPBACK = 'http://localhost'
+
+// The fixture hike meets a week from today, so the "coming up" page does not
+// turn into a past one when a fixed calendar date passes.
+const NEXT_AT = (() => {
+  const d = new Date(Date.now() + 7 * DAY_MS)
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 5)
+})()
 
 async function seeded(): Promise<D1Database> {
   const sqlite = new DatabaseSync(':memory:')
@@ -73,7 +86,7 @@ async function seeded(): Promise<D1Database> {
       meetAt,
       meetAt,
     )
-  trip('trip-next', Date.UTC(2026, 11, 15, 5))
+  trip('trip-next', NEXT_AT)
   trip('trip-past', Date.UTC(2022, 2, 8, 4))
   trip('trip-generated', Date.UTC(2021, 5, 4, 4), 'generated')
   run(
@@ -105,8 +118,12 @@ describe('the public page meta', () => {
     expect(html).toContain('<meta property="og:type" content="article" />')
     expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/schedule/trip-next" />`)
     expect(html).toContain(`<meta property="og:image" content="${ORIGIN}/brand/og-card.jpg" />`)
-    // The description carries the day, the route and its numbers.
-    expect(html).toContain('Tuesday, 15/12/2026')
+    // The description carries the day, the route and its numbers. The day is
+    // built from the fixture, so it stays right whenever the suite runs.
+    const day = new Date(NEXT_AT)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][day.getUTCDay()]
+    expect(html).toContain(`${weekday}, ${pad(day.getUTCDate())}/${pad(day.getUTCMonth() + 1)}/${day.getUTCFullYear()}`)
     expect(html).toContain('Wadi Shawka &amp; Stairway, RAK')
     expect(html).toContain('9.11 km')
     // The shell's generic line and title are gone, and only one description remains.
@@ -139,6 +156,16 @@ describe('the public page meta', () => {
     expect(html).toContain('<div id="root"></div>')
   })
 
+
+  it('serves the shell for a bookmarked admin dashboard link', async () => {
+    const db = await seeded()
+    const response = await app.request(`${LOOPBACK}/admin/dashboard`, {}, env(db))
+
+    // A direct visit or a bookmark must reach the page, not a 404.
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('text/html')
+    expect(await response.text()).toContain('<div id="root"></div>')
+  })
 
   it('names a stable page', async () => {
     const db = await seeded()
@@ -177,6 +204,39 @@ describe('the public page meta', () => {
     expect(missing.status).toBe(404)
     expect(await missing.text()).toContain('<meta name="robots" content="noindex">')
   })
+
+  // The trail detail page is the one named route with no meta case of its
+  // own: like a hike and an achievement, it must name an existing trail
+  // with a 200 and answer a missing trail with a real 404, never a soft
+  // 200 that a crawler or a cache can keep.
+  it('names a trail in the shell, with the address and the card', async () => {
+    const db = await seeded()
+    const response = await publicApp().request(`${LOOPBACK}/hikes/trail-1`, {}, env(db))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-cache, must-revalidate')
+    expect(response.headers.get('content-type')).toContain('text/html')
+    const html = await response.text()
+    expect(html).toContain('<title>Wadi Shawka &amp; Stairway · Adventur Next</title>')
+    expect(html).toContain('<meta property="og:title" content="Wadi Shawka &amp; Stairway · Adventur Next" />')
+    expect(html).toContain('<meta property="og:type" content="article" />')
+    expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/hikes/trail-1" />`)
+    expect(html).toContain(`<meta property="og:image" content="${ORIGIN}/brand/og-card.jpg" />`)
+    expect(html).toContain('A loop from the dam')
+  })
+
+  it('answers a missing trail with a 404 and noindex, inside the shell', async () => {
+    const db = await seeded()
+    const response = await publicApp().request(`${LOOPBACK}/hikes/not-a-trail`, {}, env(db))
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).toContain('text/html')
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const html = await response.text()
+    expect(html).toContain('<title>Adventur Next · a hiking community</title>')
+    expect(html).toContain('<meta name="robots" content="noindex">')
+    expect(html).toContain('<div id="root"></div>')
+  })
 })
 
 describe('the sign-in page', () => {
@@ -208,10 +268,100 @@ describe('a signed-out request', () => {
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toBe('/signin?returnTo=%2Fschedule%2Ftrip-next')
   })
+
+    it('is redirected to sign-in for a trail page too, keeping the trail id', async () => {
+    const db = await seeded()
+    const response = await publicApp().request(`${PUBLIC_ORIGIN}/hikes/trail-1`, {}, env(db))
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe('/signin?returnTo=%2Fhikes%2Ftrail-1')
+  })
+})
+
+describe('the trail page route on the real worker', () => {
+  // Deleting the /hikes/:id route in index.ts makes these fail: the request
+  // then falls to the not-found shell, which answers 404 to everyone. The
+  // trail name, card and missing-trail checks are covered above on the
+  // test app; here only the wiring of the real worker is proved.
+  it('answers 200 with the shell for a finished member', async () => {
+    const db = await seeded()
+    const response = await app.request(`${LOOPBACK}/hikes/trail-1`, {}, env(db))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('text/html')
+    const html = await response.text()
+    expect(html).toContain('<div id="root"></div>')
+  })
+
+  it('redirects a signed-out visitor to sign-in, keeping the trail id', async () => {
+    const db = await seeded()
+    const response = await app.request(`${PUBLIC_ORIGIN}/hikes/trail-1`, {}, env(db))
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe('/signin?returnTo=%2Fhikes%2Ftrail-1')
+  })
+})
+
+describe('every client page route on the real worker', () => {
+  // A page the client router answers must also be a server route. Without
+  // one the address falls to the catch-all and answers 404 with the shell:
+  // the page still draws, but the status lies. Deleting a route in
+  // index.ts makes the matching case fail.
+  //
+  // Paths come from the real worker source, so a new page that never gets
+  // a server route still appears here. Each sample id is a seeded record,
+  // so every route answers 200. Only the three record-key heads in
+  // pageMetaFor (/schedule/:id, /hikes/:id, /achievements/:id) can answer
+  // 404, and only for an id with no record - covered below.
+  const workerSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'index.ts'), 'utf8')
+  const memberPaths = [...workerSource.matchAll(/app\.get\(\s*'([^']+)'\s*,\s*servePage\s*\)/g)].map((m) => m[1])
+  const arrayBlock = workerSource.match(/for \(const path of \[([\s\S]*?)\]\) app\.get\(path, servePage\)/)?.[1] ?? ''
+  const arrayPaths = [...arrayBlock.matchAll(/'([^']+)'/g)].map((m) => m[1])
+  const SAMPLES: Record<string, string> = {
+    '/schedule/:id': 'trip-next',
+    '/hikes/:id': 'trail-1',
+    '/achievements/:id': 'ach-1',
+    '/rambler/:year': '2026',
+    '/leader/:id': 'trip-next',
+    '/discover/trails/:id': 'trail-1',
+    '/hikers/:sub': 'leader-1',
+  }
+  const PAGE_PATHS = [
+    ...PUBLIC_PAGE_PATHS,
+    ...arrayPaths,
+    ...memberPaths.map((path) => ({
+      route: path,
+      sample: path.replace(/:[^/]+/g, (token) => SAMPLES[path] ?? token),
+    })),
+  ]
+
+  it('reads every server page route from index.ts', () => {
+    const all = PAGE_PATHS.map((p) => (typeof p === 'string' ? p : p.route))
+    expect(all).toContain('/settings')
+    expect(all).toContain('/admin/dashboard')
+    expect(all.length).toBeGreaterThan(30)
+  })
+
+  for (const path of PAGE_PATHS) {
+    const label = typeof path === 'string' ? path : path.route
+    const requestPath = typeof path === 'string' ? path : path.sample
+    it(`answers 200 with the shell for ${label}`, async () => {
+      const db = await seeded()
+      const response = await app.request(`${LOOPBACK}${requestPath}`, {}, env(db))
+      expect(response.status).toBe(200)
+      expect(response.headers.get('content-type')).toContain('text/html')
+      expect(await response.text()).toContain('<div id="root"></div>')
+    })
+  }
+
+  it('answers 404 with the shell for an unknown hike id', async () => {
+    const db = await seeded()
+    const response = await app.request(`${LOOPBACK}/schedule/no-such-trip`, {}, env(db))
+    expect(response.status).toBe(404)
+    expect(await response.text()).toContain('<div id="root"></div>')
+  })
 })
 
 describe('the sitemap', () => {
-  it('is empty: a crawler gets no hike titles, trail names or archive years', async () => {
+  it('lists only the public pages and no hike titles, trail names or archive years', async () => {
     const db = await seeded()
     const response = await publicApp().request('/sitemap.xml', {}, env(db))
 
@@ -220,14 +370,20 @@ describe('the sitemap', () => {
     expect(response.headers.get('cache-control')).toBe('private, max-age=3600')
     const xml = await response.text()
     expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
-    expect(xml).not.toContain('<loc>')
+    expect(xml).toContain(`<loc>${ORIGIN}/</loc>`)
+    expect(xml).toContain(`<loc>${ORIGIN}/about</loc>`)
+    expect(xml).toContain(`<loc>${ORIGIN}/contact</loc>`)
+    expect(xml).toContain(`<loc>${ORIGIN}/terms</loc>`)
+    expect(xml).toContain(`<loc>${ORIGIN}/privacy</loc>`)
+    expect(xml).not.toContain('/schedule/')
+    expect(xml).not.toContain('/hikes/')
     expect(xml).not.toContain('Wadi Shawka')
   })
 
-  it('is empty with no database attached too', async () => {
+  it('lists the public pages with no database attached too', async () => {
     const response = await publicApp().request('/sitemap.xml', {}, { ASSETS: assets(), APP_ORIGIN: ORIGIN } as unknown as Env)
     expect(response.status).toBe(200)
-    expect(await response.text()).not.toContain('<loc>')
+    expect(await response.text()).toContain(`<loc>${ORIGIN}/</loc>`)
   })
 })
 
@@ -249,13 +405,63 @@ describe('an unknown path', () => {
 })
 
 describe('robots.txt', () => {
-  it('closes the whole site, with nothing left to index', async () => {
+  it('closes the whole site and points crawlers to the sitemap', async () => {
     const db = await seeded()
     const body = await (await publicApp().request('/robots.txt', {}, env(db))).text()
 
     expect(body).toContain('User-agent: *')
     expect(body).toContain('Disallow: /')
     expect(body).not.toContain('Allow:')
-    expect(body).not.toContain('Sitemap:')
+    expect(body).toContain('Sitemap: https://adventurnext.com/sitemap.xml')
+    expect(body).toContain('Content-Signal: search=yes, ai-train=no')
+  })
+})
+
+
+describe('Google Analytics 4', () => {
+  const gaEnv = (db: D1Database, extra: Record<string, unknown> = {}) =>
+    ({ ...(env(db) as unknown as Record<string, unknown>), GA_MEASUREMENT_ID: 'G-TEST123456', ...extra }) as unknown as Env
+
+  it('adds the gtag script to every public page when an ID is configured', async () => {
+    const db = await seeded()
+    for (const path of PUBLIC_PAGE_PATHS) {
+      const response = await publicApp().request(`${LOOPBACK}${path}`, {}, gaEnv(db))
+      expect(response.status).toBe(200)
+      const html = await response.text()
+      expect(html).toContain('https://www.googletagmanager.com/gtag/js?id=G-TEST123456')
+      expect(html).toContain('<script src="/ga-init.js" data-ga-id="G-TEST123456"></script>')
+      expect(html).not.toContain('<script>window.dataLayer')
+    }
+  })
+
+  it('reads the saved GA4 measurement ID and enable switch from site content', async () => {
+    const db = await seeded()
+    await db
+      .prepare(`INSERT INTO site_settings (key, value, updated_at) VALUES ('gaMeasurementId', 'g-site123456', 1), ('analyticsEnabled', '1', 1)`)
+      .run()
+    const html = await (await publicApp().request(`${LOOPBACK}/about`, {}, env(db))).text()
+    expect(html).toContain('https://www.googletagmanager.com/gtag/js?id=G-SITE123456')
+    expect(html).toContain('<script src="/ga-init.js" data-ga-id="G-SITE123456"></script>')
+  })
+
+  it('turns tracking off when the enable switch is off', async () => {
+    const db = await seeded()
+    await db
+      .prepare(`INSERT INTO site_settings (key, value, updated_at) VALUES ('gaMeasurementId', 'G-SITE123456', 1), ('analyticsEnabled', '0', 1)`)
+      .run()
+    const html = await (await publicApp().request(`${LOOPBACK}/about`, {}, env(db))).text()
+    expect(html).not.toContain('googletagmanager.com')
+  })
+
+  it('leaves admin pages untracked', async () => {
+    const db = await seeded()
+    const html = await (await publicApp().request(`${LOOPBACK}/admin/site`, {}, gaEnv(db))).text()
+    expect(html).not.toContain('googletagmanager.com')
+  })
+
+  it('ignores a malformed measurement ID', async () => {
+    const db = await seeded()
+    const html = await (await publicApp().request(`${LOOPBACK}/about`, {}, gaEnv(db, { GA_MEASUREMENT_ID: 'not-an-id' }))).text()
+    expect(html).not.toContain('googletagmanager.com')
   })
 })

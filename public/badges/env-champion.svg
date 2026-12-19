@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Environmental Champion badge">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a5a40"/><stop offset="1" stop-color="#0b2118"/></linearGradient></defs>
+  <circle cx="100" cy="100" r="96" fill="url(#g)"/>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#e6d5a8" stroke-width="4"/>
+  <circle cx="100" cy="100" r="74" fill="none" stroke="#d9c68d" stroke-width="2"/>
+  <path d="M58 128l-6-44 28 20 20-28 20 28 28-20-6 44Z" fill="#d9c68d"/>
+  <path d="M56 140h88" stroke="#d9c68d" stroke-width="7" stroke-linecap="round"/>
+  <path d="M100 122c0-10 3-16 10-21-1 8-4 14-10 21Z" fill="#7fb069"/>
+</svg>

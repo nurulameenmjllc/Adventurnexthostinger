@@ -29,13 +29,26 @@ const options = {
 }
 
 // Source file name and the bundle name it is written to.
-const entries = { index: 'server', restore: 'restore', 'copy-backup': 'copy-backup' }
+const entries = { index: 'server', restore: 'restore', 'copy-backup': 'copy-backup', 'junior-test-seed': 'junior-test-seed' }
 for (const [entry, outfile] of Object.entries(entries)) {
   await build({ ...options, entryPoints: [join(root, 'src', 'server', `${entry}.ts`)], outfile: join(outdir, `${outfile}.mjs`) })
   console.log(`[build-server] wrote ${join(outdir, `${outfile}.mjs`)}`)
 }
 if (!existsSync(join(root, 'dist', 'client', 'index.html'))) {
   console.warn('[build-server] no dist/client yet; run the normal build (bun run build) for the static site.')
+}
+
+// Hostinger detects the entry file from package.json. Keep both fields on the
+// Node server so a fresh detection never picks the Cloudflare Worker bundle.
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+const expectedEntry = 'dist-server/server.mjs'
+if (pkg.main !== expectedEntry || !String(pkg.scripts?.start ?? '').includes(expectedEntry)) {
+  console.error(`[build-server] package.json must have "main": "${expectedEntry}" and a "start" script that runs it.`)
+  process.exit(1)
+}
+if (!existsSync(join(outdir, 'server.mjs'))) {
+  console.error(`[build-server] ${expectedEntry} was not written.`)
+  process.exit(1)
 }
 
 // --- Build stamp -------------------------------------------------------------

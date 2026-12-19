@@ -4,11 +4,13 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 
 import { Shell } from './components/Shell'
 import { Spinner, ToastProvider } from './components/ui'
-import { ApiError, useMe, useSiteContent } from './lib/api'
+import { ApiError, useBrand, useMe, useSiteContent } from './lib/api'
 import { reportClientError } from './lib/monitoring'
 import { applyTheme } from './lib/theme'
 import { watchForNewBuild } from './lib/version-check'
 import { ResetPassword, SetupNeeded, SignIn } from './pages/SignIn'
+import { JuniorApprove } from './pages/JuniorApprove'
+import { JuniorAlternativeApprove } from './pages/JuniorAlternativeApprove'
 type PageModule = { default: ComponentType<Record<string, never>> }
 type PageLoader = () => Promise<PageModule>
 
@@ -21,13 +23,23 @@ const loaders = {
   trails: () => import('./pages/Trails').then((m) => ({ default: m.Trails })),
   trailDetail: () => import('./pages/TrailDetail').then((m) => ({ default: m.TrailDetail })),
   schedule: () => import('./pages/Schedule').then((m) => ({ default: m.Schedule })),
+  leader: () => import('./pages/LeaderDashboard').then((m) => ({ default: m.LeaderDashboard })),
+  leaderHike: () => import('./pages/LeaderDashboard').then((m) => ({ default: m.LeaderHikeDashboard })),
   news: () => import('./pages/News').then((m) => ({ default: m.News })),
   tripDetail: () => import('./pages/TripDetail').then((m) => ({ default: m.TripDetail })),
   hikers: () => import('./pages/Hikers').then((m) => ({ default: m.Hikers })),
   hikerProfile: () => import('./pages/HikerProfile').then((m) => ({ default: m.HikerProfile })),
   logbook: () => import('./pages/Logbook').then((m) => ({ default: m.Logbook })),
+  passport: () => import('./pages/Passport').then((m) => ({ default: m.Passport })),
+  publicPassport: () => import('./pages/PublicPassport').then((m) => ({ default: m.PublicPassport })),
+  badges: () => import('./pages/Badges').then((m) => ({ default: m.Badges })),
   gallery: () => import('./pages/PhotoGallery').then((m) => ({ default: m.PhotoGallery })),
   achievements: () => import('./pages/Achievements').then((m) => ({ default: m.Achievements })),
+  photoOfMonth: () => import('./pages/PhotoOfMonth').then((m) => ({ default: m.PhotoOfMonth })),
+  rambler: () => import('./pages/Rambler').then((m) => ({ default: m.Rambler })),
+  hallOfFame: () => import('./pages/HallOfFame').then((m) => ({ default: m.HallOfFame })),
+  leaveNoTrace: () => import('./pages/LeaveNoTrace').then((m) => ({ default: m.LeaveNoTrace })),
+  ramblerEdition: () => import('./pages/Rambler').then((m) => ({ default: m.RamblerEditionPage })),
   social: () => import('./pages/Social').then((m) => ({ default: m.Social })),
   levels: () => import('./pages/HikingLevels').then((m) => ({ default: m.HikingLevels })),
   leadership: () => import('./pages/Leadership').then((m) => ({ default: m.Leadership })),
@@ -37,12 +49,17 @@ const loaders = {
   trailblazers: () => import('./pages/Trailblazers').then((m) => ({ default: m.Trailblazers })),
   gear: () => import('./pages/GearGuide').then((m) => ({ default: m.GearGuide })),
   about: () => import('./pages/About').then((m) => ({ default: m.About })),
+  contact: () => import('./pages/Contact').then((m) => ({ default: m.Contact })),
+  terms: () => import('./pages/Terms').then((m) => ({ default: m.Terms })),
+  privacy: () => import('./pages/Privacy').then((m) => ({ default: m.Privacy })),
   register: () => import('./pages/Register').then((m) => ({ default: m.Register })),
   settings: () => import('./pages/Settings').then((m) => ({ default: m.Settings })),
   discoverTrailLink: () => import('./pages/Discover').then((m) => ({ default: m.DiscoverTrailLink })),
   notFound: () => import('./pages/NotFound').then((m) => ({ default: m.NotFound })),
   adminSite: () => import('./pages/AdminSite').then((m) => ({ default: m.AdminSite })),
   adminDashboard: () => import('./pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })),
+  adminRequests: () => import('./pages/AdminRequests').then((m) => ({ default: m.AdminRequests })),
+  safetyReview: () => import('./pages/SafetyReview').then((m) => ({ default: m.SafetyReview })),
   adminRegistrationForm: () => import('./pages/AdminRegistrationForm').then((m) => ({ default: m.AdminRegistrationFormPage })),
   adminImportExport: () => import('./pages/ImportExportAdmin').then((m) => ({ default: m.ImportExportAdmin })),
   analyticsDashboard: () => import('./pages/AnalyticsDashboard').then((m) => ({ default: m.AnalyticsDashboard })),
@@ -53,11 +70,17 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/': loaders.home,
   '/hikes': loaders.trails,
   '/schedule': loaders.schedule,
+  '/leader': loaders.leader,
   '/news': loaders.news,
   '/hikers': loaders.hikers,
   '/logbook': loaders.logbook,
+  '/passport': loaders.passport,
+  '/badges': loaders.badges,
   '/gallery': loaders.gallery,
   '/achievements': loaders.achievements,
+  '/rambler': loaders.rambler,
+  '/hall-of-fame': loaders.hallOfFame,
+  '/leave-no-trace': loaders.leaveNoTrace,
   '/social': loaders.social,
   '/levels': loaders.levels,
   '/leadership': loaders.leadership,
@@ -67,10 +90,15 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/trailblazers': loaders.trailblazers,
   '/gear': loaders.gear,
   '/about': loaders.about,
+  '/contact': loaders.contact,
+  '/terms': loaders.terms,
+  '/privacy': loaders.privacy,
   '/register': loaders.register,
   '/settings': loaders.settings,
   '/admin/site': loaders.adminSite,
   '/admin/dashboard': loaders.adminDashboard,
+  '/admin/requests': loaders.adminRequests,
+  '/admin/safety-review': loaders.safetyReview,
   '/admin/import-export': loaders.adminImportExport,
   '/admin/analytics': loaders.analyticsDashboard,
   '/admin/registration-form': loaders.adminRegistrationForm,
@@ -78,9 +106,12 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
 const PREFIX_LOADERS: [string, PageLoader][] = [
   ['/hikes/', loaders.trailDetail],
   ['/schedule/', loaders.tripDetail],
+  ['/leader/', loaders.leaderHike],
   ['/hikers/', loaders.hikerProfile],
   ['/discover/trails/', loaders.discoverTrailLink],
   ['/achievements/', loaders.achievements],
+  ['/rambler/', loaders.ramblerEdition],
+  ['/passport/shared/', loaders.publicPassport],
 ]
 
 function loaderFor(path: string): PageLoader | undefined {
@@ -95,15 +126,25 @@ const Home = page(loaders.home)
 const Trails = page(loaders.trails)
 const TrailDetail = page(loaders.trailDetail)
 const Schedule = page(loaders.schedule)
+const LeaderDashboardPage = page(loaders.leader)
+const LeaderHikePage = page(loaders.leaderHike)
 const News = page(loaders.news)
 const TripDetail = page(loaders.tripDetail)
 const Hikers = page(loaders.hikers)
 const HikerProfile = page(loaders.hikerProfile)
 const Logbook = page(loaders.logbook)
+const Passport = page(loaders.passport)
+const PublicPassport = page(loaders.publicPassport)
+const Badges = page(loaders.badges)
 const PhotoGallery = page(loaders.gallery)
 const Achievements = page(loaders.achievements)
+const Rambler = page(loaders.rambler)
+const HallOfFamePage = page(loaders.hallOfFame)
+const LeaveNoTracePage = page(loaders.leaveNoTrace)
+const RamblerEditionPage = page(loaders.ramblerEdition)
 const Social = page(loaders.social)
 const HikingLevels = page(loaders.levels)
+const PhotoOfMonthPage = page(loaders.photoOfMonth)
 const Leadership = page(loaders.leadership)
 const Reviews = page(loaders.reviews)
 const SafetyCenter = page(loaders.safety)
@@ -111,12 +152,17 @@ const Entertainment = page(loaders.entertainment)
 const Trailblazers = page(loaders.trailblazers)
 const GearGuide = page(loaders.gear)
 const About = page(loaders.about)
+const Contact = page(loaders.contact)
+const Terms = page(loaders.terms)
+const Privacy = page(loaders.privacy)
 const Register = page(loaders.register)
 const Settings = page(loaders.settings)
 const DiscoverTrailLink = page(loaders.discoverTrailLink)
 const NotFound = page(loaders.notFound)
 const AdminSite = page(loaders.adminSite)
 const AdminDashboard = page(loaders.adminDashboard)
+const AdminRequestsPage = page(loaders.adminRequests)
+const SafetyReview = page(loaders.safetyReview)
 const AdminRegistrationForm = page(loaders.adminRegistrationForm)
 const ImportExportAdmin = page(loaders.adminImportExport)
 const AnalyticsDashboard = page(loaders.analyticsDashboard)
@@ -194,6 +240,23 @@ function ThemeVars() {
   return null
 }
 
+/** Points the browser-tab icon at the published favicon (or the main logo). */
+function FaviconIcon() {
+  const { data } = useBrand()
+  useEffect(() => {
+    const url = data?.faviconUrl
+    if (!url) return
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (!link) {
+      link = document.createElement('link')
+      link.rel = 'icon'
+      document.head.appendChild(link)
+    }
+    link.href = url
+  }, [data?.faviconUrl])
+  return null
+}
+
 /** Reloads once when a deploy lands under this tab, so the new page shows without a hard reload. */
 function BuildRefresh() {
   useEffect(() => watchForNewBuild(), [])
@@ -252,12 +315,18 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 function Gate() {
   const me = useMe()
   const location = useLocation()
+  // A shared passport link is for people outside the club. It must open
+  // without a sign-in, even before the session check answers.
+  if (location.pathname.startsWith('/passport/shared/')) return <PublicPassport />
   const onSigninPage = location.pathname === '/signin'
   const onResetPage = location.pathname === '/reset-password'
+  const onJuniorApprove = location.pathname === '/junior-approve' || location.pathname === '/junior-alternative-approve'
   // Members only: a signed-in member whose registration is still open has one
   // door, the form. The server refuses every other call from such a member,
   // so the gate sends them there instead of painting pages that can only fail.
   const needsRegistration = Boolean(me.data?.user && !me.data.hiker.registrationComplete)
+  if (location.pathname === '/junior-alternative-approve') return <JuniorAlternativeApprove />
+  if (onJuniorApprove) return <JuniorApprove />
   if (me.data && needsRegistration && location.pathname !== '/register') {
     return <Navigate to="/register" replace />
   }
@@ -300,6 +369,8 @@ function Gate() {
         <Route path="hikes/:id" element={<TrailDetail />} />
         <Route path="schedule" element={<Schedule />} />
         <Route path="schedule/:id" element={<TripDetail />} />
+        <Route path="leader" element={<LeaderDashboardPage />} />
+        <Route path="leader/:id" element={<LeaderHikePage />} />
         {/* A shared /discover/trails link from outside the club: valid ones land
             on the schedule, a dead one says the trail is gone. */}
         <Route path="discover/trails/:id" element={<DiscoverTrailLink />} />
@@ -309,9 +380,17 @@ function Gate() {
         <Route path="levels" element={<HikingLevels />} />
         <Route path="leadership" element={<Leadership />} />
         <Route path="about" element={<About />} />
+        <Route path="contact" element={<Contact />} />
+        <Route path="terms" element={<Terms />} />
+        <Route path="privacy" element={<Privacy />} />
         <Route path="gallery" element={<PhotoGallery />} />
         <Route path="achievements" element={<Achievements />} />
         <Route path="achievements/:id" element={<Achievements />} />
+        <Route path="photo-of-month" element={<PhotoOfMonthPage />} />
+        <Route path="rambler" element={<Rambler />} />
+        <Route path="hall-of-fame" element={<HallOfFamePage />} />
+        <Route path="leave-no-trace" element={<LeaveNoTracePage />} />
+        <Route path="rambler/:year" element={<RamblerEditionPage />} />
         <Route path="social" element={<Social />} />
         <Route path="reviews" element={<Reviews />} />
         <Route path="safety" element={<SafetyCenter />} />
@@ -319,8 +398,12 @@ function Gate() {
         <Route path="trailblazers" element={<Trailblazers />} />
         <Route path="gear" element={<GearGuide />} />
         <Route path="logbook" element={<Logbook />} />
+        <Route path="passport" element={<Passport />} />
+        <Route path="badges" element={<Badges />} />
         <Route path="admin/site" element={<AdminSite />} />
         <Route path="admin/dashboard" element={<AdminDashboard />} />
+        <Route path="admin/requests" element={<AdminRequestsPage />} />
+        <Route path="admin/safety-review" element={<SafetyReview />} />
         <Route path="admin/registration-form" element={<AdminRegistrationForm />} />
         <Route path="admin/import-export" element={<ImportExportAdmin />} />
         <Route path="admin/analytics" element={<AnalyticsDashboard />} />
@@ -340,6 +423,7 @@ export function App() {
       <PrefetchRoutes />
       <BuildRefresh />
       <ThemeVars />
+      <FaviconIcon />
       <ToastProvider>
         <ErrorBoundary>
           <BrowserRouter>

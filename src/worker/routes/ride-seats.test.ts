@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema } from '../db'
-import { sqliteD1 } from '../test-d1'
+import { DAY_MS, sqliteD1 } from '../test-d1'
 import { background, tripsApp } from './trips-test-helpers'
 
 vi.mock('../seed', () => ({
@@ -10,7 +10,6 @@ vi.mock('../seed', () => ({
 }))
 
 const ENV = { APP_ORIGIN: 'http://localhost' } as never
-const DAY = 86_400_000
 
 let db: DatabaseSync
 
@@ -27,7 +26,7 @@ beforeEach(async () => {
     INSERT INTO trails (id, created_by, name, region, distance_km, elevation_m, duration_min, difficulty, created_at, updated_at)
       VALUES ('trail-ride', 'organizer', 'Carpool Trail', 'RAK', 8, 320, 180, 'moderate', ${now}, ${now});
     INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, capacity, pace, status, timezone, created_at, updated_at)
-      VALUES ('ride-trip', 'trail-ride', 'organizer', 'Carpool Hike', 'hike', ${now + DAY}, ${now + DAY + 3_600_000}, 6, 'steady', 'open', 'Asia/Dubai', ${now}, ${now});
+      VALUES ('ride-trip', 'trail-ride', 'organizer', 'Carpool Hike', 'hike', ${now + DAY_MS}, ${now + DAY_MS + 3_600_000}, 6, 'steady', 'open', 'Asia/Dubai', ${now}, ${now});
     INSERT INTO rsvps (id, trip_id, hiker_sub, status, created_at) VALUES
       ('ride-trip:driver', 'ride-trip', 'driver', 'accepted', 1),
       ('ride-trip:rider-one', 'ride-trip', 'rider-one', 'accepted', 2),
@@ -46,6 +45,13 @@ function request(sub: string, path: string, method: string, body?: unknown) {
     bg.executionCtx,
   )
 }
+
+const notificationsFor = (sub: string) =>
+  db.prepare(`SELECT type, title, link FROM notifications WHERE recipient_sub = ? ORDER BY created_at ASC, rowid ASC`).all(sub) as {
+    type: string
+    title: string
+    link: string | null
+  }[]
 
 async function offers() {
   const response = await request('organizer', '/ride-offers', 'GET')
@@ -104,5 +110,76 @@ describe('carpool seats and driver assignments', () => {
     const shrink = await request('driver', '/ride-offer', 'POST', { offer_ride: 'Downtown Dubai', seats: 0 })
     expect(shrink.status).toBe(409)
     expect((await shrink.json()) as { error: string }).toMatchObject({ error: 'seats_in_use' })
+  })
+
+  it('frees a rider seat when the organiser cancels their place', async () => {
+    await request('driver', '/ride-offer', 'POST', { offer_ride: 'Downtown Dubai', seats: 2 })
+    await request('rider-one', '/ride-offer', 'POST', { need_ride: 1, pickup: 'Al Mamzar' })
+    expect((await assign('rider-one', 'driver')).status).toBe(200)
+
+    const cancel = await request('organizer', '/attendees/rider-one', 'PATCH', { status: 'cancelled' })
+    expect(cancel.status).toBe(200)
+
+    const rows = (await offers()).offers
+    expect(rows.find((row) => row.sub === 'rider-one')).toBeUndefined()
+  })
+
+  it('frees riders when their driver loses the place', async () => {
+    await request('driver', '/ride-offer', 'POST', { offer_ride: 'Downtown Dubai', seats: 2 })
+    await request('rider-one', '/ride-offer', 'POST', { need_ride: 1, pickup: 'Al Mamzar' })
+    expect((await assign('rider-one', 'driver')).status).toBe(200)
+
+    const cancel = await request('organizer', '/attendees/driver', 'PATCH', { status: 'cancelled' })
+    expect(cancel.status).toBe(200)
+
+    const rows = (await offers()).offers
+    expect(rows.find((row) => row.sub === 'driver')).toBeUndefined()
+    expect(rows.find((row) => row.sub === 'rider-one')?.driverSub).toBeNull()
+  })
+
+  it('leaves a rider unassigned when the driver withdraws all seats', async () => {
+    await request('driver', '/ride-offer', 'POST', { offer_ride: 'Downtown Dubai', seats: 0 })
+    await request('rider-one', '/ride-offer', 'POST', { need_ride: 1, pickup: 'Al Mamzar' })
+    // A stale assignment left in the data must not block the rider's save.
+    db.exec(`UPDATE rsvps SET ride_driver_sub = 'driver' WHERE hiker_sub = 'rider-one'`)
+
+    const save = await request('rider-one', '/ride-offer', 'POST', { need_ride: 1, pickup: 'Al Mamzar' })
+    expect(save.status).toBe(200)
+
+    const rows = (await offers()).offers
+    expect(rows.find((row) => row.sub === 'rider-one')?.driverSub).toBeNull()
+  })
+
+  it('keeps a rider with their driver when they save again', async () => {
+    await request('driver', '/ride-offer', 'POST', { offer_ride: 'Downtown Dubai', seats: 3 })
+    await request('rider-one', '/ride-offer', 'POST', { need_ride: 1, pickup: 'Al Mamzar' })
+    expect((await assign('rider-one', 'driver')).status).toBe(200)
+
+    // Saving the same need again must not drop the assignment.
+    expect((await request('rider-one', '/ride-offer', 'POST', { need_ride: 1, pickup: 'Al Mamzar' })).status).toBe(200)
+
+    const rows = (await offers()).offers
+    expect(rows.find((row) => row.sub === 'rider-one')?.driverSub).toBe('driver')
+  })
+
+  it('tells the rider in the app when the organiser assigns or removes a seat', async () => {
+    await request('driver', '/ride-offer', 'POST', { offer_ride: 'Downtown Dubai', seats: 2 })
+    await request('rider-one', '/ride-offer', 'POST', { need_ride: 1, pickup: 'Al Mamzar' })
+
+    expect((await assign('rider-one', 'driver')).status).toBe(200)
+    expect(notificationsFor('rider-one')).toMatchObject([
+      { type: 'ride_assigned', title: 'You have a ride', link: '/schedule/ride-trip' },
+    ])
+
+    expect((await assign('rider-one', null)).status).toBe(200)
+    expect(notificationsFor('rider-one').map((notice) => notice.type)).toContain('ride_unassigned')
+  })
+
+  it('refuses carpool details from someone not going on the hike', async () => {
+    await request('organizer', '/attendees/rider-one', 'PATCH', { status: 'cancelled' })
+    expect((await offers()).offers.find((row) => row.sub === 'rider-one')).toBeUndefined()
+    const save = await request('rider-one', '/ride-offer', 'POST', { need_ride: 1, pickup: 'Al Mamzar' })
+    expect(save.status).toBe(403)
+    expect((await save.json()) as { error: string }).toMatchObject({ error: 'not_going' })
   })
 })

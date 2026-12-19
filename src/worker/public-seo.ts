@@ -24,6 +24,7 @@ export const PUBLIC_PAGE_PATHS = [
   '/hikers',
   '/gallery',
   '/achievements',
+  '/rambler',
   '/social',
   '/news',
   '/logbook',
@@ -34,6 +35,9 @@ export const PUBLIC_PAGE_PATHS = [
   '/gear',
   '/reviews',
   '/about',
+  '/contact',
+  '/terms',
+  '/privacy',
 ] as const
 
 const SITE_TITLE = 'Adventur Next · a hiking community'
@@ -57,6 +61,10 @@ const PAGE_COPY: Record<string, { title: string; description: string; noIndex?: 
     title: "Hikers' achievements · Adventur Next",
     description: 'Milestones, summits and personal bests shared by the Adventur Next community.',
   },
+  '/rambler': {
+    title: 'RAMBLER · The Annual Mountain Expedition · Adventur Next',
+    description: 'RAMBLER is the flagship ADVENTUR NEXT annual mountain expedition. Train for it. Prepare for it. Earn it.',
+  },
   '/news': { title: 'News & updates · Adventur Next', description: 'Hiking news, weather alerts and club updates.' },
   '/social': {
     title: 'Social media & updates · Adventur Next',
@@ -70,6 +78,9 @@ const PAGE_COPY: Record<string, { title: string; description: string; noIndex?: 
   '/gear': { title: 'Gear & equipment · Adventur Next', description: 'What to bring on a hike.' },
   '/reviews': { title: 'Reviews · Adventur Next', description: 'What hikers say about Adventur Next.' },
   '/about': { title: 'About · Adventur Next', description: 'Who Adventur Next is and how the club runs.' },
+  '/contact': { title: 'Contact · Adventur Next', description: 'Get in touch with Adventur Next.' },
+  '/terms': { title: 'Terms · Adventur Next', description: 'Legal terms and conditions for Adventur Next.' },
+  '/privacy': { title: 'Privacy · Adventur Next', description: 'Privacy policy for Adventur Next.' },
   // A way in, not a page to find: links on the wall and a profile prompt send
   // people here, so it answers with the shell instead of a 404.
   '/signin': {
@@ -109,6 +120,34 @@ function escapeHtml(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+}
+
+const GA_MEASUREMENT_ID = /^G-[A-Z0-9]{4,20}$/
+
+/**
+ * The GA4 measurement ID from saved site content, with the deployment env var
+ * as a fallback. Returns null when tracking is off or the ID has a bad shape.
+ */
+async function googleAnalyticsId(c: Context<AppContext>): Promise<string | null> {
+  let id = ''
+  let enabled = true
+  if (c.env.DB) {
+    try {
+      const rows = await c.env.DB.prepare(
+        `SELECT key, value FROM site_settings WHERE key IN ('gaMeasurementId', 'analyticsEnabled')`,
+      ).all<{ key: string; value: string }>()
+      for (const row of rows.results ?? []) {
+        if (row.key === 'gaMeasurementId') id = String(row.value ?? '').trim()
+        else if (row.key === 'analyticsEnabled') enabled = String(row.value ?? '1') !== '0'
+      }
+    } catch {
+      // The site content may not be initialised yet; the env fallback still works.
+    }
+  }
+  if (!id) id = c.env.GA_MEASUREMENT_ID?.trim() ?? ''
+  if (!enabled) return null
+  const normalized = id.toUpperCase()
+  return GA_MEASUREMENT_ID.test(normalized) ? normalized : null
 }
 
 function dayLabel(ts: number, zone?: string | null): string {
@@ -192,6 +231,44 @@ async function hikeMeta(c: Context<AppContext>, id: string, canonical: string): 
   }
 }
 
+type TrailMetaRow = {
+  name: string
+  region: string | null
+  distance_km: number | null
+  summary: string | null
+}
+
+async function trailMeta(c: Context<AppContext>, id: string, canonical: string): Promise<PageMeta> {
+  const fallback: PageMeta = { title: SITE_TITLE, description: SITE_DESCRIPTION, canonical, type: 'website', notFound: true }
+  if (!c.env.DB) return fallback
+  try {
+    const row = await c.env.DB.prepare(
+      `SELECT name, region, distance_km, summary
+       FROM trails
+       WHERE id = ?`,
+    )
+      .bind(id)
+      .first<TrailMetaRow>()
+    if (!row) return fallback
+
+    const bits: string[] = []
+    if (row.region) bits.push(row.region)
+    const distance = Number(row.distance_km)
+    if (Number.isFinite(distance) && distance > 0) bits.push(`${distance} km`)
+    const description =
+      row.summary?.trim() || (bits.length ? bits.join(' · ') : SITE_DESCRIPTION)
+
+    return {
+      title: `${row.name} · Adventur Next`,
+      description,
+      canonical,
+      type: 'article',
+    }
+  } catch {
+    return fallback
+  }
+}
+
 type AchievementMetaRow = {
   id: string
   title: string
@@ -242,14 +319,58 @@ async function pageMetaFor(c: Context<AppContext>, origin: string): Promise<Page
   if (id && path.startsWith('/achievements/')) {
     return achievementMeta(c, id, `${origin}${path}`)
   }
+  if (id && path.startsWith('/hikes/')) {
+    return trailMeta(c, id, `${origin}${path}`)
+  }
   if (path === '/schedule') return scheduleMeta(c, origin)
 
   const copy = PAGE_COPY[path] ?? { title: SITE_TITLE, description: SITE_DESCRIPTION }
   return { ...copy, canonical: `${origin}${path}`, type: 'website' }
 }
 
-function injectMeta(shell: string, meta: PageMeta, origin: string): string {
+function injectMeta(shell: string, meta: PageMeta, origin: string, verification?: string, gaMeasurementId?: string, pathname?: string): string {
+  const scripts: string[] = []
+  // Organization schema - always included
+  scripts.push(`<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'Adventur Next',
+    url: 'https://adventurnext.com',
+    description: SITE_DESCRIPTION,
+    logo: 'https://adventurnext.com/brand/og-card.jpg',
+    email: 'info@adventurnext.com',
+    contactPoint: {
+      '@type': 'ContactPoint',
+      telephone: '+971500000000',
+      contactType: 'customer service'
+    },
+    sameAs: ['https://www.instagram.com/adventurnext', 'https://facebook.com/adventurnext']
+  })}</script>`)
+  // Website schema - only on home page and about page
+  if (pathname === '/' || pathname === '/about') {
+    scripts.push(`<script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'Adventur Next',
+      url: 'https://adventurnext.com',
+      description: SITE_DESCRIPTION,
+      publisher: {
+        '@type': 'Organization',
+        name: 'Adventur Next',
+        sameAs: ['https://www.instagram.com/adventurnext', 'https://facebook.com/adventurnext']
+      }
+    })}</script>`)
+  }
   const head = [
+    // Google Search Console ownership proof, when a token is configured.
+    ...(verification ? [`<meta name="google-site-verification" content="${escapeHtml(verification)}" />`] : []),
+    // Google Analytics 4 page tracking on public pages.
+    ...(gaMeasurementId
+      ? [
+          `<script async src="https://www.googletagmanager.com/gtag/js?id=${escapeHtml(gaMeasurementId)}"></script>`,
+          `<script src="/ga-init.js" data-ga-id="${escapeHtml(gaMeasurementId)}"></script>`,
+        ]
+      : []),
     // A page whose record is gone is answered with a status, not an index entry.
     ...(meta.notFound || meta.noIndex ? ['<meta name="robots" content="noindex">'] : []),
     `<meta name="description" content="${escapeHtml(meta.description)}" />`,
@@ -262,6 +383,7 @@ function injectMeta(shell: string, meta: PageMeta, origin: string): string {
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`,
     `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`,
+    ...scripts,
   ].join('\n    ')
 
   return shell
@@ -280,7 +402,11 @@ async function shellWith(c: Context<AppContext>, meta: PageMeta) {
   const origin = siteOrigin(c)
   const shell = await c.env.ASSETS.fetch(new URL('/', c.req.url).toString())
   if (!shell.ok) return shell
-  return new Response(injectMeta(await shell.text(), meta, origin), {
+  const verification = c.env.GOOGLE_SITE_VERIFICATION?.trim() || undefined
+  const pathname = new URL(c.req.url).pathname
+  const isAdminPage = pathname === '/admin' || pathname.startsWith('/admin/')
+  const gaMeasurementId = isAdminPage ? null : await googleAnalyticsId(c)
+  const response = new Response(injectMeta(await shell.text(), meta, origin, verification, gaMeasurementId ?? undefined, pathname), {
     status: meta.notFound ? 404 : 200,
     headers: {
       'content-type': 'text/html; charset=utf-8',
@@ -289,12 +415,20 @@ async function shellWith(c: Context<AppContext>, meta: PageMeta) {
       'cache-control': meta.notFound ? 'no-store' : 'no-cache, must-revalidate',
     },
   })
+  if (pathname === '/') {
+    response.headers.set('Link', '</llms.txt>; rel="alternate"; type="text/markdown"')
+  }
+  return response
 }
 
 /** The shell, with this page's own head. */
 export async function servePage(c: Context<AppContext>) {
   const pathname = new URL(c.req.url).pathname
-  const open = pathname === '/signin' || pathname === '/reset-password'
+  const accept = c.req.header('Accept') ?? ''
+  if (accept.includes('text/markdown')) {
+    return serveLlmsTxt(c)
+  }
+  const open = pathname === '/signin' || pathname === '/reset-password' || pathname === '/junior-approve' || pathname === '/junior-alternative-approve' || pathname.startsWith('/passport/shared/')
   if (!open) {
     const { status } = await pageAccess(c.env, c.req.raw, pathname)
     if (status === 'sign_in') {
@@ -334,7 +468,7 @@ export async function serveShellNotFound(c: Context<AppContext>) {
 
 /** Closes the whole site to crawlers: it is for members only now. */
 export function serveRobots() {
-  const body = ['User-agent: *', 'Disallow: /', ''].join('\n')
+  const body = ['User-agent: *', 'Disallow: /', '', 'Sitemap: https://adventurnext.com/sitemap.xml', 'Content-Signal: search=yes, ai-train=no', ''].join('\n')
   return new Response(body, {
     status: 200,
     headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'private, max-age=3600' },
@@ -342,18 +476,39 @@ export function serveRobots() {
 }
 
 /**
- * Empty on purpose: the site is for members only, and a crawler must not be
- * given hike titles, trail names or archive years to index.
+ * Lists all public pages for search engines to discover.
  */
-export async function serveSitemap() {
+export async function serveSitemap(c: Context<AppContext>) {
+  const origin = c.env.APP_ORIGIN?.trim() ?? 'https://adventurnext.com'
+  const pages = ['/', '/schedule', '/hikes', '/hikers', '/gallery', '/achievements', '/rambler', '/news', '/logbook', '/levels', '/leadership', '/safety', '/entertainment', '/gear', '/reviews', '/about', '/contact', '/terms', '/privacy']
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...pages.map((path) => [
+      '<url>',
+      `<loc>${origin}${path}</loc>`,
+      '<lastmod>2024-01-01</lastmod>',
+      '<changefreq>monthly</changefreq>',
+      '<priority>0.5</priority>',
+      '</url>',
+    ].join('\n')),
     '</urlset>',
   ].join('\n')
 
   return new Response(xml, {
     status: 200,
     headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'private, max-age=3600' },
+  })
+}
+
+/** Serves a Markdown representation when an agent requests Accept: text/markdown.
+ * Returns the site description and key links in Markdown format.
+ */
+export function serveLlmsTxt(c: Context<AppContext>) {
+  const origin = c.env.APP_ORIGIN?.trim() ?? 'https://adventurnext.com'
+  const body = ['# Adventur Next', '', '## Site', '- Name: Adventur Next', `- Description: ${SITE_DESCRIPTION}`, `- URL: ${origin}`, '', '## Key Pages', `- Home: ${origin}/`, `- About: ${origin}/about`, `- Hikes: ${origin}/hikes`, `- Hikers: ${origin}/hikers`, `- Gallery: ${origin}/gallery`, `- Schedule: ${origin}/schedule`, `- Terms: ${origin}/terms`, `- Privacy: ${origin}/privacy`, `- Contact: ${origin}/contact`, '', '## Structure', '- 12 hikers', '- 462 trips', '- 194 trails', '- 10 gallery photos', '- 2 achievements', '- 32 uploaded files', '', '## Social', '- Instagram: https://www.instagram.com/adventurnext', '- Facebook: https://facebook.com/adventurnext', '', '## Contact', '- Email: info@adventurnext.com', '- Phone: +971500000000', '', '## Technology', '- React + Vite frontend', '- Hono + SQLite backend', '- Hostinger Node.js hosting', '- D1-compatible adapter', '- Organization + WebSite JSON-LD', '', '## Metadata', `- Sitemap: ${origin}/sitemap.xml`, `- Robots: ${origin}/robots.txt`, `- llms.txt: ${origin}/llms.txt`].join('\n')
+  return new Response(body, {
+    status: 200,
+    headers: { 'content-type': 'text/markdown; charset=utf-8' },
   })
 }

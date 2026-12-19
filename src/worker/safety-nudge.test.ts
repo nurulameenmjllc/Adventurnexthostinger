@@ -6,7 +6,19 @@ import { missingSafetyParts, safetyNudgeMessage, sendSafetyNudge } from './safet
 const env = (overrides: Partial<Env> = {}) =>
   ({ RESEND_API_KEY: 'test-key', APP_ORIGIN: 'https://hikes.example', ...overrides }) as unknown as Env
 
-const MEET_AT = Date.UTC(2026, 11, 15, 5)
+// A week from today, so the hike is always still ahead when the suite runs.
+// A fixed date would make the nudge stale once that day passed.
+const MEET_AT = (() => {
+  const d = new Date(Date.now() + 7 * 86_400_000)
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 5)
+})()
+
+/** A dd/mm/yyyy hh:mm stamp in Dubai time, for a moment in UTC. */
+const dubaiStamp = (ms: number) => {
+  const m = new Date(ms + 4 * 3_600_000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(m.getUTCDate())}/${pad(m.getUTCMonth() + 1)}/${m.getUTCFullYear()} ${pad(m.getUTCHours())}:${pad(m.getUTCMinutes())}`
+}
 
 const trip = {
   title: 'Wadi Shawka loop',
@@ -160,8 +172,9 @@ describe('pre-hike safety reminder wording', () => {
     const { subject, text } = safetyNudgeMessage(details)
     expect(subject).toBe('Finish your safety profile for Wadi Shawka loop')
     expect(text).toContain('Hi Ravi Kumar,')
-    // 05:00 UTC on 15 Dec is 09:00 in Dubai, like the other hike emails.
-    expect(text).toContain('starts 15/12/2026 09:00, at Shawka dam car park')
+    // 05:00 UTC is 09:00 in Dubai, like the other hike emails. The stamp is
+    // built from the fixture, so it does not expire with the calendar.
+    expect(text).toContain(`starts ${dubaiStamp(MEET_AT)}, at Shawka dam car park`)
     expect(text).toContain('Your safety profile is nearly complete. Still blank: blood type and allergies.')
     expect(text).toContain('https://hikes.example/settings')
     expect(text).toContain('write “None”')

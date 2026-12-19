@@ -8,9 +8,11 @@ import {
   DIFFICULTIES,
   DIFFICULTY_LABEL,
   FOUR_BY_FOUR_OPTIONS,
+  MONTHS,
   PACES,
   RECURRENCES,
   TRAIL_MARKINGS,
+  TRAIL_TERRAIN_GROUPS,
   TRAIL_TYPES,
   UAE_EMIRATES,
   TRIP_CATEGORIES,
@@ -128,6 +130,81 @@ function CountryField({ value, onChange }: { value: string; onChange: (value: st
   )
 }
 
+function TerrainField({
+  value,
+  onChange,
+  other,
+  onOtherChange,
+}: {
+  value: string[]
+  onChange: (value: string[]) => void
+  other: string
+  onOtherChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    function handleClick(event: MouseEvent) {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [open])
+  function toggle(option: string) {
+    onChange(value.includes(option) ? value.filter((item) => item !== option) : [...value, option])
+  }
+  return (
+    <Field label="Terrain" hint="Select all terrain types found on this trail.">
+      <div ref={ref} className="relative">
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          className="flex w-full items-center justify-between rounded-control border border-line bg-surface px-3 py-2 text-left text-[13px] text-fg"
+        >
+          <span>{value.length ? `${value.length} selected` : 'Select terrain…'}</span>
+          <span className="text-muted">{open ? '▲' : '▼'}</span>
+        </button>
+        {open && (
+          <div className="absolute z-50 mt-1 max-h-72 w-full overflow-auto rounded-card border border-line bg-surface p-2 shadow-lg">
+            {TRAIL_TERRAIN_GROUPS.map((group) => (
+              <div key={group.label} className="mb-2">
+                <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-faint">{group.label}</div>
+                {group.options.map((option) => (
+                  <label key={option} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-[12.5px] hover:bg-surface-2">
+                    <input type="checkbox" checked={value.includes(option)} onChange={() => toggle(option)} />
+                    {option}
+                  </label>
+                ))}
+              </div>
+            ))}
+            <div className="border-t border-line pt-2">
+              <button type="button" onClick={() => onChange([])} className="text-[12px] font-medium text-danger hover:underline">
+                Clear all
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+      {value.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {value.map((tag) => (
+            <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 text-[12px] text-fg">
+              {tag}
+              <button type="button" onClick={() => onChange(value.filter((item) => item !== tag))} aria-label={`Remove ${tag}`} className="text-muted hover:text-danger">
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {value.includes('Other') && (
+        <Input className="mt-2" value={other} onChange={(e) => onOtherChange(e.target.value)} placeholder="Describe the terrain" maxLength={80} />
+      )}
+    </Field>
+  )
+}
+
 /* ---------------------------------------------------------------- trails --- */
 
 type TrailFormState = {
@@ -144,12 +221,19 @@ type TrailFormState = {
   emirate: string
   fourByFour: FourByFour | ''
   familyFriendly: boolean
-  terrain: string
-  bestSeason: string
+  terrainTypes: string[]
+  terrainOther: string
+  bestSeasonFromMonth: number | ''
+  bestSeasonToMonth: number | ''
   summary: string
   description: string
   wikilocUrl: string
   parkingUrl: string
+  parkingName: string
+  parkingAddress: string
+  parkingLat: string
+  parkingLng: string
+  parkingPlaceId: string
 }
 
 function blankTrail(initial?: Trail): TrailFormState {
@@ -172,12 +256,19 @@ function blankTrail(initial?: Trail): TrailFormState {
     emirate: initial?.emirate ?? '',
     fourByFour: initial?.fourByFour ?? '',
     familyFriendly: initial?.familyFriendly ?? false,
-    terrain: initial?.terrain ?? '',
-    bestSeason: initial?.bestSeason ?? '',
+    terrainTypes: initial?.terrainTypes ?? (initial?.terrain ? [initial.terrain] : []),
+    terrainOther: (initial?.terrainTypes ?? []).find((t) => t.toLowerCase().startsWith('other'))?.replace(/^other:?\s*/i, '') ?? '',
+    bestSeasonFromMonth: initial?.bestSeasonFromMonth ?? '',
+    bestSeasonToMonth: initial?.bestSeasonToMonth ?? '',
     summary: initial?.summary ?? '',
     description: initial?.description ?? '',
     wikilocUrl: initial?.wikilocUrl ?? '',
     parkingUrl: initial?.parkingUrl ?? '',
+    parkingName: initial?.parkingName ?? '',
+    parkingAddress: initial?.parkingAddress ?? '',
+    parkingLat: initial?.parkingLat != null ? String(initial.parkingLat) : '',
+    parkingLng: initial?.parkingLng != null ? String(initial.parkingLng) : '',
+    parkingPlaceId: initial?.parkingPlaceId ?? '',
   }
 }
 
@@ -250,12 +341,23 @@ export function TrailForm({
         emirate: input.emirate || null,
         fourByFour: input.fourByFour || null,
         familyFriendly: input.familyFriendly,
-        terrain: input.terrain || null,
-        bestSeason: input.bestSeason || null,
+        terrainTypes: [
+          ...input.terrainTypes.filter((t) => t !== 'Other'),
+          ...(input.terrainTypes.includes('Other') && input.terrainOther.trim() ? [`Other: ${input.terrainOther.trim()}`] : input.terrainTypes.includes('Other') ? ['Other'] : []),
+        ],
+        terrain: null,
+        bestSeason: null,
+        bestSeasonFromMonth: input.bestSeasonFromMonth || null,
+        bestSeasonToMonth: input.bestSeasonToMonth || null,
         summary: input.summary || null,
         description: input.description || null,
         wikilocUrl: input.wikilocUrl.trim() || null,
         parkingUrl: input.parkingUrl.trim() || null,
+        parkingName: input.parkingName.trim() || null,
+        parkingAddress: input.parkingAddress.trim() || null,
+        parkingLat: input.parkingLat.trim() ? Number(input.parkingLat) : null,
+        parkingLng: input.parkingLng.trim() ? Number(input.parkingLng) : null,
+        parkingPlaceId: input.parkingPlaceId.trim() || null,
       }
       const result = initial
         ? await api<{ trail: Trail }>(`/trails/${initial.id}`, { method: 'PATCH', json: payload })
@@ -360,11 +462,31 @@ export function TrailForm({
               ))}
             </FieldSelect>
           </Field>
-          <Field label="Terrain">
-            <FieldInput value={form.terrain} onChange={(e) => setForm({ ...form, terrain: e.target.value })} placeholder="Rocky ridgeline" />
+          <TerrainField
+            value={form.terrainTypes}
+            onChange={(terrainTypes) => setForm({ ...form, terrainTypes })}
+            other={form.terrainOther}
+            onOtherChange={(terrainOther) => setForm({ ...form, terrainOther })}
+          />
+          <Field label="Best season (from)">
+            <FieldSelect value={form.bestSeasonFromMonth} onChange={(e) => setForm({ ...form, bestSeasonFromMonth: e.target.value ? Number(e.target.value) : '' })}>
+              <option value="">Not set</option>
+              {MONTHS.map((month, index) => (
+                <option key={month} value={index + 1}>
+                  {month}
+                </option>
+              ))}
+            </FieldSelect>
           </Field>
-          <Field label="Best season">
-            <FieldInput value={form.bestSeason} onChange={(e) => setForm({ ...form, bestSeason: e.target.value })} placeholder="June to September" />
+          <Field label="Best season (to)">
+            <FieldSelect value={form.bestSeasonToMonth} onChange={(e) => setForm({ ...form, bestSeasonToMonth: e.target.value ? Number(e.target.value) : '' })}>
+              <option value="">Not set</option>
+              {MONTHS.map((month, index) => (
+                <option key={month} value={index + 1}>
+                  {month}
+                </option>
+              ))}
+            </FieldSelect>
           </Field>
           <Field label="State (emirate)">
             <FieldSelect value={form.emirate} onChange={(e) => setForm({ ...form, emirate: e.target.value })}>
@@ -424,9 +546,48 @@ export function TrailForm({
         <Field label="Wikiloc trail link" hint="Optional. Paste the recorded trail and hikers get its GPS track and elevation profile on the trail page.">
           <FieldInput value={form.wikilocUrl} onChange={(e) => setForm({ ...form, wikilocUrl: e.target.value })} placeholder="https://www.wikiloc.com/hiking-trails/hatta-sign-hike-80001097734829" />
         </Field>
-        <Field label="Parking location link" hint="Optional. A Google Maps or Apple Maps link to where hikers should park." error={errors.parkingUrl}>
+        <Field label="Parking location name" hint="Name of the parking area or meeting point.">
+          <FieldInput value={form.parkingName} onChange={(e) => setForm({ ...form, parkingName: e.target.value })} placeholder="Wadi Shawkha parking" />
+        </Field>
+        <Field label="Parking address" hint="Full address of the parking area.">
+          <FieldInput value={form.parkingAddress} onChange={(e) => setForm({ ...form, parkingAddress: e.target.value })} placeholder="Wadi Shawkha, Ras Al Khaimah, UAE" />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Latitude">
+            <FieldInput value={form.parkingLat} onChange={(e) => setForm({ ...form, parkingLat: e.target.value })} placeholder="25.1234" />
+          </Field>
+          <Field label="Longitude">
+            <FieldInput value={form.parkingLng} onChange={(e) => setForm({ ...form, parkingLng: e.target.value })} placeholder="56.1234" />
+          </Field>
+        </div>
+        <Field label="Google Maps Place ID" hint="Optional.">
+          <FieldInput value={form.parkingPlaceId} onChange={(e) => setForm({ ...form, parkingPlaceId: e.target.value })} placeholder="ChIJ..." />
+        </Field>
+        <Field label="Google Maps link" hint="Optional. A Google Maps link to the parking location." error={errors.parkingUrl}>
           <FieldInput name="parkingUrl" value={form.parkingUrl} onChange={(e) => setForm({ ...form, parkingUrl: e.target.value })} placeholder="https://maps.google.com/?q=25.1234,56.1234" />
         </Field>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(form.parkingAddress || form.parkingName || '')}`}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-lg border border-border bg-surface px-3 py-1.5 text-[12.5px] font-medium"
+          >
+            Search on Google Maps
+          </a>
+          <button
+            type="button"
+            className="rounded-lg border border-border bg-surface px-3 py-1.5 text-[12.5px] font-medium"
+            onClick={() => {
+              if (form.parkingLat.trim() && form.parkingLng.trim()) {
+                setForm({ ...form, parkingUrl: `https://www.google.com/maps?q=${form.parkingLat.trim()},${form.parkingLng.trim()}` })
+              }
+            }}
+          >
+            Build link from coordinates
+          </button>
+        </div>
+        <p className="text-[12px] text-muted">Search Google Maps, then paste the coordinates or link here.</p>
         <Field label="One-line summary">
           <FieldInput value={form.summary} maxLength={240} onChange={(e) => setForm({ ...form, summary: e.target.value })} placeholder="Three summits linked by an open ridge." />
         </Field>
@@ -462,6 +623,8 @@ const ALL_ZONES: string[] = (() => {
 
 const zoneOptionLabel = (zone: string) => `${zone.replace(/_/g, ' ')} · ${zoneLabel(zone)}`
 
+export type JuniorSupervisionChoice = '' | 'parent_mandatory' | 'alternative_supervision'
+
 export type TripFormState = {
   trailId: string
   category: TripCategory
@@ -477,8 +640,15 @@ export type TripFormState = {
   capacity: string
   /** Set to true when APPROVAL is required before hikers can join. Defaults to false for hikes. */
   approvalRequired: boolean
+  /** Organiser-defined sunrise classification for the Sunrise Explorer badge. */
+  isSunriseHike: boolean
   /** '' means the organiser has not said, as on plans that predate the choice. */
   under18: Under18Policy | ''
+  /** Junior Hiker supervision rule paired with under18. */
+  supervision: JuniorSupervisionChoice
+  /** Optional age limits in years; blank means no extra limit. */
+  minAge: string
+  maxAge: string
   /** Gear every joiner has to confirm they carry. Empty means no requirement. */
   requiredGear: GearKey[]
   details: string
@@ -512,11 +682,15 @@ function blankTrip(initial?: Trip, defaultTrailId?: string, defaultCategory?: Tr
     // Approval is opt-in: a new hike lets hikers join directly, and an existing
     // plan keeps whatever it already says.
     approvalRequired: initial?.approvalRequired ?? false,
+    isSunriseHike: initial?.isSunriseHike ?? false,
     // A new plan opens on adults-only: there is no guardian consent step yet, so
     // silence must not read as a welcome. An existing plan keeps whatever it
     // already says, including nothing, so renaming a hike cannot change its
     // under-18 policy.
     under18: initial ? (initial.under18 ?? '') : 'not_allowed',
+    supervision: !initial ? 'parent_mandatory' : initial.supervision === 'alternative_supervision' || initial.under18 === 'supervised' ? 'alternative_supervision' : 'parent_mandatory',
+    minAge: initial?.minAge != null ? String(initial.minAge) : '',
+    maxAge: initial?.maxAge != null ? String(initial.maxAge) : '',
     requiredGear: initial?.requiredGear ?? [],
     details: initial?.details ?? '',
   }
@@ -542,7 +716,7 @@ const blankNewTrail = (): NewTrailDraft => ({
 })
 
 type TripErrors = Partial<
-  Record<'trailId' | 'newTrailName' | 'newTrailRegion' | 'newTrailDistance' | 'title' | 'when' | 'ends' | 'repeatUntil' | 'capacity', string>
+  Record<'trailId' | 'newTrailName' | 'newTrailRegion' | 'newTrailDistance' | 'title' | 'when' | 'ends' | 'repeatUntil' | 'capacity' | 'minAge' | 'maxAge', string>
 >
 
 /**
@@ -579,6 +753,11 @@ export function validateTrip(state: TripFormState, newTrail: NewTrailDraft): Tri
   if (state.capacity.trim() && !(Number.isInteger(num(state.capacity)) && num(state.capacity) >= 1 && num(state.capacity) <= 200)) {
     errors.capacity = 'Choose between 1 and 200, or leave it blank.'
   }
+  const minAgeN = state.minAge.trim() ? num(state.minAge) : null
+  const maxAgeN = state.maxAge.trim() ? num(state.maxAge) : null
+  if (minAgeN !== null && !(Number.isInteger(minAgeN) && minAgeN >= 0 && minAgeN <= 120)) errors.minAge = 'Choose an age from 0 to 120, or leave it blank.'
+  if (maxAgeN !== null && !(Number.isInteger(maxAgeN) && maxAgeN >= 0 && maxAgeN <= 120)) errors.maxAge = 'Choose an age from 0 to 120, or leave it blank.'
+  if (minAgeN !== null && maxAgeN !== null && minAgeN > maxAgeN) errors.maxAge = 'Maximum age cannot be below minimum age.'
   return errors
 }
 
@@ -706,10 +885,14 @@ export function TripForm({
         pace: input.pace,
         capacity: input.capacity ? Number(input.capacity) : null,
         // '' is "not stated": send null so an edit leaves a legacy plan unset.
-        under18: input.under18 || null,
+        under18: input.under18 === 'supervised' ? 'supervised' : input.under18 === 'parent_accompanying' ? 'parent_accompanying' : input.under18 || null,
+    supervision: !input.under18 || input.under18 === 'not_allowed' ? null : input.supervision === 'alternative_supervision' ? 'alternative_supervision' : 'parent_mandatory',
+        minAge: input.minAge ? Number(input.minAge) : null,
+        maxAge: input.maxAge ? Number(input.maxAge) : null,
         // The server keeps approval a hike-only policy, so this needs no
         // category check of its own.
         approvalRequired: input.approvalRequired === true,
+        isSunriseHike: input.isSunriseHike === true && input.category === 'hike',
         requiredGear: input.requiredGear,
         details: input.details || null,
         recurrence: initial ? undefined : input.repeat,
@@ -979,19 +1162,89 @@ export function TripForm({
           </Field>
         </div>
         <Field
-          label="Under 18s"
-          hint="Adults only by default. Opt in only when you can supervise minors directly — there is no guardian consent step yet."
+          label="Age eligibility (18+ and Junior Hikers)"
+          hint="Adults only – 18+ is the default. Junior Hikers need signed parental consent before they can register, and the server checks it on every join."
         >
           <FieldSelect
-            value={form.under18}
-            onChange={(e) => setForm({ ...form, under18: e.target.value as Under18Policy | '' })}
+            value={form.under18 === 'supervised' ? 'supervised' : form.under18 === 'parent_accompanying' ? 'parent_accompanying' : form.under18}
+            onChange={(e) => {
+              const value = e.target.value as Under18Policy | ''
+              setForm({
+                ...form,
+                under18: value,
+                supervision:
+                  value === 'supervised'
+                    ? 'alternative_supervision'
+                    : value === 'parent_accompanying'
+                      ? 'parent_mandatory'
+                      : form.supervision,
+              })
+            }}
           >
-            <option value="not_allowed">Not allowed — adults only</option>
-            <option value="allowed">Allowed — under 18s can join</option>
+            <option value="not_allowed">Adults only – 18+</option>
+            <option value="parent_accompanying">Junior Hikers — parent/legal guardian must accompany</option>
+            <option value="supervised" disabled={!isAdmin}>
+              Junior Hikers — alternative supervision arrangement (approval required)
+            </option>
             {/* Only an existing plan can be undecided; a new one must choose. */}
             {initial && <option value="">Not stated — decide later</option>}
           </FieldSelect>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+            {form.under18 === 'not_allowed' || !form.under18
+              ? 'No one under 18 may join this hike.'
+              : form.under18 === 'supervised'
+                ? 'Alternative supervision is hike-specific: record the reason, the designated responsible adult, and get the parent/guardian’s signed consent for this hike plus organiser approval before any Junior Hiker can register.'
+                : 'Every Junior Hiker must be accompanied by their parent or legal guardian, registered for this same hike. General consent alone never allows attendance alone.'}
+            {!isAdmin && form.under18 === 'supervised' ? ' This hike already uses an alternative arrangement; only an authorised organiser can change it.' : ''}
+          </p>
         </Field>
+        {form.under18 !== 'not_allowed' && form.under18 && (
+          <Field
+            label="Junior Hiker supervision"
+            hint="The alternative option is for authorised organisers only and needs a recorded reason, a designated responsible adult, the parent/guardian’s signed consent for this hike, and organiser approval."
+          >
+            <FieldSelect
+              value={form.supervision === 'alternative_supervision' ? 'alternative_supervision' : 'parent_mandatory'}
+              onChange={(e) => {
+                const value = e.target.value as JuniorSupervisionChoice
+                setForm({
+                  ...form,
+                  supervision: value,
+                  under18: value === 'alternative_supervision' ? 'supervised' : 'parent_accompanying',
+                })
+              }}
+            >
+              <option value="parent_mandatory">Parent/Legal Guardian Accompaniment Mandatory</option>
+              <option value="alternative_supervision" disabled={!isAdmin}>
+                Alternative Supervision Arrangement – Approval Required
+              </option>
+            </FieldSelect>
+          </Field>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Minimum age (optional)" hint="Leave blank for no minimum." error={errors.minAge}>
+            <FieldInput
+              type="number"
+              min={0}
+              max={120}
+              name="minAge"
+              value={form.minAge}
+              onChange={(e) => setForm({ ...form, minAge: e.target.value })}
+              placeholder="e.g. 12"
+            />
+          </Field>
+          <Field label="Maximum age (optional)" hint="Leave blank for no maximum." error={errors.maxAge}>
+            <FieldInput
+              type="number"
+              min={0}
+              max={120}
+              name="maxAge"
+              value={form.maxAge}
+              onChange={(e) => setForm({ ...form, maxAge: e.target.value })}
+              placeholder="e.g. 17"
+            />
+          </Field>
+        </div>
         {form.category !== 'social' && (
           <Field
             label="Mandatory gear"
@@ -1020,6 +1273,12 @@ export function TripForm({
           <Field label="Join approval" hint="Hikers ask to join; you accept or decline each request. Turning this off accepts any request already waiting.">
             <Checkbox name="approvalRequired" checked={form.approvalRequired} onChange={(e) => setForm({ ...form, approvalRequired: e.target.checked })} />
             Require approval to join
+          </Field>
+        )}
+        {form.category === 'hike' && (
+          <Field label="Sunrise hike" hint="Tick only when this hike is planned as a sunrise hike. Members who complete it earn the Sunrise Explorer badge. An early start alone does not count.">
+            <Checkbox name="isSunriseHike" checked={form.isSunriseHike} onChange={(e) => setForm({ ...form, isSunriseHike: e.target.checked })} />
+            This is a sunrise hike
           </Field>
         )}
         <Field

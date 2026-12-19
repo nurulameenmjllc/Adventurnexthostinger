@@ -244,8 +244,9 @@ function broadcastDb(
           sql.includes('FROM trips')
             ? {
                 title: trip.title,
-                // Still ahead, so the broadcast is not skipped as already started.
-                meet_at: Date.UTC(2026, 11, 21, 2, 30),
+                // Always a week ahead, so the broadcast is not skipped as already
+                // started. A fixed date would stop working once that day passes.
+                meet_at: Date.now() + 7 * 86_400_000,
                 timezone: trip.timezone,
                 meeting_point: trip.meeting_point,
                 status: 'open',

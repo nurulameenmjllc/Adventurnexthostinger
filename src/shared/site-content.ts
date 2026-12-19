@@ -6,6 +6,7 @@ import { GROUP } from './community'
 
 export type SiteGroupKey =
   | 'identity'
+  | 'analytics'
   | 'theme'
   | 'home'
   | 'trails'
@@ -35,6 +36,7 @@ export interface SiteField {
 
 export const SITE_GROUPS: { key: SiteGroupKey; label: string; hint: string }[] = [
   { key: 'identity', label: 'Brand & hero', hint: 'The site name, tagline and the first thing a visitor reads.' },
+  { key: 'analytics', label: 'Analytics', hint: 'Google Analytics 4 tracking for public pages.' },
   { key: 'theme', label: 'Colours', hint: 'The accent and header colours used across the whole site.' },
   { key: 'home', label: 'Homepage', hint: 'Headings and copy for each section of the homepage.' },
   { key: 'trails', label: 'Trails', hint: 'Headings and copy on the Trails page.' },
@@ -82,6 +84,27 @@ export const SITE_FIELDS: SiteField[] = [
   },
   { key: 'heroPrimaryLabel', group: 'identity', label: 'Primary button', type: 'text', value: 'Find a hike', maxLength: 40 },
   { key: 'heroSecondaryLabel', group: 'identity', label: 'Secondary button', type: 'text', value: 'Browse trails', maxLength: 40 },
+
+  // Analytics (Google Analytics 4). The page shell reads these rows and adds
+  // the gtag script to public pages when a valid measurement ID is set.
+  {
+    key: 'analyticsEnabled',
+    group: 'analytics',
+    label: 'Google Analytics tracking',
+    hint: 'Send page views to Google Analytics 4 on public pages. Turn off to stop all tracking.',
+    type: 'toggle',
+    value: '1',
+  },
+  {
+    key: 'gaMeasurementId',
+    group: 'analytics',
+    label: 'GA4 measurement ID',
+    hint: 'From Google Analytics 4: Admin → Data streams → your web stream. It looks like G-XXXXXXXXXX. Leave empty to turn tracking off.',
+    type: 'text',
+    value: '',
+    placeholder: 'G-XXXXXXXXXX',
+    maxLength: 30,
+  },
 
   // Colours
   {
@@ -322,12 +345,19 @@ export const SITE_FIELDS: SiteField[] = [
   { key: 'showHome', group: 'navigation', section: 'Home', label: 'Home', hint: 'Show Home in the menu. The logo still links home.', type: 'toggle', value: '1' },
   { key: 'showTrails', group: 'navigation', section: 'Hikes & people', label: 'Trails', hint: 'Show the trail guide in the menu.', type: 'toggle', value: '1' },
   { key: 'showSchedule', group: 'navigation', section: 'Hikes & people', label: 'Schedule', hint: 'Show the hike calendar in the menu.', type: 'toggle', value: '1' },
+  { key: 'showLeaderDashboard', group: 'navigation', section: 'Hikes & people', label: 'Hike Leader Dashboard', hint: 'Show the Hike Leader Dashboard in the menu. Only assigned leaders and organisers can open it.', type: 'toggle', value: '1' },
   { key: 'showHikers', group: 'navigation', section: 'Hikes & people', label: 'Hikers', hint: 'Show the member directory in the menu.', type: 'toggle', value: '1' },
   { key: 'showLogbook', group: 'navigation', section: 'Hikes & people', label: 'Logbook', hint: 'Show the logbook in the menu.', type: 'toggle', value: '1' },
   { key: 'showTrailblazers', group: 'navigation', section: 'Hikes & people', label: 'Trailblazers', hint: 'Show Trailblazers in the menu.', type: 'toggle', value: '1' },
   { key: 'showSocial', group: 'navigation', section: 'Resources', label: 'Social media', hint: 'Show Social media in the menu.', type: 'toggle', value: '1' },
   { key: 'showGallery', group: 'navigation', section: 'Resources', label: 'Photo Gallery', hint: 'Show the Photo Gallery in the menu.', type: 'toggle', value: '1' },
-  { key: 'showAchievements', group: 'navigation', section: 'Resources', label: "Hikers' Achievements", hint: 'Show the Hikers\' Achievements wall in the Community menu.', type: 'toggle', value: '1' },
+  { key: 'showAchievements', group: 'navigation', section: 'Resources', label: 'Adventure Stories', hint: 'Show the Adventure Stories community feed in the menu.', type: 'toggle', value: '1' },
+  { key: 'showPhotoOfMonth', group: 'navigation', section: 'Resources', label: 'Photo of the Month', hint: 'Show the Photo of the Month gallery in the menu.', type: 'toggle', value: '1' },
+  { key: 'showRambler', group: 'navigation', section: 'Resources', label: 'RAMBLER', hint: 'Show RAMBLER, the annual mountain expedition, in the menu.', type: 'toggle', value: '1' },
+  { key: 'showHallOfFame', group: 'navigation', section: 'Resources', label: 'Hall of Fame', hint: 'Show the Hall of Fame recognition gallery in the menu.', type: 'toggle', value: '1' },
+  { key: 'showLeaveNoTrace', group: 'navigation', section: 'Resources', label: 'Leave No Trace', hint: 'Show the Leave No Trace environmental programme in the menu.', type: 'toggle', value: '1' },
+  { key: 'showHallHome', group: 'home', section: 'Highlights', label: 'Hall of Fame highlight', hint: 'Show the latest Hall of Fame recognition on the home page.', type: 'toggle', value: '1' },
+  { key: 'showEnvImpactHome', group: 'home', section: 'Highlights', label: 'Environmental impact highlight', hint: 'Show the Leave No Trace impact section on the home page.', type: 'toggle', value: '1' },
   { key: 'showNews', group: 'navigation', section: 'Resources', label: 'News & Updates', hint: 'Show News & Updates in the menu.', type: 'toggle', value: '1' },
   { key: 'showLevels', group: 'navigation', section: 'Resources', label: 'Hiking Levels', hint: 'Show Hiking Levels in the menu.', type: 'toggle', value: '1' },
   { key: 'showLeadership', group: 'navigation', section: 'Resources', label: 'Leadership', hint: 'Show the Leadership page in the menu.', type: 'toggle', value: '1' },

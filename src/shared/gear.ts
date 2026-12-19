@@ -16,6 +16,11 @@ export type GearKey = (typeof GEAR_ITEMS)[number]['key']
 
 export const GEAR_KEYS: GearKey[] = GEAR_ITEMS.map((item) => item.key)
 
+/** The words for a gear key. An unknown key shows as itself. */
+export function gearLabel(key: string): string {
+  return GEAR_ITEMS.find((item) => item.key === key)?.label ?? key
+}
+
 /** Keeps only known keys, once each, in checklist order. */
 export function normalizeGear(value: unknown): GearKey[] {
   if (!Array.isArray(value)) return []

@@ -31,25 +31,30 @@ community); writes are always scoped to the owner.
 ## Run it
 
 **Preferred: use bun**
-```sh
+
+```sh
 bun install          # install deps with bun (preferred over `npm ci`)
 bun run dev          # http://localhost:5173 with local D1 and R2 (Miniflare)
 bun run build        # dist/client (assets) + dist/trailhead/index.js (Worker)
 ```
 
 You can still use npm, but mixing npm and bun may corrupt node_modules. A preinstall check (`scripts/check-package-manager.mjs`) will warn if node_modules was modified by npm, and `.bunfig.toml` pins bun as the package manager.
-```sh
+
+```sh
 npm ci               # fallback (not recommended)
 ```
 
 ---
-**Package manager pin**
-The project uses [.bunfig.toml](.bunfig.toml) to pin bun as the package manager. This ensures:
+
+**Package manager pin**
+
+The project uses [.bunfig.toml](.bunfig.toml) to pin bun as the package manager. This ensures:
 - `bun install` is the default for installing dependencies
 - `bun run build` is the standard build command
 - Lockfile is `bun.lockb` instead of `package-lock.json`
 - A preinstall hook validates node_modules origin before installs proceed
----
+
+---
 
 On localhost without a `FREEBUFF_CLIENT_ID`, the app signs you in as a local
 development hiker so everything works before auth is provisioned. A fresh

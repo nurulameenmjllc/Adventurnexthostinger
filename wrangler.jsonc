@@ -1,5 +1,8 @@
 // FALLBACK CONFIG ONLY — Hostinger Node hosting is the real path
-// (see docs/hostinger.md). Deliberately minimal: no account ID, no
+// (see docs/hostinger.md). The Vite plugin writes the Worker bundle to
+// dist/adventurnext/index.js. That file is NOT the Hostinger entry file;
+// Hostinger must always run dist-server/server.mjs.
+// Deliberately minimal: no account ID, no
 // database ID, no client ID, no deploy triggers. A stray wrangler
 // command cannot target the old live database or account from this
 // file. If you ever run a deliberate Cloudflare fallback deploy,

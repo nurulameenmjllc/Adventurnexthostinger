@@ -51,9 +51,13 @@ const PRIVATE_PATHS = [
   '/api/social',
   '/api/achievements',
   '/api/reviews',
-  '/brand/info',
   '/api/search?q=Wadi',
 ]
+
+// The one exception: /brand/info answers a signed-out visitor with empty logo
+// fields (nulls), so the sign-in and approval pages can show the shipped mark.
+// It leaks nothing about the club, and the custom logo files stay gated.
+const PUBLIC_BRAND_INFO = '/brand/info'
 
 describe('an unsigned visitor cannot reach a member or admin route', () => {
   for (const path of PRIVATE_PATHS) {
@@ -75,6 +79,24 @@ describe('an unsigned visitor cannot reach a member or admin route', () => {
       env,
     )
     expect([401, 403]).toContain(response.status)
+  })
+
+  it('refuses a write to the brand route, which stays member-only even for signed-out visitors', async () => {
+    const { env } = freshDb()
+    const response = await app.request(
+      `${ORIGIN}/brand/logo`,
+      { method: 'PUT', headers: { Origin: ORIGIN, 'Content-Type': 'multipart/form-data; boundary=x' }, body: '--x--' },
+      env,
+    )
+    expect([401, 403]).toContain(response.status)
+  })
+
+  it(`answers ${PUBLIC_BRAND_INFO} with empty fields only`, async () => {
+    const { env } = freshDb()
+    const response = await app.request(`${ORIGIN}${PUBLIC_BRAND_INFO}`, {}, env)
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as Record<string, unknown>
+    expect(Object.values(body).every((value) => value === null)).toBe(true)
   })
 })
 

@@ -9,15 +9,17 @@ import { canonicalCountry } from '../../shared/community'
 import { formatHikerName, formatHikerNameLive } from '../../shared/hiker-name'
 import { formatDmyDate } from '../../shared/date'
 import { UndertakingDialog, UndertakingSections } from '../components/undertaking'
-import { Avatar, Badge, Button, ConfirmDialog, Field, Input, PageHeader, Select, Textarea, useToast } from '../components/ui'
+import { Avatar, Badge, Button, ConfirmDialog, ConsentLinkBox, Field, Input, PageHeader, Select, Textarea, useToast } from '../components/ui'
 import { InternationalPhoneInput } from '../components/phone-input'
+import { LogoManager } from '../components/LogoManager'
 import { cx } from '../lib/cx'
 import { BLOOD_TYPES, RELATIONSHIPS, optionsWith } from '../lib/profile-options'
 import { DISCLAIMER_SECTIONS, DISCLAIMER_VERSION } from '../../shared/disclaimer'
+import { JUNIOR_NOT_APPROVED_MESSAGE } from '../../shared/junior'
+import { resendJuniorApproval, useJuniorMine, type JuniorRecord } from '../lib/api'
 import { galleryThumb } from '../lib/images'
 import {
   api,
-  removeBrandLogo,
   removeHeroImage,
   saveGalleries,
   saveHomeLockup,
@@ -26,7 +28,6 @@ import {
   sendWhatsAppTest,
   setHeroPhoto,
   uploadAvatar,
-  uploadBrandLogo,
   uploadHeroImage,
   useApiMutation,
   useBrand,
@@ -547,8 +548,6 @@ export function Settings() {
   const [confirm, setConfirm] = useState<'restore' | 'clear' | 'demo' | null>(null)
   const { data: brand } = useBrand()
   const invalidate = useInvalidate()
-  const logoInput = useRef<HTMLInputElement>(null)
-  const [logoBusy, setLogoBusy] = useState(false)
   const heroInput = useRef<HTMLInputElement>(null)
   const [heroBusy, setHeroBusy] = useState(false)
   const [galleryBusy, setGalleryBusy] = useState(false)
@@ -607,6 +606,26 @@ export function Settings() {
     },
   )
 
+  const juniorMine = useJuniorMine(Boolean(me))
+  const withdrawJunior = useApiMutation(
+    (hikerSub: string) => api<{ ok: boolean; status: string }>('/junior/withdraw', { method: 'POST', json: { hikerSub } }),
+    ['me', 'junior', 'trips', 'trip'],
+    {
+      onSuccess: () => toast('Consent withdrawn. Future hike places were cancelled.'),
+    },
+  )
+  const [consentLink, setConsentLink] = useState<{ sub: string; link: string } | null>(null)
+  const resendJunior = useApiMutation(
+    (hikerSub: string) => resendJuniorApproval(hikerSub),
+    ['junior'],
+    {
+      onSuccess: (result, hikerSub) => {
+        if (result.link) setConsentLink({ sub: hikerSub, link: result.link })
+        else toast(result.sent ? 'A new approval link was sent to the parent/guardian email.' : 'No email was sent. Ask an organiser for the link.')
+      },
+    },
+  )
+
   const upload = useMutation({
     mutationFn: uploadAvatar,
     onSuccess: async () => {
@@ -654,35 +673,6 @@ export function Settings() {
     },
   )
 
-
-  async function onLogoUpload(files: FileList | null) {
-    const file = files?.[0]
-    if (!file) return
-    setLogoBusy(true)
-    try {
-      await uploadBrandLogo(file)
-      await invalidate('brand')
-      toast('Logo updated')
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not update logo', 'danger')
-    } finally {
-      setLogoBusy(false)
-      if (logoInput.current) logoInput.current.value = ''
-    }
-  }
-  async function onLogoRemove() {
-    if (!window.confirm('Remove the custom ADVENTUR NEXT logo and use the default?')) return
-    setLogoBusy(true)
-    try {
-      await removeBrandLogo()
-      await invalidate('brand')
-      toast('Logo removed — default restored')
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not remove logo', 'danger')
-    } finally {
-      setLogoBusy(false)
-    }
-  }
 
   function onHeroUpload(files: FileList | null) {
     const file = files?.[0]
@@ -874,6 +864,24 @@ export function Settings() {
     <div className="mx-auto max-w-[720px] px-5 py-6 sm:px-8 sm:py-8">
       <PageHeader title="Settings" subtitle="Your hiker profile is what the rest of the community sees." />
 
+      {(juniorMine.data?.self || (juniorMine.data?.children.length ?? 0) > 0) && (
+        <section className="mt-7">
+          <h2 className="text-[14px] font-semibold">Junior Hiker consent</h2>
+          <div className="mt-3 space-y-3 rounded-card border border-line p-4 sm:p-5">
+            {juniorMine.data?.self && (
+              <JuniorCard record={juniorMine.data.self} isSelf onWithdraw={(sub) => withdrawJunior.mutate(sub)} onResend={(sub) => resendJunior.mutate(sub)} busy={withdrawJunior.isPending || resendJunior.isPending} />
+            )}
+            {(juniorMine.data?.children ?? []).map((child) => (
+              <JuniorCard key={child.sub} record={child} isParent onWithdraw={(sub) => withdrawJunior.mutate(sub)} onResend={(sub) => resendJunior.mutate(sub)} busy={withdrawJunior.isPending || resendJunior.isPending} />
+            ))}
+            {consentLink && <ConsentLinkBox link={consentLink.link} onClose={() => setConsentLink(null)} />}
+            <p className="text-[12px] leading-relaxed text-muted">
+              Only an Approved Junior Hiker with signed consent can join eligible hikes. Withdrawing consent cancels future places at once.
+            </p>
+          </div>
+        </section>
+      )}
+
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Profile</h2>
         <form
@@ -1064,7 +1072,7 @@ export function Settings() {
         </form>
       </section>
 
-      <section className="mt-7">
+      <section className="mt-7 scroll-mt-4" id="pre-hike-requirements">
         <h2 className="text-[14px] font-semibold">Safety & emergency contacts</h2>
         <p className="mt-0.5 text-[12.5px] text-muted">
           Everything a hike leader needs in an emergency, in one save. An emergency contact is required. Only you and the
@@ -1250,7 +1258,7 @@ export function Settings() {
         {/* Existing members registered before acceptances were recorded: the wording
             reads here and one tick writes the version and its moment to their record. */}
         {me.hiker.registrationComplete && me.hiker.undertakingVersion !== DISCLAIMER_VERSION && (
-          <div className="mt-3 rounded-card border border-line p-4">
+          <div className="mt-3 scroll-mt-4 rounded-card border border-line p-4" id="pre-hike-undertaking">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-[13.5px] font-medium">Participant undertaking</h3>
               <span className="text-[11.5px] text-faint">
@@ -1335,32 +1343,11 @@ export function Settings() {
           <p className="mt-0.5 text-[12.5px] text-muted">
             Manage the logo and the homepage hero image (admin only).
           </p>
-          <div className="mt-3 rounded-card bg-surface p-4 shadow-card">
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="grid h-[64px] min-w-[120px] place-items-center rounded-tile border border-line bg-surface-2 px-4">
-                {brand?.logoUrl ? (
-                  <img src={brand.logoUrl} alt="Current ADVENTUR NEXT logo" className="max-h-[48px] w-auto max-w-[220px] object-contain" />
-                ) : (
-                  <span className="text-[12px] text-faint">Default logo</span>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13.5px] font-medium">ADVENTUR NEXT logo image</p>
-                <p className="mt-0.5 text-[12.5px] text-muted">Upload a logo image (SVG, PNG, JPG, WebP, max 4 MB) or remove the custom logo to restore the default.</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <input ref={logoInput} type="file" accept="image/*,.svg" className="hidden" onChange={(e) => onLogoUpload(e.target.files)} />
-                <Button type="button" variant="secondary" className="gap-1.5" disabled={logoBusy} onClick={() => logoInput.current?.click()}>
-                  <ImagePlus className="size-4" /> {logoBusy ? 'Working…' : brand?.logoUrl ? 'Replace' : 'Add logo'}
-                </Button>
-                {brand?.logoUrl && (
-                  <Button type="button" variant="danger" className="gap-1.5" disabled={logoBusy} onClick={onLogoRemove}>
-                    <Trash2 className="size-4" /> Remove
-                  </Button>
-                )}
-              </div>
-            </div>
-          </div>
+          {me.user.isMasterAdmin && (
+            <p className="mt-3 text-[12.5px] text-muted">
+              Logos are managed in <a href="#logo-branding" className="font-medium text-pine underline">Logo &amp; Branding</a> below — master admin only.
+            </p>
+          )}
 
           <div className="mt-2.5 rounded-card bg-surface p-4 shadow-card">
             <div className="flex flex-wrap items-center gap-4">
@@ -1692,6 +1679,18 @@ export function Settings() {
         </section>
       )}
       {me.user.isMasterAdmin && (
+        <section className="mt-7 scroll-mt-4" id="logo-branding">
+          <h2 className="text-[14px] font-semibold">Logo &amp; Branding</h2>
+          <p className="mt-0.5 text-[12.5px] text-muted">
+            Master admin only. Upload a logo, check the preview, then publish. The live logo does not change until you
+            publish, and the logo it replaces is kept so you can restore it.
+          </p>
+          <div className="mt-3">
+            <LogoManager />
+          </div>
+        </section>
+      )}
+      {me.user.isMasterAdmin && (
         <section className="mt-7">
           <h2 className="text-[14px] font-semibold">Demo content</h2>
           <div className="mt-3 divide-y divide-line rounded-card border border-line">
@@ -1802,6 +1801,73 @@ export function Settings() {
           subtitle="Drag to position and zoom to frame your profile photo."
         />
       )}
+    </div>
+  )
+}
+
+
+function JuniorCard({
+  record,
+  isSelf,
+  isParent,
+  onWithdraw,
+  onResend,
+  busy,
+}: {
+  record: JuniorRecord
+  isSelf?: boolean
+  isParent?: boolean
+  onWithdraw: (sub: string) => void
+  onResend: (sub: string) => void
+  busy: boolean
+}) {
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false)
+  const pending = record.status === 'pending_parent_approval' || record.status === 'pending_verification'
+  return (
+    <div className="rounded-tile border border-line bg-surface-2/50 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-[13.5px] font-semibold">
+            {record.name}{' '}
+            <span className="ml-1 inline-flex rounded-full bg-surface px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted ring-1 ring-line">
+              {record.statusLabel}
+            </span>
+          </p>
+          <p className="mt-1 text-[12px] leading-relaxed text-muted">
+            {record.age !== null ? `Age ${record.age} · ` : ''}
+            {record.dateOfBirth ? `Date of birth ${record.dateOfBirth} · ` : ''}
+            {record.guardianName ? `Guardian ${record.guardianName}` : ''}
+            {record.approvedAt ? ` · Approved ${formatDmyDate(record.approvedAt)}` : ''}
+            {record.withdrawnAt ? ` · Consent withdrawn ${formatDmyDate(record.withdrawnAt)}` : ''}
+          </p>
+          {pending && <p className="mt-1.5 text-[12px] leading-relaxed text-muted">{JUNIOR_NOT_APPROVED_MESSAGE}</p>}
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {pending && (
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => onResend(record.sub)}>
+            Resend approval link
+          </Button>
+        )}
+        {record.hasConsent && record.status === 'approved' && (isSelf || isParent) && (
+          <>
+            {!confirmWithdraw ? (
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirmWithdraw(true)}>
+                Withdraw consent
+              </Button>
+            ) : (
+              <>
+                <Button size="sm" variant="danger" disabled={busy} onClick={() => onWithdraw(record.sub)}>
+                  Confirm withdrawal — cancel future hikes
+                </Button>
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirmWithdraw(false)}>
+                  Keep consent
+                </Button>
+              </>
+            )}
+          </>
+        )}
+      </div>
     </div>
   )
 }

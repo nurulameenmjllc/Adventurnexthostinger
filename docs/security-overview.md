@@ -66,13 +66,96 @@ All file upload endpoints validate:
 ## Security headers
 
 All responses include the following security headers (configured in
-`src/worker/index.ts`):
+`src/worker/security-headers.ts` and applied by `src/worker/index.ts`):
+- `Content-Security-Policy`: same-origin default; scripts from the site and
+  Google Analytics; inline styles for React; frames only for Instagram,
+  YouTube and Wikiloc; no framing of this site (`frame-ancestors 'none'`).
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`
 - `X-Content-Type-Options: nosniff`
 - `X-Frame-Options: DENY`
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Permissions-Policy: camera=(), microphone=(), geolocation=()`
-- `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`
 - `X-XSS-Protection: 0` (disabled — modern recommendation)
+
+The shell has no inline scripts: theme setup is `/theme-init.js` and GA4 setup
+is `/ga-init.js`, so `script-src` needs no `'unsafe-inline'`. A route can set a
+stricter `Content-Security-Policy`; the middleware keeps it.
+
+## Rate limiting
+
+Per-caller fixed-window limits run in memory per server process or Worker
+isolate (`src/worker/rate-limit.ts`):
+
+- Every `/api/*` route: 300 requests per minute.
+- Every `/auth/*` route: 30 requests per minute.
+- Local sign-in (`POST /auth/local/signin`): 10 attempts per 5 minutes.
+- Local registration: 5 attempts per 10 minutes.
+- Forgot password: 3 requests per 15 minutes.
+- Reset password: 10 requests per 15 minutes.
+- Freebuff auth (`/auth/freebuff/*`): 30 requests per minute.
+
+The caller key is `cf-connecting-ip`, then `x-forwarded-for`, then
+`x-real-ip`. Over-limit requests answer `429` with a `Retry-After` header
+and `{ error: 'too_many_requests' }`.
+
+## CORS
+
+Cross-origin access uses an exact origin allowlist (`src/worker/cors.ts`):
+
+- `APP_ORIGIN` is always allowed.
+- `CORS_ALLOWED_ORIGINS` adds extra origins as a comma-separated list.
+- When `APP_ORIGIN` is unset, the request's own origin is the only default.
+- No wildcard `*` is ever sent. `Origin: null` is refused.
+
+Allowed origins get `Access-Control-Allow-Origin` with the exact origin,
+`Access-Control-Allow-Credentials: true`, and `Vary: Origin`. Preflight
+`OPTIONS` requests answer `204` with fixed allowed methods and headers. A
+preflight from an unknown origin answers `403` with `cors_origin_denied`.
+
+Same-origin checks for browser writes in auth, admin, junior, photo-month and
+trip routes use the same allowlist. They still accept `Sec-Fetch-Site:
+same-origin` when an `Origin` header is absent.
+
+## Audit logging
+
+Audit rows live in the append-only `audit_log` table (`src/worker/audit.ts`).
+They record the actor, action, target, outcome, client IP, user agent, method,
+path, status and request ID. The master admin reads recent entries from
+`GET /api/admin/audit`.
+
+What is recorded:
+
+- Business actions call `recordAudit()` directly, for example trip changes,
+  admin actions, moderation, backup and restore.
+- `auditApiRequests()` logs every mutating `/api/*` request and every refused or
+  failed API request (`401`, `403`, `429` and `5xx`). Telemetry endpoints
+  (`/api/client-errors`, `/api/signin-analytics`) are excluded.
+- Local authentication logs sign-in success and failure, registration,
+  sign-out, password reset requests and completion, and rate-limit refusals.
+- Freebuff authentication logs `/auth/freebuff/*` sign-in, callback, sign-out
+  and rate-limit events. The session lookup endpoint is not logged.
+
+Redaction rules:
+
+- Request bodies, cookies, query strings, passwords, tokens, session values,
+  API keys, OTPs and similar secrets are never written to the audit row.
+- Sensitive field names are replaced with `[REDACTED]`. This includes password,
+  token, secret, authorization, cookie, session, API key, email, phone, address,
+  medical, allergy, medication, insurance, emergency contact, guardian and
+  membership number fields.
+- Free text is masked for bearer tokens, JWTs, token query parameters,
+  `password=...` pairs, email addresses and long hex secrets.
+- Rows are redacted again when read, so old entries written before these rules
+also return safe output.
+- Error monitoring messages, stacks, URLs and extra fields use the same
+  redaction.
+
+## Data directory safety
+
+On Hostinger the server checks `DATA_DIR`, `DB_PATH` and `FILES_DIR` before it
+creates any folder or opens the database (`src/server/data-dir.ts`). It refuses
+to start when a path is inside `public_html` or the static build folder,
+because Hostinger replaces those folders on each deploy.
 
 ## Admin access
 

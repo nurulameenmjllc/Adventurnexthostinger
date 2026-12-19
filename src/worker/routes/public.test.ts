@@ -12,7 +12,17 @@ import { publicRoutes } from './public'
  * does *not* carry: no WhatsApp invite and no organiser notes leave the worker.
  */
 
-const MEET_AT = Date.UTC(2026, 11, 15, 5)
+// A fixed date stops working once that day passes (the 15 December 2026
+// fixture expired on 14 December), so the fixture hike is always seven days
+// from today at 05:00 UTC, which is 09:00 in Dubai.
+const MEET_AT = (() => {
+  const d = new Date(Date.now() + 7 * 86_400_000)
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 5)
+})()
+
+/** A 20261215T050000Z style stamp for a moment relative to the fixture hike. */
+const icsStamp = (offsetMs: number) =>
+  new Date(MEET_AT + offsetMs).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
 
 const tripRow = {
   id: 'trip-1',
@@ -163,6 +173,19 @@ describe('the public window', () => {
     expect(upcoming.headers.get('cache-control')).toBe('private, max-age=60')
   })
 
+  it('treats a hike next week as upcoming and a hike last week as history', async () => {
+    const app = appFor()
+    const nextWeek = await app.request('/api/public/trips/trip-1', {}, env(fakeDb()))
+    expect(nextWeek.headers.get('cache-control')).toBe('private, max-age=60')
+    // Relative to now, so this check keeps its meaning after any calendar date.
+    const lastWeek = await app.request(
+      '/api/public/trips/trip-1',
+      {},
+      env(fakeDb({ trip: { ...tripRow, meet_at: Date.now() - 7 * 86_400_000 } })),
+    )
+    expect(lastWeek.headers.get('cache-control')).toBe('private, max-age=3600')
+  })
+
   it('lists the trail library and a trail with its upcoming hikes', async () => {
     const db = fakeDb()
     const app = appFor()
@@ -200,8 +223,8 @@ describe('the public window', () => {
 
     const body = await response.text()
     expect(body).toContain('BEGIN:VCALENDAR')
-    expect(body).toContain('DTSTART:20261215T050000Z')
-    expect(body).toContain('DTEND:20261215T090000Z')
+    expect(body).toContain(`DTSTART:${icsStamp(0)}`)
+    expect(body).toContain(`DTEND:${icsStamp(4 * 3_600_000)}`)
     expect(body).toContain('LOCATION:Wadi Shawka car park')
     expect(body).toContain('SUMMARY:Wadi Shawka loop')
     // The same rule as the page: no invite, no organiser notes.

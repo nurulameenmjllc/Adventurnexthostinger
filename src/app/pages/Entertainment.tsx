@@ -603,7 +603,7 @@ export function Entertainment() {
               </span>
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold">{item.tip}</p>
-                <p className="text-[10px] text-faint">{item.explains}</p>
+                <p className="text-[10px] text-muted">{item.explains}</p>
               </div>
             </article>
           ))}

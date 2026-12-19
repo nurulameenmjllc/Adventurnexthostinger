@@ -3,11 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema } from './db'
 import { HEAT_ALERT_DAYS, heatOrganizerMessage, heatWarningMessage, sweepHeatAlerts } from './heat'
-import { sqliteD1 } from './test-d1'
+import { DAY_MS, sqliteD1 } from './test-d1'
 import { FORECAST_HORIZON_DAYS, localParts } from '../shared/weather'
 
 const ENV = { APP_ORIGIN: 'http://localhost', RESEND_API_KEY: 'test-key' } as never
-const DAY = 86_400_000
 
 let db: DatabaseSync
 
@@ -87,7 +86,7 @@ const notifications = () =>
 
 describe('heat forecast alerts', () => {
   it('warns every live RSVP and suggests an earlier start, once', async () => {
-    const meetAt = Date.now() + 2 * DAY
+    const meetAt = Date.now() + 2 * DAY_MS
     insertTrip('hot', meetAt, 'Wadi Shawka, RAK')
     const sent = stubForecast(42, meetAt)
 
@@ -108,7 +107,7 @@ describe('heat forecast alerts', () => {
   })
 
   it('does not push a warning for a hike more than a week away', async () => {
-    const meetAt = Date.now() + 10 * DAY
+    const meetAt = Date.now() + 10 * DAY_MS
     insertTrip('far', meetAt, 'Wadi Shawka, RAK')
     const sent = stubForecast(42, meetAt)
 
@@ -121,7 +120,7 @@ describe('heat forecast alerts', () => {
   })
 
   it('stays quiet below the 40°C threshold', async () => {
-    const meetAt = Date.now() + 3 * DAY
+    const meetAt = Date.now() + 3 * DAY_MS
     insertTrip('cool', meetAt, 'Jebel Jais, RAK')
     const sent = stubForecast(39, meetAt)
 
@@ -132,7 +131,7 @@ describe('heat forecast alerts', () => {
   })
 
   it('sends heat warnings to opted-in members and the organiser on WhatsApp', async () => {
-    const meetAt = Date.now() + 2 * DAY
+    const meetAt = Date.now() + 2 * DAY_MS
     insertTrip('wa-heat', meetAt, 'Wadi Shawka, RAK')
     db.exec(`UPDATE hikers SET phone = '+971500000000', whatsapp_opt_in = 1 WHERE sub IN ('organizer', 'hiker', 'waiting')`)
     const sent = stubForecast(42, meetAt)
@@ -159,7 +158,7 @@ describe('heat forecast alerts', () => {
   })
 
   it('puts the temperature, advice and earlier-start suggestion in the words', () => {
-    const meetAt = Date.now() + 2 * DAY
+    const meetAt = Date.now() + 2 * DAY_MS
     const heat = {
       trip: {
         id: 'hot',

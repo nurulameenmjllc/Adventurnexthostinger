@@ -13,6 +13,7 @@ import {
   mapTrip,
   notGeneratedTripSql,
   notSocialEventSql,
+  likeContains,
   now,
   requireDb,
 } from '../db'
@@ -323,7 +324,7 @@ publicRoutes.get('/hikers', async (c) => {
   const rawQ = c.req.query('q') ?? ''
   if (rawQ.length > 80) return c.json({ error: 'Search term too long.' }, 400)
   const q = rawQ.trim()
-  const like = `%${q.replace(/[%_]/g, '')}%`
+  const like = likeContains(q)
   const rows = await db
     .prepare(
       `SELECT h.*,
@@ -335,7 +336,7 @@ publicRoutes.get('/hikers', async (c) => {
         MAX(l.hiked_on) AS last_hike_on,
         (SELECT COUNT(*) FROM trips p WHERE p.organizer_sub = h.sub AND ${notSocialEventSql('p')} AND ${notGeneratedTripSql('p')}) AS hosted_count
        FROM hikers h LEFT JOIN logs l ON l.hiker_sub = h.sub AND ${NOT_SOCIAL_EVENT_LOG}
-       WHERE h.name LIKE ? OR h.home_base LIKE ?
+       WHERE h.name LIKE ? ESCAPE '\\' OR h.home_base LIKE ? ESCAPE '\\'
        GROUP BY h.sub
        ORDER BY hike_count DESC, h.name COLLATE NOCASE
        LIMIT 100`,
@@ -471,8 +472,7 @@ publicRoutes.get('/news', async (c) => {
   }
   if (q) {
     // Treat % and _ as literal characters rather than SQL LIKE wildcards.
-    const escaped = q.replace(/[\\%_]/g, (char) => `\\${char}`)
-    const like = `%${escaped}%`
+    const like = likeContains(q)
     where.push(`(n.title LIKE ? ESCAPE '\\' OR n.description LIKE ? ESCAPE '\\' OR n.source_name LIKE ? ESCAPE '\\')`)
     filters.push(like, like, like)
   }

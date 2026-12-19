@@ -181,7 +181,7 @@ export function SignIn({ notice }: { notice?: string } = {}) {
     <div className="grid h-full lg:grid-cols-[1fr_1fr]">
       <div className="flex flex-col justify-between p-8 sm:p-12">
         <div className="flex items-center gap-2.5">
-          <BrandMark size={34} />
+          <BrandMark size={34} slot="login" />
           <span className="display text-[17px] font-semibold">Adventur Next</span>
         </div>
 
@@ -304,7 +304,7 @@ export function ResetPassword() {
     <div className="grid h-full place-items-center p-6">
       <form onSubmit={submit} className="grid w-full max-w-md gap-3">
         <div className="flex items-center gap-2.5">
-          <BrandMark size={34} />
+          <BrandMark size={34} slot="login" />
           <span className="display text-[17px] font-semibold">Adventur Next</span>
         </div>
         <h1 className="display mt-2 text-[24px] font-semibold tracking-tight">Choose a new password</h1>

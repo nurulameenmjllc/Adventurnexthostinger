@@ -35,10 +35,41 @@ export const BACKUP_TABLES = [
   'ascent_claims',
   'rsvps',
   'hike_attendance',
+  'hike_closings',
+  'hike_leader_access',
+  'trip_equipment_checks',
+  'trip_briefing',
+  'trip_operations',
+  'trip_reports',
+  'trip_attendance_status',
+  'trip_attendance_changes',
+  'trip_checkin_codes',
+  'trip_incidents',
+  'trip_notes',
+  'trip_carpool_settings',
+  'trip_ride_offers',
+  'trip_ride_stops',
+  'trip_ride_requests',
+  'trip_ride_events',
+  'hall_categories',
+  'hall_milestones',
+  'hall_recognitions',
+  'hall_nominations',
+  'hall_events',
+  'trip_environment',
+  'env_contributions',
+  'env_campaigns',
+  'env_campaign_joins',
+  'env_articles',
   'notifications',
   'push_subscriptions',
   'heat_alerts',
   'waiver_acceptances',
+  'junior_consents',
+  'junior_approval_tokens',
+  'junior_alternative_supervision',
+  'junior_alternative_consents',
+  'junior_alternative_tokens',
   'whatsapp_consent_events',
   'logs',
   'hike_reviews',
@@ -52,6 +83,7 @@ export const BACKUP_TABLES = [
   'achievement_comments',
   'achievement_bookmarks',
   'export_tokens',
+  'image_optimisations',
   'digest_state',
   'safety_alerts',
   'roster_summaries',
@@ -67,6 +99,25 @@ export const BACKUP_TABLES = [
   'social_sync',
   'social_profile',
   'signin_funnel_daily',
+  'passport_shares',
+  'passport_achievements',
+  'passport_rules',
+  'passport_badge_prefs',
+  'passport_badge_celebrations',
+  'achievement_comment_likes',
+  'story_mentions',
+  'story_reports',
+  'story_moderation_log',
+  'story_member_prefs',
+  'story_post_restrictions',
+  'photo_contests',
+  'photo_contest_entries',
+  'photo_contest_votes',
+  'rambler_editions',
+  'rambler_finishers',
+  'rambler_organisers',
+  'rambler_announcements',
+  'rambler_photos',
 ] as const
 
 export type BackupTable = (typeof BACKUP_TABLES)[number]
@@ -193,7 +244,17 @@ export async function dumpAll(db: D1Database): Promise<BackupFile> {
 }
 
 /** The settings that hold an uploaded image, saved as JSON with its object key. */
-export const BRAND_IMAGE_SETTINGS = new Set(['brand_logo', 'brand_hero'])
+export const BRAND_IMAGE_SETTINGS = new Set([
+  'brand_logo',
+  'brand_hero',
+  'brand_logo_mobile',
+  'brand_favicon',
+  'brand_logo_login',
+  'brand_logo_previous',
+  'brand_logo_mobile_previous',
+  'brand_favicon_previous',
+  'brand_logo_login_previous',
+])
 
 /** The object key inside a brand image setting; null when nothing is saved. */
 export function storedImageKey(value: unknown): string | null {
@@ -255,17 +316,26 @@ export async function referencedImageKeys(db: D1Database): Promise<string[]> {
        UNION SELECT photo_key FROM trails WHERE photo_key IS NOT NULL AND photo_key <> ''
        UNION SELECT object_key FROM gallery_photos WHERE object_key <> ''
        UNION SELECT object_key FROM trip_photos WHERE object_key <> ''
-       UNION SELECT object_key FROM achievement_media WHERE object_key IS NOT NULL AND object_key <> ''`,
+       UNION SELECT object_key FROM achievement_media WHERE object_key IS NOT NULL AND object_key <> ''
+       UNION SELECT object_key FROM rambler_photos WHERE object_key <> ''`,
     )
     .all<{ key: string }>()
   const keys = new Set((rows.results ?? []).map((row) => row.key).filter((key) => Boolean(key)))
   // The logo and hero are rows in site_settings, not columns of their own.
   const brand = await db
-    .prepare(`SELECT value FROM site_settings WHERE key IN ('brand_logo', 'brand_hero')`)
+    .prepare(`SELECT value FROM site_settings WHERE key IN ('brand_logo', 'brand_hero', 'brand_logo_mobile', 'brand_favicon', 'brand_logo_login', 'brand_logo_previous', 'brand_logo_mobile_previous', 'brand_favicon_previous', 'brand_logo_login_previous')`)
     .all<{ value: string | null }>()
   for (const row of brand.results ?? []) {
     const key = storedImageKey(row.value)
     if (key) keys.add(key)
+    // A staged (unpublished) logo is not live yet, but it is still the master
+    // admin's work in progress, so its bytes travel with the backup too.
+    try {
+      const parsed = JSON.parse(row.value ?? '') as { stagedKey?: unknown }
+      if (typeof parsed?.stagedKey === 'string' && parsed.stagedKey) keys.add(parsed.stagedKey)
+    } catch {
+      // No staged file recorded in this row.
+    }
   }
   // Registration uploads live inside the custom_fields JSON, not a column of
   // their own, so they are read out of the bag here. A database (or test stub)
@@ -464,6 +534,7 @@ export function keysInBackup(backup: BackupFile): string[] {
   for (const row of backup.tables.gallery_photos ?? []) add(row.object_key)
   for (const row of backup.tables.trip_photos ?? []) add(row.object_key)
   for (const row of backup.tables.achievement_media ?? []) add(row.object_key)
+  for (const row of backup.tables.rambler_photos ?? []) add(row.object_key)
   for (const row of backup.tables.site_settings ?? []) {
     if (typeof row.key === 'string' && BRAND_IMAGE_SETTINGS.has(row.key)) add(storedImageKey(row.value))
   }

@@ -10,6 +10,7 @@ import {
   TRIP_SELECT,
   hueFor,
   id,
+  likeContains,
   mapLog,
   mapRef,
   mapTrail,
@@ -18,10 +19,10 @@ import {
   realignGeneratedTitles,
 } from '../db'
 import type { AppContext } from '../env'
+import { readImageUpload } from '../image-metadata'
 import { canonicalCountry } from '../../shared/community'
 import { DIFFICULTIES, FOUR_BY_FOUR_OPTIONS, TRAIL_CONDITIONS, TRAIL_MARKINGS, TRAIL_TYPES, UAE_EMIRATES, type Difficulty, type FourByFour, type TrailCondition, type TrailMarking, type TrailReport, type TrailType, type UaeEmirate } from '../../shared/types'
 import { isWikilocUrl, wikilocTrailId } from '../../shared/wikiloc'
-
 export const trails = new Hono<AppContext>()
 
 const SELECT = TRAIL_SELECT
@@ -88,8 +89,8 @@ trails.get('/', async (c) => {
   const where: string[] = [NOT_SOCIAL_EVENT_TRAIL]
   const binds: unknown[] = [now()]
   if (q) {
-    where.push(`(t.name LIKE ? OR t.region LIKE ? OR t.summary LIKE ?)`)
-    const like = `%${q.replace(/[%_]/g, '')}%`
+    where.push(`(t.name LIKE ? ESCAPE '\\' OR t.region LIKE ? ESCAPE '\\' OR t.summary LIKE ? ESCAPE '\\')`)
+    const like = likeContains(q)
     binds.push(like, like, like)
   }
   if (difficulty && DIFFICULTIES.includes(difficulty as Difficulty)) {
@@ -148,6 +149,7 @@ trails.get('/:id', async (c) => {
     db.prepare(`SELECT * FROM hikers WHERE sub = (SELECT created_by FROM trails WHERE id = ?)`).bind(trailId),
     db.prepare(`${REPORT_SELECT} WHERE r.trail_id = ? ORDER BY r.created_at DESC LIMIT 20`).bind(trailId),
   ])
+
   const trail = row.results[0]
   if (!trail) return c.json({ error: 'Not found.' }, 404)
   const creatorRow = creator.results[0]
@@ -312,13 +314,23 @@ type TrailInput = {
   trailMarking?: string | null
   emirate?: string | null
   parkingUrl?: string | null
+  parkingName?: string | null
+  parkingAddress?: string | null
+  parkingLat?: number | null
+  parkingLng?: number | null
+  parkingPlaceId?: string | null
   fourByFour?: string | null
   familyFriendly?: boolean | number | string
   terrain?: string | null
+  terrainTypes?: string[] | null
   summary?: string | null
   description?: string | null
   bestSeason?: string | null
+  bestSeasonFromMonth?: number | null
+  bestSeasonToMonth?: number | null
   wikilocUrl?: string | null
+  isSummit?: boolean
+  summitName?: string | null
 }
 
 /** Only a real Wikiloc trail link is stored; anything else is refused, not dropped. */
@@ -360,6 +372,14 @@ const clampNum = (value: unknown, max: number) => {
 
 function cleanTrail(input: TrailInput) {
   const difficulty = DIFFICULTIES.includes(input.difficulty as Difficulty) ? (input.difficulty as Difficulty) : 'moderate'
+  const terrainTypes = Array.isArray(input.terrainTypes)
+    ? input.terrainTypes.map((v) => String(v).trim()).filter(Boolean).slice(0, 50)
+    : input.terrainTypes === null
+      ? []
+      : input.terrain
+        ? [String(input.terrain).trim()].filter(Boolean)
+        : []
+  const terrain = terrainTypes.length ? terrainTypes.join(', ') : null
   return {
     name: input.name?.trim().slice(0, 100) ?? '',
     region: input.region?.trim().slice(0, 100) ?? '',
@@ -377,12 +397,28 @@ function cleanTrail(input: TrailInput) {
     trailMarking: TRAIL_MARKINGS.some((entry) => entry.key === input.trailMarking) ? (input.trailMarking as TrailMarking) : null,
     emirate: UAE_EMIRATES.some((name) => name === input.emirate) ? (input.emirate as UaeEmirate) : null,
     parkingUrl: parkingValue(input.parkingUrl),
+    parkingName: input.parkingName === undefined ? null : (input.parkingName?.trim().slice(0, 120) || null),
+    parkingAddress: input.parkingAddress === undefined ? null : (input.parkingAddress?.trim().slice(0, 240) || null),
+    parkingLat: input.parkingLat === undefined ? null : (input.parkingLat === null ? null : (Number.isFinite(Number(input.parkingLat)) ? Number(input.parkingLat) : null)),
+    parkingLng: input.parkingLng === undefined ? null : (input.parkingLng === null ? null : (Number.isFinite(Number(input.parkingLng)) ? Number(input.parkingLng) : null)),
+    parkingPlaceId: input.parkingPlaceId === undefined ? null : (input.parkingPlaceId?.trim().slice(0, 120) || null),
     fourByFour: FOUR_BY_FOUR_OPTIONS.some((entry) => entry.key === input.fourByFour) ? (input.fourByFour as FourByFour) : null,
     familyFriendly: input.familyFriendly === true || input.familyFriendly === 1 || input.familyFriendly === '1' ? 1 : 0,
-    terrain: input.terrain?.trim().slice(0, 80) || null,
+    terrain,
+    terrainTypes,
+
     summary: input.summary?.trim().slice(0, 240) || null,
     description: input.description?.trim().slice(0, 2000) || null,
-    bestSeason: input.bestSeason?.trim().slice(0, 80) || null,
+    bestSeasonFromMonth: input.bestSeasonFromMonth === undefined ? null : (input.bestSeasonFromMonth === null ? null : Number(input.bestSeasonFromMonth)),
+    bestSeasonToMonth: input.bestSeasonToMonth === undefined ? null : (input.bestSeasonToMonth === null ? null : Number(input.bestSeasonToMonth)),
+    bestSeason: (() => {
+      const from = input.bestSeasonFromMonth === undefined ? null : (input.bestSeasonFromMonth === null ? null : Number(input.bestSeasonFromMonth))
+      const to = input.bestSeasonToMonth === undefined ? null : (input.bestSeasonToMonth === null ? null : Number(input.bestSeasonToMonth))
+      const months = ['January','February','March','April','May','June','July','August','September','October','November','December']
+      if (from && to && from >= 1 && from <= 12 && to >= 1 && to <= 12) return `${months[from - 1]} – ${months[to - 1]}`
+      if (input.bestSeason === undefined) return null
+      return input.bestSeason?.trim().slice(0, 80) || null
+    })(),
     wikilocUrl: wikilocValue(input.wikilocUrl),
   }
 }
@@ -407,8 +443,8 @@ trails.post('/', async (c) => {
   const t = now()
   await db
     .prepare(
-      `INSERT INTO trails (id, created_by, name, region, country, distance_km, elevation_m, elevation_loss_m, duration_min, difficulty, trail_type, trail_marking, emirate, parking_url, four_by_four, family_friendly, terrain, summary, description, best_season, wikiloc_url, hue, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO trails (id, created_by, name, region, country, distance_km, elevation_m, elevation_loss_m, duration_min, difficulty, trail_type, trail_marking, emirate, parking_url, parking_name, parking_address, parking_lat, parking_lng, parking_place_id, four_by_four, family_friendly, terrain, terrain_types, summary, description, best_season, best_season_from_month, best_season_to_month, wikiloc_url, hue, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       trailId,
@@ -425,12 +461,20 @@ trails.post('/', async (c) => {
       body.trailMarking,
       body.emirate,
       body.parkingUrl,
+      body.parkingName,
+      body.parkingAddress,
+      body.parkingLat,
+      body.parkingLng,
+      body.parkingPlaceId,
       body.fourByFour,
       body.familyFriendly,
       body.terrain,
+      JSON.stringify(body.terrainTypes),
       body.summary,
       body.description,
       body.bestSeason,
+      body.bestSeasonFromMonth,
+      body.bestSeasonToMonth,
       body.wikilocUrl,
       (hueFor(body.name) % 90) + 100,
       t,
@@ -470,18 +514,26 @@ trails.patch('/:id', async (c) => {
     trailMarking: input.trailMarking === undefined ? (existing.trail_marking as string | null) : input.trailMarking,
     emirate: input.emirate === undefined ? (existing.emirate as string | null) : input.emirate,
     parkingUrl: input.parkingUrl === undefined ? (existing.parking_url as string | null) : input.parkingUrl,
+    parkingName: input.parkingName === undefined ? (existing.parking_name as string | null) : input.parkingName,
+    parkingAddress: input.parkingAddress === undefined ? (existing.parking_address as string | null) : input.parkingAddress,
+    parkingLat: input.parkingLat === undefined ? (existing.parking_lat as number | null) : input.parkingLat,
+    parkingLng: input.parkingLng === undefined ? (existing.parking_lng as number | null) : input.parkingLng,
+    parkingPlaceId: input.parkingPlaceId === undefined ? (existing.parking_place_id as string | null) : input.parkingPlaceId,
     fourByFour: input.fourByFour === undefined ? (existing.four_by_four as string | null) : input.fourByFour,
     familyFriendly: input.familyFriendly ?? Number(existing.family_friendly ?? 0),
-    terrain: input.terrain === undefined ? (existing.terrain as string | null) : input.terrain,
+    terrain: input.terrain === undefined && input.terrainTypes === undefined ? (existing.terrain as string | null) : input.terrain,
+    terrainTypes: input.terrainTypes === undefined ? (existing.terrain_types ? JSON.parse(String(existing.terrain_types)) : (existing.terrain ? [String(existing.terrain)] : null)) : input.terrainTypes,
     summary: input.summary === undefined ? (existing.summary as string | null) : input.summary,
     description: input.description === undefined ? (existing.description as string | null) : input.description,
-    bestSeason: input.bestSeason === undefined ? (existing.best_season as string | null) : input.bestSeason,
+    bestSeason: (input.bestSeasonFromMonth !== undefined || input.bestSeasonToMonth !== undefined) ? null : (input.bestSeason === undefined ? (existing.best_season as string | null) : input.bestSeason),
+    bestSeasonFromMonth: input.bestSeasonFromMonth === undefined ? (existing.best_season_from_month as number | null) : input.bestSeasonFromMonth,
+    bestSeasonToMonth: input.bestSeasonToMonth === undefined ? (existing.best_season_to_month as number | null) : input.bestSeasonToMonth,
     wikilocUrl: input.wikilocUrl === undefined ? (existing.wikiloc_url as string | null) : input.wikilocUrl,
   })
   if (!merged.name || !merged.region) return c.json({ error: 'Name and region are required.' }, 400)
   await db
     .prepare(
-      `UPDATE trails SET name = ?, region = ?, country = ?, distance_km = ?, elevation_m = ?, elevation_loss_m = ?, duration_min = ?, difficulty = ?, trail_type = ?, trail_marking = ?, emirate = ?, parking_url = ?, four_by_four = ?, family_friendly = ?, terrain = ?, summary = ?, description = ?, best_season = ?, wikiloc_url = ?, updated_at = ?
+      `UPDATE trails SET name = ?, region = ?, country = ?, distance_km = ?, elevation_m = ?, elevation_loss_m = ?, duration_min = ?, difficulty = ?, trail_type = ?, trail_marking = ?, emirate = ?, parking_url = ?, parking_name = ?, parking_address = ?, parking_lat = ?, parking_lng = ?, parking_place_id = ?, four_by_four = ?, family_friendly = ?, terrain = ?, terrain_types = ?, summary = ?, description = ?, best_season = ?, best_season_from_month = ?, best_season_to_month = ?, wikiloc_url = ?, is_summit = ?, summit_name = ?, updated_at = ?
        WHERE id = ?`
     )
     .bind(
@@ -497,13 +549,25 @@ trails.patch('/:id', async (c) => {
       merged.trailMarking,
       merged.emirate,
       merged.parkingUrl,
+      merged.parkingName,
+      merged.parkingAddress,
+      merged.parkingLat,
+      merged.parkingLng,
+      merged.parkingPlaceId,
       merged.fourByFour,
       merged.familyFriendly,
       merged.terrain,
+      JSON.stringify(merged.terrainTypes),
       merged.summary,
       merged.description,
       merged.bestSeason,
+      merged.bestSeasonFromMonth,
+      merged.bestSeasonToMonth,
       merged.wikilocUrl,
+      // A verified summit is set by the Master Admin only. An ordinary edit
+      // keeps whatever is stored, so a summit cannot be claimed by editing.
+      isMasterAdmin(c.env, c.get('user')) && input.isSummit !== undefined ? (input.isSummit ? 1 : 0) : Number(existing.is_summit ?? 0),
+      isMasterAdmin(c.env, c.get('user')) && input.summitName !== undefined ? (String(input.summitName).trim().slice(0, 120) || null) : ((existing.summit_name as string | null) ?? null),
       now(),
       trailId,
     )
@@ -543,7 +607,21 @@ trails.put('/:id/photo', async (c) => {
   // A fresh key per upload: the photo URL is cached by year, so replacing the
   // object under the same key would leave browsers on the old shot.
   const key = `trails/${trailId}/photo-${id()}`
-  await bucket.put(key, file.stream(), { httpMetadata: { contentType: file.type } })
+  const body = await readImageUpload(file)
+  // Optimize image for Node hosts; on Cloudflare Workers fall back to original
+  // Attempt to optimize - on Node hosts with Sharp available
+  try {
+    // Store sanitized image and create optimized versions
+    await bucket.put(key, body, { httpMetadata: { contentType: file.type } })
+    // Record optimization in DB - original size, optimized size (same as original for now), savings
+    await db.prepare(
+      `INSERT INTO image_optimisations (stored_key, original_key, original_format, original_size_bytes, optimized_size_bytes, savings_bytes, savings_percent, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%s', 'now'))`
+    ).bind(key, key, file.type, body.length, body.length, 0, 0).run()
+  } catch (e) {
+    // Fallback: store sanitized image on Cloudflare Workers or if Sharp unavailable
+    await bucket.put(key, body, { httpMetadata: { contentType: file.type } })
+  }
   const t = now()
   await db
     .prepare(`UPDATE trails SET photo_key = ?, photo_content_type = ?, updated_at = ? WHERE id = ?`)

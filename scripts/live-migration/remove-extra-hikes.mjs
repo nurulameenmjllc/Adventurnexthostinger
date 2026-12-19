@@ -15,11 +15,16 @@
 
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync, existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 const APPLY = process.argv.includes('--apply')
 const BACKUPS = 'C:/Users/NURUL/Documents/AdventurNext-Backups/live-schedule-2026-12-11'
-const DB = 'C:/Users/NURUL/AppData/Local/Temp/an-hostinger-preview/adventurnext.db'
+const DATA_DIR = 'C:/Users/NURUL/Documents/AdventurNext-Backups/live-restored-data'
+const DB = `${DATA_DIR}/adventurnext.db`
+
+console.log(`Data folder: ${DATA_DIR}`)
+console.log(`Database: ${DB}`)
+console.log(`Source JSON: ${BACKUPS}`)
 
 const tripsPath = `${BACKUPS}/trips.json`
 if (!existsSync(DB)) { console.error('DB not found:', DB); process.exit(1) }
@@ -70,7 +75,7 @@ if (extra.length === 0) { console.log('Nothing to remove.'); db.close(); process
 
 // Backup first: a full snapshot of the DB before any delete.
 const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-const backupPath = join(BACKUPS, `preview-db-before-remove-extra-${stamp}.db`)
+const backupPath = join(DATA_DIR, `preview-db-before-remove-extra-${stamp}.db`)
 db.prepare("VACUUM INTO ?").run(backupPath)
 console.log('Backup saved:', backupPath)
 

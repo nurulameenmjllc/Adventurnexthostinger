@@ -49,7 +49,7 @@ siteSettings.delete('/', async (c) => {
 
   const db = c.get('db')
   const rows = await db
-    .prepare(`SELECT key FROM site_settings WHERE key NOT IN ('brand_logo', 'brand_hero', 'brand_hero_photo', 'brand_photo_band', 'brand_about_gallery', 'brand_category_tiles', 'brand_featured_photo', 'brand_home_lockup', 'brand_home_wordmark_size', 'brand_home_show_tagline', 'admin_emails')`)
+    .prepare(`SELECT key FROM site_settings WHERE key NOT IN ('brand_logo', 'brand_hero', 'brand_logo_mobile', 'brand_favicon', 'brand_logo_login', 'brand_logo_previous', 'brand_logo_mobile_previous', 'brand_favicon_previous', 'brand_logo_login_previous', 'brand_hero_photo', 'brand_photo_band', 'brand_about_gallery', 'brand_category_tiles', 'brand_featured_photo', 'brand_home_lockup', 'brand_home_wordmark_size', 'brand_home_show_tagline', 'admin_emails')`)
     .all<{ key: string }>()
   const removable = rows.results.map((row) => row.key)
   if (removable.length > 0) {

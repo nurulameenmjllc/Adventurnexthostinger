@@ -248,9 +248,9 @@ async function localProof() {
     if (!SKIP_REBUILD) {
       await server.stop()
       await sleep(300)
-      const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-      const build = spawnSync(npm, ['run', 'build:hostinger'], { cwd: root, encoding: 'utf8' })
-      report(build.status === 0, 'second deploy: full rebuild succeeded', build.status === 0 ? '' : (build.stderr ?? '').slice(-300))
+      // Use one shell string: Node 26 refuses to spawn .cmd files directly on Windows.
+      const build = spawnSync('npm run build:hostinger', { cwd: root, encoding: 'utf8', shell: true })
+      report(build.status === 0, 'second deploy: full rebuild succeeded', build.status === 0 ? '' : (build.error?.message || build.stderr || build.stdout || '').slice(-300))
       server = await startLocalServer(dataDir)
       await checkAvatar(server.baseUrl, await signIn(server.baseUrl), sub, 'after rebuild (second deploy)')
     }

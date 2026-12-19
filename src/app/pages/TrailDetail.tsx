@@ -7,7 +7,7 @@ import { LogRow } from '../components/logs'
 import { DateBlock, DifficultyChip, ElevationProfile, MountainScene, Stars, ascentLabel, distanceLabel, hasRoute } from '../components/trail'
 import { TrailConditions } from '../components/TrailConditions'
 import { Avatar, Button, Card, ConfirmDialog, EmptyState, Menu, Skeleton } from '../components/ui'
-import { FOUR_BY_FOUR_LABEL, TRAIL_MARKING_LABEL, TRAIL_TYPE_LABEL } from '../../shared/types'
+import { FOUR_BY_FOUR_LABEL, MONTHS, TRAIL_MARKING_LABEL, TRAIL_TYPE_LABEL } from '../../shared/types'
 import { wikilocEmbedUrl } from '../../shared/wikiloc'
 import { api, useApiMutation, useMe, useTrail } from '../lib/api'
 import { openWikilocMapByDefault, rememberWikilocMap } from '../lib/prefs'
@@ -157,15 +157,17 @@ export function TrailDetail() {
             </div>
           ))}
         </div>
-        {trail.parkingUrl && (
-          <div className="relative z-10 border-t border-white/10 px-5 py-3">
+        {(trail.parkingName || trail.parkingAddress || trail.parkingUrl || trail.parkingLat != null) && (
+          <div className="relative z-10 border-t border-white/10 px-5 py-3 space-y-1">
+            {trail.parkingName && <div className="text-[12.5px] font-medium text-white/85">Parking: {trail.parkingName}</div>}
+            {trail.parkingAddress && <div className="text-[12px] text-white/65">{trail.parkingAddress}</div>}
             <a
-              href={trail.parkingUrl}
+              href={trail.parkingLat != null && trail.parkingLng != null ? `https://www.google.com/maps?q=${trail.parkingLat},${trail.parkingLng}` : (trail.parkingUrl ?? '#')}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/85 transition-colors hover:text-white"
             >
-              <MapPin className="size-3.5" /> Parking location <span aria-hidden>↗</span>
+              <MapPin className="size-3.5" /> View Parking Location on Google Maps <span aria-hidden>↗</span>
             </a>
           </div>
         )}
@@ -244,11 +246,11 @@ export function TrailDetail() {
               <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3.5 text-[12.5px] sm:grid-cols-3">
                 <div>
                   <dt className="text-faint">Terrain</dt>
-                  <dd className="mt-0.5 font-medium">{trail.terrain ?? 'Mixed'}</dd>
+                  <dd className="mt-0.5 font-medium">{(trail.terrainTypes && trail.terrainTypes.length ? trail.terrainTypes.join(' · ') : trail.terrain) ?? 'Mixed'}</dd>
                 </div>
                 <div>
                   <dt className="text-faint">Best season</dt>
-                  <dd className="mt-0.5 font-medium">{trail.bestSeason ?? 'Year-round'}</dd>
+                  <dd className="mt-0.5 font-medium">{trail.bestSeasonFromMonth && trail.bestSeasonToMonth ? `${MONTHS[trail.bestSeasonFromMonth - 1]} – ${MONTHS[trail.bestSeasonToMonth - 1]}` : (trail.bestSeason ?? 'Year-round')}</dd>
                 </div>
                 <div>
                   <dt className="text-faint">Added by</dt>

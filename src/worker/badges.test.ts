@@ -14,6 +14,9 @@ const stats = (overrides: Partial<HikerStats> = {}): HikerStats => ({
   hardHikes: 0,
   seasonTrails: 0,
   nightHikes: 0,
+  photoWins: 0,
+  photoApproved: 0,
+  photoBestVotes: 0,
   lastHikeOn: null,
   ...overrides,
 })

@@ -1,5 +1,6 @@
-// The project has no @types/node, but `node:sqlite` ships with Node itself and
-// is the only way to run the real queries against a real engine in a unit test.
+// `node:sqlite` ships with Node itself and is the only way to run real queries
+// against a real engine in a unit test. This local shape keeps the tests typed
+// with or without an @types/node package in the tree.
 declare module 'node:sqlite' {
   export class DatabaseSync {
     constructor(path: string)

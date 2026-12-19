@@ -144,6 +144,55 @@ async function main() {
     report(Boolean(row), 'a reset token row was written before the mail send failed')
     report(!row?.used_at && Number(row?.expires_at) > Date.now(), 'token is unused and inside its 1-hour window',
       `expires ${row ? new Date(Number(row.expires_at)).toISOString() : 'n/a'}`)
+
+    // Migrated member: exists in hikers with an email but has no local_credentials
+    // row yet. Self-service Forgot password must still create a reset link.
+    const migratedEmail = 'migrated-check@example.com'
+    const migratedSub = 'freebuff-migrated-sub'
+    {
+      const { DatabaseSync } = await import('node:sqlite')
+      const db = new DatabaseSync(join(dataDir, 'adventurnext.db'))
+      // Stored email has mixed case and spaces; the lookup must still match it.
+      db.prepare(`INSERT INTO hikers (sub, name, email, registration_complete, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)`)
+        .run(migratedSub, 'Migrated Member', '  Migrated-Check@Example.com  ', Date.now(), Date.now())
+      db.close()
+    }
+    const migratedForgot = await post(baseUrl, '/auth/local/forgot-password', { email: migratedEmail.toUpperCase() })
+    report(migratedForgot.status === 503,
+      'migrated member without a local password reaches the mail step', `-> ${migratedForgot.status}`)
+    const migratedToken = await readToken(dataDir, migratedSub)
+    report(Boolean(migratedToken), 'a reset token row is written for the migrated member')
+    const mplain = 'migrated-token-' + sha256(migratedSub + String(Date.now())).slice(0, 32)
+    {
+      const { DatabaseSync } = await import('node:sqlite')
+      const db = new DatabaseSync(join(dataDir, 'adventurnext.db'))
+      db.prepare('UPDATE password_reset_tokens SET token_hash = ? WHERE sub = ?').run(sha256(mplain), migratedSub)
+      db.close()
+    }
+    const mreset = await post(baseUrl, '/auth/local/reset-password', { token: mplain, password: NEW_PW })
+    report(mreset.status === 200, 'migrated member can set a first password from the reset link', `-> ${mreset.status}`)
+    const msignin = await post(baseUrl, '/auth/local/signin', { email: migratedEmail, password: NEW_PW })
+    report(msignin.status === 200, 'migrated member signs in with the new password', `-> ${msignin.status}`)
+
+    // Two hikers share one email and neither has a local credential. The
+    // fallback must not pick one: it answers the generic message and writes
+    // no reset token for either account.
+    const dupEmail = 'duplicate-check@example.com'
+    {
+      const { DatabaseSync } = await import('node:sqlite')
+      const db = new DatabaseSync(join(dataDir, 'adventurnext.db'))
+      const at = Date.now()
+      const stmt = db.prepare(`INSERT INTO hikers (sub, name, email, registration_complete, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)`)
+      stmt.run('dup-sub-1', 'Dup One', dupEmail, at, at)
+      stmt.run('dup-sub-2', 'Dup Two', dupEmail, at, at)
+      db.close()
+    }
+    const dupForgot = await post(baseUrl, '/auth/local/forgot-password', { email: dupEmail }, { 'x-forwarded-for': '198.51.100.7' })
+    const dupForgotBody = await dupForgot.json().catch(() => ({}))
+    report(dupForgot.status === 200 && dupForgotBody.ok === true, 'duplicate hiker emails get the same generic answer', `-> ${dupForgot.status}`)
+    const dupToken1 = await readToken(dataDir, 'dup-sub-1')
+    const dupToken2 = await readToken(dataDir, 'dup-sub-2')
+    report(!dupToken1 && !dupToken2, 'no reset token is written when several hikers share the email')
     // The emailed link carries the plain token; the row keeps only its
     // hash. The reset endpoint hashes what it receives, so drive it
     // with the plain token recovered the same way a member's mail
