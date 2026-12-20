@@ -1055,7 +1055,6 @@ carpoolRoutes.post('/hikes/:tripId/checkin', async (c) => {
   if (!rsvp || !['accepted', 'checked_in'].includes(rsvp.status)) {
     return c.json({ error: 'not_going', message: 'Join this hike before you check in.' }, 403)
   }
-  const at = now()
   await db
     .prepare(`UPDATE rsvps SET status = 'checked_in' WHERE trip_id = ? AND hiker_sub = ?`)
     .bind(tripId, user.sub)
@@ -1070,7 +1069,7 @@ carpoolRoutes.post('/hikes/:tripId/checkin', async (c) => {
     type: 'carpool_checkin',
   })
   await announceCarpool(c, tripId)
-  return privateJson(c, { ok: true, checkedInAt: at })
+  return privateJson(c, { ok: true })
 })
 
 carpoolRoutes.delete('/hikes/:tripId/requests/:requestId', async (c) => {
@@ -1335,7 +1334,7 @@ carpoolRoutes.get('/utilization', async (c) => {
     .prepare(
       `SELECT r.ride_pickup AS place, COALESCE(SUM(r.need_ride), 0) AS count
        FROM rsvps r JOIN trips t ON t.id = r.trip_id
-       WHERE ${where.replace(/t\./g, 't.')} AND r.need_ride > 0 AND r.ride_pickup IS NOT NULL
+       WHERE ${where} AND r.need_ride > 0 AND r.ride_pickup IS NOT NULL
        GROUP BY r.ride_pickup
        ORDER BY count DESC
        LIMIT 20`,
@@ -1348,7 +1347,7 @@ carpoolRoutes.get('/utilization', async (c) => {
     .prepare(
       `SELECT o.start_location AS place, COUNT(DISTINCT o.driver_sub) AS drivers
        FROM trip_ride_offers o JOIN trips t ON t.id = o.trip_id
-       WHERE ${where.replace(/t\./g, 't.')} AND o.status <> 'cancelled' AND o.start_location IS NOT NULL
+       WHERE ${where} AND o.status <> 'cancelled' AND o.start_location IS NOT NULL
        GROUP BY o.start_location`,
     )
     .bind(...binds)
