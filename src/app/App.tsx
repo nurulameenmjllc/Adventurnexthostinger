@@ -364,6 +364,10 @@ function Gate() {
   if (location.pathname.startsWith('/admin/') && !me.data?.user?.isAdmin) {
     return <Navigate to="/" replace />
   }
+  // Hide carpool utilization from non-organisers: redirect to schedule instead of rendering.
+  if (location.pathname === '/carpool/utilization' && !me.data?.user?.isAdmin) {
+    return <Navigate to="/schedule" replace />
+  }
   return (
     <Routes>
       <Route element={<Shell />} path="/">

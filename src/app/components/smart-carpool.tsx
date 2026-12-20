@@ -698,9 +698,11 @@ export function SmartCarpool({ tripId, juniorsOnHike }: { tripId: string; junior
           <div className="mt-2 flex flex-wrap gap-2">
             <Button size="sm" variant="primary" onClick={() => setOfferForm(true)}>Edit ride</Button>
             <Button size="sm" variant="ghost" onClick={() => setManage(true)}>Passengers ({mine.passengers.length})</Button>
-            <Button size="sm" variant="secondary" onClick={() => checkIn.mutate()} disabled={checkIn.isPending}>
-              I am here
-            </Button>
+            {mine.status === 'active' && (
+              <Button size="sm" variant="secondary" onClick={() => checkIn.mutate()} disabled={checkIn.isPending}>
+                I am here
+              </Button>
+            )}
           </div>
         </div>
       )}
