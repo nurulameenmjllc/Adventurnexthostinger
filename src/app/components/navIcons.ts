@@ -1,4 +1,4 @@
-import { Box, CalendarDays, Camera, Compass, Flag, Footprints, Gauge, Info, Leaf, Mountain, Newspaper, Paintbrush, ShieldAlert, Star, Users } from 'lucide-react'
+import { Box, CalendarDays, Camera, Car, Compass, Flag, Footprints, Gauge, Info, Leaf, Mountain, Newspaper, Paintbrush, ShieldAlert, Star, Users } from 'lucide-react'
 
 /**
  * One icon per sidebar destination. Kept next to the shared nav list's keys
@@ -18,6 +18,7 @@ export const NAV_ICONS: Record<string, typeof Compass> = {
   '/safety': ShieldAlert,
   '/entertainment': Paintbrush,
   '/gear': Box,
+  '/carpool/utilization': Car,
   '/reviews': Star,
   '/about': Info,
 }
