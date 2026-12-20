@@ -560,7 +560,6 @@ carpoolRoutes.post('/hikes/:tripId/offers', async (c) => {
   }
 
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
-  const text = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) || null : null)
   const startLocation = text(body.startLocation, 160)
   if (!startLocation) return c.json({ error: 'Add the area you start from.' }, 400)
   const direction = ['outbound', 'return', 'both'].includes(String(body.direction))
