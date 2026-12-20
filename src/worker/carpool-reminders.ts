@@ -21,7 +21,7 @@ export async function maybeSendCarpoolDepartureReminders(db: D1Database): Promis
     // Find active offers with a departure time in the next 2 hours.
     const offers = await db
       .prepare(
-        `SELECT o.id AS offer_id, o.trip_id, o.driver_sub, o.departure_at, o.meeting_point, o.start_location,
+        `SELECT o.id AS offer_id, o.trip_id, o.driver_sub, o.departure_at, o.meeting_point,
                 t.title AS trip_title, t.meeting_point AS trip_meeting_point
          FROM trip_ride_offers o
          JOIN trips t ON t.id = o.trip_id
@@ -37,7 +37,6 @@ export async function maybeSendCarpoolDepartureReminders(db: D1Database): Promis
         driver_sub: string
         departure_at: number
         meeting_point: string | null
-        start_location: string
         trip_title: string
         trip_meeting_point: string | null
       }>()
@@ -65,14 +64,7 @@ export async function maybeSendCarpoolDepartureReminders(db: D1Database): Promis
       for (const p of passengers.results ?? []) recipients.add(p.passenger_sub)
 
       for (const recipientSub of recipients) {
-        // Dedup check.
-        const existing = await db
-          .prepare(`SELECT 1 AS ok FROM trip_ride_departure_reminders WHERE trip_id = ? AND recipient_sub = ?`)
-          .bind(offer.trip_id, recipientSub)
-          .first<{ ok: number }>()
-        if (existing) continue
-
-        // Reserve the row.
+        // Reserve the row (ON CONFLICT handles dedup).
         const reserved = await db
           .prepare(`INSERT INTO trip_ride_departure_reminders (trip_id, recipient_sub, sent_at) VALUES (?, ?, ?) ON CONFLICT(trip_id, recipient_sub) DO NOTHING`)
           .bind(offer.trip_id, recipientSub, now())
