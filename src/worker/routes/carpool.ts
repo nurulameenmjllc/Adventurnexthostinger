@@ -266,18 +266,12 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
     emergency,
     checkedIn: String(entry.status ?? entry.rsvp_status ?? '') === 'checked_in',
   })
-  const confirmedPassenger = (entry: Record<string, unknown>, showEmergency: boolean = false): CarpoolPassenger =>
-    passenger(
-      entry,
-      Number(entry.need_ride ?? 1),
-      (entry.ride_pickup as string | null) ?? null,
-      'confirmed',
-      null,
-      (entry.note as string | null) ?? null,
-      showEmergency
-        ? { name: (entry.emergency_name as string | null) ?? null, phone: (entry.emergency_phone as string | null) ?? null }
-        : null,
-    )
+  const confirmedPassenger = (entry: Record<string, unknown>, showEmergency: boolean): CarpoolPassenger => {
+    const emergency = showEmergency
+      ? { name: (entry.emergency_name as string | null) ?? null, phone: (entry.emergency_phone as string | null) ?? null }
+      : null
+    return passenger(entry, Number(entry.need_ride ?? 1), (entry.ride_pickup as string | null) ?? null, 'confirmed', null, (entry.note as string | null) ?? null, emergency)
+  }
 
   const offers: CarpoolOffer[] = offerRows.map((row) => {
     const offerId = String(row.id)
@@ -442,11 +436,7 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
   const withTransport = assigned.map((row) => ({
     sub: String(row.hiker_sub),
     name: String(row.name),
-    driverName: String(
-      offers.find((offer) => offer.driverSub === String(row.ride_driver_sub))?.driverName ??
-        assigned.find((entry) => entry.hiker_sub === row.ride_driver_sub)?.name ??
-        'A driver',
-    ),
+    driverName: String(offers.find((o) => o.driverSub === String(row.ride_driver_sub))?.driverName ?? assigned.find((e) => e.hiker_sub === row.ride_driver_sub)?.name ?? 'A driver'),
     pickup: (row.ride_pickup as string | null) ?? null,
     seats: Number(row.need_ride ?? 1),
     checkedIn: String(row.status ?? '') === 'checked_in',
