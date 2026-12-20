@@ -28,6 +28,14 @@ export const RIDE_REQUEST_LABELS: Record<RideRequestStatus, string> = {
 
 export type RideOfferStatus = 'active' | 'paused' | 'cancelled'
 
+export type CarpoolDirection = 'outbound' | 'return' | 'both'
+
+export const CARPOOL_DIRECTIONS: { value: CarpoolDirection; label: string; hint: string }[] = [
+  { value: 'outbound', label: 'Outbound (to the hike)', hint: 'Driving to the meeting point before the hike.' },
+  { value: 'return', label: 'Return (from the hike)', hint: 'Driving back after the hike.' },
+  { value: 'both', label: 'Both ways', hint: 'To the hike and back.' },
+]
+
 export interface CarpoolSettings {
   enabled: boolean
   bookingMode: CarpoolBookingMode
@@ -65,6 +73,7 @@ export interface CarpoolOffer {
   driverMembershipNumber: string | null
   driverPicture: string | null
   driverHue: number
+  direction: CarpoolDirection
   startLocation: string
   meetingPoint: string | null
   departureAt: number | null
@@ -94,6 +103,7 @@ export interface CarpoolMyRequest {
   vehicle: string | null
   startLocation: string
   driverSub: string
+  direction: CarpoolDirection
 }
 
 export interface CarpoolBoard {
@@ -114,6 +124,8 @@ export interface CarpoolBoard {
     needsRide: number
     waitlisted: number
     withoutTransport: number
+    cancellations: number
+    incompleteReturn: number
   }
   canManage: boolean
   canOffer: boolean
@@ -122,6 +134,9 @@ export interface CarpoolBoard {
 }
 
 export const CARPOOL_MAX_SEATS = 8
+
+export const CARPOOL_PICKUP_ZONES = ['Sharjah', 'Ajman', 'Dubai', 'Ras Al Khaimah', 'Hatta', 'Other'] as const
+export type CarpoolPickupZone = (typeof CARPOOL_PICKUP_ZONES)[number]
 
 /** A public map link for a meeting point. No home address is ever stored. */
 export function mapLink(place: string | null | undefined): string | null {

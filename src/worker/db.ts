@@ -1451,6 +1451,11 @@ const ENV_ALTERS = [
 // Columns are added, never replaced, so existing contests, entries and votes
 // keep their values.
 // The leader dashboard adds detail to two tables it already owns.
+const CARPOOL_ALTERS = [
+  `ALTER TABLE trip_ride_offers ADD COLUMN direction TEXT NOT NULL DEFAULT 'both'`,
+  `ALTER TABLE trip_ride_requests ADD COLUMN direction TEXT NOT NULL DEFAULT 'both'`,
+]
+
 const LEADER_ALTERS = [
   // Which participant an operational update is about, when it names one.
   `ALTER TABLE trip_operations ADD COLUMN subject_sub TEXT`,
@@ -1536,6 +1541,7 @@ async function runSchema(db: D1Database): Promise<void> {
     ...STORY_ALTERS,
     ...POTM_ALTERS,
     ...LEADER_ALTERS,
+    ...CARPOOL_ALTERS,
     ...ENV_ALTERS,
   ]) {
     try {

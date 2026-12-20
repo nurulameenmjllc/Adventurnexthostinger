@@ -6,9 +6,12 @@ import { api, useApiMutation, useCarpool } from '../lib/api'
 import { avatarUrl } from '../lib/format'
 import {
   CARPOOL_BOOKING_MODES,
+  CARPOOL_DIRECTIONS,
   CARPOOL_MAX_SEATS,
+  CARPOOL_PICKUP_ZONES,
   RIDE_REQUEST_LABELS,
   type CarpoolBoard,
+  type CarpoolDirection,
   type CarpoolOffer,
   type CarpoolSettings,
 } from '../../shared/carpool'
@@ -71,6 +74,7 @@ function OfferCard({ offer, board, onRequest, onManage }: {
           <p className="text-[11.5px] text-muted">
             {offer.driverMembershipNumber ? `Member ${offer.driverMembershipNumber}` : 'ADVENTUR NEXT member'}
             {offer.vehicle ? ` · ${offer.vehicle}` : ''}
+            {` · ${CARPOOL_DIRECTIONS.find((entry) => entry.value === offer.direction)?.label ?? 'Both ways'}`}
           </p>
         </div>
         {offer.status === 'paused' && (
@@ -154,9 +158,11 @@ function OfferForm({ open, onClose, board, offer, tripId }: {
 }) {
   const toast = useToast()
   const [startLocation, setStartLocation] = useState(offer?.startLocation ?? '')
+  const [startZone, setStartZone] = useState<string>(CARPOOL_PICKUP_ZONES.includes(offer?.startLocation as any) ? (offer?.startLocation ?? '') : 'Other')
   const [meetingPoint, setMeetingPoint] = useState(offer?.meetingPoint ?? '')
   const [departureAt, setDepartureAt] = useState(toLocalInput(offer?.departureAt ?? null))
   const [seats, setSeats] = useState(String(offer?.seatsOffered ?? 2))
+  const [direction, setDirection] = useState<CarpoolDirection>(offer?.direction ?? 'both')
   const [make, setMake] = useState('')
   const [model, setModel] = useState('')
   const [colour, setColour] = useState('')
@@ -181,10 +187,11 @@ function OfferForm({ open, onClose, board, offer, tripId }: {
             variant="primary"
             loading={save.isPending}
             onClick={() => save.mutate({
-              startLocation,
+              startLocation: startZone === 'Other' ? (startLocation || 'Other') : startZone,
               meetingPoint: meetingPoint || null,
               departureAt: departureAt ? new Date(departureAt).getTime() : null,
               seats: Number(seats),
+              direction,
               vehicleMake: make || null,
               vehicleModel: model || null,
               vehicleColour: colour || null,
@@ -198,8 +205,21 @@ function OfferForm({ open, onClose, board, offer, tripId }: {
       )}
     >
       <div className="space-y-3">
-        <label className="block text-[12px] font-medium">Starting from
-          <input className={inputClass + ' mt-1'} value={startLocation} onChange={(e) => setStartLocation(e.target.value)} placeholder="e.g. Sharjah" />
+        <label className="block text-[12px] font-medium">Starting zone
+          <select className={inputClass + ' mt-1'} value={startZone} onChange={(e) => setStartZone(e.target.value)}>
+            {CARPOOL_PICKUP_ZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+          </select>
+        </label>
+        {startZone === 'Other' && (
+          <label className="block text-[12px] font-medium">Starting area
+            <input className={inputClass + ' mt-1'} value={startLocation} onChange={(e) => setStartLocation(e.target.value)} placeholder="e.g. Fujairah" />
+          </label>
+        )}
+        <label className="block text-[12px] font-medium">Journey type
+          <select className={inputClass + ' mt-1'} value={direction} onChange={(e) => setDirection(e.target.value as CarpoolDirection)}>
+            {CARPOOL_DIRECTIONS.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
+          </select>
+          <span className="mt-1 block text-[11px] font-normal text-muted">{CARPOOL_DIRECTIONS.find((entry) => entry.value === direction)?.hint}</span>
         </label>
         <label className="block text-[12px] font-medium">Meeting point
           <input className={inputClass + ' mt-1'} value={meetingPoint} onChange={(e) => setMeetingPoint(e.target.value)} placeholder="e.g. Al Majaz Park" />
@@ -244,13 +264,13 @@ function RequestDialog({ open, onClose, offer, tripId }: {
   const toast = useToast()
   const [seats, setSeats] = useState('1')
   const [pickup, setPickup] = useState(offer?.stops[0]?.name ?? offer?.meetingPoint ?? '')
+  const [direction, setDirection] = useState<CarpoolDirection>(offer?.direction ?? 'both')
   const send = useApiMutation(
     (body: Record<string, unknown>) => api(`/carpool/hikes/${tripId}/requests`, { method: 'POST', json: body }),
     ['carpool', 'ride-offers'],
     { onSuccess: (result) => { const status = (result as { status?: string }).status; toast(status === 'confirmed' ? 'Seat confirmed' : status === 'waitlisted' ? 'You are on the waitlist' : 'Seat request sent'); onClose() } },
   )
   if (!offer) return null
-  const options = [offer.meetingPoint, ...offer.stops.map((stop) => stop.name)].filter(Boolean) as string[]
   return (
     <Dialog
       open={open}
@@ -263,7 +283,7 @@ function RequestDialog({ open, onClose, offer, tripId }: {
           <Button
             variant="primary"
             loading={send.isPending}
-            onClick={() => send.mutate({ offerId: offer.id, seats: Number(seats), pickup: pickup || null })}
+            onClick={() => send.mutate({ offerId: offer.id, seats: Number(seats), pickup: pickup || null, direction })}
           >
             {offer.seatsAvailable > 0 ? 'Send request' : 'Join waitlist'}
           </Button>
@@ -274,11 +294,17 @@ function RequestDialog({ open, onClose, offer, tripId }: {
         <label className="block text-[12px] font-medium">Passengers
           <input type="number" min={1} max={Math.max(1, offer.seatsAvailable)} className={inputClass + ' mt-1'} value={seats} onChange={(e) => setSeats(e.target.value)} />
         </label>
-        <label className="block text-[12px] font-medium">Pickup point
+        <label className="block text-[12px] font-medium">Pickup zone
           <select className={inputClass + ' mt-1'} value={pickup} onChange={(e) => setPickup(e.target.value)}>
-            {options.map((option) => <option key={option} value={option}>{option}</option>)}
+            {CARPOOL_PICKUP_ZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
             <option value="">I will agree with the driver</option>
           </select>
+        </label>
+        <label className="block text-[12px] font-medium">Journey type
+          <select className={inputClass + ' mt-1'} value={direction} onChange={(e) => setDirection(e.target.value as CarpoolDirection)}>
+            {CARPOOL_DIRECTIONS.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
+          </select>
+          <span className="mt-1 block text-[11px] font-normal text-muted">{CARPOOL_DIRECTIONS.find((entry) => entry.value === direction)?.hint}</span>
         </label>
         {send.error && <p className="text-[12px] text-danger">{send.error.message}</p>}
       </div>
@@ -584,7 +610,7 @@ export function SmartCarpool({ tripId, juniorsOnHike }: { tripId: string; junior
           <p className="text-[11.5px] text-muted">
             {[myRequest.startLocation, myRequest.meetingPoint, myRequest.pickup, dateTime(myRequest.departureAt), myRequest.vehicle].filter(Boolean).join(' · ')}
           </p>
-          <p className="mt-1 text-[11px] text-muted">{myRequest.seats} seat{myRequest.seats === 1 ? '' : 's'} · {RIDE_REQUEST_LABELS[myRequest.status]}</p>
+          <p className="mt-1 text-[11px] text-muted">{myRequest.seats} seat{myRequest.seats === 1 ? '' : 's'} · {RIDE_REQUEST_LABELS[myRequest.status]} · {CARPOOL_DIRECTIONS.find((entry) => entry.value === myRequest.direction)?.label ?? 'Both ways'}</p>
         </div>
       )}
 
@@ -684,6 +710,8 @@ export function SmartCarpool({ tripId, juniorsOnHike }: { tripId: string; junior
           A Junior Hiker rides only with their parent or guardian, or with an approved alternative supervisor for this hike.
         </p>
       )}
+
+      <p className="mt-2 text-[11px] text-muted"><strong>Free voluntary community rides. No commercial fares or payments. Use only if you are a registered ADVENTUR NEXT member.</strong></p>
 
       <OfferForm open={offerForm} onClose={() => setOfferForm(false)} board={board} offer={mine} tripId={tripId} />
       <RequestDialog key={requestOffer?.id ?? 'none'} open={requestOffer != null} onClose={() => setRequestOffer(null)} offer={requestOffer} tripId={tripId} />

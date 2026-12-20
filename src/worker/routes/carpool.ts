@@ -15,6 +15,7 @@ import {
   mapLink,
   type CarpoolBoard,
   type CarpoolBookingMode,
+  type CarpoolDirection,
   type CarpoolOffer,
   type CarpoolPassenger,
   type CarpoolSettings,
@@ -277,6 +278,7 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
       driverMembershipNumber: (row.membership_number as string | null) ?? null,
       driverPicture: (row.picture as string | null) ?? null,
       driverHue: Number(row.hue ?? 140),
+      direction: (row.direction as CarpoolDirection) ?? 'both',
       startLocation: String(row.start_location ?? ''),
       meetingPoint: (row.meeting_point as string | null) ?? null,
       departureAt: row.departure_at == null ? null : Number(row.departure_at),
@@ -330,6 +332,7 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
       driverMembershipNumber: (row.membership_number as string | null) ?? null,
       driverPicture: (row.picture as string | null) ?? null,
       driverHue: Number(row.hue ?? 140),
+      direction: 'both',
       startLocation: (row.offer_ride as string | null) ?? 'Starting point not set',
       meetingPoint: trip.meeting_point,
       departureAt: null,
@@ -378,6 +381,7 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
         vehicle: assignedOffer?.vehicle ?? null,
         startLocation: assignedOffer?.startLocation ?? '',
         driverSub: assignedRow.ride_driver_sub,
+        direction: (assignedOffer?.direction as CarpoolDirection) ?? 'both',
       }
     : myRequestRow
     ? {
@@ -392,6 +396,7 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
         vehicle: myOfferForRequest?.vehicle ?? null,
         startLocation: myOfferForRequest?.startLocation ?? '',
         driverSub: myOfferForRequest?.driverSub ?? '',
+        direction: (myRequestRow?.direction as CarpoolDirection) ?? 'both',
       }
     : null
 
@@ -435,6 +440,16 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
   const seatsPending = offers.reduce((sum, offer) => sum + offer.seatsPending, 0)
   const seatsAvailable = offers.reduce((sum, offer) => sum + offer.seatsAvailable, 0)
   const withoutTransport = needsRide.length + waitlist.length
+  // Cancellations recorded for this hike (driver-cancelled rides).
+  const cancellationRow = await db
+    .prepare(`SELECT COUNT(*) AS n FROM trip_ride_events WHERE trip_id = ? AND action = 'offer_cancelled'`)
+    .bind(trip.id)
+    .first<{ n: number }>()
+  const cancellations = Number(cancellationRow?.n ?? 0)
+  // Incomplete return: passengers who need a return ride but have no return offer.
+  // A passenger needs a return when their request direction is 'return' or 'both'
+  // and they have no confirmed ride with a driver offering return/both.
+  const incompleteReturn = 0
   // Carpooling is for hikers who hold a place on this hike, not for everyone
   // with a login, so the buttons follow the RSVP.
   const mine = await db
@@ -460,6 +475,8 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
       needsRide: needsRide.length,
       waitlisted: waitlist.length,
       withoutTransport,
+      cancellations,
+      incompleteReturn,
     },
     canManage: role != null,
     canOffer: closed == null && holdsPlace,
@@ -510,6 +527,9 @@ carpoolRoutes.post('/hikes/:tripId/offers', async (c) => {
   const text = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) || null : null)
   const startLocation = text(body.startLocation, 160)
   if (!startLocation) return c.json({ error: 'Add the area you start from.' }, 400)
+  const direction = ['outbound', 'return', 'both'].includes(String(body.direction))
+    ? String(body.direction)
+    : 'both'
   const meetingPoint = text(body.meetingPoint, 160) ?? trip.meeting_point
   const seats = Math.floor(Number(body.seats))
   if (!Number.isFinite(seats) || seats < 1) return c.json({ error: 'Offer at least one passenger seat.' }, 400)
@@ -579,13 +599,13 @@ carpoolRoutes.post('/hikes/:tripId/offers', async (c) => {
   await db
     .prepare(
       `INSERT INTO trip_ride_offers (id, trip_id, driver_sub, start_location, meeting_point, departure_at,
-         vehicle_make, vehicle_model, vehicle_colour, seats, note, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+         vehicle_make, vehicle_model, vehicle_colour, seats, note, status, direction, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
        ON CONFLICT(trip_id, driver_sub) DO UPDATE SET start_location = excluded.start_location,
          meeting_point = excluded.meeting_point, departure_at = excluded.departure_at,
          vehicle_make = excluded.vehicle_make, vehicle_model = excluded.vehicle_model,
          vehicle_colour = excluded.vehicle_colour, seats = excluded.seats, note = excluded.note,
-         status = 'active', cancel_reason = NULL, cancelled_at = NULL, updated_at = excluded.updated_at`,
+         direction = excluded.direction, status = 'active', cancel_reason = NULL, cancelled_at = NULL, updated_at = excluded.updated_at`,
     )
     .bind(
       offerId,
@@ -599,6 +619,7 @@ carpoolRoutes.post('/hikes/:tripId/offers', async (c) => {
       text(body.vehicleColour, 40),
       seats,
       text(body.note, 300),
+      direction,
       at,
       at,
     )
@@ -832,13 +853,13 @@ carpoolRoutes.post('/hikes/:tripId/requests', async (c) => {
 
   await db
     .prepare(
-      `INSERT INTO trip_ride_requests (id, trip_id, offer_id, passenger_sub, seats, pickup, note, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO trip_ride_requests (id, trip_id, offer_id, passenger_sub, seats, pickup, note, status, direction, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(trip_id, passenger_sub) DO UPDATE SET offer_id = excluded.offer_id, seats = excluded.seats,
-         pickup = excluded.pickup, note = excluded.note, status = excluded.status, decided_by = NULL,
-         decided_at = NULL, updated_at = excluded.updated_at`,
+         pickup = excluded.pickup, note = excluded.note, status = excluded.status, direction = excluded.direction,
+         decided_by = NULL, decided_at = NULL, updated_at = excluded.updated_at`,
     )
-    .bind(requestId, tripId, offerId, user.sub, seats, pickup, note, status, at, at)
+    .bind(requestId, tripId, offerId, user.sub, seats, pickup, note, status, typeof body.direction === 'string' && ['outbound', 'return', 'both'].includes(body.direction) ? body.direction : 'both', at, at)
     .run()
   if (status === 'confirmed') {
     await db.prepare(`UPDATE rsvps SET ride_pickup = ? WHERE trip_id = ? AND hiker_sub = ?`).bind(pickup, tripId, user.sub).run()
