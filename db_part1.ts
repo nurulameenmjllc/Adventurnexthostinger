@@ -687,6 +687,14 @@ const SCHEMA = [
     count INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (day, event, target)
   )`,
+  // Privacy-friendly homepage counters: one row per Dubai day and anonymous action.
+  // No visitor id, cookie or personal data is stored.
+  `CREATE TABLE IF NOT EXISTS homepage_funnel_daily (
+    day TEXT NOT NULL,
+    event TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, event)
+  )`,
   `CREATE TABLE IF NOT EXISTS logs (
     id TEXT PRIMARY KEY,
     hiker_sub TEXT NOT NULL,

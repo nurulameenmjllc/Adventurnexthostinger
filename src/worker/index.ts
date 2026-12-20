@@ -332,6 +332,40 @@ app.post('/api/signin-analytics', async (c) => {
   return c.json({ ok: true })
 })
 
+// Privacy-friendly homepage measurement. Anonymous only: no visitor id, cookie
+// or personal data is stored. Counts are grouped by Dubai day and action name.
+app.post('/api/homepage-funnel', async (c) => {
+  const caller =
+    c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+  if (signinEventBudgetSpent(caller, Date.now())) {
+    return c.json({ error: 'Too many events right now.' }, 429)
+  }
+  let body: { event?: unknown } | null = null
+  try {
+    body = (await c.req.json()) as { event?: unknown }
+  } catch {
+    return c.json({ error: 'Send a JSON body.' }, 400)
+  }
+  const event = typeof body?.event === 'string' ? body.event.trim() : ''
+  if (!/^[a-z0-9_]{1,40}$/.test(event)) {
+    return c.json({ error: 'Name the event with lowercase letters, numbers and underscores.' }, 400)
+  }
+  try {
+    if (c.env.DB) {
+      const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' })
+      await c.env.DB.prepare(
+        `INSERT INTO homepage_funnel_daily (day, event, count) VALUES (?, ?, 1)
+         ON CONFLICT(day, event) DO UPDATE SET count = count + 1`,
+      )
+        .bind(day, event)
+        .run()
+    }
+  } catch (error) {
+    console.error('[homepage-funnel] could not count the event', error)
+  }
+  return c.json({ ok: true })
+})
+
 // Members-only search: registered before the authenticated `/api` router so
 // the gate here is the one that runs. It still needs the database, which
 // requireDb attaches and initialises on its own.

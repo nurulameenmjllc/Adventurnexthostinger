@@ -99,6 +99,36 @@ analytics.get('/signin-funnel', async (c) => {
   })
 })
 
+// GET /api/analytics/homepage - daily anonymous homepage measurement
+analytics.get('/homepage', async (c) => {
+  const db = c.get('db')
+  const days = 30
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' })
+  const first = new Date(`${today}T00:00:00Z`)
+  first.setUTCDate(first.getUTCDate() - (days - 1))
+  const since = first.toISOString().slice(0, 10)
+
+  const result = await db
+    .prepare(`SELECT day, event, count FROM homepage_funnel_daily WHERE day >= ? ORDER BY day`)
+    .bind(since)
+    .all<{ day: string; event: string; count: number }>()
+  const rows = (result.results ?? []) as { day: string; event: string; count: number }[]
+
+  const byDay = new Map<string, { homepage_view: number; view_trips_click: number; trip_signup: number }>()
+  for (const row of rows) {
+    const item = byDay.get(row.day) ?? { homepage_view: 0, view_trips_click: 0, trip_signup: 0 }
+    byDay.set(row.day, item)
+    if (row.event in item) item[row.event as keyof typeof item] = Number(row.count) || 0
+  }
+
+  return c.json({
+    days,
+    items: [...byDay]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, counts]) => ({ day, ...counts })),
+  })
+})
+
 // GET /api/analytics/overview - overview metrics
 analytics.get('/overview', async (c) => {
   const db = c.get('db')

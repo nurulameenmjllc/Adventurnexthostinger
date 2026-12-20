@@ -16,6 +16,7 @@ import { ArrowRight,
 } from 'lucide-react'
 import { BrandLockup } from '../components/Brand'
 import { Link } from 'react-router'
+import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { initSeoMeta } from '../components/SeoMeta'
 import { LogRow } from '../components/logs'
@@ -271,6 +272,24 @@ export function Home() {
     { label: 'Km logged', value: data ? count(data.stats.kmLogged) : '—', icon: <Route /> },
   ]
 
+  // Simple privacy-friendly homepage measurement.
+  // No visitor id, cookie or personal data is stored.
+  const trackHomeEvent = (event: string) => {
+    try {
+      void fetch('/api/homepage-funnel', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ event }),
+        keepalive: true,
+      })
+    } catch {
+      // Analytics must not break the UI.
+    }
+  }
+  useEffect(() => {
+    trackHomeEvent('homepage_view')
+  }, [])
+
   return (
     <div className="pb-0">
       <div className="mx-auto max-w-[1120px] px-5 pb-5 pt-6 sm:px-8 sm:pb-7 sm:pt-8">
@@ -335,6 +354,7 @@ export function Home() {
               </Link>
               <Link
                 to="/hikes"
+                onClick={() => trackHomeEvent('view_trips_click')}
                 className="inline-flex h-11 items-center gap-2 rounded-control border border-white/25 bg-white/10 px-4.5 text-[13.5px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/15"
               >
                 {c.heroSecondaryLabel} <ArrowRight className="size-4" />
