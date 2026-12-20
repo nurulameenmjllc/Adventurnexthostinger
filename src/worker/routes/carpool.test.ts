@@ -458,4 +458,69 @@ describe('smart carpooling', () => {
     const data2 = await board()
     expect(data2.totals.incompleteReturn).toBe(0)
   })
+
+  it('lets an accepted member check in', async () => {
+    const response = await request('rider-one', '/checkin', 'POST')
+    expect(response.status).toBe(200)
+    const data = (await response.json()) as { ok: boolean }
+    expect(data.ok).toBe(true)
+    const rsvp = db.prepare(`SELECT status FROM rsvps WHERE trip_id = 'hike-1' AND hiker_sub = 'rider-one'`).get() as { status: string }
+    expect(rsvp.status).toBe('checked_in')
+  })
+
+  it('refuses check-in for someone not on the hike', async () => {
+    db.prepare(`DELETE FROM rsvps WHERE trip_id = 'hike-1' AND hiker_sub = 'stranger'`).run()
+    const response = await request('stranger', '/checkin', 'POST')
+    expect(response.status).toBe(403)
+  })
+
+  it('allows check-in when already checked in', async () => {
+    db.prepare(`UPDATE rsvps SET status = 'checked_in' WHERE trip_id = 'hike-1' AND hiker_sub = 'rider-two'`).run()
+    const response = await request('rider-two', '/checkin', 'POST')
+    expect(response.status).toBe(200)
+    const data = (await response.json()) as { ok: boolean }
+    expect(data.ok).toBe(true)
+  })
+
+  it('returns null preferences when none are saved', async () => {
+    const bg = background()
+    const response = await appFor({ sub: 'driver', email: 'driver@example.com' }).request(
+      '/api/carpool/preferences',
+      { method: 'GET' },
+      ENV,
+      bg.executionCtx,
+    )
+    expect(response.status).toBe(200)
+    const data = (await response.json()) as { preferences: null }
+    expect(data.preferences).toBeNull()
+  })
+
+  it('saves and returns driver preferences', async () => {
+    const bg = background()
+    const putResponse = await appFor({ sub: 'driver', email: 'driver@example.com' }).request(
+      '/api/carpool/preferences',
+      { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ vehicleMake: 'Toyota', vehicleModel: 'Land Cruiser', vehicleColour: 'White', seats: 3, startLocation: 'Sharjah', meetingPoint: 'Al Majaz Park', direction: 'both', stops: ['Al Mamzar'], note: 'Be on time' }) },
+      ENV,
+      bg.executionCtx,
+    )
+    expect(putResponse.status).toBe(200)
+    const putData = (await putResponse.json()) as { ok: boolean }
+    expect(putData.ok).toBe(true)
+
+    const getResponse = await appFor({ sub: 'driver', email: 'driver@example.com' }).request(
+      '/api/carpool/preferences',
+      { method: 'GET' },
+      ENV,
+      bg.executionCtx,
+    )
+    expect(getResponse.status).toBe(200)
+    const getData = (await getResponse.json()) as { preferences: { vehicleMake: string; vehicleModel: string; seats: number; startLocation: string; direction: string; stops: string[]; note: string } }
+    expect(getData.preferences.vehicleMake).toBe('Toyota')
+    expect(getData.preferences.vehicleModel).toBe('Land Cruiser')
+    expect(getData.preferences.seats).toBe(3)
+    expect(getData.preferences.startLocation).toBe('Sharjah')
+    expect(getData.preferences.direction).toBe('both')
+    expect(getData.preferences.stops).toEqual(['Al Mamzar'])
+    expect(getData.preferences.note).toBe('Be on time')
+  })
 })
