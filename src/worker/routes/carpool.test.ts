@@ -523,4 +523,40 @@ describe('smart carpooling', () => {
     expect(getData.preferences.stops).toEqual(['Al Mamzar'])
     expect(getData.preferences.note).toBe('Be on time')
   })
+
+  it('returns utilization data for an admin/organiser', async () => {
+    await request('driver', '/offers', 'POST', offerBody({ seats: 2 }))
+    const bg = background()
+    const response = await appFor({ sub: 'organiser', email: 'organiser@example.com' }).request(
+      '/api/carpool/utilization',
+      { method: 'GET' },
+      ENV,
+      bg.executionCtx,
+    )
+    expect(response.status).toBe(200)
+    const data = (await response.json()) as { totals: { seatsOffered: number; seatsConfirmed: number } }
+    expect(data.totals.seatsOffered).toBeGreaterThanOrEqual(0)
+  })
+
+  it('only returns emergency contact data to the driver of the ride', async () => {
+    db.prepare(`UPDATE hikers SET emergency_name = 'Emergency Contact', emergency_phone = '555-1234' WHERE sub = 'rider-one'`).run()
+    await request('driver', '/offers', 'POST', offerBody({ seats: 2 }))
+    const offer = (await board()).offers.find((entry) => entry.driverSub === 'driver')!
+    await request('rider-one', '/requests', 'POST', { offerId: offer.id, seats: 1 })
+    const requestId = (await board()).offers.find((row) => row.driverSub === 'driver')!.pending[0].requestId!
+    await request('driver', `/requests/${requestId}/decide`, 'POST', { decision: 'accept' })
+
+    const driverBoard = await board('driver')
+    const driverPassenger = driverBoard.offers.find((o) => o.driverSub === 'driver')!.passengers.find((p) => p.sub === 'rider-one')!
+    expect(driverPassenger.emergency).not.toBeNull()
+    expect(driverPassenger.emergency!.name).toBe('Emergency Contact')
+
+    const passengerBoard = await board('rider-two')
+    const passengerView = passengerBoard.offers.find((o) => o.driverSub === 'driver')!.passengers.find((p) => p.sub === 'rider-one')!
+    expect(passengerView.emergency).toBeNull()
+
+    const organiserBoard = await board('organiser')
+    const organiserView = organiserBoard.offers.find((o) => o.driverSub === 'driver')!.passengers.find((p) => p.sub === 'rider-one')!
+    expect(organiserView.emergency).toBeNull()
+  })
 })
