@@ -535,6 +535,40 @@ const SCHEMA = [
     created_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS trip_ride_events_trip ON trip_ride_events(trip_id, created_at DESC)`,
+  // Internal safety/conduct flag raised by a passenger or driver after a ride.
+  // Not a public rating; only the organiser and master admin are notified.
+  `CREATE TABLE IF NOT EXISTS trip_ride_flags (
+    id TEXT PRIMARY KEY,
+    trip_id TEXT NOT NULL,
+    reporter_sub TEXT NOT NULL,
+    subject_sub TEXT,
+    message TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS trip_ride_flags_trip ON trip_ride_flags(trip_id, created_at DESC)`,
+  // Saved vehicle details and preferred pickup stops for a driver, so re-offering
+  // a ride takes one tap instead of re-entering everything.
+  `CREATE TABLE IF NOT EXISTS driver_carpool_prefs (
+    driver_sub TEXT PRIMARY KEY,
+    vehicle_make TEXT,
+    vehicle_model TEXT,
+    vehicle_colour TEXT,
+    seats INTEGER,
+    start_location TEXT,
+    meeting_point TEXT,
+    direction TEXT,
+    stops TEXT,
+    note TEXT,
+    updated_at INTEGER NOT NULL
+  )`,
+  // One row per member per hike once the carpool departure reminder has been
+  // sent, so nobody is nudged twice about the same ride (see carpool-reminders.ts).
+  `CREATE TABLE IF NOT EXISTS trip_ride_departure_reminders (
+    trip_id TEXT NOT NULL,
+    recipient_sub TEXT NOT NULL,
+    sent_at INTEGER NOT NULL,
+    PRIMARY KEY (trip_id, recipient_sub)
+  )`,
   // The leader's attendance decision for one participant, kept apart from the
   // RSVP and from hike_attendance so a "not arrived" mark never inflates the
   // attendance count. A present mark also writes the existing hike_attendance

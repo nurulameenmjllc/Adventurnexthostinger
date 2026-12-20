@@ -202,7 +202,7 @@ describe('smart carpooling', () => {
     const data = await board()
     expect(data.offers.find((row) => row.driverSub === 'driver')!.seatsAvailable).toBe(1)
     expect(notificationsFor('driver').map((notice) => notice.type)).toContain('carpool_passenger_cancelled')
-    expect(notificationsFor('rider-two').map((notice) => notice.type)).toContain('carpool_seat_free')
+    expect(notificationsFor('rider-two').map((notice) => notice.type)).toContain('carpool_confirmed')
   })
 
   it('cancels a ride with a reason, frees the seats and keeps the hike place', async () => {
@@ -356,6 +356,69 @@ describe('smart carpooling', () => {
     expect((await request('stranger', '/requests', 'POST', { offerId: 'offer-x', seats: 1 })).status).toBe(403)
   })
 
+  it('stores and returns the journey direction on offers and requests', async () => {
+    await request('driver', '/offers', 'POST', offerBody({ direction: 'outbound' }))
+    const offer = (await board()).offers.find((entry) => entry.driverSub === 'driver')!
+    expect(offer.direction).toBe('outbound')
+
+    await request('rider-one', '/requests', 'POST', { offerId: offer.id, seats: 1, direction: 'return' })
+    const requestId = (await board()).offers.find((row) => row.driverSub === 'driver')!.pending[0].requestId!
+    await request('driver', `/requests/${requestId}/decide`, 'POST', { decision: 'accept' })
+
+    const data = await board()
+    // The passenger's request direction is stored on the request row.
+    const reqRow = db.prepare(`SELECT direction FROM trip_ride_requests WHERE id = ?`).get(requestId) as { direction: string }
+    expect(reqRow.direction).toBe('return')
+    // The driver only offers outbound, so the return journey is incomplete.
+    expect(data.totals.incompleteReturn).toBe(1)
+  })
+
+  it('counts incomplete return when a passenger needs return but the driver only goes outbound', async () => {
+    await request('driver', '/offers', 'POST', offerBody({ direction: 'outbound', seats: 2 }))
+    const offer = (await board()).offers.find((entry) => entry.driverSub === 'driver')!
+    await request('rider-one', '/requests', 'POST', { offerId: offer.id, seats: 1, direction: 'both' })
+    const requestId = (await board()).offers.find((row) => row.driverSub === 'driver')!.pending[0].requestId!
+    await request('driver', `/requests/${requestId}/decide`, 'POST', { decision: 'accept' })
+
+    const data = await board()
+    expect(data.totals.incompleteReturn).toBe(1)
+    // A driver offering both ways does not trigger incomplete return.
+    await request('driver', '/offers', 'POST', offerBody({ direction: 'both', seats: 2 }))
+    const data2 = await board()
+    // After re-offering as 'both', the confirmed passenger (direction 'both')
+    // now has a driver offering 'both', so incomplete return drops to 0.
+    expect(data2.totals.incompleteReturn).toBe(0)
+  })
+
+  it('stores and returns the journey direction on offers and requests', async () => {
+    await request('driver', '/offers', 'POST', offerBody({ direction: 'outbound' }))
+    const offer = (await board()).offers.find((entry) => entry.driverSub === 'driver')!
+    expect(offer.direction).toBe('outbound')
+
+    await request('rider-one', '/requests', 'POST', { offerId: offer.id, seats: 1, direction: 'return' })
+    const requestId = (await board()).offers.find((row) => row.driverSub === 'driver')!.pending[0].requestId!
+    await request('driver', `/requests/${requestId}/decide`, 'POST', { decision: 'accept' })
+
+    const data = await board()
+    const reqRow = db.prepare(`SELECT direction FROM trip_ride_requests WHERE id = ?`).get(requestId) as { direction: string }
+    expect(reqRow.direction).toBe('return')
+    expect(data.totals.incompleteReturn).toBe(1)
+  })
+
+  it('counts incomplete return when a passenger needs return but the driver only goes outbound', async () => {
+    await request('driver', '/offers', 'POST', offerBody({ direction: 'outbound', seats: 2 }))
+    const offer = (await board()).offers.find((entry) => entry.driverSub === 'driver')!
+    await request('rider-one', '/requests', 'POST', { offerId: offer.id, seats: 1, direction: 'both' })
+    const requestId = (await board()).offers.find((row) => row.driverSub === 'driver')!.pending[0].requestId!
+    await request('driver', `/requests/${requestId}/decide`, 'POST', { decision: 'accept' })
+
+    const data = await board()
+    expect(data.totals.incompleteReturn).toBe(1)
+    await request('driver', '/offers', 'POST', offerBody({ direction: 'both', seats: 2 }))
+    const data2 = await board()
+    expect(data2.totals.incompleteReturn).toBe(0)
+  })
+
   it('keeps settings and the concern report with the organiser', async () => {
     expect((await request('rider-one', '/settings', 'PATCH', { maxSeats: 2 })).status).toBe(403)
     expect((await request('organiser', '/settings', 'PATCH', { bookingMode: 'auto', maxSeats: 2, allowWaitlist: false })).status).toBe(200)
@@ -365,5 +428,34 @@ describe('smart carpooling', () => {
     expect((await request('rider-one', '/concern', 'POST', { message: 'Driver asked for money.' })).status).toBe(200)
     const notice = notificationsFor('organiser').find((entry) => entry.type === 'carpool_concern')
     expect(notice?.title).toBe('Carpool concern reported')
+  })
+
+  it('stores and returns the journey direction on offers and requests', async () => {
+    await request('driver', '/offers', 'POST', offerBody({ direction: 'outbound' }))
+    const offer = (await board()).offers.find((entry) => entry.driverSub === 'driver')!
+    expect(offer.direction).toBe('outbound')
+
+    await request('rider-one', '/requests', 'POST', { offerId: offer.id, seats: 1, direction: 'return' })
+    const requestId = (await board()).offers.find((row) => row.driverSub === 'driver')!.pending[0].requestId!
+    await request('driver', `/requests/${requestId}/decide`, 'POST', { decision: 'accept' })
+
+    const data = await board()
+    const reqRow = db.prepare(`SELECT direction FROM trip_ride_requests WHERE id = ?`).get(requestId) as { direction: string }
+    expect(reqRow.direction).toBe('return')
+    expect(data.totals.incompleteReturn).toBe(1)
+  })
+
+  it('counts incomplete return when passenger needs return but driver only goes outbound', async () => {
+    await request('driver', '/offers', 'POST', offerBody({ direction: 'outbound', seats: 2 }))
+    const offer = (await board()).offers.find((entry) => entry.driverSub === 'driver')!
+    await request('rider-one', '/requests', 'POST', { offerId: offer.id, seats: 1, direction: 'both' })
+    const requestId = (await board()).offers.find((row) => row.driverSub === 'driver')!.pending[0].requestId!
+    await request('driver', `/requests/${requestId}/decide`, 'POST', { decision: 'accept' })
+
+    const data = await board()
+    expect(data.totals.incompleteReturn).toBe(1)
+    await request('driver', '/offers', 'POST', offerBody({ direction: 'both', seats: 2 }))
+    const data2 = await board()
+    expect(data2.totals.incompleteReturn).toBe(0)
   })
 })

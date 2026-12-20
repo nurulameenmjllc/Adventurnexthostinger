@@ -1107,6 +1107,83 @@ export function useCarpool(tripId: string) {
   return { board: data ?? null, isLoading, isError }
 }
 
+export interface CarpoolUtilizationHike {
+  tripId: string
+  tripTitle: string
+  meetAt: number
+  drivers: number
+  seatsOffered: number
+  seatsConfirmed: number
+  seatsNeeded: number
+  passengers: number
+}
+export interface CarpoolUtilizationPickup {
+  place: string
+  requests: number
+  drivers: number
+}
+export interface CarpoolUtilizationUncoveredHike {
+  tripId: string
+  tripTitle: string
+  seatsNeeded: number
+  seatsOffered: number
+}
+export interface CarpoolUtilization {
+  hikes: CarpoolUtilizationHike[]
+  totals: { seatsOffered: number; seatsConfirmed: number; seatsNeeded: number; drivers: number; passengers: number; driverToPassengerRatio: number }
+  pickups: CarpoolUtilizationPickup[]
+  uncoveredHikes: CarpoolUtilizationUncoveredHike[]
+}
+export function useCarpoolUtilization() {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['carpool', 'utilization'],
+    queryFn: () => api<CarpoolUtilization>('/carpool/utilization'),
+  })
+  return { data: data ?? null, isLoading, isError }
+}
+
+export interface CarryForwardInfo {
+  available: boolean
+  previousTrip?: { id: string; title: string; meetAt: number } | null
+}
+export function useCarryForwardInfo(tripId: string) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['carpool', 'carry-forward-info', tripId],
+    queryFn: () => api<CarryForwardInfo>(`/carpool/hikes/${tripId}/carry-forward-info`),
+    enabled: Boolean(tripId),
+  })
+  return { info: data ?? null, isLoading }
+}
+export async function carryForwardCarpool(tripId: string): Promise<{ ok: boolean; carriedOffers: number; carriedAssignments: number }> {
+  return api<{ ok: boolean; carriedOffers: number; carriedAssignments: number }>(`/carpool/hikes/${tripId}/carry-forward`, { method: 'POST' })
+}
+
+export async function flagCarpoolRide(tripId: string, message: string, subjectSub?: string): Promise<{ ok: boolean }> {
+  return api<{ ok: boolean }>(`/carpool/hikes/${tripId}/flag`, { method: 'POST', json: { message, subjectSub } })
+}
+
+export interface DriverCarpoolPrefs {
+  vehicleMake: string | null
+  vehicleModel: string | null
+  vehicleColour: string | null
+  seats: number | null
+  startLocation: string | null
+  meetingPoint: string | null
+  direction: string | null
+  stops: string[]
+  note: string | null
+}
+export function useDriverCarpoolPrefs() {
+  const { data, isLoading } = useQuery({
+    queryKey: ['carpool', 'preferences'],
+    queryFn: () => api<{ preferences: DriverCarpoolPrefs | null }>('/carpool/preferences'),
+  })
+  return { preferences: data?.preferences ?? null, isLoading }
+}
+export async function saveDriverCarpoolPrefs(input: Partial<DriverCarpoolPrefs>): Promise<void> {
+  await api('/carpool/preferences', { method: 'PUT', json: input })
+}
+
 /**
  * `limit` bounds the uploaded photos the server reads. Pages that show a photo
  * strip (the home band) ask for a handful instead of the whole wall.

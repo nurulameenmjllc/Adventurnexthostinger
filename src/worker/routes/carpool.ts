@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 
-import { isAdminUser, isMasterAdmin } from '../admin'
+import { isAdminUser, isMasterAdmin, masterEmails } from '../admin'
 import { recordAudit } from '../audit'
 import { privateJson } from '../auth'
 import { id, now } from '../db'
@@ -31,6 +31,11 @@ import {
  * keeps a second seat count, so the hike page, the leader dashboard and this
  * board cannot disagree.
  */
+/** Trim and bound a text field; null when empty. */
+function text(value: unknown, max: number): string | null {
+  return typeof value === 'string' ? value.trim().slice(0, max) || null : null
+}
+
 export const carpoolRoutes = new Hono<AppContext>()
 
 interface CarpoolTrip {
@@ -42,6 +47,7 @@ interface CarpoolTrip {
   meeting_point: string | null
   under_18: string | null
   supervision: string | null
+  series_id: string | null
 }
 
 const HOLDING = `status IN ('accepted','checked_in')`
@@ -57,7 +63,7 @@ const HOLDING_R = `r.status IN ('accepted','checked_in')`
 async function loadTrip(db: D1Database, tripId: string): Promise<CarpoolTrip | null> {
   return (
     (await db
-      .prepare(`SELECT id, organizer_sub, title, status, meet_at, meeting_point, under_18, supervision FROM trips WHERE id = ?`)
+      .prepare(`SELECT id, organizer_sub, title, status, meet_at, meeting_point, under_18, supervision, series_id FROM trips WHERE id = ?`)
       .bind(tripId)
       .first<CarpoolTrip>()) ?? null
   )
@@ -180,8 +186,10 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
     (
       await db
         .prepare(
-          `SELECT o.*, h.name AS driver_name, h.membership_number, h.picture, h.hue
+          `SELECT o.*, h.name AS driver_name, h.membership_number, h.picture, h.hue,
+                  r.status AS driver_rsvp_status
            FROM trip_ride_offers o LEFT JOIN hikers h ON h.sub = o.driver_sub
+           LEFT JOIN rsvps r ON r.trip_id = o.trip_id AND r.hiker_sub = o.driver_sub
            WHERE o.trip_id = ? AND o.status <> 'cancelled'
            ORDER BY o.created_at ASC`,
         )
@@ -206,8 +214,9 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
     (
       await db
         .prepare(
-          `SELECT r.hiker_sub, r.need_ride, r.ride_pickup, r.ride_driver_sub, r.note,
-                  h.name, h.membership_number, h.picture, h.hue, h.date_of_birth
+          `SELECT r.hiker_sub, r.need_ride, r.ride_pickup, r.ride_driver_sub, r.note, r.status,
+                  h.name, h.membership_number, h.picture, h.hue, h.date_of_birth,
+                  h.emergency_name, h.emergency_phone
            FROM rsvps r JOIN hikers h ON h.sub = r.hiker_sub
            WHERE r.trip_id = ? AND r.ride_driver_sub IS NOT NULL AND ${HOLDING_R}`,
         )
@@ -241,6 +250,7 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
     status: RideRequestStatus,
     requestId: string | null,
     note: string | null,
+    emergency: { name: string | null; phone: string | null } | null = null,
   ): CarpoolPassenger => ({
     sub: String(entry.hiker_sub ?? entry.passenger_sub),
     name: String(entry.name),
@@ -253,16 +263,28 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
     requestId,
     isJunior: isUnder18((entry.date_of_birth as string | null) ?? null),
     note,
+    emergency,
+    checkedIn: String(entry.status ?? entry.rsvp_status ?? '') === 'checked_in',
   })
-  const confirmedPassenger = (entry: Record<string, unknown>): CarpoolPassenger =>
-    passenger(entry, Number(entry.need_ride ?? 1), (entry.ride_pickup as string | null) ?? null, 'confirmed', null, (entry.note as string | null) ?? null)
+  const confirmedPassenger = (entry: Record<string, unknown>, showEmergency: boolean = false): CarpoolPassenger =>
+    passenger(
+      entry,
+      Number(entry.need_ride ?? 1),
+      (entry.ride_pickup as string | null) ?? null,
+      'confirmed',
+      null,
+      (entry.note as string | null) ?? null,
+      showEmergency
+        ? { name: (entry.emergency_name as string | null) ?? null, phone: (entry.emergency_phone as string | null) ?? null }
+        : null,
+    )
 
   const offers: CarpoolOffer[] = offerRows.map((row) => {
     const offerId = String(row.id)
     const driverSub = String(row.driver_sub)
     const passengers: CarpoolPassenger[] = assigned
       .filter((entry) => String(entry.ride_driver_sub) === driverSub)
-      .map(confirmedPassenger)
+      .map((entry) => confirmedPassenger(entry, driverSub === viewer))
     const pending: CarpoolPassenger[] = requests
       .filter((entry) => String(entry.offer_id) === offerId && entry.status === 'pending')
       .map((entry) =>
@@ -301,6 +323,7 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
       pending,
       isMine: driverSub === viewer,
       mapUrl: mapLink((row.meeting_point as string | null) ?? (row.start_location as string | null)),
+      checkedIn: String(row.driver_rsvp_status ?? '') === 'checked_in',
     }
   })
 
@@ -322,7 +345,7 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
     if (offers.some((offer) => offer.driverSub === driverSub)) continue
     const passengers: CarpoolPassenger[] = assigned
       .filter((entry) => String(entry.ride_driver_sub) === driverSub)
-      .map(confirmedPassenger)
+      .map((entry) => confirmedPassenger(entry, driverSub === viewer))
     const seatsOffered = Number(row.ride_seats ?? 0)
     const seatsConfirmed = passengers.reduce((sum, entry) => sum + entry.seats, 0)
     offers.push({
@@ -348,6 +371,7 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
       pending: [],
       isMine: driverSub === viewer,
       mapUrl: mapLink(trip.meeting_point),
+      checkedIn: false,
     })
   }
 
@@ -425,6 +449,7 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
     ),
     pickup: (row.ride_pickup as string | null) ?? null,
     seats: Number(row.need_ride ?? 1),
+    checkedIn: String(row.status ?? '') === 'checked_in',
   }))
   const waitlist = requests
     .filter((row) => row.status === 'waitlisted')
@@ -446,10 +471,20 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
     .bind(trip.id)
     .first<{ n: number }>()
   const cancellations = Number(cancellationRow?.n ?? 0)
-  // Incomplete return: passengers who need a return ride but have no return offer.
-  // A passenger needs a return when their request direction is 'return' or 'both'
-  // and they have no confirmed ride with a driver offering return/both.
-  const incompleteReturn = 0
+  // Incomplete return: confirmed passengers who need a return ride ('return' or
+  // 'both') but whose driver only offers 'outbound', so the return journey is
+  // not covered by their confirmed ride.
+  const incompleteReturnRow = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM trip_ride_requests q
+       JOIN trip_ride_offers o ON o.id = q.offer_id
+       WHERE q.trip_id = ? AND q.status = 'confirmed'
+         AND (q.direction = 'return' OR q.direction = 'both')
+         AND o.direction = 'outbound'`,
+    )
+    .bind(trip.id)
+    .first<{ n: number }>()
+  const incompleteReturn = Number(incompleteReturnRow?.n ?? 0)
   // Carpooling is for hikers who hold a place on this hike, not for everyone
   // with a login, so the buttons follow the RSVP.
   const mine = await db
@@ -475,6 +510,7 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
       needsRide: needsRide.length,
       waitlisted: waitlist.length,
       withoutTransport,
+      seatsShortfall: Math.max(0, withoutTransport - seatsAvailable),
       cancellations,
       incompleteReturn,
     },
@@ -746,6 +782,7 @@ carpoolRoutes.delete('/hikes/:tripId/offers', async (c) => {
     .run()
   await db.prepare(`UPDATE rsvps SET offer_ride = NULL, ride_seats = 0 WHERE trip_id = ? AND hiker_sub = ?`).bind(tripId, user.sub).run()
 
+  // Notify each passenger their ride was cancelled and they need alternative transport.
   for (const rider of riders.results ?? []) {
     await notify(
       db,
@@ -756,6 +793,18 @@ carpoolRoutes.delete('/hikes/:tripId/offers', async (c) => {
       tripId,
     )
   }
+
+  // Notify all other active drivers on this hike that seats are needed.
+  const otherDrivers = await db
+    .prepare(
+      `SELECT DISTINCT driver_sub FROM trip_ride_offers WHERE trip_id = ? AND status <> 'cancelled' AND driver_sub != ?`,
+    )
+    .bind(tripId, user.sub)
+    .all<{ driver_sub: string }>()
+  for (const driver of otherDrivers.results ?? []) {
+    await notify(db, driver.driver_sub, 'carpool_seats_needed', 'Seats available', `The ride for "${trip.title}" needs seats. Contact the organiser if you can help.`, tripId)
+  }
+
   await notifyHikeLeaders(db, {
     tripId,
     title: 'Driver cancelled a ride',
@@ -993,6 +1042,37 @@ carpoolRoutes.patch('/hikes/:tripId/requests/:requestId', async (c) => {
   return privateJson(c, { ok: true })
 })
 
+carpoolRoutes.post('/hikes/:tripId/checkin', async (c) => {
+  const tripId = c.req.param('tripId')
+  const context = await guarded(c, tripId)
+  if ('denied' in context) return context.denied
+  const { db, user } = context
+  // Only members with a place on this hike can check in.
+  const rsvp = await db
+    .prepare(`SELECT status FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, user.sub)
+    .first<{ status: string }>()
+  if (!rsvp || !['accepted', 'checked_in'].includes(rsvp.status)) {
+    return c.json({ error: 'not_going', message: 'Join this hike before you check in.' }, 403)
+  }
+  const at = now()
+  await db
+    .prepare(`UPDATE rsvps SET status = 'checked_in' WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, user.sub)
+    .run()
+  await logEvent(db, tripId, null, user.sub, 'checked_in', 'Arrived at the meeting point')
+  // Notify the organiser/leaders.
+  await notifyHikeLeaders(db, {
+    tripId,
+    title: 'Carpool check-in',
+    body: `${user.email ?? 'A member'} arrived at the meeting point.`,
+    excludeSub: user.sub,
+    type: 'carpool_checkin',
+  })
+  await announceCarpool(c, tripId)
+  return privateJson(c, { ok: true, checkedInAt: at })
+})
+
 carpoolRoutes.delete('/hikes/:tripId/requests/:requestId', async (c) => {
   const tripId = c.req.param('tripId')
   const context = await guarded(c, tripId)
@@ -1017,20 +1097,43 @@ carpoolRoutes.delete('/hikes/:tripId/requests/:requestId', async (c) => {
   if (offer) {
     await notify(db, String(offer.driver_sub), 'carpool_passenger_cancelled', 'A passenger cancelled', `A seat was released on your ride for "${trip.title}".`, tripId)
   }
-  // Tell the first person on the waitlist that a seat may be free.
-  const next = await db
+  // Auto-promote the first waitlisted passenger into the freed seat.
+  const promoted = await db
     .prepare(
-      `SELECT q.passenger_sub FROM trip_ride_requests q WHERE q.offer_id = ? AND q.status = 'waitlisted' ORDER BY q.created_at ASC LIMIT 1`,
+      `SELECT q.passenger_sub, q.seats, q.direction, q.pickup, q.id AS request_id
+       FROM trip_ride_requests q
+       WHERE q.offer_id = ? AND q.status = 'waitlisted'
+       ORDER BY q.created_at ASC LIMIT 1`,
     )
     .bind(request.offer_id)
-    .first<{ passenger_sub: string }>()
-  if (next) {
-    await notify(db, String(next.passenger_sub), 'carpool_seat_free', 'A seat may be free', `A seat opened on a ride for "${trip.title}". Ask the driver for it.`, tripId)
+    .first<{ passenger_sub: string; seats: number; direction: string; pickup: string | null; request_id: string }>()
+  if (promoted) {
+    await db
+      .prepare(`UPDATE trip_ride_requests SET status = 'confirmed', decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?`)
+      .bind(user.sub, at, at, promoted.request_id)
+      .run()
+    await db
+      .prepare(`UPDATE rsvps SET ride_driver_sub = ?, ride_pickup = COALESCE(?, ride_pickup) WHERE trip_id = ? AND hiker_sub = ?`)
+      .bind(user.sub, promoted.pickup ?? null, tripId, promoted.passenger_sub)
+      .run()
+    await notify(db, String(promoted.passenger_sub), 'carpool_confirmed', 'Your seat is confirmed', `A seat opened on a ride for "${trip.title}". The organiser automatically confirmed you.`, tripId)
+    await logEvent(db, tripId, String(request.offer_id), user.sub, 'waitlist_promoted', `Promoted waitlisted passenger ${promoted.passenger_sub} into the freed seat`)
+  }
+  if (!promoted) {
+    // Tell the first person on the waitlist that a seat may be free.
+    const next = await db
+      .prepare(`SELECT q.passenger_sub FROM trip_ride_requests q WHERE q.offer_id = ? AND q.status = 'waitlisted' ORDER BY q.created_at ASC LIMIT 1`)
+      .bind(request.offer_id)
+      .first<{ passenger_sub: string }>()
+    if (next) {
+      await notify(db, String(next.passenger_sub), 'carpool_seat_free', 'A seat may be free', `A seat opened on a ride for "${trip.title}". Ask the driver for it.`, tripId)
+    }
   }
   await logEvent(db, tripId, String(request.offer_id), user.sub, 'request_cancelled')
   await announceCarpool(c, tripId)
   return privateJson(c, { ok: true })
 })
+
 
 /* -------------------------------------------------------------------------- */
 /* Organiser: move a passenger, settings, concern                              */
@@ -1148,6 +1251,7 @@ carpoolRoutes.patch('/hikes/:tripId/settings', async (c) => {
   return privateJson(c, { ok: true })
 })
 
+
 carpoolRoutes.post('/hikes/:tripId/concern', async (c) => {
   const tripId = c.req.param('tripId')
   const context = await guarded(c, tripId)
@@ -1172,6 +1276,316 @@ carpoolRoutes.post('/hikes/:tripId/concern', async (c) => {
     details: { message },
   })
   await announceCarpool(c, tripId)
+  return privateJson(c, { ok: true })
+})
+
+
+/** Carpool utilization across the hikes this member operates. */
+carpoolRoutes.get('/utilization', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  const master = isMasterAdmin(c.env, user)
+  const where = master
+    ? '1 = 1'
+    : `(t.organizer_sub = ? OR t.id IN (SELECT trip_id FROM hike_leader_access WHERE hiker_sub = ?))`
+  const binds = master ? [] : [user.sub, user.sub]
+
+  // Per-hike aggregation.
+  const hikes = await db
+    .prepare(
+      `SELECT t.id AS trip_id, t.title AS trip_title, t.meet_at,
+              COUNT(DISTINCT CASE WHEN r.ride_seats > 0 THEN r.hiker_sub END) AS drivers,
+              COALESCE(SUM(CASE WHEN r.ride_seats > 0 THEN r.ride_seats ELSE 0 END), 0) AS seats_offered,
+              COALESCE(SUM(CASE WHEN r.ride_driver_sub IS NOT NULL AND r.need_ride > 0 THEN r.need_ride ELSE 0 END), 0) AS seats_confirmed,
+              COALESCE(SUM(CASE WHEN r.need_ride > 0 AND r.ride_driver_sub IS NULL THEN r.need_ride ELSE 0 END), 0) AS seats_needed,
+              COUNT(DISTINCT CASE WHEN r.need_ride > 0 THEN r.hiker_sub END) AS passengers
+       FROM trips t
+       LEFT JOIN rsvps r ON r.trip_id = t.id AND r.status IN ('accepted','checked_in')
+       WHERE ${where}
+       GROUP BY t.id
+       ORDER BY t.meet_at DESC
+       LIMIT 50`,
+    )
+    .bind(...binds)
+    .all<Record<string, unknown>>()
+
+  const hikeRows = (hikes.results ?? []).map((row) => ({
+    tripId: String(row.trip_id),
+    tripTitle: String(row.trip_title),
+    meetAt: Number(row.meet_at),
+    drivers: Number(row.drivers ?? 0),
+    seatsOffered: Number(row.seats_offered ?? 0),
+    seatsConfirmed: Number(row.seats_confirmed ?? 0),
+    seatsNeeded: Number(row.seats_needed ?? 0),
+    passengers: Number(row.passengers ?? 0),
+  }))
+
+  // Overall totals.
+  let seatsOffered = 0, seatsConfirmed = 0, seatsNeeded = 0, drivers = 0, passengers = 0
+  for (const h of hikeRows) {
+    seatsOffered += h.seatsOffered
+    seatsConfirmed += h.seatsConfirmed
+    seatsNeeded += h.seatsNeeded
+    drivers += h.drivers
+    passengers += h.passengers
+  }
+
+  // Pickup zones most used, with driver coverage.
+  const pickups = await db
+    .prepare(
+      `SELECT r.ride_pickup AS place, COALESCE(SUM(r.need_ride), 0) AS count
+       FROM rsvps r JOIN trips t ON t.id = r.trip_id
+       WHERE ${where.replace(/t\./g, 't.')} AND r.need_ride > 0 AND r.ride_pickup IS NOT NULL
+       GROUP BY r.ride_pickup
+       ORDER BY count DESC
+       LIMIT 20`,
+    )
+    .bind(...binds)
+    .all<{ place: string; count: number }>()
+
+  // Driver coverage per pickup zone: count drivers whose start location or a stop matches.
+  const driverCoverage = await db
+    .prepare(
+      `SELECT o.start_location AS place, COUNT(DISTINCT o.driver_sub) AS drivers
+       FROM trip_ride_offers o JOIN trips t ON t.id = o.trip_id
+       WHERE ${where.replace(/t\./g, 't.')} AND o.status <> 'cancelled' AND o.start_location IS NOT NULL
+       GROUP BY o.start_location`,
+    )
+    .bind(...binds)
+    .all<{ place: string; drivers: number }>()
+  const coverageMap = new Map<string, number>()
+  for (const d of driverCoverage.results ?? []) coverageMap.set(String(d.place), Number(d.drivers))
+
+  const pickupsOut = (pickups.results ?? []).map((p) => ({
+    place: String(p.place),
+    requests: Number(p.count),
+    drivers: coverageMap.get(String(p.place)) ?? 0,
+  }))
+
+  // Uncovered hikes: hikes with seats still needed.
+  const uncoveredHikes = hikeRows
+    .filter((h) => h.seatsNeeded > 0)
+    .map((h) => ({ tripId: h.tripId, tripTitle: h.tripTitle, seatsNeeded: h.seatsNeeded, seatsOffered: h.seatsOffered }))
+
+  return privateJson(c, {
+    hikes: hikeRows,
+    totals: {
+      seatsOffered,
+      seatsConfirmed,
+      seatsNeeded,
+      drivers,
+      passengers,
+      driverToPassengerRatio: passengers > 0 ? Math.round((drivers / passengers) * 100) / 100 : 0,
+    },
+    pickups: pickupsOut,
+    uncoveredHikes,
+  })
+})
+
+/** Load the driver's saved vehicle details and preferred pickup stops. */
+carpoolRoutes.get('/preferences', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  const row = await db
+    .prepare(`SELECT vehicle_make, vehicle_model, vehicle_colour, seats, start_location, meeting_point, direction, stops, note FROM driver_carpool_prefs WHERE driver_sub = ?`)
+    .bind(user.sub)
+    .first<Record<string, unknown>>()
+  if (!row) return privateJson(c, { preferences: null })
+  let stops: string[] = []
+  try { stops = row.stops ? JSON.parse(String(row.stops)) : [] } catch { stops = [] }
+  return privateJson(c, {
+    preferences: {
+      vehicleMake: (row.vehicle_make as string | null) ?? null,
+      vehicleModel: (row.vehicle_model as string | null) ?? null,
+      vehicleColour: (row.vehicle_colour as string | null) ?? null,
+      seats: row.seats == null ? null : Number(row.seats),
+      startLocation: (row.start_location as string | null) ?? null,
+      meetingPoint: (row.meeting_point as string | null) ?? null,
+      direction: (row.direction as string | null) ?? null,
+      stops,
+      note: (row.note as string | null) ?? null,
+    },
+  })
+})
+
+/** Save the driver's vehicle details and preferred pickup stops. */
+carpoolRoutes.put('/preferences', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+  const at = now()
+  const stops = Array.isArray(body.stops) ? body.stops : []
+  await db
+    .prepare(
+      `INSERT INTO driver_carpool_prefs (driver_sub, vehicle_make, vehicle_model, vehicle_colour, seats, start_location, meeting_point, direction, stops, note, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(driver_sub) DO UPDATE SET
+         vehicle_make = excluded.vehicle_make, vehicle_model = excluded.vehicle_model,
+         vehicle_colour = excluded.vehicle_colour, seats = excluded.seats,
+         start_location = excluded.start_location, meeting_point = excluded.meeting_point,
+         direction = excluded.direction, stops = excluded.stops, note = excluded.note,
+         updated_at = excluded.updated_at`,
+    )
+    .bind(
+      user.sub,
+      text(body.vehicleMake, 60),
+      text(body.vehicleModel, 60),
+      text(body.vehicleColour, 40),
+      Number.isFinite(Number(body.seats)) && Number(body.seats) > 0 ? Number(body.seats) : null,
+      text(body.startLocation, 160),
+      text(body.meetingPoint, 160),
+      text(body.direction, 20),
+      JSON.stringify(stops),
+      text(body.note, 300),
+      at,
+    )
+    .run()
+  return privateJson(c, { ok: true })
+})
+
+/** Check whether carpool assignments can be carried forward from the previous hike in the series. */
+carpoolRoutes.get('/hikes/:tripId/carry-forward-info', async (c) => {
+  const context = await guarded(c, c.req.param('tripId'))
+  if ('denied' in context) return context.denied
+  const { db, trip } = context
+  if (!trip.series_id) return privateJson(c, { available: false })
+  const prev = await db
+    .prepare(`SELECT id, title, meet_at FROM trips WHERE series_id = ? AND meet_at < ? ORDER BY meet_at DESC LIMIT 1`)
+    .bind(trip.series_id, trip.meet_at)
+    .first<{ id: string; title: string; meet_at: number }>()
+  if (!prev) return privateJson(c, { available: false })
+  const offerCount = await db
+    .prepare(`SELECT COUNT(*) AS n FROM trip_ride_offers WHERE trip_id = ? AND status <> 'cancelled'`)
+    .bind(prev.id)
+    .first<{ n: number }>()
+  if (!offerCount || Number(offerCount.n) === 0) return privateJson(c, { available: false })
+  return privateJson(c, { available: true, previousTrip: { id: prev.id, title: prev.title, meetAt: Number(prev.meet_at) } })
+})
+
+/** Carry forward carpool offers and passenger assignments from the previous hike in the series. */
+carpoolRoutes.post('/hikes/:tripId/carry-forward', async (c) => {
+  const context = await guarded(c, c.req.param('tripId'))
+  if ('denied' in context) return context.denied
+  const { db, user, trip } = context
+  if (!trip.series_id) return c.json({ error: 'not_series', message: 'This hike is not part of a series.' }, 400)
+  const prev = await db
+    .prepare(`SELECT id FROM trips WHERE series_id = ? AND meet_at < ? ORDER BY meet_at DESC LIMIT 1`)
+    .bind(trip.series_id, trip.meet_at)
+    .first<{ id: string }>()
+  if (!prev) return c.json({ error: 'no_previous', message: 'No previous hike in this series.' }, 404)
+  const existing = await db
+    .prepare(`SELECT COUNT(*) AS n FROM trip_ride_offers WHERE trip_id = ?`)
+    .bind(trip.id)
+    .first<{ n: number }>()
+  if (existing && Number(existing.n) > 0) return c.json({ error: 'already_has_offers', message: 'This hike already has carpool offers.' }, 409)
+
+  // Drivers on the current hike (accepted/checked_in).
+  const currentGoing = await db
+    .prepare(`SELECT hiker_sub FROM rsvps WHERE trip_id = ? AND status IN ('accepted','checked_in')`)
+    .bind(trip.id)
+    .all<{ hiker_sub: string }>()
+  const goingSet = new Set((currentGoing.results ?? []).map((r) => r.hiker_sub))
+
+  const prevOffers = await db
+    .prepare(`SELECT * FROM trip_ride_offers WHERE trip_id = ? AND status <> 'cancelled'`)
+    .bind(prev.id)
+    .all<Record<string, unknown>>()
+  const at = now()
+  let carriedOffers = 0
+  let carriedAssignments = 0
+  for (const po of prevOffers.results ?? []) {
+    const driverSub = String(po.driver_sub)
+    if (!goingSet.has(driverSub)) continue
+    const newOfferId = id()
+    await db
+      .prepare(`INSERT INTO trip_ride_offers (id, trip_id, driver_sub, start_location, meeting_point, departure_at, vehicle_make, vehicle_model, vehicle_colour, seats, note, status, direction, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`)
+      .bind(
+        newOfferId, trip.id, driverSub, po.start_location, po.meeting_point, po.departure_at,
+        po.vehicle_make, po.vehicle_model, po.vehicle_colour, po.seats, po.note,
+        po.direction ?? 'both', at, at,
+      )
+      .run()
+    // Copy stops.
+    const prevStops = await db
+      .prepare(`SELECT name, pickup_at, note, sort FROM trip_ride_stops WHERE offer_id = ?`)
+      .bind(po.id)
+      .all<Record<string, unknown>>()
+    for (const st of prevStops.results ?? []) {
+      await db
+        .prepare(`INSERT INTO trip_ride_stops (id, offer_id, name, pickup_at, note, sort) VALUES (?, ?, ?, ?, ?, ?)`)
+        .bind(id(), newOfferId, st.name, st.pickup_at, st.note, st.sort)
+        .run()
+    }
+    // Update rsvps for the driver.
+    await db
+      .prepare(`UPDATE rsvps SET offer_ride = ?, ride_seats = ? WHERE trip_id = ? AND hiker_sub = ?`)
+      .bind(po.start_location, po.seats, trip.id, driverSub)
+      .run()
+    carriedOffers++
+
+    // Carry passenger assignments: passengers in previous hike who are also going on current hike.
+    const prevPassengers = await db
+      .prepare(`SELECT r.hiker_sub, r.need_ride, r.ride_pickup FROM rsvps r WHERE r.trip_id = ? AND r.ride_driver_sub = ? AND r.status IN ('accepted','checked_in')`)
+      .bind(prev.id, driverSub)
+      .all<{ hiker_sub: string; need_ride: number; ride_pickup: string | null }>()
+    for (const pp of prevPassengers.results ?? []) {
+      if (!goingSet.has(pp.hiker_sub)) continue
+      await db
+        .prepare(`UPDATE rsvps SET ride_driver_sub = ?, ride_pickup = COALESCE(?, ride_pickup) WHERE trip_id = ? AND hiker_sub = ?`)
+        .bind(driverSub, pp.ride_pickup, trip.id, pp.hiker_sub)
+        .run()
+      carriedAssignments++
+    }
+  }
+  await logEvent(db, trip.id, null, user.sub, 'carpool_carried_forward', `Carried ${carriedOffers} offers and ${carriedAssignments} assignments from previous hike`)
+  await announceCarpool(c, trip.id)
+  return privateJson(c, { ok: true, carriedOffers, carriedAssignments })
+})
+
+
+/** Report a safety or conduct concern about a completed ride. Notifies the organiser and master admin. */
+carpoolRoutes.post('/hikes/:tripId/flag', async (c) => {
+  const context = await guarded(c, c.req.param('tripId'))
+  if ('denied' in context) return context.denied
+  const { db, user, trip } = context
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+  const message = typeof body.message === 'string' ? body.message.trim().slice(0, 1000) : ''
+  if (!message) return c.json({ error: 'Write the concern first.' }, 400)
+  const subjectSub = typeof body.subjectSub === 'string' ? body.subjectSub.trim() || null : null
+  const at = now()
+  await db
+    .prepare(`INSERT INTO trip_ride_flags (id, trip_id, reporter_sub, subject_sub, message, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
+    .bind(id(), trip.id, user.sub, subjectSub, message, at)
+    .run()
+  // Notify the organiser (hike leaders).
+  await notifyHikeLeaders(db, {
+    tripId: trip.id,
+    title: 'Carpool issue reported',
+    body: message,
+    excludeSub: user.sub,
+    type: 'carpool_flag',
+  })
+  // Notify master admin (by email lookup in hikers table).
+  const masterEmailSet = masterEmails(c.env)
+  if (masterEmailSet.size > 0) {
+    const placeholders = [...masterEmailSet].map(() => '?').join(',')
+    const masters = await db
+      .prepare(`SELECT sub FROM hikers WHERE LOWER(email) IN (${placeholders})`)
+      .bind(...[...masterEmailSet].map((e) => e.toLowerCase()))
+      .all<{ sub: string }>()
+    for (const m of masters.results ?? []) {
+      await createNotification(db, {
+        recipientSub: String(m.sub),
+        recipientRole: 'admin',
+        type: 'carpool_flag',
+        title: 'Carpool issue reported',
+        body: message,
+        link: `/hikes/${trip.id}`,
+      }).catch(() => undefined)
+    }
+  }
+  await logEvent(db, trip.id, null, user.sub, 'carpool_flagged', message)
+  await announceCarpool(c, trip.id)
   return privateJson(c, { ok: true })
 })
 

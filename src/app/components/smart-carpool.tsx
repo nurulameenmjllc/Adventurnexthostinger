@@ -1,8 +1,8 @@
 import { Clock, MapPin, Navigation, ShieldAlert, Star, Users } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Avatar, Button, Dialog, Skeleton, inputClass, useToast } from './ui'
-import { api, useApiMutation, useCarpool } from '../lib/api'
+import { api, useApiMutation, useCarpool, useDriverCarpoolPrefs, saveDriverCarpoolPrefs, useCarryForwardInfo, carryForwardCarpool, flagCarpoolRide } from '../lib/api'
 import { avatarUrl } from '../lib/format'
 import {
   CARPOOL_BOOKING_MODES,
@@ -157,6 +157,8 @@ function OfferForm({ open, onClose, board, offer, tripId }: {
   tripId: string
 }) {
   const toast = useToast()
+  const { preferences: prefs } = useDriverCarpoolPrefs()
+  const [saveAsDefault, setSaveAsDefault] = useState(false)
   const [startLocation, setStartLocation] = useState(offer?.startLocation ?? '')
   const [startZone, setStartZone] = useState<string>(CARPOOL_PICKUP_ZONES.includes(offer?.startLocation as any) ? (offer?.startLocation ?? '') : 'Other')
   const [meetingPoint, setMeetingPoint] = useState(offer?.meetingPoint ?? '')
@@ -168,6 +170,20 @@ function OfferForm({ open, onClose, board, offer, tripId }: {
   const [colour, setColour] = useState('')
   const [note, setNote] = useState(offer?.note ?? '')
   const [stops, setStops] = useState((offer?.stops ?? []).map((stop) => stop.name).join(', '))
+  // Pre-fill from saved preferences when creating a new offer.
+  useEffect(() => {
+    if (offer) return
+    if (!prefs) return
+    if (prefs.startLocation) { setStartLocation(prefs.startLocation); setStartZone(CARPOOL_PICKUP_ZONES.includes(prefs.startLocation as any) ? prefs.startLocation : 'Other') }
+    if (prefs.meetingPoint) setMeetingPoint(prefs.meetingPoint)
+    if (prefs.seats) setSeats(String(prefs.seats))
+    if (prefs.direction) setDirection(prefs.direction as CarpoolDirection)
+    if (prefs.vehicleMake) setMake(prefs.vehicleMake)
+    if (prefs.vehicleModel) setModel(prefs.vehicleModel)
+    if (prefs.vehicleColour) setColour(prefs.vehicleColour)
+    if (prefs.stops?.length) setStops(prefs.stops.join(', '))
+    if (prefs.note) setNote(prefs.note)
+  }, [prefs, offer])
   const save = useApiMutation(
     (body: Record<string, unknown>) => api(`/carpool/hikes/${tripId}/offers`, { method: 'POST', json: body }),
     ['carpool', 'ride-offers'],
@@ -186,18 +202,34 @@ function OfferForm({ open, onClose, board, offer, tripId }: {
           <Button
             variant="primary"
             loading={save.isPending}
-            onClick={() => save.mutate({
-              startLocation: startZone === 'Other' ? (startLocation || 'Other') : startZone,
-              meetingPoint: meetingPoint || null,
-              departureAt: departureAt ? new Date(departureAt).getTime() : null,
-              seats: Number(seats),
-              direction,
-              vehicleMake: make || null,
-              vehicleModel: model || null,
-              vehicleColour: colour || null,
-              note: note || null,
-              stops: stops.split(',').map((name) => name.trim()).filter(Boolean).map((name) => ({ name })),
-            })}
+            onClick={() => {
+              const body = {
+                startLocation: startZone === 'Other' ? (startLocation || 'Other') : startZone,
+                meetingPoint: meetingPoint || null,
+                departureAt: departureAt ? new Date(departureAt).getTime() : null,
+                seats: Number(seats),
+                direction,
+                vehicleMake: make || null,
+                vehicleModel: model || null,
+                vehicleColour: colour || null,
+                note: note || null,
+                stops: stops.split(',').map((name) => name.trim()).filter(Boolean).map((name) => ({ name })),
+              }
+              save.mutate(body)
+              if (saveAsDefault) {
+                saveDriverCarpoolPrefs({
+                  vehicleMake: make || null,
+                  vehicleModel: model || null,
+                  vehicleColour: colour || null,
+                  seats: Number(seats),
+                  startLocation: startZone === 'Other' ? (startLocation || 'Other') : startZone,
+                  meetingPoint: meetingPoint || null,
+                  direction,
+                  stops: stops.split(',').map((name) => name.trim()).filter(Boolean),
+                  note: note || null,
+                }).catch(() => undefined)
+              }
+            }}
           >
             Save ride
           </Button>
@@ -249,6 +281,10 @@ function OfferForm({ open, onClose, board, offer, tripId }: {
         <label className="block text-[12px] font-medium">Note for passengers
           <input className={inputClass + ' mt-1'} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Please be on time" />
         </label>
+        <label className="flex items-center gap-2 text-[12px] font-medium">
+          <input type="checkbox" checked={saveAsDefault} onChange={(e) => setSaveAsDefault(e.target.checked)} />
+          Save these details for next time
+        </label>
         {save.error && <p className="text-[12px] text-danger">{save.error.message}</p>}
       </div>
     </Dialog>
@@ -260,6 +296,7 @@ function RequestDialog({ open, onClose, offer, tripId }: {
   onClose: () => void
   offer: CarpoolOffer | null
   tripId: string
+  onReport?: () => void
 }) {
   const toast = useToast()
   const [seats, setSeats] = useState('1')
@@ -312,11 +349,12 @@ function RequestDialog({ open, onClose, offer, tripId }: {
   )
 }
 
-function ManageDialog({ open, onClose, offer, tripId }: {
+function ManageDialog({ open, onClose, offer, tripId, onReport }: {
   open: boolean
   onClose: () => void
   offer: CarpoolOffer | null
   tripId: string
+  onReport?: () => void
 }) {
   const toast = useToast()
   const [reason, setReason] = useState('')
@@ -358,12 +396,21 @@ function ManageDialog({ open, onClose, offer, tripId }: {
                     <span className="min-w-0 flex-1 truncate">
                       {person.name}{person.membershipNumber ? ` · ${person.membershipNumber}` : ''}
                       <span className="block text-[11px] text-muted">{person.pickup ?? 'Pickup not set'} · {person.seats} seat{person.seats === 1 ? '' : 's'}</span>
+                      {person.emergency && (person.emergency.name || person.emergency.phone) && (
+                        <span className="block text-[11px] text-muted">Emergency: {person.emergency.name ?? '—'}{person.emergency.phone ? ` · ${person.emergency.phone}` : ''}</span>
+                      )}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
         </section>
+
+        <div className="pt-2">
+          <Button size="sm" variant="ghost" onClick={() => onReport?.()}>
+            Report an issue
+          </Button>
+        </div>
 
         <section>
           <h3 className="text-[12px] font-semibold">Requests</h3>
@@ -512,7 +559,7 @@ function OrganiserLists({ board, tripId }: { board: CarpoolBoard; tripId: string
               {board.withTransport.map((person) => (
                 <li key={person.sub} className="flex flex-wrap justify-between gap-x-2">
                   <span className="min-w-0 truncate">{person.name}</span>
-                  <span className="text-[11px] text-muted">with {person.driverName}{person.pickup ? ` · ${person.pickup}` : ''}</span>
+                  <span className="text-[11px] text-muted">with {person.driverName}{person.pickup ? ` · ${person.pickup}` : ''}{person.checkedIn ? ' · here' : ''}</span>
                 </li>
               ))}
             </ul>
@@ -568,6 +615,21 @@ export function SmartCarpool({ tripId, juniorsOnHike }: { tripId: string; junior
   const [requestOffer, setRequestOffer] = useState<CarpoolOffer | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [concernOpen, setConcernOpen] = useState(false)
+  const [flagOpen, setFlagOpen] = useState(false)
+  const [flagMessage, setFlagMessage] = useState('')
+  const [flagSubject, setFlagSubject] = useState<string | null>(null)
+  const toast = useToast()
+  const checkIn = useApiMutation(
+    () => api(`/carpool/hikes/${tripId}/checkin`, { method: 'POST' }),
+    ['carpool', tripId],
+    { onSuccess: () => toast('Checked in at the meeting point') },
+  )
+  const { info: carryInfo } = useCarryForwardInfo(tripId)
+  const carryForward = useApiMutation(
+    () => carryForwardCarpool(tripId),
+    ['carpool', tripId],
+    { onSuccess: (r) => toast(`Carried forward ${r.carriedOffers} offer(s) and ${r.carriedAssignments} assignment(s)`) },
+  )
 
   if (isLoading) return <Skeleton className="h-40 rounded-card" />
   if (!board) return <p className="text-[12px] text-muted">Carpooling is not available for this hike.</p>
@@ -611,6 +673,16 @@ export function SmartCarpool({ tripId, juniorsOnHike }: { tripId: string; junior
             {[myRequest.startLocation, myRequest.meetingPoint, myRequest.pickup, dateTime(myRequest.departureAt), myRequest.vehicle].filter(Boolean).join(' · ')}
           </p>
           <p className="mt-1 text-[11px] text-muted">{myRequest.seats} seat{myRequest.seats === 1 ? '' : 's'} · {RIDE_REQUEST_LABELS[myRequest.status]} · {CARPOOL_DIRECTIONS.find((entry) => entry.value === myRequest.direction)?.label ?? 'Both ways'}</p>
+          {myRequest.status === 'confirmed' && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button size="sm" variant="primary" onClick={() => checkIn.mutate()} disabled={checkIn.isPending}>
+                I am here
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => { setFlagSubject(null); setFlagOpen(true) }}>
+                Report an issue
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
@@ -626,6 +698,9 @@ export function SmartCarpool({ tripId, juniorsOnHike }: { tripId: string; junior
           <div className="mt-2 flex flex-wrap gap-2">
             <Button size="sm" variant="primary" onClick={() => setOfferForm(true)}>Edit ride</Button>
             <Button size="sm" variant="ghost" onClick={() => setManage(true)}>Passengers ({mine.passengers.length})</Button>
+            <Button size="sm" variant="secondary" onClick={() => checkIn.mutate()} disabled={checkIn.isPending}>
+              I am here
+            </Button>
           </div>
         </div>
       )}
@@ -650,8 +725,38 @@ export function SmartCarpool({ tripId, juniorsOnHike }: { tripId: string; junior
             )}
         </section>
 
+        {board.canManage && (
+        <section className="space-y-3 mb-4">
+          <h3 className="text-[12px] font-semibold text-warning">Pre-hike capacity planning</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-[11px] text-muted">Members needing transport</p>
+              <p className="text-[18px] font-semibold">{board.totals.withoutTransport ?? 0}</p>
+            </div>
+            <div>
+              <p className="text-[11px] text-muted">Seats available</p>
+              <p className="text-[18px] font-semibold">{board.totals.seatsAvailable ?? 0}</p>
+            </div>
+            {(board.totals.seatsShortfall ?? 0) > 0 && (
+              <div>
+                <p className="text-[11px] text-muted">Shortfall</p>
+                <p className="text-[18px] font-semibold text-danger">{board.totals.seatsShortfall ?? 0}</p>
+              </div>
+            )}
+          </div>
+          <p className="mt-3 text-[10px] text-warning">
+            Recruit additional drivers before the hike to cover the shortfall.
+          </p>
+        </section>
+      )}
+
         <section className="space-y-3">
           <h3 className="text-[13px] font-semibold">Offer a Ride</h3>
+          {carryInfo?.available && board.offers.length === 0 && (
+            <Button variant="secondary" className="w-full" onClick={() => carryForward.mutate()} loading={carryForward.isPending}>
+              Carry forward from previous hike
+            </Button>
+          )}
           {board.canOffer && !mine && (
             <Button variant="primary" className="w-full" onClick={() => setOfferForm(true)}>Offer seats in my car</Button>
           )}
@@ -693,6 +798,8 @@ export function SmartCarpool({ tripId, juniorsOnHike }: { tripId: string; junior
                 <span>{board.totals.seatsPending} pending</span>
                 <span>{board.totals.seatsAvailable} free</span>
                 <span>{board.totals.withoutTransport} without transport</span>
+                <span>{board.totals.cancellations} cancellation{board.totals.cancellations === 1 ? '' : 's'}</span>
+                <span>{board.totals.incompleteReturn} incomplete return{board.totals.incompleteReturn === 1 ? '' : 's'}</span>
               </div>
               {board.totals.seatsPending > 0 && (
                 <p className="mt-2 text-[11.5px] text-warning">
@@ -715,9 +822,30 @@ export function SmartCarpool({ tripId, juniorsOnHike }: { tripId: string; junior
 
       <OfferForm open={offerForm} onClose={() => setOfferForm(false)} board={board} offer={mine} tripId={tripId} />
       <RequestDialog key={requestOffer?.id ?? 'none'} open={requestOffer != null} onClose={() => setRequestOffer(null)} offer={requestOffer} tripId={tripId} />
-      <ManageDialog open={manage} onClose={() => setManage(false)} offer={mine} tripId={tripId} />
+      <ManageDialog open={manage} onClose={() => setManage(false)} offer={mine} tripId={tripId} onReport={() => { setFlagSubject(null); setFlagOpen(true) }} />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={board.settings} tripId={tripId} />
       <ConcernDialog open={concernOpen} onClose={() => setConcernOpen(false)} tripId={tripId} />
+      <Dialog open={flagOpen} onClose={() => setFlagOpen(false)} title="Report an issue" description="Internal flag for safety or conduct concerns. The organiser and master admin are notified.">
+        <div className="space-y-3">
+          <label className="block text-[12px] font-medium">What happened?
+            <textarea className={inputClass + ' mt-1'} rows={4} value={flagMessage} onChange={(e) => setFlagMessage(e.target.value)} placeholder="Describe the concern" />
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setFlagOpen(false)}>Cancel</Button>
+            <Button variant="primary" onClick={async () => {
+              if (!flagMessage.trim()) return
+              try {
+                await flagCarpoolRide(tripId, flagMessage.trim(), flagSubject ?? undefined)
+                toast('Issue reported')
+                setFlagMessage('')
+                setFlagOpen(false)
+              } catch (e) {
+                toast('Could not report issue')
+              }
+            }}>Submit</Button>
+          </div>
+        </div>
+      </Dialog>
 
     </div>
   )

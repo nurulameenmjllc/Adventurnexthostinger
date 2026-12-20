@@ -64,6 +64,8 @@ export interface CarpoolPassenger {
   requestId: string | null
   isJunior: boolean
   note: string | null
+  emergency: { name: string | null; phone: string | null } | null
+  checkedIn: boolean
 }
 
 export interface CarpoolOffer {
@@ -89,6 +91,7 @@ export interface CarpoolOffer {
   pending: CarpoolPassenger[]
   isMine: boolean
   mapUrl: string | null
+  checkedIn: boolean
 }
 
 export interface CarpoolMyRequest {
@@ -114,7 +117,7 @@ export interface CarpoolBoard {
   needsRide: { sub: string; name: string; seats: number; pickup: string | null }[]
   waitlist: { sub: string; name: string; seats: number; pickup: string | null }[]
   /** Everyone with a confirmed seat, and the driver who holds it. */
-  withTransport: { sub: string; name: string; driverName: string; pickup: string | null; seats: number }[]
+  withTransport: { sub: string; name: string; driverName: string; pickup: string | null; seats: number; checkedIn: boolean }[]
   totals: {
     drivers: number
     seatsOffered: number
@@ -124,6 +127,7 @@ export interface CarpoolBoard {
     needsRide: number
     waitlisted: number
     withoutTransport: number
+    seatsShortfall: number
     cancellations: number
     incompleteReturn: number
   }
