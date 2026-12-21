@@ -744,18 +744,6 @@ const aePastHikes: AePast[] = [
     durationMin: 270,
   },
   {
-    id: '80001604631884',
-    name: 'Rambler 2027 - a Full Day Hiking Expedition',
-    region: 'Hatta / Ras Al Khaimah',
-    meetAt: '2027-01-24T05:00:00+04:00',
-    meetingPoint: 'Hatta region or Ras Al Khaimah, United Arab Emirates',
-    url: 'https://all.events/go/80001604631884',
-    // Upcoming event: listing says ~25 km, 1000 m, 10-12 hours, 05:00-17:00.
-    distanceKm: 25,
-    elevationM: 1000,
-    durationMin: 660,
-  },
-  {
     id: '80002228768067',
     name: 'Free Hike - Suhayla - Hatta - Dubai (Level: Easy Plus)',
     region: 'Suhayla, Hatta, Dubai',

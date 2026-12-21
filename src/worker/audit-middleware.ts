@@ -9,7 +9,7 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
  * Telemetry endpoints are high-volume public writes with their own monitoring
  * and limits. They stay out of the business audit trail.
  */
-const IGNORED_PATHS = new Set(['/api/client-errors', '/api/signin-analytics'])
+const IGNORED_PATHS = new Set(['/api/client-errors', '/api/signin-analytics', '/api/homepage-funnel'])
 
 function outcomeFor(status: number): string {
   if (status === 429) return 'rate_limited'

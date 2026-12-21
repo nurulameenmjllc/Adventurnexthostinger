@@ -500,7 +500,10 @@ async function boardFor(db: D1Database, trip: CarpoolTrip, viewer: string, role:
       needsRide: needsRide.length,
       waitlisted: waitlist.length,
       withoutTransport,
+<<<<<<< HEAD
       seatsShortfall: Math.max(0, withoutTransport - seatsAvailable),
+=======
+>>>>>>> origin/main
       cancellations,
       incompleteReturn,
     },

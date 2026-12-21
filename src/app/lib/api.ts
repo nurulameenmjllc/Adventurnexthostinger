@@ -763,6 +763,14 @@ export const useAnalyticsHikers = (enabled = true) =>
     staleTime: 60_000,
   })
 
+export const useAnalyticsHomepage = (enabled = true) =>
+  useQuery({
+    queryKey: ['analytics', 'homepage'],
+    queryFn: () => api<{ days: number; items: { day: string; homepage_view: number; view_trips_click: number; trip_signup: number }[] }>('/analytics/homepage'),
+    enabled,
+    staleTime: 60_000,
+  })
+
 // Master admin: the stored admin allowlist (promotions live in site_settings,
 // so a grant survives a redeploy). The list itself is admin-readable; the
 // promote/demote writes are master-only and enforced by the server.

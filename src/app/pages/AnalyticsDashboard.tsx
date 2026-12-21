@@ -1,7 +1,7 @@
 import { BarChart3, TrendingUp, Users, Mountain, Calendar, Activity } from 'lucide-react'
 
 import { PageHeader, Skeleton } from '../components/ui'
-import { useMe, useAnalyticsOverview, useAnalyticsTrails, useAnalyticsHikers } from '../lib/api'
+import { useMe, useAnalyticsOverview, useAnalyticsTrails, useAnalyticsHikers, useAnalyticsHomepage } from '../lib/api'
 
 export function AnalyticsDashboard() {
   const { data: me } = useMe()
@@ -10,6 +10,7 @@ export function AnalyticsDashboard() {
   const overview = useAnalyticsOverview(master)
   const trails = useAnalyticsTrails(master)
   const hikers = useAnalyticsHikers(master)
+  const homepage = useAnalyticsHomepage(master)
 
   if (me && !master) {
     return (
@@ -104,6 +105,43 @@ export function AnalyticsDashboard() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+      </section>
+
+      {/* Homepage measurement */}
+      <section className="mt-7">
+        <h2 className="text-[14px] font-semibold mb-3 flex items-center gap-2">
+          <BarChart3 className="size-4" aria-hidden /> Homepage Measurement (30 days)
+        </h2>
+        {homepage.isLoading ? (
+          <Skeleton className="h-32 rounded-card" />
+        ) : homepage.error ? (
+          <p className="text-[12.5px] text-danger">Could not load homepage data.</p>
+        ) : (homepage.data?.items.length ?? 0) === 0 ? (
+          <p className="text-[12.5px] text-muted">No homepage data available.</p>
+        ) : (
+          <div className="overflow-x-auto rounded-card border border-line">
+            <table className="w-full text-[12.5px]">
+              <thead className="bg-surface-2 text-muted">
+                <tr>
+                  <th className="px-3 py-2 text-left font-semibold">Day</th>
+                  <th className="px-3 py-2 text-right font-semibold">Views</th>
+                  <th className="px-3 py-2 text-right font-semibold">View trips</th>
+                  <th className="px-3 py-2 text-right font-semibold">Signups</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(homepage.data?.items ?? []).map((row: any) => (
+                  <tr key={row.day} className="border-t border-line">
+                    <td className="px-3 py-2">{row.day}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{row.homepage_view}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{row.view_trips_click}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{row.trip_signup}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>

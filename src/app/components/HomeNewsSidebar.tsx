@@ -98,15 +98,17 @@ export function HomeNewsSidebar() {
 
   return (
     <Card className="min-w-0 p-5 sm:p-6">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="display flex items-center gap-1.5 text-[13px] font-semibold">
-          <Newspaper className="size-3.5 text-accent" aria-hidden /> UAE Outdoor News
-        </h3>
-        <Link to="/news" className="text-[12px] font-medium text-accent hover:underline">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="display flex items-center gap-2 text-[20px] font-semibold tracking-[-0.025em] text-fg sm:text-[22px]">
+            <Newspaper className="size-4 text-accent" aria-hidden /> UAE Outdoor News
+          </h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-muted">Trails, weather and safety from around the Emirates.</p>
+        </div>
+        <Link to="/news" className="text-[12.5px] font-semibold text-accent transition-colors hover:text-pine">
           All news
         </Link>
       </div>
-      <p className="mt-1 text-[12px] text-muted">Trails, weather and safety from around the Emirates.</p>
 
       {news.isLoading ? (
         <div className="mt-3 space-y-3">

@@ -2520,6 +2520,20 @@ trips.post('/:id/join', async (c) => {
   // Joining a hike or queueing for it changes what the cached home page says
   // about its places, so the next reader rebuilds it.
   await purgeHomeCache(c.req.raw)
+  // Count real trip signups anonymously. Only first-time joins count.
+  if (!existing && c.env.DB) {
+    try {
+      const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' })
+      await c.env.DB.prepare(
+        `INSERT INTO homepage_funnel_daily (day, event, count) VALUES (?, 'trip_signup', 1)
+         ON CONFLICT(day, event) DO UPDATE SET count = count + 1`,
+      )
+        .bind(day)
+        .run()
+    } catch (error) {
+      console.error('[homepage-funnel] could not count trip signup', error)
+    }
+  }
   // The leader has to know before the hike if they cannot reach anyone for
   // someone who just joined. Only a first join alerts, so a re-join cannot spam.
   if (!existing) {

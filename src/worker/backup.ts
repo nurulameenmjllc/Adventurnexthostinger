@@ -102,6 +102,7 @@ export const BACKUP_TABLES = [
   'social_sync',
   'social_profile',
   'signin_funnel_daily',
+  'homepage_funnel_daily',
   'passport_shares',
   'passport_achievements',
   'passport_rules',

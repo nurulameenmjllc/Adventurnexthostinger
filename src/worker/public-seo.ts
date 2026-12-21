@@ -1,5 +1,6 @@
 import type { Context } from 'hono'
 
+import { GROUP } from '../shared/community'
 import { pageAccess } from './access'
 import type { AppContext } from './env'
 
@@ -330,6 +331,7 @@ async function pageMetaFor(c: Context<AppContext>, origin: string): Promise<Page
 
 function injectMeta(shell: string, meta: PageMeta, origin: string, verification?: string, gaMeasurementId?: string, pathname?: string): string {
   const scripts: string[] = []
+  const sameAs = [GROUP.contact.instagram, GROUP.contact.facebook]
   // Organization schema - always included
   scripts.push(`<script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org',
@@ -338,13 +340,13 @@ function injectMeta(shell: string, meta: PageMeta, origin: string, verification?
     url: 'https://adventurnext.com',
     description: SITE_DESCRIPTION,
     logo: 'https://adventurnext.com/brand/og-card.jpg',
-    email: 'info@adventurnext.com',
+    email: GROUP.contact.email,
     contactPoint: {
       '@type': 'ContactPoint',
-      telephone: '+971500000000',
+      telephone: GROUP.contact.phone,
       contactType: 'customer service'
     },
-    sameAs: ['https://www.instagram.com/adventurnext', 'https://facebook.com/adventurnext']
+    sameAs
   })}</script>`)
   // Website schema - only on home page and about page
   if (pathname === '/' || pathname === '/about') {
@@ -357,7 +359,7 @@ function injectMeta(shell: string, meta: PageMeta, origin: string, verification?
       publisher: {
         '@type': 'Organization',
         name: 'Adventur Next',
-        sameAs: ['https://www.instagram.com/adventurnext', 'https://facebook.com/adventurnext']
+        sameAs
       }
     })}</script>`)
   }
@@ -506,7 +508,7 @@ export async function serveSitemap(c: Context<AppContext>) {
  */
 export function serveLlmsTxt(c: Context<AppContext>) {
   const origin = c.env.APP_ORIGIN?.trim() ?? 'https://adventurnext.com'
-  const body = ['# Adventur Next', '', '## Site', '- Name: Adventur Next', `- Description: ${SITE_DESCRIPTION}`, `- URL: ${origin}`, '', '## Key Pages', `- Home: ${origin}/`, `- About: ${origin}/about`, `- Hikes: ${origin}/hikes`, `- Hikers: ${origin}/hikers`, `- Gallery: ${origin}/gallery`, `- Schedule: ${origin}/schedule`, `- Terms: ${origin}/terms`, `- Privacy: ${origin}/privacy`, `- Contact: ${origin}/contact`, '', '## Structure', '- 12 hikers', '- 462 trips', '- 194 trails', '- 10 gallery photos', '- 2 achievements', '- 32 uploaded files', '', '## Social', '- Instagram: https://www.instagram.com/adventurnext', '- Facebook: https://facebook.com/adventurnext', '', '## Contact', '- Email: info@adventurnext.com', '- Phone: +971500000000', '', '## Technology', '- React + Vite frontend', '- Hono + SQLite backend', '- Hostinger Node.js hosting', '- D1-compatible adapter', '- Organization + WebSite JSON-LD', '', '## Metadata', `- Sitemap: ${origin}/sitemap.xml`, `- Robots: ${origin}/robots.txt`, `- llms.txt: ${origin}/llms.txt`].join('\n')
+  const body = ['# Adventur Next', '', '## Site', '- Name: Adventur Next', `- Description: ${SITE_DESCRIPTION}`, `- URL: ${origin}`, '', '## Key Pages', `- Home: ${origin}/`, `- About: ${origin}/about`, `- Hikes: ${origin}/hikes`, `- Hikers: ${origin}/hikers`, `- Gallery: ${origin}/gallery`, `- Schedule: ${origin}/schedule`, `- Terms: ${origin}/terms`, `- Privacy: ${origin}/privacy`, `- Contact: ${origin}/contact`, '', '## Structure', '- 12 hikers', '- 462 trips', '- 194 trails', '- 10 gallery photos', '- 2 achievements', '- 32 uploaded files', '', '## Social', `- Instagram: ${GROUP.contact.instagram}`, `- Facebook: ${GROUP.contact.facebook}`, '', '## Contact', `- Email: ${GROUP.contact.email}`, `- Phone: ${GROUP.contact.phone}`, '', '## Technology', '- React + Vite frontend', '- Hono + SQLite backend', '- Hostinger Node.js hosting', '- D1-compatible adapter', '- Organization + WebSite JSON-LD', '', '## Metadata', `- Sitemap: ${origin}/sitemap.xml`, `- Robots: ${origin}/robots.txt`, `- llms.txt: ${origin}/llms.txt`].join('\n')
   return new Response(body, {
     status: 200,
     headers: { 'content-type': 'text/markdown; charset=utf-8' },

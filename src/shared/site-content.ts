@@ -131,7 +131,7 @@ export const SITE_FIELDS: SiteField[] = [
     group: 'home',
     label: 'Adventure types intro',
     type: 'text',
-    value: 'Three ways to get outside with the group — pick the one that fits your weekend.',
+    value: 'One way to get outside with the group — pick the hike that fits your weekend.',
     maxLength: 200,
   },
   { key: 'upcomingTitle', group: 'home', label: 'Next hike heading', type: 'text', value: 'Your next adventure', maxLength: 90 },
