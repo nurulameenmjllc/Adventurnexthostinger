@@ -121,7 +121,7 @@ function Hero({ upcoming, editionCount }: { upcoming: RamblerEdition | null; edi
               <Fact icon={<Flag className="size-3.5" />} label="Difficulty" value={upcoming.difficulty ?? notAnnounced} />
             </div>
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
-              <Link to={`/rambler/${upcoming.year}`} className="inline-flex h-10 items-center gap-2 rounded-control bg-[#c9b273] px-4 text-[13.5px] font-bold text-[#0f2a1e] transition hover:bg-[#d8c08a]">
+              <Link to={`/rambler/${upcoming.id}`} className="inline-flex h-10 items-center gap-2 rounded-control bg-[#c9b273] px-4 text-[13.5px] font-bold text-[#0f2a1e] transition hover:bg-[#d8c08a]">
                 Full expedition details <Compass className="size-4" />
               </Link>
               {upcoming.registrationStatus === 'open' && upcoming.registrationUrl && (
@@ -138,7 +138,7 @@ function Hero({ upcoming, editionCount }: { upcoming: RamblerEdition | null; edi
 
 function EditionCard({ edition }: { edition: RamblerEdition }) {
   return (
-    <Link to={`/rambler/${edition.year}`} className="group overflow-hidden rounded-card border border-line bg-surface shadow-card transition hover:shadow-lg">
+    <Link to={`/rambler/${edition.id}`} className="group overflow-hidden rounded-card border border-line bg-surface shadow-card transition hover:shadow-lg">
       <div className="relative aspect-[16/9] overflow-hidden bg-[#0f2a1e]">
         {edition.bannerUrl ? (
           <img src={edition.bannerUrl} alt="" className="size-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" />
@@ -257,8 +257,8 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   )
 }
 
-function EditionPage({ year }: { year: string }) {
-  const { data, isPending } = useRamblerEdition(year)
+function EditionPage({ editionId }: { editionId: string }) {
+  const { data, isPending } = useRamblerEdition(editionId)
   const { data: me } = useMe()
   const canManage = Boolean(data?.canManage || me?.user.isMasterAdmin)
   if (isPending) return <div className="space-y-3"><Skeleton className="h-52" /><Skeleton className="h-64" /></div>
@@ -420,6 +420,6 @@ export function Rambler() {
 }
 
 export function RamblerEditionPage() {
-  const { year } = useParams()
-  return <EditionPage year={year ?? ''} />
+  const { editionId } = useParams()
+  return <EditionPage editionId={editionId ?? ''} />
 }

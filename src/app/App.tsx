@@ -397,7 +397,7 @@ function Gate() {
         <Route path="rambler" element={<Rambler />} />
         <Route path="hall-of-fame" element={<HallOfFamePage />} />
         <Route path="leave-no-trace" element={<LeaveNoTracePage />} />
-        <Route path="rambler/:year" element={<RamblerEditionPage />} />
+        <Route path="rambler/:editionId" element={<RamblerEditionPage />} />
         <Route path="social" element={<Social />} />
         <Route path="reviews" element={<Reviews />} />
         <Route path="safety" element={<SafetyCenter />} />

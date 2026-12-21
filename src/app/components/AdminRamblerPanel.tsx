@@ -139,9 +139,9 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
   const { data: me } = useMe()
   const isMaster = Boolean(data?.isMasterAdmin || me?.user.isMasterAdmin)
   const editions = data?.editions ?? []
-  const [selectedYear, setSelectedYear] = useState<number | null>(preset?.year ?? null)
-  const effectiveYear = selectedYear ?? preset?.year ?? editions[0]?.year ?? null
-  const current = editions.find((e) => e.year === effectiveYear) ?? preset ?? null
+  const [selectedEditionId, setSelectedEditionId] = useState<string | null>(preset?.id ?? null)
+  const effectiveEditionId = selectedEditionId ?? preset?.id ?? editions[0]?.id ?? null
+  const current = editions.find((e) => e.id === effectiveEditionId) ?? preset ?? null
   const [form, setForm] = useState<FormState>(emptyForm)
   const [creating, setCreating] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -156,7 +156,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
   const [revokeTarget, setRevokeTarget] = useState<{ sub: string; name: string } | null>(null)
   const [revokeReason, setRevokeReason] = useState('')
   const [photoBusy, setPhotoBusy] = useState(false)
-  const finishersAdmin = useRamblerFinishersAdmin(current ? String(current.year) : undefined, Boolean(current))
+  const finishersAdmin = useRamblerFinishersAdmin(current ? current.id : undefined, Boolean(current))
 
   useEffect(() => {
     if (preset) setForm(toForm(preset))
@@ -184,9 +184,9 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
         const created = await createRamblerEdition(toPayload(form, true))
         toast(`${created.edition.name} created.`)
         setCreating(false)
-        setSelectedYear(created.edition.year)
+        setSelectedEditionId(created.edition.id)
       } else if (current) {
-        await updateRamblerEdition(current.year, toPayload(form, false))
+        await updateRamblerEdition(current.id, toPayload(form, false))
         toast(`${current.name} saved.`)
       }
       await refresh()
@@ -207,8 +207,8 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
           <p className="mt-1 max-w-xl text-[12.5px] text-muted">Only the Master Admin can create an edition. The Master Admin or an organiser of this edition can edit it. Missing details stay blank and read as “Not yet announced” / “Not recorded”. Finisher changes are audited.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Select value={effectiveYear ?? ''} onChange={(e) => { setSelectedYear(Number(e.target.value)); setCreating(false) }} className="w-44">
-            {editions.map((e) => <option key={e.id} value={e.year}>{e.name} ({e.year})</option>)}
+          <Select value={effectiveEditionId ?? ''} onChange={(e) => { setSelectedEditionId(e.target.value); setCreating(false) }} className="w-44">
+            {editions.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.year}){e.archived ? ' · Archived' : ''}{!e.published ? ' · Draft' : ''}</option>)}
           </Select>
           {isMaster && <Button type="button" variant="secondary" onClick={newEdition}>New edition</Button>}
         </div>
@@ -221,7 +221,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
           </Field>
         )}
         <Field label="Edition name">
-          <Input value={form.name} onChange={set('name')} placeholder={`RAMBLER ${form.year || effectiveYear || ''}`} />
+          <Input value={form.name} onChange={set('name')} placeholder={`RAMBLER ${form.year || effectiveEditionId || ''}`} />
         </Field>
         <Field label="Date & time">
           <Input type="datetime-local" value={form.editionAt} onChange={set('editionAt')} />
@@ -293,7 +293,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                 <Field label="Title"><Input value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} /></Field>
                 <Field label="Text"><Textarea value={annBody} onChange={(e) => setAnnBody(e.target.value)} rows={3} /></Field>
                 <Button type="button" variant="secondary" disabled={!annTitle.trim() || !annBody.trim()} onClick={async () => {
-                  try { await addRamblerAnnouncement(current.year, { title: annTitle.trim(), body: annBody.trim() }); toast('Announcement published.'); setAnnTitle(''); setAnnBody(''); await refresh() }
+                  try { await addRamblerAnnouncement(current.id, { title: annTitle.trim(), body: annBody.trim() }); toast('Announcement published.'); setAnnTitle(''); setAnnBody(''); await refresh() }
                   catch (e) { toast2(e instanceof Error ? e.message : 'Could not publish.') }
                 }}>Publish announcement</Button>
               </div>
@@ -312,7 +312,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                 <MemberPicker label="Link to a member (optional)" onPick={(sub, name) => { setOrgSub(sub); setOrgName(name); toast(`Linked to ${name}.`) }} />
                 {orgSub && <p className="text-[12px] text-muted">Linked member <span className="font-semibold text-fg">{orgName}</span> <button type="button" className="text-accent hover:underline" onClick={() => setOrgSub(null)}>unlink</button></p>}
                 <Button type="button" variant="secondary" disabled={!orgName.trim() || !orgRole.trim()} onClick={async () => {
-                  try { await addRamblerOrganiser(current.year, { displayName: orgName.trim(), role: orgRole.trim(), hikerSub: orgSub }); toast('Organiser added.'); setOrgName(''); setOrgRole(''); setOrgSub(null); await refresh() }
+                  try { await addRamblerOrganiser(current.id, { displayName: orgName.trim(), role: orgRole.trim(), hikerSub: orgSub }); toast('Organiser added.'); setOrgName(''); setOrgRole(''); setOrgSub(null); await refresh() }
                   catch (e) { toast2(e instanceof Error ? e.message : 'Could not add organiser.') }
                 }}><UserPlus className="size-4" /> Add organiser</Button>
               </div>
@@ -321,7 +321,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                   {current.organisers.map((o) => (
                     <li key={o.id} className="flex items-center gap-2">
                       <span className="font-semibold text-fg">{o.displayName}</span><span className="text-muted">· {o.role}</span>
-                      <button type="button" className="ml-auto text-accent hover:underline" onClick={async () => { try { await removeRamblerOrganiser(current.year, o.id); toast('Organiser removed.'); await refresh() } catch (e) { toast2(e instanceof Error ? e.message : 'Could not remove.') } }}>Remove</button>
+                      <button type="button" className="ml-auto text-accent hover:underline" onClick={async () => { try { await removeRamblerOrganiser(current.id, o.id); toast('Organiser removed.'); await refresh() } catch (e) { toast2(e instanceof Error ? e.message : 'Could not remove.') } }}>Remove</button>
                     </li>
                   ))}
                 </ul>
@@ -339,7 +339,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                     const f = e.target.files?.[0]; e.target.value = ''
                     if (!f) return
                     setPhotoBusy(true)
-                    try { await uploadRamblerPhoto(current.year, f); toast('Photograph uploaded.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Upload failed.') } finally { setPhotoBusy(false) }
+                    try { await uploadRamblerPhoto(current.id, f); toast('Photograph uploaded.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Upload failed.') } finally { setPhotoBusy(false) }
                   }} /> Upload photo
                 </label>
                 <label className="inline-flex h-9 cursor-pointer items-center rounded-control bg-[#17352a] px-3 text-[13px] font-semibold text-[#e9d9a8] hover:bg-[#1d3a2c]">
@@ -347,7 +347,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                     const f = e.target.files?.[0]; e.target.value = ''
                     if (!f) return
                     setPhotoBusy(true)
-                    try { await uploadRamblerPhoto(current.year, f, { isBanner: true }); toast('Banner updated.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Upload failed.') } finally { setPhotoBusy(false) }
+                    try { await uploadRamblerPhoto(current.id, f, { isBanner: true }); toast('Banner updated.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Upload failed.') } finally { setPhotoBusy(false) }
                   }} /> Upload as banner
                 </label>
                 {photoBusy && <span className="text-[12px] text-muted">Uploading…</span>}
@@ -358,7 +358,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                     <div key={p.id} className="group relative overflow-hidden rounded-control border border-line">
                       <img src={p.src} alt="" className="aspect-[4/3] w-full object-cover" />
                       {p.isBanner && <span className="absolute left-1 top-1 rounded bg-[#0f2a1e]/85 px-1.5 py-0.5 text-[9px] font-bold text-[#e9d9a8]">BANNER</span>}
-                      <button type="button" aria-label="Remove photograph" className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition group-hover:opacity-100" onClick={async () => { try { await deleteRamblerPhoto(current.year, p.id); toast('Photograph removed.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Could not remove.') } }}>Remove</button>
+                      <button type="button" aria-label="Remove photograph" className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition group-hover:opacity-100" onClick={async () => { try { await deleteRamblerPhoto(current.id, p.id); toast('Photograph removed.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Could not remove.') } }}>Remove</button>
                     </div>
                   ))}
                 </div>
@@ -375,7 +375,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                   <Input type="date" value={completedOn} onChange={(e) => setCompletedOn(e.target.value)} />
                 </Field>
                 <Button type="button" disabled={!finisherSub || !completedOn} onClick={async () => {
-                  try { await verifyRamblerFinisher(current.year, { hikerSub: finisherSub, completedOn }); toast(`${finisherName} verified as a RAMBLER ${current.year} finisher.`); setFinisherSub(''); setFinisherName(''); setCompletedOn(''); await refresh() }
+                  try { await verifyRamblerFinisher(current.id, { hikerSub: finisherSub, completedOn }); toast(`${finisherName} verified as a RAMBLER ${current.year} finisher.`); setFinisherSub(''); setFinisherName(''); setCompletedOn(''); await refresh() }
                   catch (e) { toast2(e instanceof Error ? e.message : 'Could not verify finisher.') }
                 }}><ShieldCheck className="size-4" /> Verify completion</Button>
               </div>
@@ -407,7 +407,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
             <Button variant="secondary" onClick={() => setRevokeTarget(null)}>Cancel</Button>
             <Button variant="danger" disabled={!revokeReason.trim()} onClick={async () => {
               if (!current || !revokeTarget) return
-              try { await revokeRamblerFinisher(current.year, { hikerSub: revokeTarget.sub, reason: revokeReason.trim() }); toast('Finisher verification revoked (audited).'); setRevokeTarget(null); setRevokeReason(''); await refresh() }
+              try { await revokeRamblerFinisher(current.id, { hikerSub: revokeTarget.sub, reason: revokeReason.trim() }); toast('Finisher verification revoked (audited).'); setRevokeTarget(null); setRevokeReason(''); await refresh() }
               catch (e) { toast2(e instanceof Error ? e.message : 'Could not revoke.') }
             }}>Revoke verification</Button>
           </>

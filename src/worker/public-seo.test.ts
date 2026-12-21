@@ -319,7 +319,7 @@ describe('every client page route on the real worker', () => {
     '/schedule/:id': 'trip-next',
     '/hikes/:id': 'trail-1',
     '/achievements/:id': 'ach-1',
-    '/rambler/:year': '2026',
+    '/rambler/:editionId': '2026',
     '/leader/:id': 'trip-next',
     '/discover/trails/:id': 'trail-1',
     '/hikers/:sub': 'leader-1',

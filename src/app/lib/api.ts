@@ -1926,45 +1926,45 @@ export type RamblerFinisher = { sub: string; name: string; completedOn: string }
 export const useRambler = () =>
   useQuery({
     queryKey: ['rambler'],
-    queryFn: () => api<{ upcoming: RamblerEdition | null; editions: RamblerEdition[]; hallOfFame: (RamblerFinisher & { year: number; editionName: string })[]; canManage: boolean; isMasterAdmin: boolean }>(`/rambler`),
+    queryFn: () => api<{ upcoming: RamblerEdition | null; editions: RamblerEdition[]; hallOfFame: (RamblerFinisher & { editionId: string; year: number; editionName: string })[]; canManage: boolean; isMasterAdmin: boolean }>(`/rambler`),
   })
 
-export const useRamblerEdition = (year: string | undefined) =>
+export const useRamblerEdition = (editionId: string | undefined) =>
   useQuery({
-    queryKey: ['rambler-edition', year],
-    enabled: Boolean(year),
-    queryFn: () => api<{ edition: RamblerEdition; finishers: RamblerFinisher[]; canManage: boolean; isMasterAdmin: boolean }>(`/rambler/${encodeURIComponent(year!)}`),
+    queryKey: ['rambler-edition', editionId],
+    enabled: Boolean(editionId),
+    queryFn: () => api<{ edition: RamblerEdition; finishers: RamblerFinisher[]; canManage: boolean; isMasterAdmin: boolean }>(`/rambler/${encodeURIComponent(editionId!)}`),
   })
 
-export const useRamblerFinishersAdmin = (year: string | undefined, enabled: boolean) =>
+export const useRamblerFinishersAdmin = (editionId: string | undefined, enabled: boolean) =>
   useQuery({
-    queryKey: ['rambler-finishers-admin', year],
-    enabled: enabled && Boolean(year),
-    queryFn: () => api<{ finishers: (RamblerFinisher & { verifiedBy: string; verifiedAt: number; revokedAt: number | null; revokeReason: string | null })[] }>(`/rambler/${encodeURIComponent(year!)}/finishers`),
+    queryKey: ['rambler-finishers-admin', editionId],
+    enabled: enabled && Boolean(editionId),
+    queryFn: () => api<{ finishers: (RamblerFinisher & { verifiedBy: string; verifiedAt: number; revokedAt: number | null; revokeReason: string | null })[] }>(`/rambler/${encodeURIComponent(editionId!)}/finishers`),
   })
 
 export const useMemberRambler = (sub: string | undefined) =>
   useQuery({
     queryKey: ['rambler-member', sub],
     enabled: Boolean(sub),
-    queryFn: () => api<{ completions: { year: number; name: string; completedOn: string }[]; private: boolean }>(`/rambler/members/${encodeURIComponent(sub!)}`),
+    queryFn: () => api<{ completions: { editionId: string; year: number; name: string; completedOn: string }[]; private: boolean }>(`/rambler/members/${encodeURIComponent(sub!)}`),
   })
 
 export const createRamblerEdition = (input: Record<string, unknown>) => api<{ edition: RamblerEdition }>(`/rambler`, { method: 'POST', json: input })
-export const updateRamblerEdition = (year: number, input: Record<string, unknown>) => api<{ edition: RamblerEdition }>(`/rambler/${year}`, { method: 'PATCH', json: input })
-export const addRamblerAnnouncement = (year: number, input: { title: string; body: string }) => api<{ ok: boolean; id: string }>(`/rambler/${year}/announcements`, { method: 'POST', json: input })
-export const addRamblerOrganiser = (year: number, input: { displayName: string; role: string; hikerSub?: string | null }) => api<{ ok: boolean; id: string }>(`/rambler/${year}/organisers`, { method: 'POST', json: input })
-export const removeRamblerOrganiser = (year: number, id: string) => api<{ ok: boolean }>(`/rambler/${year}/organisers/${encodeURIComponent(id)}`, { method: 'DELETE' })
-export const verifyRamblerFinisher = (year: number, input: { hikerSub: string; completedOn: string; note?: string | null }) => api<{ ok: boolean }>(`/rambler/${year}/finishers`, { method: 'POST', json: input })
-export const revokeRamblerFinisher = (year: number, input: { hikerSub: string; reason: string }) => api<{ ok: boolean }>(`/rambler/${year}/finishers/revoke`, { method: 'POST', json: input })
-export const uploadRamblerPhoto = (year: number, file: File, opts?: { caption?: string; isBanner?: boolean }) => {
+export const updateRamblerEdition = (editionId: string, input: Record<string, unknown>) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}`, { method: 'PATCH', json: input })
+export const addRamblerAnnouncement = (editionId: string, input: { title: string; body: string }) => api<{ ok: boolean; id: string }>(`/rambler/${encodeURIComponent(editionId)}/announcements`, { method: 'POST', json: input })
+export const addRamblerOrganiser = (editionId: string, input: { displayName: string; role: string; hikerSub?: string | null }) => api<{ ok: boolean; id: string }>(`/rambler/${encodeURIComponent(editionId)}/organisers`, { method: 'POST', json: input })
+export const removeRamblerOrganiser = (editionId: string, id: string) => api<{ ok: boolean }>(`/rambler/${encodeURIComponent(editionId)}/organisers/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const verifyRamblerFinisher = (editionId: string, input: { hikerSub: string; completedOn: string; note?: string | null }) => api<{ ok: boolean }>(`/rambler/${encodeURIComponent(editionId)}/finishers`, { method: 'POST', json: input })
+export const revokeRamblerFinisher = (editionId: string, input: { hikerSub: string; reason: string }) => api<{ ok: boolean }>(`/rambler/${encodeURIComponent(editionId)}/finishers/revoke`, { method: 'POST', json: input })
+export const uploadRamblerPhoto = (editionId: string, file: File, opts?: { caption?: string; isBanner?: boolean }) => {
   const form = new FormData()
   form.append('file', file)
   if (opts?.caption) form.append('caption', opts.caption)
   if (opts?.isBanner) form.append('isBanner', '1')
-  return api<{ ok: boolean; photo: { id: string; src: string; isBanner: boolean } }>(`/rambler/${year}/photos`, { method: 'POST', body: form })
+  return api<{ ok: boolean; photo: { id: string; src: string; isBanner: boolean } }>(`/rambler/${encodeURIComponent(editionId)}/photos`, { method: 'POST', body: form })
 }
-export const deleteRamblerPhoto = (year: number, id: string) => api<{ ok: boolean }>(`/rambler/${year}/photos/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const deleteRamblerPhoto = (editionId: string, id: string) => api<{ ok: boolean }>(`/rambler/${encodeURIComponent(editionId)}/photos/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
 export const useMyCompletedHikes = () =>
   useQuery({

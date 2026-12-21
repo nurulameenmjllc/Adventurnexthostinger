@@ -316,7 +316,7 @@ rambler.get('/', async (c) => {
   ])
   const fame = await db
     .prepare(
-      `SELECT f.hiker_sub, h.name AS hiker_name, e.year, e.name AS edition_name, f.completed_on
+      `SELECT f.hiker_sub, h.name AS hiker_name, e.id AS edition_id, e.year, e.name AS edition_name, f.completed_on
        FROM rambler_finishers f
        JOIN rambler_editions e ON e.id = f.edition_id
        JOIN hikers h ON h.sub = f.hiker_sub
@@ -324,13 +324,14 @@ rambler.get('/', async (c) => {
        ORDER BY e.year DESC, f.completed_on ASC
        LIMIT 200`,
     )
-    .all<{ hiker_sub: string; hiker_name: string; year: number; edition_name: string; completed_on: string }>()
+    .all<{ hiker_sub: string; hiker_name: string; edition_id: string; year: number; edition_name: string; completed_on: string }>()
   return privateJson(c, {
     upcoming,
     editions: archive,
     hallOfFame: (fame.results ?? []).map((f) => ({
       sub: f.hiker_sub,
       name: f.hiker_name,
+      editionId: f.edition_id,
       year: f.year,
       editionName: f.edition_name,
       completedOn: f.completed_on,
@@ -408,15 +409,15 @@ rambler.get('/members/:sub', async (c) => {
   }
   const rows = await db
     .prepare(
-      `SELECT e.year, e.name, f.completed_on
+      `SELECT e.id AS edition_id, e.year, e.name, f.completed_on
        FROM rambler_finishers f JOIN rambler_editions e ON e.id = f.edition_id
        WHERE f.hiker_sub = ? AND f.revoked_at IS NULL AND (e.published = 1 OR ? = 1)
        ORDER BY f.completed_on ASC`,
     )
     .bind(sub, admin ? 1 : 0)
-    .all<{ year: number; name: string; completed_on: string }>()
+    .all<{ edition_id: string; year: number; name: string; completed_on: string }>()
   return privateJson(c, {
-    completions: (rows.results ?? []).map((r) => ({ year: r.year, name: r.name, completedOn: r.completed_on })),
+    completions: (rows.results ?? []).map((r) => ({ editionId: r.edition_id, year: r.year, name: r.name, completedOn: r.completed_on })),
     private: false,
   })
 })

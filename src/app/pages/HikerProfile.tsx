@@ -782,7 +782,7 @@ export function HikerProfile() {
           ) : (
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {(memberRambler.data?.completions ?? []).map((c) => (
-                <Link key={`${c.year}-${c.completedOn}`} to={`/rambler/${c.year}`} className="group rounded-card border border-[#17352a] bg-[linear-gradient(150deg,#14352a,#081a13)] p-4 text-[#f6f1e4]">
+                <Link key={`${c.year}-${c.completedOn}`} to={`/rambler/${c.editionId}`} className="group rounded-card border border-[#17352a] bg-[linear-gradient(150deg,#14352a,#081a13)] p-4 text-[#f6f1e4]">
                   <span className="block text-[10px] font-semibold uppercase tracking-[0.24em] text-[#c9b273]">RAMBLER finisher</span>
                   <span className="mt-1 block text-[15px] font-bold group-hover:underline">{c.name}</span>
                   <span className="mt-0.5 block text-[12px] text-[#a8bdb0]">Verified completion · {fullDate(new Date(`${c.completedOn}T00:00:00Z`).getTime())}</span>
