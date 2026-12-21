@@ -726,6 +726,12 @@ const SCHEMA = [
     count INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (day, event, target)
   )`,
+  `CREATE TABLE IF NOT EXISTS homepage_funnel_daily (
+    day TEXT NOT NULL,
+    event TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, event)
+  )`,
   `CREATE TABLE IF NOT EXISTS logs (
     id TEXT PRIMARY KEY,
     hiker_sub TEXT NOT NULL,
