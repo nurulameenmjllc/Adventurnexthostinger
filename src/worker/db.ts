@@ -1565,8 +1565,115 @@ const AUDIT_ALTERS = [
   `ALTER TABLE audit_log ADD COLUMN outcome TEXT`,
 ]
 
+// RAMBLER editions used to allow only one edition per year (`year ... UNIQUE`).
+// SQLite cannot drop a table constraint with ALTER TABLE, so an existing
+// database is rebuilt once in a single batch: copy every column into a new
+// table without the constraint, drop the old table, rename the new one, and
+// recreate the year index. The batch is atomic on Cloudflare D1 and on the
+// Node SQLite adapter, so a failure leaves the old table and its data intact.
+// Detection reads the indexes, so a fresh or already-migrated table is never
+// rebuilt.
+const RAMBLER_EDITION_COLUMNS = [
+  'id',
+  'year',
+  'name',
+  'edition_at',
+  'timezone',
+  'location',
+  'meeting_point',
+  'description',
+  'route_name',
+  'route_url',
+  'trail_id',
+  'trip_id',
+  'distance_km',
+  'elevation_m',
+  'duration_min',
+  'expected_duration_text',
+  'difficulty',
+  'required_equipment',
+  'eligibility',
+  'safety_instructions',
+  'registration_status',
+  'registration_url',
+  'report_text',
+  'published',
+  'archived',
+  'created_at',
+  'updated_at',
+] as const
+
+const RAMBLER_EDITIONS_MIGRATION_DDL = `CREATE TABLE rambler_editions_new (
+  id TEXT PRIMARY KEY,
+  year INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  edition_at INTEGER,
+  timezone TEXT,
+  location TEXT,
+  meeting_point TEXT,
+  description TEXT,
+  route_name TEXT,
+  route_url TEXT,
+  trail_id TEXT,
+  trip_id TEXT,
+  distance_km REAL,
+  elevation_m INTEGER,
+  duration_min INTEGER,
+  expected_duration_text TEXT,
+  difficulty TEXT,
+  required_equipment TEXT,
+  eligibility TEXT,
+  safety_instructions TEXT,
+  registration_status TEXT NOT NULL DEFAULT 'not_announced',
+  registration_url TEXT,
+  report_text TEXT,
+  published INTEGER NOT NULL DEFAULT 0,
+  archived INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+)`
+
+async function ramblerEditionYearIsUnique(db: D1Database): Promise<boolean> {
+  const indexes = await db
+    .prepare(`PRAGMA index_list('rambler_editions')`)
+    .all<{ name: string; unique: number }>()
+  for (const index of indexes.results ?? []) {
+    if (Number(index.unique) !== 1) continue
+    const name = String(index.name).replace(/'/g, "''")
+    const columns = await db.prepare(`PRAGMA index_info('${name}')`).all<{ name: string }>()
+    const names = (columns.results ?? []).map((column) => column.name)
+    if (names.length === 1 && names[0] === 'year') return true
+  }
+  return false
+}
+
+/** Rebuilds rambler_editions without UNIQUE(year) when an older database still has it. */
+export async function migrateRamblerEditionYear(db: D1Database): Promise<void> {
+  if (!(await ramblerEditionYearIsUnique(db))) return
+  const columns = await db.prepare(`PRAGMA table_info('rambler_editions')`).all<{ name: string }>()
+  const names = (columns.results ?? []).map((column) => column.name)
+  if (
+    names.length !== RAMBLER_EDITION_COLUMNS.length ||
+    names.some((name, index) => name !== RAMBLER_EDITION_COLUMNS[index])
+  ) {
+    throw new Error('rambler_editions has unexpected columns; refusing to rebuild it')
+  }
+  await db.batch([
+    db.prepare(RAMBLER_EDITIONS_MIGRATION_DDL),
+    db.prepare(
+      `INSERT INTO rambler_editions_new (id, year, name, edition_at, timezone, location, meeting_point, description, route_name, route_url, trail_id, trip_id, distance_km, elevation_m, duration_min, expected_duration_text, difficulty, required_equipment, eligibility, safety_instructions, registration_status, registration_url, report_text, published, archived, created_at, updated_at)
+       SELECT id, year, name, edition_at, timezone, location, meeting_point, description, route_name, route_url, trail_id, trip_id, distance_km, elevation_m, duration_min, expected_duration_text, difficulty, required_equipment, eligibility, safety_instructions, registration_status, registration_url, report_text, published, archived, created_at, updated_at
+       FROM rambler_editions`,
+    ),
+    db.prepare(`DROP TABLE rambler_editions`),
+    db.prepare(`ALTER TABLE rambler_editions_new RENAME TO rambler_editions`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS rambler_editions_year ON rambler_editions(year DESC)`),
+  ])
+}
+
 async function runSchema(db: D1Database): Promise<void> {
   await db.batch(SCHEMA.map((sql) => db.prepare(sql)))
+  await migrateRamblerEditionYear(db)
   for (const sql of [
     ...AUDIT_ALTERS,
     ...CLAIM_ALTERS,

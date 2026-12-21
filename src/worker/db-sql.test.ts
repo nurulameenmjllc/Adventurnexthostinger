@@ -32,6 +32,10 @@ const RUNTIME_DDL = /^\s*(ALTER TABLE|PRAGMA)\b/i
 /** A migration a fresh schema already satisfies, run guarded by db.ts. */
 const GUARDED_ADD_COLUMN = /^\s*ALTER TABLE \S+ ADD COLUMN\b/i
 
+/** The scratch table of the RAMBLER editions rebuild, which exists only inside
+ *  that transaction and is covered by rambler-edition-migration.test.ts. */
+const MIGRATION_SCRATCH_TABLE = /\brambler_editions_new\b/i
+
 /** Fillers an interpolation might stand for: an expression, a clause, a number. */
 const FILLERS = ['NULL', '', '1']
 
@@ -93,6 +97,7 @@ describe('every SQL statement in db.ts', () => {
   it('prepares the statements written in full', () => {
     const failures: string[] = []
     for (const { line, sql } of literal) {
+      if (MIGRATION_SCRATCH_TABLE.test(sql)) continue
       try {
         db.prepare(sql)
       } catch (error) {

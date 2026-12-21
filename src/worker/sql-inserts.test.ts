@@ -68,6 +68,9 @@ function insertStatements(source: string): string[] {
     if (literal.includes('${')) continue
     // Skip DDL that db.prepare cannot introspect at prepare time.
     if (literal.includes('TRIGGER')) continue
+    // Scratch table of the RAMBLER editions rebuild; it exists only inside that
+    // transaction and is covered by rambler-edition-migration.test.ts.
+    if (literal.includes('rambler_editions_new')) continue
     const at = literal.search(/\bINSERT\b/i)
     if (at !== -1) found.push(literal.slice(at).trim())
   }
