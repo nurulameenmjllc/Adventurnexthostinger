@@ -22,7 +22,7 @@ export type ArchiveRow = {
  * columns, so a hike is counted identically wherever it is read.
  */
 export const ARCHIVE_SELECT = `
-  SELECT p.id, p.meet_at, p.provenance, p.trail_id, p.timezone, tr.name AS trail_name
+  SELECT p.id, p.meet_at, p.provenance, p.series_id, p.trail_id, p.timezone, tr.name AS trail_name
   FROM trips p LEFT JOIN trails tr ON tr.id = p.trail_id`
 
 export type ArchiveRowEntry =

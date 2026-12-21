@@ -5,7 +5,7 @@ import { leaderRoleFor } from '../leader'
 import { isAllowedOriginRequest } from '../cors'
 import { privateJson } from '../auth'
 import { ARCHIVE_SELECT, archivePage, buildArchive, yearIn, type ArchiveRow } from '../archive'
-import { TRIP_SELECT, id, isSocialCategory, mapRef, mapTrip, notGeneratedTripSql, now } from '../db'
+import { TRIP_SELECT, id, isSocialCategory, mapRef, mapTrip, notGeneratedTripSql, now, ramblerPublishedVisibilitySql } from '../db'
 import { gearLabel, normalizeGear, parseGear } from '../../shared/gear'
 import type { AppContext } from '../env'
 import { readImageUpload } from '../image-metadata'
@@ -859,7 +859,7 @@ trips.get('/', async (c) => {
   }
 
   const baseFilters = () => {
-    const parts: string[] = [notGeneratedTripSql('p')]
+    const parts: string[] = [notGeneratedTripSql('p'), ramblerPublishedVisibilitySql('p')]
     const values: unknown[] = []
     if (trailId) {
       parts.push(`p.trail_id = ?`)

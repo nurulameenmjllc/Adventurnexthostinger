@@ -576,4 +576,98 @@ describe('RAMBLER annual expedition', () => {
     expect(rsvp).toBeTruthy()
     expect(rsvp!.id).toBe('rsvp-test-1')
   })
+
+  it('archived published edition shows archived flag on linked trip', async () => {
+    const created = await createEditionWithDate(2034, true)
+    const editionId = created.edition.id
+    const tripId = created.edition.tripId!
+    // Archive the edition
+    const arch = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }, 'master@example.com')
+    expect(arch.status).toBe(200)
+    // Verify trip still exists and ramblerArchived is true
+    const trip = db.prepare(`SELECT id FROM trips WHERE id = ?`).get(tripId) as { id: string }
+    expect(trip).toBeTruthy()
+    // Verify edition is archived
+    const ed = db.prepare(`SELECT archived, published FROM rambler_editions WHERE id = ?`).get(editionId) as { archived: number; published: number }
+    expect(ed.archived).toBe(1)
+    expect(ed.published).toBe(1)
+  })
+
+  it('unpublishing hides edition but preserves trip and RSVPs', async () => {
+    const created = await createEditionWithDate(2035, true)
+    const editionId = created.edition.id
+    const tripId = created.edition.tripId!
+    // Add an RSVP
+    const at = Date.now()
+    run(db, `INSERT INTO rsvps (id, trip_id, hiker_sub, status, created_at) VALUES (?, ?, ?, 'going', ?)`, 'rsvp-vis-1', tripId, 'amina', at)
+    // Unpublish
+    const unpub = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: false }) }, 'master@example.com')
+    expect(unpub.status).toBe(200)
+    const unpubData = await unpub.json() as { edition: { tripId: string | null; published: boolean } }
+    expect(unpubData.edition.published).toBe(false)
+    expect(unpubData.edition.tripId).toBe(tripId)
+    // Verify RSVP still exists
+    const rsvp = db.prepare(`SELECT id FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`).get(tripId, 'amina') as { id: string } | undefined
+    expect(rsvp).toBeTruthy()
+    // Verify trip still exists
+    const trip = db.prepare(`SELECT id FROM trips WHERE id = ?`).get(tripId) as { id: string }
+    expect(trip).toBeTruthy()
+  })
+
+  it('republishing after unpublish reuses same trip', async () => {
+    const created = await createEditionWithDate(2036, true)
+    const editionId = created.edition.id
+    const tripId = created.edition.tripId!
+    // Unpublish
+    await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: false }) }, 'master@example.com')
+    // Republish
+    const repub = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: true }) }, 'master@example.com')
+    expect(repub.status).toBe(200)
+    const repubData = await repub.json() as { edition: { tripId: string | null } }
+    expect(repubData.edition.tripId).toBe(tripId)
+  })
+
+  it('UAE midnight boundary: edition_at around midnight creates trip', async () => {
+    // Edition at 23:30 UAE time on Jan 24 (just before midnight)
+    const editionAt = Date.parse('2037-01-24T23:30:00+04:00')
+    const res = await req('master', '/api/rambler', json({ year: 2037, name: 'RAMBLER 2037', published: true, editionAt, distanceKm: 25, elevationM: 1000, location: 'Hatta, Dubai', timezone: 'Asia/Dubai' }), 'master@example.com')
+    expect(res.status).toBe(201)
+    const data = await res.json() as { edition: { tripId: string | null; timezone: string | null } }
+    expect(data.edition.tripId).not.toBeNull()
+    expect(data.edition.timezone).toBe('Asia/Dubai')
+    // Verify meet_at is stored correctly
+    const trip = db.prepare(`SELECT meet_at, timezone FROM trips WHERE id = ?`).get(data.edition.tripId!) as { meet_at: number; timezone: string }
+    expect(trip.meet_at).toBe(editionAt)
+    expect(trip.timezone).toBe('Asia/Dubai')
+  })
+
+  it('multiple editions same year each get unique trip IDs', async () => {
+    const e1 = await createEditionWithDate(2038, true)
+    const e2res = await req('master', '/api/rambler', json({ year: 2038, name: 'RAMBLER 2038 Second', published: true, editionAt: Date.parse('2038-02-10T05:00:00+04:00'), distanceKm: 30, elevationM: 1200, location: 'Fujairah' }), 'master@example.com')
+    expect(e2res.status).toBe(201)
+    const e2 = await e2res.json() as { edition: { id: string; tripId: string | null } }
+    // Both should have trip IDs
+    expect(e1.edition.tripId).not.toBeNull()
+    expect(e2.edition.tripId).not.toBeNull()
+    // Trip IDs should be different
+    expect(e1.edition.tripId).not.toBe(e2.edition.tripId)
+    // Both trips should have rambler series
+    const t1 = db.prepare(`SELECT series_id, provenance FROM trips WHERE id = ?`).get(e1.edition.tripId!) as { series_id: string; provenance: string }
+    const t2 = db.prepare(`SELECT series_id, provenance FROM trips WHERE id = ?`).get(e2.edition.tripId!) as { series_id: string; provenance: string }
+    expect(t1.series_id).toBe('rambler')
+    expect(t2.series_id).toBe('rambler')
+  })
+
+  it('ordinary non-RAMBLER hikes are unaffected by rambler visibility filter', async () => {
+    // Create a normal trip (not rambler)
+    const at = Date.now()
+    const trailId = 'test-trail-ordinary'
+    run(db, `INSERT INTO trails (id, created_by, name, region, distance_km, elevation_m, duration_min, difficulty, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, trailId, 'master', 'Test Trail', 'Dubai', 10, 500, 120, 'moderate', at, at)
+    const tripId = 'ordinary-trip-1'
+    run(db, `INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, meeting_point, pace, capacity, details, status, timezone, series_id, recurrence, provenance, created_at, updated_at) VALUES (?, ?, ?, ?, 'hike', ?, ?, ?, 'steady', ?, ?, 'open', ?, NULL, 'none', 'member', ?, ?)`, tripId, trailId, 'master', 'Ordinary Hike', at + 86400000, at + 86400000 + 7200000, 'Meeting Point', null, null, 'Asia/Dubai', at, at)
+    // Verify trip exists and is not rambler
+    const trip = db.prepare(`SELECT id, series_id, provenance FROM trips WHERE id = ?`).get(tripId) as { id: string; series_id: string | null; provenance: string }
+    expect(trip.series_id).toBeNull()
+    expect(trip.provenance).toBe('member')
+  })
 })

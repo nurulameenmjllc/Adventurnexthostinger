@@ -48,6 +48,7 @@ function fixture() {
       ends_at INTEGER, whatsapp_url TEXT, provenance TEXT NOT NULL DEFAULT 'member'
     );
     CREATE TABLE rsvps (trip_id TEXT NOT NULL, hiker_sub TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY (trip_id, hiker_sub));
+    CREATE TABLE rambler_editions (id TEXT PRIMARY KEY, year INTEGER NOT NULL, name TEXT NOT NULL, published INTEGER NOT NULL DEFAULT 0, trip_id TEXT, archived INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
     CREATE TABLE logs (
       id TEXT PRIMARY KEY, hiker_sub TEXT NOT NULL, trail_id TEXT, trail_name TEXT NOT NULL, trip_id TEXT,
       hiked_on TEXT NOT NULL, distance_km REAL DEFAULT 0, elevation_m INTEGER DEFAULT 0,

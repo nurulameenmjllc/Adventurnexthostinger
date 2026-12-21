@@ -692,6 +692,10 @@ export interface Trip {
   timezone: string | null
   /** Set when the event is one of several generated from a repeating plan. */
   seriesId: string | null
+  /** RAMBLER edition ID when this hike is linked to a RAMBLER edition. */
+  ramblerEditionId?: string | null
+  /** Whether the linked RAMBLER edition is archived. */
+  ramblerArchived?: boolean
   recurrence: TripRecurrence
   /** How this row entered the calendar; `generated` rows are archive placeholders. */
   provenance: TripProvenance

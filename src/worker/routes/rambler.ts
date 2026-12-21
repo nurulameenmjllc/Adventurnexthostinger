@@ -220,14 +220,14 @@ async function syncRamblerTrip(db: D1Database, edition: EditionRow, organizerSub
   if (tripExists && tripId) {
     await db
       .prepare(`UPDATE trips SET title = ?, meet_at = ?, ends_at = ?, meeting_point = ?, details = ?, timezone = ?, trail_id = ?, updated_at = ? WHERE id = ?`)
-      .bind(edition.name, meetAt, endsAt, edition.meeting_point, details, edition.timezone, trailId, nowMs, tripId)
+      .bind(edition.name, meetAt, endsAt, edition.meeting_point, details, edition.timezone ?? 'Asia/Dubai', trailId, nowMs, tripId)
       .run()
   } else {
     const newTripId = id()
     // Use batch for atomicity: trip creation + trip_id link happen together or not at all
     await db.batch([
       db.prepare(`INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, meeting_point, pace, capacity, details, status, timezone, series_id, recurrence, provenance, created_at, updated_at) VALUES (?, ?, ?, ?, 'hike', ?, ?, ?, 'steady', ?, ?, 'open', ?, 'rambler', 'none', 'rambler', ?, ?)`)
-        .bind(newTripId, trailId, organizerSub, edition.name, meetAt, endsAt, edition.meeting_point, null, details, edition.timezone, nowMs, nowMs),
+        .bind(newTripId, trailId, organizerSub, edition.name, meetAt, endsAt, edition.meeting_point, null, details, edition.timezone ?? 'Asia/Dubai', nowMs, nowMs),
       db.prepare(`UPDATE rambler_editions SET trip_id = ? WHERE id = ?`).bind(newTripId, edition.id),
     ])
   }

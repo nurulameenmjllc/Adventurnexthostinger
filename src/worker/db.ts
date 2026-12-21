@@ -2277,6 +2277,9 @@ export function mapTrip(r: Row) {
     status: ((r.status as string | null) ?? 'open') as TripStatus,
     timezone: (r.timezone as string | null) ?? null,
     seriesId: (r.series_id as string | null) ?? null,
+    ramblerEditionId: (r.rambler_edition_id as string | null) ?? null,
+    ramblerArchived: Boolean(r.rambler_archived),
+    ramblerPublished: r.rambler_published === null || r.rambler_published === undefined ? null : Boolean(r.rambler_published),
     recurrence: ((r.recurrence as string | null) ?? 'none') as TripRecurrence,
     provenance: ((r.provenance as string | null) ?? 'member') as TripProvenance,
     createdAt: Number(r.created_at),
@@ -2388,6 +2391,9 @@ export const notSocialEventSql = (alias: string) => `NOT ${isSocialEventSql(alia
  * list. Rows from before the provenance column default to 'member'.
  */
 export const notGeneratedTripSql = (alias: string) => `COALESCE(${alias}.provenance, 'member') <> 'generated'`
+
+/** Hide unpublished RAMBLER trips from public listings. */
+export const ramblerPublishedVisibilitySql = (alias: string) => `(${alias}.series_id IS NULL OR ${alias}.series_id <> 'rambler' OR EXISTS (SELECT 1 FROM rambler_editions e WHERE e.trip_id = ${alias}.id AND e.published = 1))`
 
 /**
  * A generated placeholder stands in for one trail on one past date, so it is
@@ -2691,6 +2697,9 @@ export const TRAIL_SELECT = `
 
 export const TRIP_SELECT = `
   SELECT p.*,
+    (SELECT e.id FROM rambler_editions e WHERE e.trip_id = p.id LIMIT 1) AS rambler_edition_id,
+    (SELECT e.archived FROM rambler_editions e WHERE e.trip_id = p.id LIMIT 1) AS rambler_archived,
+    (SELECT e.published FROM rambler_editions e WHERE e.trip_id = p.id LIMIT 1) AS rambler_published,
     t.name AS trail_name, t.region AS trail_region, t.difficulty AS trail_difficulty,
     t.distance_km AS trail_distance, t.elevation_m AS trail_elevation, t.duration_min AS trail_duration,
     t.wikiloc_url AS trail_wikiloc, t.parking_url AS trail_parking_url,
