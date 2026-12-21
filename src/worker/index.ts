@@ -10,7 +10,7 @@ import { achievements, adminCommunity, getAchievement, hikeAlbum, listAchievemen
 import { reviews } from './routes/reviews'
 import { reviewsAdmin } from './routes/reviews-admin'
 import { hikers } from './routes/hikers'
-import { logs, memberLogs } from './routes/logs'
+import { memberLogs } from './routes/logs'
 import { analytics } from './routes/analytics'
 import { hikeReviews } from './routes/hike-reviews'
 import { avatars, me } from './routes/me'
@@ -435,7 +435,6 @@ api.route('/leader', leaderRoutes)
 api.route('/photo-month', photoMonth)
 api.route('/rss-feeds', rssFeeds)
 api.route('/hikers', hikers)
-api.route('/logs', logs)
 api.route('/analytics', analytics)
 api.route('/reviews', hikeReviews)
 api.route('/hikers', memberLogs)

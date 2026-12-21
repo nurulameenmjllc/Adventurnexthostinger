@@ -125,7 +125,7 @@ export function AdminMasterPanel({
       setConfirmMerge(false)
       setMergeNotice({
         tone: 'ok',
-        text: `Merged into ${data.target.name}: ${data.moved.logsKept} logbook rows kept, ${data.moved.rsvps} RSVPs, ${data.moved.trips} hikes, ${data.moved.photos} photos moved.`,
+        text: `Merged into ${data.target.name}: ${data.moved.logsKept} hike history rows kept, ${data.moved.rsvps} RSVPs, ${data.moved.trips} hikes, ${data.moved.photos} photos moved.`,
       })
       setMergeSource('')
       await Promise.all([
@@ -152,7 +152,7 @@ export function AdminMasterPanel({
       ])
       setDemoNotice({
         tone: 'ok',
-        text: `Removed ${data.removed} demo profile${data.removed === 1 ? '' : 's'} and ${data.logsRemoved} logbook rows${data.skipped.length ? `; skipped ${data.skipped.map((s) => `${s.name} (${s.reason})`).join(', ')}` : ''}.`,
+        text: `Removed ${data.removed} demo profile${data.removed === 1 ? '' : 's'} and ${data.logsRemoved} hike history rows${data.skipped.length ? `; skipped ${data.skipped.map((s) => `${s.name} (${s.reason})`).join(', ')}` : ''}.`,
       })
     },
     onError: (error) => {
@@ -247,7 +247,7 @@ export function AdminMasterPanel({
         </h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           When the same person has two profiles, move everything from the spare onto the real one. The profile that
-          holds the master sign-in must be the one you keep. Logbook rows the keeper already has are skipped so no
+          holds the master sign-in must be the one you keep. Hike history rows the keeper already has are skipped so no
           hike is counted twice.
         </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -288,7 +288,7 @@ export function AdminMasterPanel({
           <Sparkles className="size-4" aria-hidden /> Starter demo profiles
         </h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-          The sample members the site ships with. Removing them deletes their logbook rows, RSVPs and photo credits;
+          The sample members the site ships with. Removing them deletes their hike history rows, RSVPs and photo credits;
           anyone who created a trail is left alone, and their hikes pass to the group profile.
         </p>
         {demoProfiles.isLoading ? (
@@ -447,7 +447,7 @@ export function AdminMasterPanel({
         onClose={() => setConfirmMerge(false)}
         onConfirm={() => merge.mutate()}
         title="Merge these profiles?"
-        description={`Everything ${mergeSource ? nameFor(mergeSource) : 'the spare profile'} owns moves to ${mergeTarget ? nameFor(mergeTarget) : 'the kept profile'}, then the spare profile is deleted. Logbook rows the keeper already has are skipped.`}
+        description={`Everything ${mergeSource ? nameFor(mergeSource) : 'the spare profile'} owns moves to ${mergeTarget ? nameFor(mergeTarget) : 'the kept profile'}, then the spare profile is deleted. Hike history rows the keeper already has are skipped.`}
         confirmLabel="Merge profiles"
         loading={merge.isPending}
       />
@@ -456,7 +456,7 @@ export function AdminMasterPanel({
         onClose={() => setConfirmDemo(false)}
         onConfirm={() => removeDemo.mutate()}
         title="Remove demo profiles?"
-        description="Every starter demo profile that created no trails is deleted with its logbook rows, RSVPs and photo credits. Their hikes pass to the group profile. Real members are never touched."
+        description="Every starter demo profile that created no trails is deleted with its hike history rows, RSVPs and photo credits. Their hikes pass to the group profile. Real members are never touched."
         confirmLabel="Remove demo profiles"
         loading={removeDemo.isPending}
       />

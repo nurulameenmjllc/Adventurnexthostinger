@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { Card, EmptyState, PageHeader, Skeleton } from '../components/ui'
 import { useGallery, useHiker, useMe } from '../lib/api'
 
-/** Badges come from the logbook rules, so every card here is one the hiker earned. */
+/** Badges come from verified hike records, so every card here is one the hiker earned. */
 export function Trailblazers() {
   const { data: me } = useMe()
   const { data: profile, isLoading } = useHiker(me?.hiker.sub)
@@ -18,7 +18,7 @@ export function Trailblazers() {
     <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
       <PageHeader
         title="Your Trailblazer Journey"
-        subtitle="The badges your logbook has earned, and photos from the community's hikes."
+        subtitle="The badges your verified hikes have earned, and photos from the community's hikes."
         actions={
           me?.hiker.sub ? (
             <Link
@@ -51,12 +51,7 @@ export function Trailblazers() {
           <EmptyState
             icon={<Medal className="size-6" />}
             title="No badges yet"
-            description="Badges are awarded from your logbook. Log your first hike and First steps lands here."
-            action={
-              <Link to="/logbook" className="text-[12.5px] font-semibold text-accent">
-                Add a logbook entry
-              </Link>
-            }
+            description="Badges are awarded from verified completed hikes. Your first verified finish lands here."
           />
         ) : (
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">

@@ -315,8 +315,7 @@ export function Passport() {
         </div>
         {passport.hikes.length === 0 ? (
           <p className="mt-3 text-[13px] text-muted">
-            No stamps yet. Log a hike, or use “Mark I was there” on a hike the organiser has completed, and your first stamp appears
-            here.
+            No stamps yet. Your first stamp appears here when an organiser verifies you on a completed group hike.
           </p>
         ) : (
           <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">

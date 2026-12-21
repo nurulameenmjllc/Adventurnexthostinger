@@ -1,7 +1,7 @@
 # Adventur Next - Hiking Community
 
 ## Site Description
-Adventur Next is a hiking community where members keep a logbook, schedule group hikes, and find their next trail. The club has 12 members, 462 trips, 10 gallery photos, 194 trails, and 2 achievements.
+Adventur Next is a hiking community where members schedule group hikes and find their next trail. The club has 12 members, 462 trips, 10 gallery photos, 194 trails, and 2 achievements.
 
 ## Key Pages
 - https://adventurnext.com/ - Homepage

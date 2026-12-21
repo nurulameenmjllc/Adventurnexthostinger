@@ -451,7 +451,7 @@ export function AdminDashboard() {
         <h2 className="text-[14px] font-semibold">Possible duplicate hikes</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           The same hike can reach the schedule twice when an imported event and a member&rsquo;s own hike describe it differently. These pairs
-          share a meeting time and most of their title words. Merging keeps every RSVP, photo and logbook entry and leaves one hike on the
+          share a meeting time and most of their title words. Merging keeps every RSVP, photo and hike history entry and leaves one hike on the
           schedule.
         </p>
 
@@ -524,7 +524,7 @@ export function AdminDashboard() {
           title="Merge these hikes?"
           description={
             keeping
-              ? `Keeps "${keeping.group.trips.find((trip) => trip.id === keeping.keepId)?.title ?? ''}". The other ${keeping.group.trips.length - 1} listing${keeping.group.trips.length === 2 ? '' : 's'} will be deleted after its RSVPs, photos and logbook entries move over.`
+              ? `Keeps "${keeping.group.trips.find((trip) => trip.id === keeping.keepId)?.title ?? ''}". The other ${keeping.group.trips.length - 1} listing${keeping.group.trips.length === 2 ? '' : 's'} will be deleted after its RSVPs, photos and hike history entries move over.`
               : ''
           }
           confirmLabel="Merge hikes"
@@ -543,7 +543,7 @@ export function AdminDashboard() {
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Reconciliation</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-          Every logbook row should join a library trail. When the community total and the trail ascents disagree, this is where the
+          Every hike history row should join a library trail. When the community total and the trail ascents disagree, this is where the
           difference is: rows with no trail link, and hikes that were never given one.
         </p>
 
@@ -556,7 +556,7 @@ export function AdminDashboard() {
         ) : drift.data ? (
           <>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Stat label="Logbook rows" value={String(drift.data.summary.logs)} icon={<Users className="size-4" aria-hidden />} />
+              <Stat label="Hike history rows" value={String(drift.data.summary.logs)} icon={<Users className="size-4" aria-hidden />} />
               <Stat label="Trail ascents" value={String(drift.data.summary.trailAscents)} icon={<Mountain className="size-4" aria-hidden />} />
               <Stat
                 label="Gap"
@@ -583,7 +583,7 @@ export function AdminDashboard() {
                           type="button"
                           onClick={() => {
                             setRepairHiker({ sub: log.hikerSub, name: log.hiker })
-                            document.getElementById('logbook-repair')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                            document.getElementById('hike-history-repair')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                           }}
                           title="Open the repair controls for this hiker"
                           className="w-full px-3 py-2 text-left transition-colors hover:bg-raised/40"

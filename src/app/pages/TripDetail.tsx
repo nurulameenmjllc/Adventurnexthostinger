@@ -1,9 +1,9 @@
 import { ArrowLeft, CalendarDays, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ImagePlus, MapPin, MessageCircle, Mountain, Navigation, Pencil, Phone, Plus, Repeat, Route, ShieldAlert, ShieldCheck, Trash2, TrendingUp, Users, WifiOff, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 
-import { LogForm, TripForm } from '../components/forms'
+import { TripForm } from '../components/forms'
 import { SmartCarpool } from '../components/smart-carpool'
 import { JuniorSupervisionPanel } from '../components/junior-supervision-panel'
 import { EnvTripPanel } from '../components/env-trip-panel'
@@ -16,9 +16,6 @@ import { Avatar, Button, Card, ConfirmDialog, ConsentLinkBox, Dialog, EmptyState
 import {
   ApiError,
   api,
-  claimPastHike,
-  markAttendance,
-  unmarkAttendance,
   claimWaitlistPlace,
   markTripSafe,
   setTripCompleted,
@@ -29,7 +26,6 @@ import {
   sendAlternativeConsentLink,
   promoteWaitingHiker,
   removeTripPoster,
-  reviewTripClaim,
   submitHikeReview,
   uploadTripPhoto,
   uploadTripPoster,
@@ -65,7 +61,6 @@ import {
   type TripAttendee,
   type HikeClosing,
   type HikeOutcome,
-  type Trail,
 } from '../../shared/types'
 
 /**
@@ -141,7 +136,6 @@ export function TripDetail() {
     message: string
     input: { waitlist: boolean; gearConfirmed?: boolean }
   } | null>(null)
-  const [logOpen, setLogOpen] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoView, setPhotoView] = useState<number | null>(null)
@@ -199,22 +193,6 @@ export function TripDetail() {
     { onSuccess: () => toast('Carpool assignment updated') },
   )
 
-  const claim = useApiMutation(() => claimPastHike(id ?? ''), ['trip', 'trips', 'home', 'trail', 'hiker', 'hikers', 'logs'], {
-    onSuccess: () => toast('Request sent. It is waiting for Admin approval.'),
-  })
-  const markOnHike = useApiMutation(() => markAttendance(id ?? ''), ['trip', 'trips'], {
-    onSuccess: () => toast('Marked — you were on this hike'),
-  })
-  // A mistaken mark needs a way back. Undo stays open whenever the mark
-  // exists, so a hike the organiser has reopened cannot strand it.
-  const unmarkOnHike = useApiMutation(() => unmarkAttendance(id ?? ''), ['trip', 'trips'], {
-    onSuccess: () => toast('Mark removed — you are no longer counted'),
-  })
-  const reviewClaim = useApiMutation(
-    ({ sub, status }: { sub: string; status: 'accepted' | 'rejected' }) => reviewTripClaim(id ?? '', sub, status),
-    ['trip', 'trips', 'home', 'trail', 'hiker', 'hikers', 'logs', 'admin', 'requests'],
-    { onSuccess: (_, input) => toast(input.status === 'accepted' ? 'Request approved' : 'Request rejected') },
-  )
   // A full hike queues the hiker instead of refusing them, so the toast has to
   // say which of the two happened.
   const join = useApiMutation(
@@ -400,43 +378,6 @@ export function TripDetail() {
 
   // Must run before the early returns below: calling a hook only once the data
   // has arrived changes the hook order and crashes the whole app.
-  const logTrail = useMemo<Trail | null>(() => {
-    const trip = data?.trip
-    if (!trip) return null
-    return {
-      id: trip.trail.id,
-      name: trip.trail.name,
-      region: trip.trail.region ?? '',
-      country: null,
-      distanceKm: trip.trail.distanceKm,
-      elevationM: trip.trail.elevationM,
-      elevationLossM: 0,
-      durationMin: trip.trail.durationMin,
-      difficulty: trip.trail.difficulty,
-      trailType: null,
-      trailMarking: null,
-      emirate: null,
-      parkingUrl: null,
-      photoUrl: null,
-      fourByFour: null,
-      familyFriendly: false,
-      terrain: null,
-      summary: null,
-      description: null,
-      bestSeason: null,
-      wikilocUrl: trip.trail.wikilocUrl,
-      isSummit: trip.trail.isSummit ?? false,
-      summitName: trip.trail.summitName ?? null,
-      hue: trip.trail.hue,
-      createdAt: trip.createdAt,
-      updatedAt: trip.updatedAt,
-      ascents: 0,
-      hikers: 0,
-      upcoming: 0,
-      avgRating: null,
-      createdBy: '',
-    }
-  }, [data])
 
   // A waitlist offer email/WhatsApp link carries ?claim=waitlist. Claim it as
   // soon as the page has the offer, then remove the marker so a refresh does
@@ -484,10 +425,6 @@ export function TripDetail() {
     notes,
     photos = [],
     canAddPhoto,
-    myClaim = null,
-    myAttendance = false,
-    attendance = null,
-    claims = null,
     poster = null,
     canManagePoster = false,
     seriesEvents = [],
@@ -517,11 +454,6 @@ export function TripDetail() {
   }
   const full = trip.spotsLeft !== null && trip.spotsLeft === 0
   const isMine = trip.isOrganizer || trip.organizer.sub === me?.hiker.sub
-  // Asking the master admin for credit is not gated on completion: imported past
-  // hikes are never completed, so a gate would leave them with no way to be
-  // credited. It follows the server rule instead — past, not cancelled, not the
-  // organiser, and no mark yet.
-  const canAskForCredit = past && !isMine && !myAttendance && trip.status === 'open'
   const isAdmin = Boolean(me?.user.isAdmin)
   // Organiser or admin: can mark each hiker Accepted, Rejected, Cancelled or Checked In.
   const canManageAttendance = isMine || isAdmin
@@ -584,11 +516,6 @@ export function TripDetail() {
     canManageAttendance &&
     trip.status === 'open' &&
     (trip.safeAt != null || (trip.meetAt <= now && recentEnoughForOverdue))
-  // "I Was on This Hike" is open only on a hike the organiser/admin has
-  // officially completed and whose scheduled end has passed. The same fields
-  // gate the API; hiding the button here is only the display half.
-  const attendanceOpen =
-    trip.status === 'open' && trip.completedAt != null && effectiveEndsAt <= now
   const showCompletedControl =
     canManageAttendance && trip.status === 'open' && effectiveEndsAt <= now
 
@@ -724,20 +651,6 @@ export function TripDetail() {
                   </Button>
                 )
               )}
-              {past && (
-                <Button onClick={() => setLogOpen(true)}>
-                  <Plus /> Log this hike
-                </Button>
-              )}
-              {myAttendance ? (
-                <Button variant="secondary" onClick={() => unmarkOnHike.mutate(undefined)} loading={unmarkOnHike.isPending}>
-                  <Check /> You attended this hike — undo
-                </Button>
-              ) : attendanceOpen && !canAskForCredit ? (
-                <Button variant="secondary" onClick={() => markOnHike.mutate(undefined)} loading={markOnHike.isPending}>
-                  Mark I was there
-                </Button>
-              ) : null}
               {(isMine || isAdmin) && trip.status === 'open' && (
                 <Menu
                   trigger={<Button variant="secondary" size="icon" aria-label="Hike actions"><Pencil /></Button>}
@@ -1006,114 +919,6 @@ export function TripDetail() {
               </ul>
             </Card>
           )}
-
-          {(canAskForCredit) || (claims && claims.length > 0) || (attendance && attendance.length > 0) ? (
-            <Card className="p-5">
-              {canAskForCredit && (
-                <>
-                  <h2 className="text-[14px] font-semibold">Were you on this hike?</h2>
-                  {myClaim === 'accepted' ? (
-                    <p className="mt-2 text-[13px] text-muted">
-                      An Admin approved your request — this hike is on your profile and in your logbook.
-                    </p>
-                  ) : myClaim === 'pending' ? (
-                    <p className="mt-2 text-[13px] text-muted">
-                      Your request is waiting for Admin approval. You will get a notification when it is reviewed.
-                    </p>
-                  ) : (
-                    <>
-                      <p className="mt-2 text-[13px] text-muted">
-                        {myClaim === 'rejected'
-                          ? 'Your last request was rejected. You can send the request again if you were there.'
-                          : 'Tell us you were on this hike. An Admin will review your request before it is added to your profile.'}
-                      </p>
-                      <Button
-                        className="mt-3"
-                        variant="primary"
-                        loading={claim.isPending}
-                        onClick={() => claim.mutate(undefined)}
-                      >
-                        I was on this Hike
-                      </Button>
-                    </>
-                  )}
-                  {claim.error && <p className="mt-2 text-[12.5px] text-danger">{claim.error.message}</p>}
-                </>
-              )}
-
-              {attendance && attendance.length > 0 && (
-                <div className={(past && !isMine) || (claims && claims.length > 0) ? 'mt-4 border-t border-line pt-4' : ''}>
-                  <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
-                    Members who marked this hike <span className="rounded-[6px] bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">Admin only</span>
-                  </h2>
-                  <ul className="mt-3 space-y-2.5">
-                    {attendance.map((entry) => (
-                      <li key={entry.hiker.sub} className="flex flex-wrap items-center gap-2">
-                        <Avatar name={entry.hiker.name} hue={entry.hiker.hue} src={avatarUrl(entry.hiker) ?? entry.hiker.picture} size={26} />
-                        <Link to={`/hikers/${encodeURIComponent(entry.hiker.sub)}`} className="min-w-0 flex-1 truncate text-[13px] font-medium hover:underline">
-                          {entry.hiker.name}
-                        </Link>
-                        <span className="text-[12px] text-muted">
-                          {fullDateIn(entry.createdAt, trip.timezone)} at {timeOfDayIn(entry.createdAt, trip.timezone)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {claims && claims.length > 0 && (
-                <div className={past && !isMine ? 'mt-4 border-t border-line pt-4' : ''}>
-                  <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
-                    Participation requests <span className="rounded-[6px] bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">Admin review</span>
-                  </h2>
-                  <p className="mt-1 text-[12px] text-muted">
-                    Accepting a request adds the hike to that hiker's profile and logbook.
-                  </p>
-                  <ul className="mt-3 space-y-2.5">
-                    {claims.map((entry) => (
-                      <li key={entry.hiker.sub} className="flex flex-wrap items-center gap-2">
-                        <Avatar name={entry.hiker.name} hue={entry.hiker.hue} src={avatarUrl(entry.hiker) ?? entry.hiker.picture} size={26} />
-                        <Link to={`/hikers/${encodeURIComponent(entry.hiker.sub)}`} className="min-w-0 flex-1 truncate text-[13px] font-medium hover:underline">
-                          {entry.hiker.name}
-                        </Link>
-                        {entry.status === 'pending' ? (
-                          <span className="flex items-center gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              loading={reviewClaim.isPending && reviewClaim.variables?.sub === entry.hiker.sub}
-                              onClick={() => reviewClaim.mutate({ sub: entry.hiker.sub, status: 'accepted' })}
-                            >
-                              Approve
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              disabled={reviewClaim.isPending}
-                              onClick={() => reviewClaim.mutate({ sub: entry.hiker.sub, status: 'rejected' })}
-                            >
-                              Reject
-                            </Button>
-                          </span>
-                        ) : (
-                          <span
-                            className={
-                              'rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ' +
-                              (entry.status === 'accepted' ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-muted')
-                            }
-                          >
-                            {entry.status === 'accepted' ? 'Accepted' : 'Rejected'}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  {reviewClaim.error && <p className="mt-2 text-[12.5px] text-danger">{reviewClaim.error.message}</p>}
-                </div>
-              )}
-            </Card>
-          ) : null}
 
           <Card className="p-5">
             <div className="flex items-center justify-between">
@@ -1950,7 +1755,6 @@ export function TripDetail() {
           saveMyGear.mutate(merged)
         }}
       />
-      {logTrail && <LogForm open={logOpen} onClose={() => setLogOpen(false)} defaultTrail={logTrail} />}
       <ConfirmDialog
         open={confirmCancel}
         onClose={() => setConfirmCancel(false)}

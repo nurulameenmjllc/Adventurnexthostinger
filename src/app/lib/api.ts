@@ -571,14 +571,6 @@ export const useHiker = (sub: string | undefined) =>
     enabled: Boolean(sub),
   })
 
-// With no sub this is the signed-in member's own logbook, which is the only
-// way the Logbook page asks for it — so the query must not be gated on `sub`.
-export const useLogs = (sub?: string) =>
-  useQuery({
-    queryKey: sub ? ['logs', sub] : ['logs'],
-    queryFn: () => api<{ items: LogEntry[] }>(sub ? `/hikers/${encodeURIComponent(sub)}/logs` : '/logs'),
-  })
-
 // These two are admin-only on the server, so they stay disabled for everyone
 // else instead of firing requests that would come back 403.
 export function useMemberLogs(sub: string, enabled = false) {
@@ -589,30 +581,7 @@ export function useMemberLogs(sub: string, enabled = false) {
   })
 }
 
-export function useMemberPastTrips(sub: string, enabled = false) {
-  return useQuery({
-    queryKey: ['memberPastTrips', sub],
-    queryFn: () => api<{ items: Trip[] }>(`/hikers/${encodeURIComponent(sub)}/trips`),
-    enabled: enabled && Boolean(sub),
-  })
-}
-
 /** Master admin: edit any hiker's profile and safety details. */
-/** Ask the master admin to credit this past group hike to your profile. */
-export async function claimPastHike(tripId: string): Promise<void> {
-  await api(`/trips/${encodeURIComponent(tripId)}/claim`, { method: 'POST', json: {} })
-}
-
-/** Mark that you were on this hike. One mark per member; a repeat tap keeps the first time. */
-export async function markAttendance(tripId: string): Promise<{ ok: boolean; myAttendance: boolean; createdAt: number }> {
-  return api(`/trips/${encodeURIComponent(tripId)}/attendance`, { method: 'POST', json: {} })
-}
-
-/** Undo your own mark. */
-export async function unmarkAttendance(tripId: string): Promise<{ ok: boolean; myAttendance: boolean }> {
-  return api(`/trips/${encodeURIComponent(tripId)}/attendance`, { method: 'DELETE' })
-}
-
 /** Organiser or admin: hand a freed place to a hiker on this hike's waitlist. */
 export async function promoteWaitingHiker(tripId: string, hikerSub: string): Promise<void> {
   await api(`/admin/${encodeURIComponent(tripId)}/promote-waiting`, { method: 'POST', json: { hikerSub } })
@@ -629,7 +598,7 @@ export async function markTripSafe(tripId: string): Promise<{ ok: boolean; safeA
 }
 
 /** Organiser or admin: mark a finished hike completed, or reopen it. Reopening
- * hides "I Was on This Hike" again but keeps every attendance mark. */
+ * keeps every attendance mark. */
 export async function setTripCompleted(tripId: string, completed: boolean): Promise<{ ok: boolean; completedAt: number | null }> {
   return api(`/trips/${encodeURIComponent(tripId)}/complete`, { method: 'POST', json: { completed } })
 }
@@ -723,12 +692,6 @@ export async function sendWhatsAppTest(): Promise<void> {
 export async function requestHikerPasswordChange(sub: string): Promise<{ emailedTo: string }> {
   return api<{ emailedTo: string }>(`/hikers/${encodeURIComponent(sub)}/password-request`, { method: 'POST', json: {} })
 }
-
-export async function logAttendanceForMember(sub: string, input: { trailId?: string | null; trailName?: string; hikedOn?: string; distanceKm?: number | string; elevationM?: number | string; durationMin?: number | string; rating?: number | string; difficulty?: string | null; region?: string | null; notes?: string | null }): Promise<LogEntry> {
-  const body = await api<{ log: LogEntry }>(`/hikers/${encodeURIComponent(sub)}/logs`, { method: 'POST', json: input })
-  return body.log
-}
-
 
 export const useReviews = () =>
   useQuery({
@@ -926,11 +889,11 @@ export const useReviewsDiagnostics = (enabled = true) =>
 export async function submitHikeReview(tripId: string, difficultyRating: number, conditionRating: number, reviewText: string): Promise<{ ok: true }> {
   return api<{ ok: true }>('/reviews', { method: 'POST', json: { tripId, difficultyRating, conditionRating, reviewText } })
 }
-// Public search across trails, trips, and logbook entries.
+// Member search across trails and trips.
 export interface SearchQuery {
   q?: string
   /** Only results matching this type. */
-  type?: 'trail' | 'trip' | 'log'
+  type?: 'trail' | 'trip'
 }
 export const useSearch = (query: SearchQuery = {}) =>
   useQuery({
@@ -946,13 +909,11 @@ export const useSearch = (query: SearchQuery = {}) =>
 export interface SearchResult {
   id: string
   title: string
-  type: 'trail' | 'trip' | 'log'
+  type: 'trail' | 'trip'
   /** Trail-specific */
   region?: string
   /** Trip-specific */
   trail_name?: string
-  /** Log-specific */
-  conditions?: string
 }
 
 export async function syncGoogleReviewsNow(): Promise<{ ok: boolean; error: string | null; diagnostics: ReviewsDiagnostics }> {

@@ -19,7 +19,6 @@ const sidebarOrder = [
   'Schedule',
   'Hike Leader Dashboard',
   'Hikers',
-  'Logbook',
   'Trailblazers',
   'Social media',
   'Photo Gallery',

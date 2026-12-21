@@ -10,7 +10,7 @@ export interface RepairSelection {
 }
 
 /**
- * Logbook repair: find a hiker, pick one of their logs, then relink it to a
+ * Hike history repair: find a hiker, pick one of their logs, then relink it to a
  * library trail or remove a stray entry. Master-only routes; the dashboard only
  * renders this for the master admin.
  *
@@ -39,7 +39,7 @@ export function AdminLogRepairPanel({
   const repairHikers = useHikers(repairHikerQuery)
   const repairLogs = useMemberLogs(repairSub ?? '', Boolean(repairSub))
   const repairTrails = useTrails({ sort: 'name' })
-  // Both actions change the same two views: this hiker's logbook and the
+  // Both actions change the same two views: this hiker's hike history and the
   // reconciliation counts that depend on every log pointing at a trail.
   const afterRepair = async () => {
     setRepairPending(null)
@@ -58,8 +58,8 @@ export function AdminLogRepairPanel({
   })
 
   return (
-    <section id="logbook-repair" className="mt-7 scroll-mt-4">
-      <h2 className="text-[14px] font-semibold">Logbook repair</h2>
+    <section id="hike-history-repair" className="mt-7 scroll-mt-4">
+      <h2 className="text-[14px] font-semibold">Hike history repair</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
         Relink a hand-logged hike to its library trail, or remove a stray entry such as a test row. Community totals and trail ascents
         agree only when every log points at a trail.
@@ -127,7 +127,7 @@ export function AdminLogRepairPanel({
         </div>
 
         <div>
-          <label className="block text-[11.5px] font-medium uppercase tracking-[0.06em] text-faint">Their logbook</label>
+          <label className="block text-[11.5px] font-medium uppercase tracking-[0.06em] text-faint">Their hike history</label>
           {!repairSub ? (
             <p className="mt-2 text-[12.5px] text-muted">Pick a hiker to see their logs.</p>
           ) : repairLogs.isLoading ? (
@@ -191,7 +191,7 @@ export function AdminLogRepairPanel({
         description={
           repairPending?.kind === 'relink'
             ? 'The log and its trip will point at the chosen library trail, so community totals and trail ascents agree.'
-            : 'This removes the entry from the member\u2019s logbook. It cannot be undone.'
+            : 'This removes the entry from the member\u2019s hike history. It cannot be undone.'
         }
         confirmLabel={repairPending?.kind === 'relink' ? 'Relink' : 'Delete'}
         loading={repairRelink.isPending || repairDelete.isPending}

@@ -2,8 +2,7 @@ import { ArrowLeft, CalendarDays, Clock, MapPin, Mountain, Pencil, Plus, Route, 
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
-import { LogForm, TripForm, TrailForm } from '../components/forms'
-import { LogRow } from '../components/logs'
+import { TripForm, TrailForm } from '../components/forms'
 import { DateBlock, DifficultyChip, ElevationProfile, MountainScene, Stars, ascentLabel, distanceLabel, hasRoute } from '../components/trail'
 import { TrailConditions } from '../components/TrailConditions'
 import { Avatar, Button, Card, ConfirmDialog, EmptyState, Menu, Skeleton } from '../components/ui'
@@ -11,14 +10,13 @@ import { FOUR_BY_FOUR_LABEL, MONTHS, TRAIL_MARKING_LABEL, TRAIL_TYPE_LABEL } fro
 import { wikilocEmbedUrl } from '../../shared/wikiloc'
 import { api, useApiMutation, useMe, useTrail } from '../lib/api'
 import { openWikilocMapByDefault, rememberWikilocMap } from '../lib/prefs'
-import { avatarUrl, count, duration, km, metres, timeOfDay, untilLabel } from '../lib/format'
+import { avatarUrl, duration, km, metres, timeOfDay, untilLabel } from '../lib/format'
 
 export function TrailDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { data, isLoading } = useTrail(id)
   const { data: me } = useMe()
-  const [logOpen, setLogOpen] = useState(false)
   const [tripOpen, setTripOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -62,7 +60,7 @@ export function TrailDetail() {
     )
   }
 
-  const { trail, creator, trips, ascents } = data
+  const { trail, creator, trips } = data
   const isAdmin = Boolean(me?.user.isAdmin)
   const mine = trail.createdBy === me?.hiker.sub
   // Admins can keep imported trails up to date even though nobody owns them.
@@ -330,30 +328,10 @@ export function TrailDetail() {
             )}
           </Card>
 
-          <Card className="p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[14px] font-semibold">Recent ascents</h2>
-              <span className="inline-flex items-center gap-1 text-[12px] text-faint">
-                <Users className="size-3.5" /> {count(trail.hikers)} {trail.hikers === 1 ? 'hiker' : 'hikers'}
-              </span>
-            </div>
-            {ascents.length > 0 ? (
-              <ul className="mt-1 divide-y divide-line">
-                {ascents.map((entry) => (
-                  <LogRow key={entry.id} entry={entry} />
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 rounded-tile bg-surface-2 px-3 py-4 text-[12.5px] text-muted">No one has logged this one yet. Be the first.</p>
-            )}
-          </Card>
         </div>
 
         <aside className="space-y-4">
           <Card className="sticky top-4 p-5">
-            <Button variant="primary" className="w-full" onClick={() => setLogOpen(true)}>
-              <Plus /> Log this hike
-            </Button>
             {isAdmin && (
               <Button className="mt-2 w-full" onClick={() => setTripOpen(true)}>
                 <CalendarDays /> Schedule a group hike
@@ -361,10 +339,6 @@ export function TrailDetail() {
             )}
 
             <dl className="mt-5 space-y-2.5 border-t border-line pt-4 text-[12.5px]">
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted">Community ascents</dt>
-                <dd className="metric font-medium">{count(trail.ascents)}</dd>
-              </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted">Average rating</dt>
                 <dd className="inline-flex items-center gap-1.5 font-medium">
@@ -412,7 +386,6 @@ export function TrailDetail() {
         </aside>
       </div>
 
-      <LogForm open={logOpen} onClose={() => setLogOpen(false)} defaultTrail={trail} />
       <TripForm open={tripOpen} onClose={() => setTripOpen(false)} defaultTrailId={trail.id} />
       {canManage && <TrailForm open={editOpen} onClose={() => setEditOpen(false)} initial={trail} />}
       <ConfirmDialog
@@ -421,7 +394,7 @@ export function TrailDetail() {
         onConfirm={() => remove.mutate(undefined)}
         loading={remove.isPending}
         title={`Remove ${trail.name}?`}
-        description="The trail and any scheduled hikes for it are deleted. Logbook entries keep their trail name."
+        description="The trail and any scheduled hikes for it are deleted. Hike history entries keep their trail name."
         confirmLabel="Remove trail"
       />
 

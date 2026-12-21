@@ -59,7 +59,7 @@ export function AdminBackupPanel({ master }: { master: boolean }) {
     <section className="mt-7">
       <h2 className="text-[14px] font-semibold">Records backup</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-        Everything the community has — trails, hikes, RSVPs, logbook, hikers and site settings — exported as one JSON file in this site&rsquo;s
+        Everything the community has — trails, hikes, RSVPs, hike history, hikers and site settings — exported as one JSON file in this site&rsquo;s
         file storage, with a copy of every photo, avatar and brand image beside it so a restore can put the files back. Run it before risky changes, and
         keep a copy so the records also live outside the platform.
       </p>
@@ -199,7 +199,7 @@ export function AdminBackupPanel({ master }: { master: boolean }) {
         onClose={() => setRestoring(null)}
         onConfirm={() => restoring && restore.mutate(restoring)}
         title="Replace the live records?"
-        description={`Restoring ${restoring ?? ''} deletes the current trails, hikes, RSVPs, logbook and settings, then writes the backup back. A snapshot of the current state is saved first, so this can be undone.`}
+        description={`Restoring ${restoring ?? ''} deletes the current trails, hikes, RSVPs, hike history and settings, then writes the backup back. A snapshot of the current state is saved first, so this can be undone.`}
         confirmLabel="Restore records"
         loading={restore.isPending}
       />

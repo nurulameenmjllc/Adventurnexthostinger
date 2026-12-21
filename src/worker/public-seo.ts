@@ -28,7 +28,6 @@ export const PUBLIC_PAGE_PATHS = [
   '/rambler',
   '/social',
   '/news',
-  '/logbook',
   '/levels',
   '/leadership',
   '/safety',
@@ -43,7 +42,7 @@ export const PUBLIC_PAGE_PATHS = [
 
 const SITE_TITLE = 'Adventur Next · a hiking community'
 const SITE_DESCRIPTION =
-  'Adventur Next is a hiking community: keep a logbook, schedule group hikes, and find your next trail.'
+  'Adventur Next is a hiking community: schedule group hikes and find your next trail.'
 
 /** What a stable page says about itself when it is not a hike or a trail. */
 const PAGE_COPY: Record<string, { title: string; description: string; noIndex?: boolean }> = {
@@ -71,7 +70,6 @@ const PAGE_COPY: Record<string, { title: string; description: string; noIndex?: 
     title: 'Social media & updates · Adventur Next',
     description: 'Instagram posts, reels, videos and the latest community updates from Adventur Next, in one place.',
   },
-  '/logbook': { title: 'Logbook · Adventur Next', description: 'The club’s logged hikes and totals.' },
   '/levels': { title: 'Hiking Levels · Adventur Next', description: 'What each hiking level means and how to move up.' },
   '/leadership': { title: 'Leadership · Adventur Next', description: 'The organisers who lead Adventur Next hikes.' },
   '/safety': { title: 'Safety center · Adventur Next', description: 'How the club keeps hikes safe, and what to carry.' },
@@ -482,7 +480,7 @@ export function serveRobots() {
  */
 export async function serveSitemap(c: Context<AppContext>) {
   const origin = c.env.APP_ORIGIN?.trim() ?? 'https://adventurnext.com'
-  const pages = ['/', '/schedule', '/hikes', '/hikers', '/gallery', '/achievements', '/rambler', '/news', '/logbook', '/levels', '/leadership', '/safety', '/entertainment', '/gear', '/reviews', '/about', '/contact', '/terms', '/privacy']
+  const pages = ['/', '/schedule', '/hikes', '/hikers', '/gallery', '/achievements', '/rambler', '/news', '/levels', '/leadership', '/safety', '/entertainment', '/gear', '/reviews', '/about', '/contact', '/terms', '/privacy']
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

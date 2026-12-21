@@ -275,7 +275,6 @@ export function Badges() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Link to="/passport"><Button variant="secondary">My Adventure Passport</Button></Link>
-            <Link to="/logbook"><Button variant="secondary">My Hike Logbook</Button></Link>
           </div>
         }
       />

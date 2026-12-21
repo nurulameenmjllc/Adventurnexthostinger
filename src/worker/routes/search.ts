@@ -3,7 +3,7 @@ import type { AppContext } from '../env'
 import type { Context } from 'hono'
 
 /**
- * Members-only search across trails, trips (hikes), and logs.
+ * Members-only search across trails and trips (hikes).
  *
  * Query params:
  *   q       Search term. No term means no results.
@@ -13,10 +13,7 @@ import type { Context } from 'hono'
  *
  * Mounted in index.ts before the authenticated router, behind
  * requireRegisteredMember and requireDb, so the gate there is the one
- * that runs. A logbook row belongs to a member: it carries their hike
- * dates and conditions in its body and its id opens the entry, and the
- * gate has already signed the caller in, so the rows are theirs to
- * search.
+ * that runs.
  */
 export async function search(c: Context<AppContext>) {
   const q = (c.req.query('q') ?? '').trim()
@@ -45,20 +42,9 @@ export async function search(c: Context<AppContext>) {
     .bind(like, like, limit)
     .all()
 
-  const logRows = await db.prepare
-         (`SELECT id, trail_name AS title, 'log' AS type,
-        trail_id AS trail_id,
-        0 AS score
-     FROM logs
-     WHERE trail_name LIKE ? ESCAPE '\\' OR conditions LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\'
-     ORDER BY trail_name COLLATE NOCASE LIMIT ?`)
-    .bind(like, like, like, limit)
-    .all()
-
   const all = [
     ...(trailRows?.results ?? []),
     ...(tripRows?.results ?? []),
-    ...(logRows?.results ?? [])
   ]
     .sort((a, b) => {
       const at = a.type as string | undefined

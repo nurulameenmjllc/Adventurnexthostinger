@@ -29,7 +29,6 @@ const loaders = {
   tripDetail: () => import('./pages/TripDetail').then((m) => ({ default: m.TripDetail })),
   hikers: () => import('./pages/Hikers').then((m) => ({ default: m.Hikers })),
   hikerProfile: () => import('./pages/HikerProfile').then((m) => ({ default: m.HikerProfile })),
-  logbook: () => import('./pages/Logbook').then((m) => ({ default: m.Logbook })),
   passport: () => import('./pages/Passport').then((m) => ({ default: m.Passport })),
   publicPassport: () => import('./pages/PublicPassport').then((m) => ({ default: m.PublicPassport })),
   badges: () => import('./pages/Badges').then((m) => ({ default: m.Badges })),
@@ -74,7 +73,6 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/leader': loaders.leader,
   '/news': loaders.news,
   '/hikers': loaders.hikers,
-  '/logbook': loaders.logbook,
   '/passport': loaders.passport,
   '/badges': loaders.badges,
   '/gallery': loaders.gallery,
@@ -134,7 +132,6 @@ const News = page(loaders.news)
 const TripDetail = page(loaders.tripDetail)
 const Hikers = page(loaders.hikers)
 const HikerProfile = page(loaders.hikerProfile)
-const Logbook = page(loaders.logbook)
 const Passport = page(loaders.passport)
 const PublicPassport = page(loaders.publicPassport)
 const Badges = page(loaders.badges)
@@ -404,7 +401,6 @@ function Gate() {
         <Route path="entertainment" element={<Entertainment />} />
         <Route path="trailblazers" element={<Trailblazers />} />
         <Route path="gear" element={<GearGuide />} />
-        <Route path="logbook" element={<Logbook />} />
         <Route path="passport" element={<Passport />} />
         <Route path="badges" element={<Badges />} />
         <Route path="admin/site" element={<AdminSite />} />

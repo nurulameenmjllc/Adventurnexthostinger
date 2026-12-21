@@ -147,7 +147,7 @@ export async function loadAdminRequestCentre(
       { label: 'Hike', value: tripTitle },
       { label: 'Trail', value: [row.trail_name, row.trail_region].filter(Boolean).join(' · ') || 'Not set' },
       { label: 'Hike status', value: String(row.trip_status ?? 'unknown') },
-      { label: 'Already in logbook', value: Number(row.has_log ?? 0) === 1 ? 'Yes' : 'No' },
+      { label: 'Already in hike history', value: Number(row.has_log ?? 0) === 1 ? 'Yes' : 'No' },
     ]
     if (row.reviewed_by) details.push({ label: 'Reviewed by', value: String(row.reviewed_by) })
     items.push({

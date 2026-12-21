@@ -652,7 +652,7 @@ export function Settings() {
   )
 
   // Narrower than the starter-content clear: only the seeded demo profiles and
-  // the logbook entries/RSVPs that belong to them. The response says what went
+  // the hike history entries/RSVPs that belong to them. The response says what went
   // and what was deliberately kept.
   const demoProfiles = useApiMutation(
     () => removeDemoProfiles(),
@@ -667,7 +667,7 @@ export function Settings() {
         toast(
           result.removed === 0
             ? `No demo profiles left to remove.${kept}`
-            : `Removed ${result.removed} demo profile${result.removed === 1 ? '' : 's'} and ${result.logsRemoved} logbook entr${result.logsRemoved === 1 ? 'y' : 'ies'}.${kept}`,
+            : `Removed ${result.removed} demo profile${result.removed === 1 ? '' : 's'} and ${result.logsRemoved} hike history entr${result.logsRemoved === 1 ? 'y' : 'ies'}.${kept}`,
         )
       },
     },
@@ -1640,7 +1640,7 @@ export function Settings() {
               <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] font-medium">Restore starter content</span>
                 <span className="block text-[12.5px] text-muted">
-                  Adds the sample trails, members, logbook entries and scheduled hikes back. Your own records are kept.
+                  Adds the sample trails, members, hike history entries and scheduled hikes back. Your own records are kept.
                 </span>
               </span>
               <Button onClick={() => setConfirm('restore')}>Restore</Button>
@@ -1649,7 +1649,7 @@ export function Settings() {
               <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] font-medium">Remove starter content</span>
                 <span className="block text-[12.5px] text-muted">
-                  Deletes the sample trails, members and their hikes. Your profile, logbook and events are kept.
+                  Deletes the sample trails, members and their hikes. Your profile, hike history and events are kept.
                 </span>
               </span>
               <Button variant="danger" onClick={() => setConfirm('clear')}>
@@ -1698,7 +1698,7 @@ export function Settings() {
               <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] font-medium">Remove demo profiles</span>
                 <span className="block text-[12.5px] text-muted">
-                  Deletes the seeded demo members and their logbook entries, RSVPs and photo credits in one go. Real
+                  Deletes the seeded demo members and their hike history entries, RSVPs and photo credits in one go. Real
                   members, your profile and the group's trails are never touched.
                 </span>
               </span>
@@ -1768,7 +1768,7 @@ export function Settings() {
         onConfirm={() => demoProfiles.mutate()}
         loading={demoProfiles.isPending}
         title="Remove demo profiles?"
-        description="The seeded demo members go, along with their logbook entries and RSVPs. Real members and the group's trails stay. Scheduled hikes they organised are handed to the group profile."
+        description="The seeded demo members go, along with their hike history entries and RSVPs. Real members and the group's trails stay. Scheduled hikes they organised are handed to the group profile."
         confirmLabel="Remove demo profiles"
       />
       <ConfirmDialog
@@ -1777,7 +1777,7 @@ export function Settings() {
         onConfirm={() => sample.mutate('clear')}
         loading={sample.isPending}
         title="Remove starter content?"
-        description="Sample trails, members and their scheduled hikes are deleted. Your own logbook entries keep the trail names they were logged with."
+        description="Sample trails, members and their scheduled hikes are deleted. Your own hike history entries keep the trail names they were logged with."
         confirmLabel="Remove sample data"
       />
 

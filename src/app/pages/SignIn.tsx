@@ -231,7 +231,7 @@ export function SignIn({ notice }: { notice?: string } = {}) {
                   </span>
                   <span className="mt-3 text-[14px] font-semibold">Member log in</span>
                   <span className="mt-1 text-[12.5px] leading-relaxed text-muted">
-                    Already registered? Sign in to your profile, hikes and the community logbook.
+                    Already registered? Sign in to your profile, hikes and community records.
                   </span>
                   <span className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-medium text-accent">
                     Sign in <ArrowRight className="size-3.5" />

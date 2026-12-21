@@ -1,7 +1,7 @@
 {
   "name": "Adventur Next",
   "short_name": "Adventur Next",
-  "description": "A hiking community: keep a logbook, schedule group hikes, and find your next trail",
+  "description": "A hiking community: schedule group hikes and find your next trail",
   "start_url": "/",
   "display": "standalone",
   "theme_color": "#fafafa",

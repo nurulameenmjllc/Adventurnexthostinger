@@ -37,7 +37,7 @@ export interface BadgeRule {
 
 export const BADGE_RULES: BadgeRule[] = [
   { key: 'first', label: 'First steps', detail: 'Logged a first hike', stat: 'hikes', need: BADGE_THRESHOLDS.hikes.first, unit: 'hikes', noun: 'hike' },
-  { key: 'ten', label: 'Ten deep', detail: 'Ten hikes in the logbook', stat: 'hikes', need: BADGE_THRESHOLDS.hikes.ten, unit: 'hikes', noun: 'hike' },
+  { key: 'ten', label: 'Ten deep', detail: 'Ten verified hikes', stat: 'hikes', need: BADGE_THRESHOLDS.hikes.ten, unit: 'hikes', noun: 'hike' },
   { key: 'twentyfive', label: 'Seasoned', detail: 'Twenty-five hikes logged', stat: 'hikes', need: BADGE_THRESHOLDS.hikes.seasoned, unit: 'hikes', noun: 'hike' },
   { key: 'fifty', label: 'Fifty hikes', detail: 'Fifty hikes logged', stat: 'hikes', need: BADGE_THRESHOLDS.hikes.fifty, unit: 'hikes', noun: 'hike' },
   { key: 'century', label: 'Century', detail: 'Hundred hikes logged', stat: 'hikes', need: BADGE_THRESHOLDS.hikes.century, unit: 'hikes', noun: 'hike' },

@@ -25,12 +25,11 @@ function freshDb() {
   return { sqlite, d1, env: { DB: d1 } as unknown as Env }
 }
 
-/** Everything behind the member gate or requireUser: profile, roster, logbook, admin tooling. */
+/** Everything behind the member gate or requireUser: profile, roster, hike history, admin tooling. */
 const PRIVATE_PATHS = [
   '/api/me',
   '/api/hikers',
   '/api/hikers/some-member',
-  '/api/logs',
   '/api/trips',
   '/api/trails',
   '/api/gallery',
@@ -163,7 +162,7 @@ describe('the member reads stay closed to a signed-out visitor', () => {
     expect(response.headers.get('location')).toBe('/signin?returnTo=%2Fschedule')
   })
 
-  it('hides the logbook from search until someone is signed in', async () => {
+  it('hides search until someone is signed in and never returns hike history rows', async () => {
     const { env, sqlite } = freshDb()
     await ensureSchema(sqliteD1(sqlite))
     run(
@@ -171,21 +170,14 @@ describe('the member reads stay closed to a signed-out visitor', () => {
       `INSERT INTO trails (id, created_by, name, region, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
       'trail-1', 'member-1', 'Wadi Shawka loop', 'RAK', 1, 1,
     )
-    run(
-      sqlite,
-      `INSERT INTO logs (id, hiker_sub, trail_id, trail_name, conditions, notes, hiked_on, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      'log-1', 'member-1', 'trail-1', 'Wadi Shawka loop', 'dry', 'private note about the ridge', '2025-01-04', 1,
-    )
 
     const visitor = await app.request(`${ORIGIN}/api/search?q=Wadi`, {}, env)
     expect(visitor.status).toBe(401)
 
-    // The same search on a loopback origin is the development member, who keeps
-    // the logbook results they had before.
     const member = (await (await app.request(`${LOOPBACK}/api/search?q=Wadi`, {}, env)).json()) as {
       items: { type: string }[]
     }
-    expect(member.items.some((item) => item.type === 'log')).toBe(true)
+    expect(member.items.some((item) => item.type === 'trail')).toBe(true)
+    expect(member.items.some((item) => item.type === 'log')).toBe(false)
   })
 })

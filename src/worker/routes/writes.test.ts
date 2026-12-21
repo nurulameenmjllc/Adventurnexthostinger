@@ -6,7 +6,6 @@ import { ensureSchema } from '../db'
 import { sqliteD1 } from '../test-d1'
 import type { AppContext } from '../env'
 import { brandAdmin } from './brand'
-import { logs } from './logs'
 import { me } from './me'
 import { siteSettings } from './site-settings'
 import { trails } from './trails'
@@ -30,7 +29,6 @@ function app(email: string) {
     await next()
   })
   hono.route('/api/trails', trails)
-  hono.route('/api/logs', logs)
   hono.route('/api/me', me)
   hono.route('/api/site-settings', siteSettings)
   hono.route('/brand', brandAdmin)
@@ -121,39 +119,6 @@ describe('writes that had no route test', () => {
     expect(row).toMatchObject({ created_by: 'sub-admin@example.com', distance_km: 6.5 })
   })
 
-  it('keeps two decimals on a logged hike distance', async () => {
-    // A hike logged against the imported 9.11 km trail has to record 9.11 km too,
-    // otherwise the logbook disagrees with the trail it points at.
-    expect((await send('admin@example.com', '/api/me', 'PATCH', { name: 'Admin' })).status).toBe(200)
-    const response = await send('admin@example.com', '/api/logs', 'POST', {
-      trailName: 'Wadi Two Decimals',
-      distanceKm: 9.11,
-      hikedOn: '2026-11-21',
-    })
-    expect(response.status).toBe(201)
-    const row = db.prepare(`SELECT distance_km FROM logs WHERE trail_name = ? AND hiked_on = ?`).get('Wadi Two Decimals', '2026-11-21') as {
-      distance_km: number
-    }
-    expect(row.distance_km).toBe(9.11)
-  })
-
-  it('adds a logbook entry', async () => {
-    // The logbook joins the member's profile, which a real sign-in creates first.
-    expect((await send('member@example.com', '/api/me', 'PATCH', { name: 'Member' })).status).toBe(200)
-
-    const response = await send('member@example.com', '/api/logs', 'POST', {
-      trailName: 'Wadi Litmus',
-      distanceKm: 6.5,
-      hikedOn: '2026-11-20',
-    })
-    expect(response.status).toBe(201)
-
-    const row = db
-      .prepare(`SELECT hiker_sub, distance_km, hiked_on FROM logs WHERE trail_name = 'Wadi Litmus'`)
-      .get() as { hiker_sub: string; distance_km: number; hiked_on: string }
-    expect(row).toEqual({ hiker_sub: 'sub-member@example.com', distance_km: 6.5, hiked_on: '2026-11-20' })
-  })
-
   it('saves the ticked gear checklist and drops unknown keys', async () => {
     expect((await send('member@example.com', '/api/me', 'PATCH', { name: 'Member' })).status).toBe(200)
     const response = await send('member@example.com', '/api/me', 'PATCH', {
@@ -168,32 +133,6 @@ describe('writes that had no route test', () => {
     await send('member@example.com', '/api/me', 'PATCH', { bio: 'Weekend hiker' })
     const row = db.prepare(`SELECT gear FROM hikers WHERE sub = 'sub-member@example.com'`).get() as { gear: string }
     expect(JSON.parse(row.gear)).toEqual(['boots', 'headlamp'])
-  })
-
-  it('keeps a personal hike with a typed name, route and difficulty', async () => {
-    expect((await send('member@example.com', '/api/me', 'PATCH', { name: 'Member' })).status).toBe(200)
-
-    const response = await send('member@example.com', '/api/logs', 'POST', {
-      trailName: 'Sunrise on Jebel Jais',
-      region: 'Jebel Jais, RAK',
-      difficulty: 'hard',
-      distanceKm: 12.4,
-      elevationM: 900,
-      durationMin: 300,
-      hikedOn: '2026-11-18',
-    })
-    expect(response.status).toBe(201)
-    const { log } = (await response.json()) as {
-      log: { tripId: string | null; trailId: string | null; trailName: string; difficulty: string | null; region: string | null }
-    }
-    // No library trail and no group trip: this is the member's own record.
-    expect(log).toMatchObject({
-      tripId: null,
-      trailId: null,
-      trailName: 'Sunrise on Jebel Jais',
-      difficulty: 'hard',
-      region: 'Jebel Jais, RAK',
-    })
   })
 
   it('creates the profile on a member’s first sign-in and can then edit it', async () => {

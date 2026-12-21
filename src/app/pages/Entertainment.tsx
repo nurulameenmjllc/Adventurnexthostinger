@@ -494,7 +494,7 @@ export function Entertainment() {
             },
             {
               name: 'Hundred kilometres',
-              rule: 'Walk 100 km of trails in a year — the logbook adds it up for you.',
+              rule: 'Walk 100 km of trails in a year — your verified hikes add it up for you.',
               badge: 'Hundred k',
               progress: stats ? `${Math.round(stats.distanceKm)} of 100 km walked` : null,
             },

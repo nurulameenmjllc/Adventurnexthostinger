@@ -19,7 +19,6 @@ import { Link } from 'react-router'
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { initSeoMeta } from '../components/SeoMeta'
-import { LogRow } from '../components/logs'
 import { DateBlock, DifficultyChip, MountainScene, TrailCard, Under18Chip } from '../components/trail'
 import { Card, EmptyState, Skeleton } from '../components/ui'
 import { KitChecklist } from '../components/WeatherWidget'
@@ -656,30 +655,6 @@ export function Home() {
           </Card>
           <HomeNewsSidebar />
         </div>
-
-        <Card className="mt-4 min-w-0 p-5 sm:p-6">
-          <SectionHead
-            title="From the logbook"
-            sub="Recent walks from the community."
-            to="/logbook"
-            link="Your logbook"
-          />
-          {isLoading ? (
-            <div className="mt-4 space-y-3">
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-16" />
-              ))}
-            </div>
-          ) : data && data.feed.length > 0 ? (
-            <ul className="mt-2 divide-y divide-line lg:grid lg:grid-cols-2 lg:gap-x-6 lg:divide-y-0">
-              {data.feed.slice(0, 4).map((entry, index) => (
-                <LogRow key={entry.id} entry={entry} className={index >= 2 ? 'lg:border-t' : undefined} />
-              ))}
-            </ul>
-          ) : (
-            <EmptyState icon={<Mountain />} title="No hikes logged yet" description="Log a walk and start the record." />
-          )}
-        </Card>
 
         {/* Popular trails */}
         <section className="mt-12">

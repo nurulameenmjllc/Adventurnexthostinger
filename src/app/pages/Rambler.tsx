@@ -229,7 +229,7 @@ function Landing() {
       <section className="mt-8 grid gap-4 sm:grid-cols-3">
         <Card className="p-5">
           <h3 className="flex items-center gap-2 text-[14px] font-semibold"><Mountain className="size-4 text-[#8a6d2f]" /> Train for it</h3>
-          <p className="mt-2 text-[13px] leading-relaxed text-muted">RAMBLER is a full-day mountain challenge. Build your season with verified ADVENTUR NEXT hikes in your logbook and Adventure Passport — every recorded kilometre counts towards readiness.</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted">RAMBLER is a full-day mountain challenge. Build your season with verified ADVENTUR NEXT hikes on your profile and Adventure Passport — every recorded kilometre counts towards readiness.</p>
         </Card>
         <Card className="p-5">
           <h3 className="flex items-center gap-2 text-[14px] font-semibold"><ShieldAlert className="size-4 text-[#8a6d2f]" /> Prepare for it</h3>

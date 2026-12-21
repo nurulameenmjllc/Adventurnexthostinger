@@ -1,10 +1,9 @@
-import { Award, CalendarDays, Clock, Compass, Mail, MapPin, MessageCircle, Mountain, Pencil, Plus, Route, ShieldAlert, Trash2, TrendingUp } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Award, CalendarDays, Clock, Compass, Mail, MapPin, MessageCircle, Mountain, Pencil, Route, ShieldAlert, Trash2, TrendingUp } from 'lucide-react'
+import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 
 import { AchievementCard } from '../components/achievement-card'
-import { LogForm } from '../components/forms'
 import { GearGlyph } from '../components/gear'
 import { GEAR_ITEMS } from '../../shared/gear'
 import { LogRow } from '../components/logs'
@@ -14,27 +13,21 @@ import { InternationalPhoneInput } from '../components/phone-input'
 import {
   adminDeleteHiker,
   adminUpdateHiker,
-  logAttendanceForMember,
   requestHikerPasswordChange,
   useHiker,
   useMe,
   useHikers,
   useMemberAchievements,
-  useMemberPastTrips,
   useAchievements,
   useMemberRambler,
   useHallMember,
-  useTrails,
-  useApiMutation,
   api,
 } from '../lib/api'
 import { avatarUrl, count, duration, fullDate, km, metres, timeOfDay } from '../lib/format'
-import { PACES, UAE_EMIRATES, type Hiker, type Trail, type Trip } from '../../shared/types'
+import { UAE_EMIRATES, type Hiker } from '../../shared/types'
 import { HIKING_YEAR_LABELS, hikingYearsLabelForStored, hikingYearsOptionForStored, storedNumberForPickedRange } from '../../shared/hiking-years'
 import { formatHikerName, formatHikerNameLive } from '../../shared/hiker-name'
 import { BLOOD_TYPES, RELATIONSHIPS, optionsWith } from '../lib/profile-options'
-
-const EMPTY_ADMIN_FORM = { trailId: '', trailName: '', hikedOn: '', distanceKm: '', elevationM: '', hours: '' }
 
 export function HikerProfile() {
   const { sub } = useParams()
@@ -43,21 +36,12 @@ export function HikerProfile() {
   const client = useQueryClient()
   const isSelf = Boolean(me && sub === me.hiker.sub)
 
-  const canAdmin = Boolean(me?.user.isAdmin) || Boolean(me?.user.isMasterAdmin)
-  const memberPastTrips = useMemberPastTrips(sub!, canAdmin)
   const memberAchievements = useMemberAchievements(sub)
   const memberStories = useAchievements({ author: sub, status: 'published', limit: 6, sort: 'latest' })
   const memberRambler = useMemberRambler(sub)
   const hallMember = useHallMember(sub ?? null)
   const allHikers = useHikers()
-  const pastHikesLoading = memberPastTrips.isLoading
 
-  const [personalLog, setPersonalLog] = useState<{ open: boolean; entry?: import('../../shared/types').LogEntry }>({ open: false })
-  const [adminAddOpen, setAdminAddOpen] = useState(false)
-  const [adminSavedTrip, setAdminSavedTrip] = useState<Trip | null>(null)
-  const [adminSaving, setAdminSaving] = useState(false)
-  const [adminForm, setAdminForm] = useState(EMPTY_ADMIN_FORM)
-  const [saveError, setSaveError] = useState<string | null>(null)
   const toast = useToast()
   const navigate = useNavigate()
   const master = Boolean(me?.user.isMasterAdmin)
@@ -67,41 +51,6 @@ export function HikerProfile() {
   const [adminPending, setAdminPending] = useState<'save' | 'delete' | 'password' | null>(null)
   const [adminError, setAdminError] = useState<string | null>(null)
   const [adminEdit, setAdminEdit] = useState<Record<string, string> | null>(null)
-  const [trailsToChoose, setTrailsToChoose] = useState<{ items: Trail[] } | null>(null)
-  const { data: trailsToChooseData } = useTrails({ sort: 'name' })
-  useEffect(() => setTrailsToChoose(trailsToChooseData ?? null), [trailsToChooseData])
-
-  // A personal hike is any logbook entry the member posted themselves; group
-  // hikes carry the trip they came from. Deleting one only touches their own
-  // record, so it lives here beside the section that lists them.
-  const removeLog = useApiMutation(
-    (logId: string) => api<{ ok: true }>(`/logs/${encodeURIComponent(logId)}`, { method: 'DELETE' }),
-    ['logs', 'me', 'hiker', 'home', 'trail', 'hikers'],
-    { onSuccess: () => toast('Hike removed from the logbook') },
-  )
-
-  const adminSavedTripTitle = adminSavedTrip ? `Attendance for ${adminSavedTrip.trail.name}` : 'Log attendance'
-  const paceLabel = (pace: string) => PACES.find((p) => p.key === pace)?.label ?? 'Steady'
-
-  function startManualAttendance() {
-    setAdminSavedTrip(null)
-    setAdminForm(EMPTY_ADMIN_FORM)
-    setAdminAddOpen(true)
-  }
-
-  function startAttendance(trip: Trip) {
-    setAdminSavedTrip(trip)
-    // Prefill from the trail on this trip so the numbers match what the group walked.
-    setAdminForm({
-      trailId: trip.trailId,
-      trailName: '',
-      hikedOn: new Date(trip.meetAt).toISOString().slice(0, 10),
-      distanceKm: String(trip.trail.distanceKm),
-      elevationM: String(trip.trail.elevationM),
-      hours: trip.trail.durationMin ? String(Math.round((trip.trail.durationMin / 60) * 10) / 10) : '',
-    })
-    setAdminAddOpen(true)
-  }
 
   function openAdminEdit(hikerRow: Hiker) {
     setAdminError(null)
@@ -224,47 +173,6 @@ export function HikerProfile() {
     }
   }
 
-  function pickAdminTrail(id: string) {
-    setAdminForm((f) => ({ ...f, trailId: id, trailName: '' }))
-  }
-
-  function handleAdminSave(submitNow = false) {
-    if (!submitNow) {
-      setAdminAddOpen(false)
-      return
-    }
-    setSaveError(null)
-    setAdminSaving(true)
-    const trail = trailsToChoose?.items.find((t) => t.id === adminForm.trailId)
-    logAttendanceForMember(sub!, {
-      trailId: adminForm.trailId || null,
-      trailName: adminForm.trailId ? (trail?.name ?? '') : adminForm.trailName,
-      hikedOn: adminForm.hikedOn,
-      distanceKm: adminForm.distanceKm,
-      elevationM: adminForm.elevationM,
-      durationMin: adminForm.hours ? Math.round(Number(adminForm.hours) * 60) : 0,
-      rating: 0,
-      notes: null,
-    })
-      .then(() => {
-        setAdminAddOpen(false)
-        setAdminSaving(false)
-        setAdminForm(EMPTY_ADMIN_FORM)
-        setAdminSavedTrip(null)
-        client.invalidateQueries({ queryKey: ['hiker', sub] })
-        client.invalidateQueries({ queryKey: ['memberPastTrips', sub] })
-        // The member's totals also appear in the hikers list, the trail pages
-        // and the community stats on the home page.
-        client.invalidateQueries({ queryKey: ['hikers'] })
-        client.invalidateQueries({ queryKey: ['trail'] })
-        client.invalidateQueries({ queryKey: ['home'] })
-      })
-      .catch((e) => {
-        setAdminSaving(false)
-        setSaveError(e instanceof Error ? e.message : 'Could not save attendance.')
-      })
-  }
-
   if (isLoading) {
     return (
       <div className="mx-auto max-w-[1120px] space-y-4 p-5 sm:p-8">
@@ -286,17 +194,6 @@ export function HikerProfile() {
   const { hiker, logs, upcoming, trails } = data
   const personalLogs = logs.filter((entry) => !entry.tripId)
   const groupLogs = logs.filter((entry) => entry.tripId)
-  // The admin card only lists attendance still missing from the logbook. A log
-  // linked to the trip (a claimed past hike) settles it, and so does a log for
-  // the same trail on the hike's date — which is what this card writes, since an
-  // admin attendance entry carries the trail and the day rather than the trip.
-  const loggedTripIds = new Set(logs.map((entry) => entry.tripId))
-  const loggedTrailDays = new Set(logs.map((entry) => `${entry.trailId ?? ''}|${entry.hikedOn}`))
-  const tripsToLog = (memberPastTrips.data?.items ?? []).filter((trip) => {
-    if (loggedTripIds.has(trip.id)) return false
-    if (!trip.trailId) return true
-    return !loggedTrailDays.has(`${trip.trailId}|${new Date(trip.meetAt).toISOString().slice(0, 10)}`)
-  })
   const nextBadge = data.nextBadge
   const achievements = memberAchievements.data?.achievements ?? []
 
@@ -508,50 +405,16 @@ export function HikerProfile() {
                 : `Hikes ${hiker.name.split(' ')[0]} has walked away from the group.`}
             </p>
           </div>
-          {isSelf && (
-            <Button size="sm" variant="secondary" onClick={() => setPersonalLog({ open: true })}>
-              <Plus /> Add a hike
-            </Button>
-          )}
         </div>
         {personalLogs.length > 0 ? (
           <ul className="mt-2 divide-y divide-line">
             {personalLogs.map((entry) => (
-              <LogRow
-                key={entry.id}
-                entry={entry}
-                showHiker={false}
-                actions={
-                  isSelf ? (
-                    <div className="flex shrink-0 items-center gap-0.5">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Edit ${entry.trailName}`}
-                        onClick={() => setPersonalLog({ open: true, entry })}
-                      >
-                        <Pencil className="size-3.5" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Delete ${entry.trailName}`}
-                        loading={removeLog.isPending && removeLog.variables === entry.id}
-                        onClick={() => {
-                          if (window.confirm(`Remove ${entry.trailName} from your logbook?`)) removeLog.mutate(entry.id)
-                        }}
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
-                    </div>
-                  ) : undefined
-                }
-              />
+              <LogRow key={entry.id} entry={entry} showHiker={false} />
             ))}
           </ul>
         ) : (
           <p className="mt-3 rounded-tile bg-surface-2 px-3 py-3 text-[12px] text-muted">
-            {isSelf ? 'No hikes of your own yet. Add the last one you walked, even a short local trail.' : 'No hikes outside Adventur Next yet.'}
+            No hikes outside Adventur Next yet.
           </p>
         )}
       </Card>
@@ -833,74 +696,6 @@ export function HikerProfile() {
         )
       })()}
 
-      {isSelf && (
-        <LogForm
-          personal
-          open={personalLog.open}
-          initial={personalLog.entry}
-          onClose={() => setPersonalLog({ open: false })}
-        />
-      )}
-
-      {canAdmin && (
-        <section className="mt-7">
-          <h2 className="text-[14px] font-semibold">Past hikes for this member</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted">Add a hike this member attended, or log attendance for a past group hike on their behalf. This writes to their logbook and updates their totals.</p>
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="inline-flex h-8 items-center gap-1.5 rounded-tile border border-line bg-surface px-3 text-[12px] font-medium text-fg transition-colors hover:bg-surface-2"
-              onClick={startManualAttendance}
-            >
-              <Plus className="size-3.5" /> Log attendance manually
-            </button>
-            {tripsToLog.length > 0 && (
-              <span className="text-[12px] text-faint">
-                {tripsToLog.length} past group hike{tripsToLog.length === 1 ? '' : 's'} still to log
-              </span>
-            )}
-          </div>
-
-          <Card className="mt-3">
-            {pastHikesLoading ? (
-              <div className="space-y-2 p-3">
-                {[0, 1, 2].map((i) => (
-                  <Skeleton key={i} className="h-9" />
-                ))}
-              </div>
-            ) : tripsToLog.length > 0 ? (
-              <div className="divide-y divide-line">
-                {tripsToLog.map((trip) => (
-                  <div key={trip.id} className="flex items-center justify-between gap-2 rounded-tile bg-surface px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="text-[12.5px] font-medium">{trip.title}</p>
-                      <p className="text-[11.5px] text-faint">
-                        {fullDate(trip.meetAt)}
-                        {trip.trail.name && trip.trail.name.trim().toLowerCase() !== trip.title.trim().toLowerCase()
-                          ? ` · ${trip.trail.name}`
-                          : ''}
-                        {' · '}
-                        {paceLabel(trip.pace)}
-                      </p>
-                    </div>
-                    <Button type="button" variant="secondary" size="sm" onClick={() => startAttendance(trip)}>
-                      Log attendance
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="p-4 text-[12.5px] text-muted">
-                {memberPastTrips.data?.items.length
-                  ? 'Every past group hike already has a logbook entry.'
-                  : 'No past hikes found for this member yet.'}
-              </p>
-            )}
-          </Card>
-        </section>
-      )}
-
       <Dialog
         open={adminEditOpen}
         onClose={() => {
@@ -1117,7 +912,7 @@ export function HikerProfile() {
         onConfirm={() => void deleteHiker()}
         loading={adminPending === 'delete'}
         title={`Delete ${hiker.name}?`}
-        description="This removes their profile, logbook, sign-ups, hosted hikes, trails they added and their photos. It cannot be undone."
+        description="This removes their profile, hike history, sign-ups, hosted hikes, trails they added and their photos. It cannot be undone."
         confirmLabel="Delete hiker"
       />
 
@@ -1127,69 +922,10 @@ export function HikerProfile() {
         onConfirm={() => void handleDeleteAccount()}
         loading={adminPending === 'delete'}
         title="Delete your account?"
-        description="This permanently deletes your profile, logbook, sign-ups, hosted hikes, trails you added, photos and all associated data. It cannot be undone."
+        description="This permanently deletes your profile, hike history, sign-ups, hosted hikes, trails you added, photos and all associated data. It cannot be undone."
         confirmLabel="Delete account"
       />
 
-      <Dialog
-        open={adminAddOpen}
-        onClose={() => {
-          setAdminAddOpen(false)
-          setSaveError(null)
-        }}
-        title={adminSavedTripTitle}
-        description={adminSavedTrip ? `Log the ${fullDate(adminSavedTrip.meetAt)} group hike on ${hiker.name.split(' ')[0]}'s behalf.` : `Record a hike ${hiker.name.split(' ')[0]} attended, even if it was before they joined Adventur Next.`}
-        width={520}
-        footer={
-          <>
-            <Button onClick={() => { setAdminAddOpen(false); setSaveError(null) }}>Cancel</Button>
-            <Button variant="primary" type="submit" form="admin-attendance-form" loading={adminSaving}>
-              {adminSaving ? 'Saving…' : 'Save attendance'}
-            </Button>
-          </>
-        }
-      >
-        <form id="admin-attendance-form" className="grid gap-3" onSubmit={(e) => { e.preventDefault(); handleAdminSave(true) }}>
-          {adminSavedTrip && (
-            <div className="rounded-tile bg-surface-2 px-3 py-2 text-[12.5px]">
-              <p className="font-medium">{adminSavedTrip.trail.name}</p>
-              <p className="text-faint">{fullDate(adminSavedTrip.meetAt)} · past group hike selected</p>
-            </div>
-          )}
-          <Field label="Trail">
-            <Select value={adminForm.trailId} onChange={(e) => pickAdminTrail(e.target.value)}>
-              <option value="">Something else…</option>
-              {trailsToChoose?.items.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
-              ))}
-            </Select>
-          </Field>
-          {!adminForm.trailId && (
-            <Field label="Trail name">
-              <Input required value={adminForm.trailName} onChange={(e) => setAdminForm((f) => ({ ...f, trailName: e.target.value }))} placeholder="The ridge above the camp" />
-            </Field>
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Date" hint="Date format: DD/MM/YYYY (Day/Month/Year).">
-              <Input required type="date" lang="en-GB" max={new Date().toISOString().slice(0, 10)} value={adminForm.hikedOn} onChange={(e) => setAdminForm((f) => ({ ...f, hikedOn: e.target.value }))} />
-            </Field>
-            <Field label="Time out (hours)">
-              <Input type="number" min="0" step="0.25" value={adminForm.hours} onChange={(e) => setAdminForm((f) => ({ ...f, hours: e.target.value }))} />
-            </Field>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Distance (km)">
-              {/* `any`, not a 0.1 grid: a trail prefill of 9.11 km is valid, and a step
-                  mismatch would block the submit with the browser's own bubble. */}
-              <Input required type="number" min="0.1" step="any" value={adminForm.distanceKm} onChange={(e) => setAdminForm((f) => ({ ...f, distanceKm: e.target.value }))} />
-            </Field>
-            <Field label="Ascent (m)">
-              <Input type="number" min="0" step="10" value={adminForm.elevationM} onChange={(e) => setAdminForm((f) => ({ ...f, elevationM: e.target.value }))} />
-            </Field>
-          </div>
-          {saveError && <p className="text-[13px] text-danger">{saveError}</p>}
-        </form>
-      </Dialog>
     </div>
   )
 }

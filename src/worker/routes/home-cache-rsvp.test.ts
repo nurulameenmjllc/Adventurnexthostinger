@@ -15,7 +15,6 @@ vi.mock('../seed', () => ({
 }))
 
 import { community } from './community'
-import { logs } from './logs'
 import { trips } from './trips'
 
 /**
@@ -94,7 +93,6 @@ function appFor(sub: string) {
   })
   app.route('/api/community', community)
   app.route('/api/trips', trips)
-  app.route('/api/logs', logs)
   return { app, cost }
 }
 
@@ -299,43 +297,5 @@ describe('the home payload after a hike changes', () => {
     // The body would look the same either way, so the rebuild cost is the proof.
     const after = await home('late')
     expect(after.cost.statements).toBe(8)
-  })
-})
-
-/**
- * The feed, the popular trails and the logged counters all read the logs table,
- * so a logbook write leaves the shared payload just as stale as a plan change.
- */
-describe('the home payload after a logbook change', () => {
-  it('purges on create, edit and delete', async () => {
-    // A listed hike, so a cold request costs the full build rather than seven
-    // statements for having no viewer query to run.
-    hike('trip-log-base', null)
-    entries.clear()
-    const before = await home('viewer')
-    expect(before.cost.statements).toBe(8)
-    expect(before.body.feed).toEqual([])
-
-    const created = await send('viewer', '/api/logs', 'POST', {
-      trailId: 'trail-1',
-      trailName: 'Wadi Shawka',
-      hikedOn: '2026-01-04',
-      distanceKm: 8,
-      elevationM: 320,
-    })
-    expect(created.status).toBe(201)
-    const { log } = (await created.json()) as { log: { id: string } }
-
-    const afterCreate = await home('late')
-    expect(afterCreate.cost.statements).toBe(8)
-    expect(afterCreate.body.feed.map((entry) => entry.trailName)).toEqual(['Wadi Shawka'])
-
-    expect((await send('viewer', `/api/logs/${log.id}`, 'PATCH', { notes: 'Muddy above the pools' })).status).toBe(200)
-    expect((await home('late')).cost.statements).toBe(8)
-
-    expect((await send('viewer', `/api/logs/${log.id}`, 'DELETE')).status).toBe(200)
-    const afterDelete = await home('late')
-    expect(afterDelete.cost.statements).toBe(8)
-    expect(afterDelete.body.feed).toEqual([])
   })
 })
