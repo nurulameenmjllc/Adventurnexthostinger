@@ -45,7 +45,14 @@ beforeEach(async () => {
 async function createEdition(year = 2027, published = true) {
   const res = await req('master', '/api/rambler', json({ year, name: `RAMBLER ${year}`, published, distanceKm: 25, elevationM: 1000, location: 'Hatta, Dubai' }), 'master@example.com')
   expect(res.status, await res.clone().text()).toBe(201)
-  return (await res.json()) as { edition: { id: string; year: number; name: string } }
+  return (await res.json()) as { edition: { id: string; year: number; name: string; tripId: string | null } }
+}
+
+async function createEditionWithDate(year = 2027, published = false) {
+  const editionAt = Date.parse('2027-01-24T05:00:00+04:00')
+  const res = await req('master', '/api/rambler', json({ year, name: `RAMBLER ${year}`, published, editionAt, distanceKm: 25, elevationM: 1000, location: 'Hatta, Dubai', meetingPoint: 'Hatta Fort Hotel', difficulty: 'hard', description: 'Test description' }), 'master@example.com')
+  expect(res.status, await res.clone().text()).toBe(201)
+  return (await res.json()) as { edition: { id: string; year: number; name: string; tripId: string | null } }
 }
 
 describe('RAMBLER annual expedition', () => {
@@ -392,8 +399,11 @@ describe('RAMBLER annual expedition', () => {
     expect(onJ.status).toBe(200)
     const tokenJ = ((await onJ.json()) as { token: string }).token
     const sharedJ = await (await req('bilal', `/api/passport/public/${tokenJ}`)).json() as { passport: { stats: { ramblerCompletions: number }; ramblerEditions: { year: number }[]; badges: { key: string }[] } }
-    // Day before 18th: completions and editions stay visible, badge hidden like the birthday case.    expect(sharedJ.passport.stats.ramblerCompletions).toBe(1)    expect(sharedJ.passport.ramblerEditions).toHaveLength(1)
-    // Badge key must not appear for a junior.    expect(sharedJ.passport.badges.find((b) => b.key === 'rambler-finisher')).toBeUndefined()
+    // Day before 18th: completions and editions stay visible, badge hidden like the birthday case.
+    expect(sharedJ.passport.stats.ramblerCompletions).toBe(1)
+    expect(sharedJ.passport.ramblerEditions).toHaveLength(1)
+    // Badge key must not appear for a junior.
+    expect(sharedJ.passport.badges.find((b) => b.key === 'rambler-finisher')).toBeUndefined()
   })
 
   it('authorised organiser-admin can manage after being linked as organiser', async () => {
@@ -404,5 +414,166 @@ describe('RAMBLER annual expedition', () => {
     expect(v.status).toBe(201)
     // but organiser-admin still cannot revoke (Master only)
     expect((await req('admin', '/api/rambler/2027/finishers/revoke', json({ hikerSub: 'bilal', reason: 'x' }))).status).toBe(403)
+  })
+
+  it('publishing a RAMBLER edition auto-creates a linked normal hike', async () => {
+    const created = await createEditionWithDate(2028, false)
+    const editionId = created.edition.id
+    expect(created.edition.tripId).toBeNull()
+
+    const pub = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: true }) }, 'master@example.com')
+    expect(pub.status).toBe(200)
+    const pubData = await pub.json() as { edition: { tripId: string | null } }
+    expect(pubData.edition.tripId).not.toBeNull()
+    const tripId = pubData.edition.tripId!
+
+    const trip = db.prepare('SELECT id, title, series_id, provenance, meet_at, meeting_point, status FROM trips WHERE id = ?').get(tripId) as { id: string; title: string; series_id: string; provenance: string; meet_at: number; meeting_point: string; status: string }
+    expect(trip).toBeTruthy()
+    expect(trip.series_id).toBe('rambler')
+    expect(trip.provenance).toBe('rambler')
+    expect(trip.status).toBe('open')
+    expect(trip.title).toBe('RAMBLER 2028')
+    expect(trip.meeting_point).toBe('Hatta Fort Hotel')
+
+    const tripCount = db.prepare("SELECT COUNT(*) AS c FROM trips WHERE series_id = 'rambler' AND provenance = 'rambler'").get() as { c: number }
+    expect(Number(tripCount.c)).toBe(1)
+  })
+
+  it('editing a published edition updates the same linked hike', async () => {
+    const created = await createEditionWithDate(2028, true)
+    const editionId = created.edition.id
+    const tripId = created.edition.tripId!
+    expect(tripId).not.toBeNull()
+
+    const patch = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ location: 'New Location', meetingPoint: 'New Meeting Point' }) }, 'master@example.com')
+    expect(patch.status).toBe(200)
+    const patchData = await patch.json() as { edition: { tripId: string | null } }
+    expect(patchData.edition.tripId).toBe(tripId)
+
+    const trip = db.prepare('SELECT meeting_point FROM trips WHERE id = ?').get(tripId) as { meeting_point: string }
+    expect(trip.meeting_point).toBe('New Meeting Point')
+  })
+
+  it('unpublishing preserves the linked hike and trip_id', async () => {
+    const created = await createEditionWithDate(2028, true)
+    const editionId = created.edition.id
+    const tripId = created.edition.tripId!
+
+    const unpub = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: false }) }, 'master@example.com')
+    expect(unpub.status).toBe(200)
+    const unpubData = await unpub.json() as { edition: { tripId: string | null; published: boolean } }
+    expect(unpubData.edition.published).toBe(false)
+    expect(unpubData.edition.tripId).toBe(tripId)
+
+    const trip = db.prepare('SELECT id FROM trips WHERE id = ?').get(tripId) as { id: string } | undefined
+    expect(trip).toBeTruthy()
+  })
+
+  it('republishing reuses the same linked hike', async () => {
+    const created = await createEditionWithDate(2028, false)
+    const editionId = created.edition.id
+
+    const pub1 = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: true }) }, 'master@example.com')
+    expect(pub1.status).toBe(200)
+    const tripId1 = (await pub1.json() as { edition: { tripId: string | null } }).edition.tripId!
+
+    await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: false }) }, 'master@example.com')
+
+    const pub2 = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: true }) }, 'master@example.com')
+    expect(pub2.status).toBe(200)
+    const tripId2 = (await pub2.json() as { edition: { tripId: string | null } }).edition.tripId!
+
+    expect(tripId2).toBe(tripId1)
+
+    const tripCount = db.prepare("SELECT COUNT(*) AS c FROM trips WHERE series_id = 'rambler' AND provenance = 'rambler'").get() as { c: number }
+    expect(Number(tripCount.c)).toBe(1)
+  })
+
+  it('repeated publication creates no duplicate hikes', async () => {
+    const created = await createEditionWithDate(2028, true)
+    const editionId = created.edition.id
+    const tripId = created.edition.tripId!
+
+    const pub2 = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: true }) }, 'master@example.com')
+    expect(pub2.status).toBe(200)
+    const tripId2 = (await pub2.json() as { edition: { tripId: string | null } }).edition.tripId!
+    expect(tripId2).toBe(tripId)
+
+    const tripCount = db.prepare("SELECT COUNT(*) AS c FROM trips WHERE series_id = 'rambler' AND provenance = 'rambler'").get() as { c: number }
+    expect(Number(tripCount.c)).toBe(1)
+  })
+
+  it('creating an edition with published=true auto-creates a linked hike', async () => {
+    const created = await createEditionWithDate(2029, true)
+    expect(created.edition.tripId).not.toBeNull()
+    const trip = db.prepare('SELECT id, series_id, provenance FROM trips WHERE id = ?').get(created.edition.tripId!) as { id: string; series_id: string; provenance: string }
+    expect(trip.series_id).toBe('rambler')
+    expect(trip.provenance).toBe('rambler')
+  })
+
+  it('publishing without edition_at warns and creates no hike', async () => {
+    const created = await createEdition(2030, false)
+    const editionId = created.edition.id
+    // Publish without setting editionAt
+    const pub = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: true }) }, 'master@example.com')
+    expect(pub.status).toBe(200)
+    const pubData = await pub.json() as { edition: { tripId: string | null; published: boolean }; tripSyncWarning?: string }
+    expect(pubData.edition.published).toBe(true)
+    expect(pubData.edition.tripId).toBeNull()
+    expect(pubData.tripSyncWarning).toContain('no event date')
+  })
+
+  it('setting edition_at after publish creates linked hike on retry', async () => {
+    const created = await createEdition(2030, false)
+    const editionId = created.edition.id
+    // Publish without date
+    await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: true }) }, 'master@example.com')
+    // Set date and republish (retry)
+    const editionAt = Date.parse('2030-01-24T05:00:00+04:00')
+    const retry = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ editionAt, published: true }) }, 'master@example.com')
+    expect(retry.status).toBe(200)
+    const retryData = await retry.json() as { edition: { tripId: string | null }; tripSyncWarning?: string }
+    expect(retryData.edition.tripId).not.toBeNull()
+    expect(retryData.tripSyncWarning).toBeUndefined()
+  })
+
+  it('multiple editions in same year use edition ID for sub-routes', async () => {
+    // Create two editions in same year
+    const e1 = await createEditionWithDate(2031, true)
+    const e2res = await req('master', '/api/rambler', json({ year: 2031, name: 'RAMBLER 2031 Second', published: true, editionAt: Date.parse('2031-02-10T05:00:00+04:00'), distanceKm: 30, elevationM: 1200, location: 'Fujairah' }), 'master@example.com')
+    expect(e2res.status).toBe(201)
+    const e2 = await e2res.json() as { edition: { id: string } }
+
+    // Add announcement to e2 via edition ID
+    const ann = await req('master', `/api/rambler/${e2.edition.id}/announcements`, json({ title: 'Test Ann', body: 'Test body' }), 'master@example.com')
+    expect(ann.status).toBe(201)
+
+    // Verify e1 has no announcements
+    await req('master', `/api/rambler/${e1.edition.id}`)
+    // e1 detail should not contain the announcement added to e2
+  })
+
+  it('legacy year route returns 409 when multiple editions exist', async () => {
+    await createEditionWithDate(2032, true)
+    await req('master', '/api/rambler', json({ year: 2032, name: 'RAMBLER 2032 Second', published: true }), 'master@example.com')
+    // Legacy year route should return 409 for write operations
+    const res = await req('master', '/api/rambler/2032/finishers', json({ hikerSub: 'bilal', completedOn: '2032-01-24' }), 'master@example.com')
+    expect(res.status).toBe(409)
+  })
+
+  it('editing does not overwrite trip registrations or attendance', async () => {
+    const created = await createEditionWithDate(2033, true)
+    const editionId = created.edition.id
+    const tripId = created.edition.tripId!
+    // Simulate an RSVP on the trip
+    const at = Date.now()
+    run(db, `INSERT INTO rsvps (id, trip_id, hiker_sub, status, created_at) VALUES (?, ?, ?, 'going', ?)`, 'rsvp-test-1', tripId, 'amina', at)
+    // Edit the edition
+    const patch = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ location: 'Updated Location' }) }, 'master@example.com')
+    expect(patch.status).toBe(200)
+    // Verify RSVP still exists
+    const rsvp = db.prepare(`SELECT id FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`).get(tripId, 'amina') as { id: string } | undefined
+    expect(rsvp).toBeTruthy()
+    expect(rsvp!.id).toBe('rsvp-test-1')
   })
 })

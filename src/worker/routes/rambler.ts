@@ -175,6 +175,64 @@ function photoUrl(photoId: string): string {
   return `/api/rambler/photos/${encodeURIComponent(photoId)}`
 }
 
+async function syncRamblerTrip(db: D1Database, edition: EditionRow, organizerSub: string): Promise<void> {
+  if (Number(edition.published) !== 1) return
+  if (edition.edition_at == null) return
+
+  const nowMs = now()
+
+  let tripId = edition.trip_id
+  let tripExists = false
+  if (tripId) {
+    const existing = await db.prepare(`SELECT id FROM trips WHERE id = ?`).bind(tripId).first<{ id: string }>()
+    tripExists = !!existing
+  }
+
+  let trailId = edition.trail_id
+  if (trailId) {
+    const trailExists = await db.prepare(`SELECT id FROM trails WHERE id = ?`).bind(trailId).first<{ id: string }>()
+    if (!trailExists) {
+      await db
+        .prepare(`INSERT INTO trails (id, created_by, name, region, distance_km, elevation_m, duration_min, difficulty, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(trailId, organizerSub, edition.name, text(edition.location, 200) ?? 'Hatta, Dubai', edition.distance_km ?? 0, edition.elevation_m ?? 0, edition.duration_min ?? 0, edition.difficulty ?? 'moderate', nowMs, nowMs)
+        .run()
+    }
+  } else {
+    trailId = id()
+    // Use batch for atomicity: trail creation + trail_id link happen together or not at all
+    await db.batch([
+      db.prepare(`INSERT INTO trails (id, created_by, name, region, distance_km, elevation_m, duration_min, difficulty, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(trailId, organizerSub, edition.name, text(edition.location, 200) ?? 'Hatta, Dubai', edition.distance_km ?? 0, edition.elevation_m ?? 0, edition.duration_min ?? 0, edition.difficulty ?? 'moderate', nowMs, nowMs),
+      db.prepare(`UPDATE rambler_editions SET trail_id = ? WHERE id = ?`).bind(trailId, edition.id),
+    ])
+  }
+
+  const detailsParts: string[] = []
+  if (edition.description) detailsParts.push(edition.description)
+  if (edition.required_equipment) detailsParts.push(`Required equipment: ${edition.required_equipment}`)
+  if (edition.eligibility) detailsParts.push(`Eligibility: ${edition.eligibility}`)
+  if (edition.safety_instructions) detailsParts.push(`Safety: ${edition.safety_instructions}`)
+  const details = detailsParts.length > 0 ? detailsParts.join('\n\n') : null
+
+  const meetAt = edition.edition_at!
+  const endsAt = edition.duration_min ? meetAt + edition.duration_min * 60_000 : meetAt
+
+  if (tripExists && tripId) {
+    await db
+      .prepare(`UPDATE trips SET title = ?, meet_at = ?, ends_at = ?, meeting_point = ?, details = ?, timezone = ?, trail_id = ?, updated_at = ? WHERE id = ?`)
+      .bind(edition.name, meetAt, endsAt, edition.meeting_point, details, edition.timezone, trailId, nowMs, tripId)
+      .run()
+  } else {
+    const newTripId = id()
+    // Use batch for atomicity: trip creation + trip_id link happen together or not at all
+    await db.batch([
+      db.prepare(`INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, meeting_point, pace, capacity, details, status, timezone, series_id, recurrence, provenance, created_at, updated_at) VALUES (?, ?, ?, ?, 'hike', ?, ?, ?, 'steady', ?, ?, 'open', ?, 'rambler', 'none', 'rambler', ?, ?)`)
+        .bind(newTripId, trailId, organizerSub, edition.name, meetAt, endsAt, edition.meeting_point, null, details, edition.timezone, nowMs, nowMs),
+      db.prepare(`UPDATE rambler_editions SET trip_id = ? WHERE id = ?`).bind(newTripId, edition.id),
+    ])
+  }
+}
+
 async function editionPayload(db: D1Database, row: EditionRow) {
   const [photos, organisers, announcements, finisherCount] = await Promise.all([
     db
@@ -401,7 +459,25 @@ rambler.post('/', async (c) => {
     .run()
   await recordAudit(db, { actor: user, action: 'rambler.edition.create', targetType: 'rambler_edition', targetId: editionId, targetLabel: name, details: { year } })
   const row = await editionById(db, editionId)
-  return privateJson(c, { edition: row ? await editionPayload(db, row) : null }, 201)
+  let tripSyncError: string | null = null
+  if (row && Number(row.published) === 1) {
+    try {
+      await syncRamblerTrip(db, row, user.sub)
+    } catch (err) {
+      tripSyncError = err instanceof Error ? err.message : String(err)
+      console.error('[rambler] trip sync failed on create:', err)
+    }
+  }
+  const updatedRow = await editionById(db, editionId)
+  const payload = { edition: updatedRow ? await editionPayload(db, updatedRow) : null } as Record<string, unknown>
+  if (tripSyncError) payload.tripSyncWarning = `Linked hike could not be created: ${tripSyncError}`
+  if (updatedRow && Number(updatedRow.published) === 1 && !updatedRow.edition_at) {
+    payload.tripSyncWarning = payload.tripSyncWarning ?? 'Published edition has no event date. Set a date to create a linked hike.'
+  }
+  if (updatedRow && Number(updatedRow.published) === 1 && !updatedRow.trip_id && updatedRow.edition_at) {
+    payload.tripSyncWarning = payload.tripSyncWarning ?? 'Published edition has no linked hike. Retry by saving again.'
+  }
+  return privateJson(c, payload, 201)
 })
 
 /** PATCH /api/rambler/:year — edit an edition. */
@@ -455,7 +531,25 @@ rambler.patch('/:year', async (c) => {
     targetLabel: row.name, details: { year: row.year, fields: Object.keys(body) },
   })
   const updated = await editionById(db, row.id)
-  return privateJson(c, { edition: updated ? await editionPayload(db, updated) : null })
+  let tripSyncError: string | null = null
+  if (updated && Number(updated.published) === 1) {
+    try {
+      await syncRamblerTrip(db, updated, user.sub)
+    } catch (err) {
+      tripSyncError = err instanceof Error ? err.message : String(err)
+      console.error('[rambler] trip sync failed on update:', err)
+    }
+  }
+  const finalUpdated = await editionById(db, row.id)
+  const payload = { edition: finalUpdated ? await editionPayload(db, finalUpdated) : null } as Record<string, unknown>
+  if (tripSyncError) payload.tripSyncWarning = `Linked hike could not be updated: ${tripSyncError}`
+  if (finalUpdated && Number(finalUpdated.published) === 1 && !finalUpdated.edition_at) {
+    payload.tripSyncWarning = payload.tripSyncWarning ?? 'Published edition has no event date. Set a date to create a linked hike.'
+  }
+  if (finalUpdated && Number(finalUpdated.published) === 1 && !finalUpdated.trip_id && finalUpdated.edition_at) {
+    payload.tripSyncWarning = payload.tripSyncWarning ?? 'Published edition has no linked hike. Retry by saving again.'
+  }
+  return privateJson(c, payload)
 })
 
 /** POST /api/rambler/:year/announcements */
