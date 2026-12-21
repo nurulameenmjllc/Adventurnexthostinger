@@ -123,9 +123,16 @@ export function sqliteD1(db: DatabaseSync, cost?: QueryCost): D1Database {
   return {
     prepare,
     async batch(statements: { all(): Promise<unknown> }[]) {
-      const results = []
-      for (const statement of statements) results.push(await statement.all())
-      return results
+      db.exec('BEGIN')
+      try {
+        const results = []
+        for (const statement of statements) results.push(await statement.all())
+        db.exec('COMMIT')
+        return results
+      } catch (e) {
+        db.exec('ROLLBACK')
+        throw e
+      }
     },
   } as unknown as D1Database
 }

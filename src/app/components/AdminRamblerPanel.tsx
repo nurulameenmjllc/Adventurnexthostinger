@@ -16,6 +16,8 @@ import {
   useMe,
   useRambler,
   useRamblerFinishersAdmin,
+  previewRamblerImport,
+  executeRamblerImport,
   type RamblerEdition,
 } from '../lib/api'
 import { Badge, Button, Card, Dialog, Field, Input, Select, Skeleton, Textarea, useToast } from './ui'
@@ -156,6 +158,12 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
   const [revokeTarget, setRevokeTarget] = useState<{ sub: string; name: string } | null>(null)
   const [revokeReason, setRevokeReason] = useState('')
   const [photoBusy, setPhotoBusy] = useState(false)
+  const [importCsv, setImportCsv] = useState('')
+  const [importPreview, setImportPreview] = useState<any>(null)
+  const [importBusy, setImportBusy] = useState(false)
+  const [importResult, setImportResult] = useState<any>(null)
+  const [importActions, setImportActions] = useState<Record<number, string>>({})
+  const [confirmReplaceAll, setConfirmReplaceAll] = useState(false)
   const finishersAdmin = useRamblerFinishersAdmin(current ? current.id : undefined, Boolean(current))
 
   useEffect(() => {
@@ -417,6 +425,139 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
           <Textarea value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} rows={2} placeholder="Why is this verification being revoked?" />
         </Field>
       </Dialog>
+
+      {isMaster && (
+        <div className="mt-6 border-t border-line pt-5">
+          <h3 className="text-[14px] font-bold text-fg">Historical CSV import</h3>
+          <p className="mt-1 text-[12px] text-muted">Download the template, fill in historical edition data, then upload for preview before importing.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a href="/api/rambler/import/template" className="inline-flex h-9 items-center rounded-control border border-line px-3.5 text-[13px] font-semibold text-fg hover:bg-raised" download>Download CSV template</a>
+          </div>
+          <div className="mt-3">
+            <textarea
+              value={importCsv}
+              onChange={(e) => setImportCsv(e.target.value)}
+              placeholder="Paste CSV content here, or upload a file..."
+              className="w-full rounded-control border border-line bg-surface p-3 text-[12px] font-mono"
+              rows={6}
+            />
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={async (e) => {
+                const file = e.target.files?.[0]
+                if (!file) return
+                const text = await file.text()
+                setImportCsv(text)
+              }}
+              className="text-[12px]"
+            />
+            <Button
+              size="sm"
+              disabled={importBusy || !importCsv.trim()}
+              onClick={async () => {
+                setImportBusy(true)
+                setImportResult(null)
+                try {
+                  const preview = await previewRamblerImport(importCsv)
+                  setImportPreview(preview)
+                } catch (err) {
+                  toast2(err instanceof Error ? err.message : 'Preview failed')
+                } finally { setImportBusy(false) }
+              }}
+            >Preview import</Button>
+          </div>
+
+          {importPreview && (
+            <div className="mt-4">
+              <p className="text-[13px] font-semibold text-fg">{importPreview.valid} of {importPreview.total} rows valid</p>
+              <div className="mt-2 max-h-64 overflow-auto rounded-control border border-line">
+                <table className="w-full text-[11.5px]">
+                  <thead className="bg-raised">
+                    <tr>
+                      <th className="px-2 py-1 text-left">Row</th>
+                      <th className="px-2 py-1 text-left">Year</th>
+                      <th className="px-2 py-1 text-left">Name</th>
+                      <th className="px-2 py-1 text-left">Status</th>
+                      <th className="px-2 py-1 text-left">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {importPreview.rows.map((r: any, i: number) => (
+                      <tr key={i} className={r.valid ? '' : 'bg-red-50 dark:bg-red-900/20'}>
+                        <td className="px-2 py-1">{r.rowIndex}</td>
+                        <td className="px-2 py-1">{r.data.year}</td>
+                        <td className="px-2 py-1">{r.data.name || `RAMBLER ${r.data.year}`}</td>
+                        <td className="px-2 py-1">
+                          {r.errors.length > 0 ? <span className="text-red-600">{r.errors.join(', ')}</span> :
+                           r.duplicate ? <span className="text-amber-600">Duplicate: {r.duplicate.name}</span> :
+                           <span className="text-green-600">OK</span>}
+                        </td>
+                        <td className="px-2 py-1">
+                          {r.valid && (
+                            <select
+                              className="rounded border border-line bg-surface px-1 py-0.5 text-[11px]"
+                              value={importActions[r.rowIndex] || (r.duplicate ? 'skip' : 'create')}
+                              onChange={(e) => setImportActions((prev) => ({ ...prev, [r.rowIndex]: e.target.value }))}
+                            >
+                              <option value="create">Create</option>
+                              {r.duplicate && <option value="replace">Replace</option>}
+                              <option value="skip">Skip</option>
+                            </select>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  disabled={importBusy || importPreview.valid === 0}
+                  onClick={async () => {
+                    setImportBusy(true)
+                    try {
+                      const rows = importPreview.rows
+                        .filter((r: any) => r.valid)
+                        .map((r: any) => {
+                          const action = importActions[r.rowIndex] || (r.duplicate ? 'skip' : 'create')
+                          if (action === 'skip') return { data: r.data, skip: true }
+                          if (action === 'replace' && r.duplicate) {
+                            return { data: r.data, skip: false, replaceId: r.duplicate.id, confirmReplace: confirmReplaceAll }
+                          }
+                          return { data: r.data, skip: false }
+                        })
+                      const result = await executeRamblerImport(rows)
+                      setImportResult(result)
+                      setImportPreview(null)
+                      setImportActions({})
+                      await refresh()
+                      toast(`Import complete: ${result.summary.created} created, ${result.summary.replaced} replaced, ${result.summary.skipped} skipped, ${result.summary.errors} errors.`)
+                    } catch (err) {
+                      toast2(err instanceof Error ? err.message : 'Import failed')
+                    } finally { setImportBusy(false) }
+                  }}>Import valid rows</Button>
+                <label className="flex items-center gap-1.5 text-[12px] text-muted">
+                  <input type="checkbox" checked={confirmReplaceAll} onChange={(e) => setConfirmReplaceAll(e.target.checked)} />
+                  Confirm replacements
+                </label>
+                <Button size="sm" variant="ghost" onClick={() => { setImportPreview(null); setImportResult(null) }}>Clear</Button>
+              </div>
+            </div>
+          )}
+
+          {importResult && (
+            <div className="mt-3 rounded-control border border-line bg-raised p-3 text-[12.5px]">
+              <p className="font-semibold">Import summary</p>
+              <p>Created: {importResult.summary.created} · Replaced: {importResult.summary.replaced} · Skipped: {importResult.summary.skipped} · Errors: {importResult.summary.errors}</p>
+            </div>
+          )}
+        </div>
+      )}
+
     </Card>
   )
 }

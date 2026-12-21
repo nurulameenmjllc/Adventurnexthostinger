@@ -1966,6 +1966,9 @@ export const uploadRamblerPhoto = (editionId: string, file: File, opts?: { capti
 }
 export const deleteRamblerPhoto = (editionId: string, id: string) => api<{ ok: boolean }>(`/rambler/${encodeURIComponent(editionId)}/photos/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
+export const previewRamblerImport = (csv: string) => api<{ header: string[]; rows: Array<{ rowIndex: number; data: Record<string, string>; errors: string[]; warnings: string[]; duplicate: { id: string; name: string; year: number } | null; valid: boolean }>; total: number; valid: number }>(`/rambler/import/preview`, { method: 'POST', body: csv, headers: { 'Content-Type': 'text/plain' } })
+export const executeRamblerImport = (rows: Array<{ data: Record<string, string>; skip?: boolean; replaceId?: string; confirmReplace?: boolean }>) => api<{ results: Array<{ rowIndex: number; status: string; editionId?: string; message?: string }>; summary: { total: number; created: number; replaced: number; skipped: number; errors: number } }>(`/rambler/import/execute`, { method: 'POST', json: { rows } })
+
 export const useMyCompletedHikes = () =>
   useQuery({
     queryKey: ['my-completed-hikes'],

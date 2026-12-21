@@ -825,3 +825,287 @@ rambler.delete('/:year/photos/:id', async (c) => {
   return privateJson(c, { ok: true })
 })
 
+
+// ---------------------------------------------------------------------------
+// Phase 6 — CSV historical import
+// ---------------------------------------------------------------------------
+
+const MAX_CSV_BYTES = 1_000_000
+const MAX_CSV_ROWS = 500
+
+const CSV_TEMPLATE_HEADER = [
+  'year', 'name', 'editionAt', 'timezone', 'location', 'meetingPoint',
+  'description', 'routeName', 'routeUrl', 'distanceKm', 'elevationM',
+  'durationMin', 'expectedDurationText', 'difficulty', 'requiredEquipment',
+  'eligibility', 'safetyInstructions', 'registrationStatus', 'registrationUrl',
+  'reportText', 'published', 'archived',
+].join(',')
+
+const CSV_TEMPLATE_EXAMPLE = [
+  '2024', 'RAMBLER 2024', '2024-03-15T05:00:00+04:00', 'Asia/Dubai',
+  'Hatta, Dubai', 'Hatta Dam car park', '', 'Hatta Ridge Loop', '',
+  '25', '1200', '480', '8 hours', 'Hard', '', '', '', 'completed', '', '', '1', '0',
+].join(',')
+
+function parseCsv(text: string): { header: string[]; rows: Record<string, string>[] } {
+  const records: string[][] = []
+  let field = ''
+  let row: string[] = []
+  let inQuotes = false
+  let i = 0
+  const len = text.length
+  if (len === 0) return { header: [], rows: [] }
+  while (i < len) {
+    const ch = text[i]
+    if (inQuotes) {
+      if (ch === '"') {
+        if (i + 1 < len && text[i + 1] === '"') { field += '"'; i += 2 } else { inQuotes = false; i++ }
+      } else { field += ch; i++ }
+    } else {
+      if (ch === '"') { inQuotes = true; i++ }
+      else if (ch === ',') { row.push(field); field = ''; i++ }
+      else if (ch === '\n') { row.push(field); records.push(row); row = []; field = ''; i++ }
+      else if (ch === '\r') {
+        if (i + 1 < len && text[i + 1] === '\n') { i++ } else { row.push(field); records.push(row); row = []; field = ''; i++ }
+      } else { field += ch; i++ }
+    }
+  }
+  if (field !== '' || row.length > 0) { row.push(field); records.push(row) }
+  const nonEmpty = records.filter((r) => r.some((f) => f.trim() !== ''))
+  if (nonEmpty.length === 0) return { header: [], rows: [] }
+  const header = nonEmpty[0].map((h) => h.trim())
+  const rows: Record<string, string>[] = []
+  for (let r = 1; r < nonEmpty.length; r++) {
+    const vals = nonEmpty[r]
+    const obj: Record<string, string> = Object.create(null)
+    header.forEach((h, idx) => { obj[h] = (vals[idx] ?? '').trim() })
+    rows.push(obj)
+  }
+  return { header, rows }
+}
+
+function parseEditionDate(value: string): number | null {
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  if (!trimmed.includes('T')) {
+    const parsed = Date.parse(trimmed + 'T00:00:00+04:00')
+    return Number.isNaN(parsed) ? null : parsed
+  }
+  const parsed = Date.parse(trimmed)
+  return Number.isNaN(parsed) ? null : parsed
+}
+
+function normalizeLocation(value: string | null | undefined): string | null {
+  const s = (value ?? '').trim().toLowerCase()
+  return s ? s : null
+}
+
+function validateImportRow(row: Record<string, string>): { errors: string[]; warnings: string[] } {
+  const errors: string[] = []
+  const warnings: string[] = []
+  const year = Number(row.year)
+  if (!Number.isInteger(year) || year < 1900 || year > 2200) errors.push('Invalid or missing year')
+  if (row.editionAt?.trim()) {
+    const parsed = parseEditionDate(row.editionAt.trim())
+    if (parsed === null) errors.push('Invalid edition date')
+  }
+  for (const field of ['distanceKm', 'elevationM', 'durationMin']) {
+    const val = row[field]?.trim()
+    if (val) {
+      const n = Number(val)
+      if (!Number.isFinite(n) || n < 0) errors.push(`Invalid ${field}`)
+    }
+  }
+  for (const field of ['routeUrl', 'registrationUrl']) {
+    const val = row[field]?.trim()
+    if (val && !isUrl(val)) errors.push(`Invalid ${field} URL`)
+  }
+  const status = row.registrationStatus?.trim()
+  if (status && !(REGISTRATION_STATUSES as readonly string[]).includes(status)) {
+    errors.push('Invalid registration status')
+  }
+  return { errors, warnings }
+}
+
+async function detectImportDuplicates(
+  db: D1Database,
+  year: number,
+  editionAt: number | null,
+  location: string | null,
+): Promise<{ exact: EditionRow | null; partial: EditionRow | null }> {
+  if (!Number.isInteger(year) || year < 1900 || year > 2200) return { exact: null, partial: null }
+  const candidates = await db.prepare(`SELECT * FROM rambler_editions WHERE year = ?`).bind(year).all<EditionRow>()
+  let exact: EditionRow | null = null
+  let partial: EditionRow | null = null
+  const normLoc = normalizeLocation(location)
+  for (const cand of (candidates.results ?? [])) {
+    const candDate = cand.edition_at
+    const sameDate = (editionAt === null && candDate === null) || (editionAt !== null && candDate !== null && Math.abs(candDate - editionAt) < 86400000)
+    const candLoc = normalizeLocation(cand.location)
+    const sameLoc = (normLoc === null && candLoc === null) || (normLoc !== null && candLoc !== null && normLoc === candLoc)
+    if (sameDate && sameLoc) { if (!exact) exact = cand }
+    else if ((sameDate || sameLoc) && !exact) { if (!partial) partial = cand }
+  }
+  if (exact) partial = null
+  return { exact, partial }
+}
+
+/** GET /api/rambler/import/template — download CSV template (master admin only). */
+rambler.get('/import/template', async (c) => {
+  if (!isMasterAdmin(c.env, c.get('user'))) return c.json({ error: 'forbidden' }, 403)
+  const csv = `${CSV_TEMPLATE_HEADER}\n${CSV_TEMPLATE_EXAMPLE}\n`
+  return new Response(csv, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="rambler-import-template.csv"',
+    },
+  })
+})
+
+/** POST /api/rambler/import/preview — parse CSV and return validated rows (master admin only). */
+rambler.post('/import/preview', async (c) => {
+  if (!isMasterAdmin(c.env, c.get('user'))) return c.json({ error: 'forbidden', message: 'Only the Master Admin can import RAMBLER editions.' }, 403)
+  const db = c.get('db')
+  const body = await c.req.text()
+  if (new TextEncoder().encode(body).byteLength > MAX_CSV_BYTES) {
+    return c.json({ error: 'too_large', message: 'CSV exceeds maximum size of 1 MB.' }, 413)
+  }
+  const { header, rows } = parseCsv(body)
+  if (rows.length === 0) return c.json({ error: 'bad_request', message: 'No data rows found in CSV.' }, 400)
+  if (rows.length > MAX_CSV_ROWS) {
+    return c.json({ error: 'too_many_rows', message: `CSV exceeds maximum of ${MAX_CSV_ROWS} data rows.` }, 400)
+  }
+  const validated = await Promise.all(
+    rows.map(async (row, idx) => {
+      const { errors, warnings } = validateImportRow(row)
+      const year = Number(row.year)
+      let editionAt: number | null = null
+      if (row.editionAt?.trim()) {
+        editionAt = parseEditionDate(row.editionAt.trim())
+        if (editionAt === null) errors.push('Invalid edition date')
+      }
+      const location = row.location?.trim() || null
+      let duplicate: { id: string; name: string; year: number; exact: boolean } | null = null
+      if (Number.isInteger(year) && year >= 1900 && year <= 2200) {
+        const { exact, partial } = await detectImportDuplicates(db, year, editionAt, location)
+        if (exact) duplicate = { id: exact.id, name: exact.name, year: exact.year, exact: true }
+        else if (partial) { duplicate = { id: partial.id, name: partial.name, year: partial.year, exact: false }; warnings.push(`Possible duplicate: ${partial.name}`) }
+      }
+      return { rowIndex: idx + 2, data: row, errors, warnings, duplicate, valid: errors.length === 0 }
+    }),
+  )
+  return privateJson(c, { header, rows: validated, total: validated.length, valid: validated.filter((r) => r.valid).length })
+})
+
+/** POST /api/rambler/import/execute — import validated rows (master admin only). */
+rambler.post('/import/execute', async (c) => {
+  if (!isMasterAdmin(c.env, c.get('user'))) return c.json({ error: 'forbidden', message: 'Only the Master Admin can import RAMBLER editions.' }, 403)
+  const db = c.get('db')
+  const user = c.get('user')
+  const body = await c.req.json<{ rows: Array<{ data: Record<string, string>; skip?: boolean; replaceId?: string; confirmReplace?: boolean }> }>().catch(() => ({ rows: [] }))
+  const rows = body.rows ?? []
+  if (rows.length > MAX_CSV_ROWS) {
+    return c.json({ error: 'too_many_rows', message: `Import exceeds maximum of ${MAX_CSV_ROWS} rows.` }, 400)
+  }
+  const results: Array<{ rowIndex: number; status: string; editionId?: string; message?: string }> = []
+  for (let i = 0; i < rows.length; i++) {
+    const entry = rows[i]
+    const rowIndex = i + 2
+    if (entry.skip) { results.push({ rowIndex, status: 'skipped' }); continue }
+    const row = entry.data ?? {}
+    const { errors } = validateImportRow(row)
+    if (errors.length > 0) { results.push({ rowIndex, status: 'error', message: errors.join('; ') }); continue }
+    const year = Number(row.year)
+    let editionAt: number | null = null
+    if (row.editionAt?.trim()) editionAt = parseEditionDate(row.editionAt.trim())
+    const location = row.location?.trim() || null
+    const { exact: dupExact } = await detectImportDuplicates(db, year, editionAt, location)
+    const isDuplicate = !!dupExact
+    if (entry.replaceId) {
+      const existing = await editionById(db, entry.replaceId)
+      if (!existing) { results.push({ rowIndex, status: 'error', message: 'Edition to replace not found' }); continue }
+      if (existing.year !== year) { results.push({ rowIndex, status: 'error', message: 'Year does not match' }); continue }
+      const existingDate = existing.edition_at
+      const dateMatch = (existingDate === null && editionAt === null) || (existingDate !== null && editionAt !== null && Math.abs(existingDate - editionAt) < 86400000)
+      if (!dateMatch) { results.push({ rowIndex, status: 'error', message: 'Date does not match' }); continue }
+      const existingLoc = normalizeLocation(existing.location)
+      const newLoc = normalizeLocation(location)
+      const locMatch = (existingLoc === null && newLoc === null) || (existingLoc !== null && newLoc !== null && existingLoc === newLoc)
+      if (!locMatch) { results.push({ rowIndex, status: 'error', message: 'Location does not match' }); continue }
+      if (!entry.confirmReplace) { results.push({ rowIndex, status: 'error', message: 'Replacement requires confirmation' }); continue }
+      if (!isDuplicate || dupExact?.id !== entry.replaceId) { results.push({ rowIndex, status: 'error', message: 'Not a detected duplicate' }); continue }
+      const at = now()
+      const regStatus = (REGISTRATION_STATUSES as readonly string[]).includes(row.registrationStatus?.trim()) ? row.registrationStatus.trim() : existing.registration_status
+      await db.prepare(`UPDATE rambler_editions SET name = ?, edition_at = ?, timezone = ?, location = ?, meeting_point = ?, description = ?, route_name = ?, route_url = ?, distance_km = ?, elevation_m = ?, duration_min = ?, expected_duration_text = ?, difficulty = ?, required_equipment = ?, eligibility = ?, safety_instructions = ?, registration_status = ?, registration_url = ?, report_text = ?, published = ?, archived = ?, updated_at = ? WHERE id = ?`).bind(row.name?.trim() || existing.name, editionAt, row.timezone?.trim() || existing.timezone, location, row.meetingPoint?.trim() || existing.meeting_point, row.description?.trim() || existing.description, row.routeName?.trim() || existing.route_name, row.routeUrl?.trim() || existing.route_url, row.distanceKm?.trim() ? Number(row.distanceKm) : existing.distance_km, row.elevationM?.trim() ? Number(row.elevationM) : existing.elevation_m, row.durationMin?.trim() ? Number(row.durationMin) : existing.duration_min, row.expectedDurationText?.trim() || existing.expected_duration_text, row.difficulty?.trim() || existing.difficulty, row.requiredEquipment?.trim() || existing.required_equipment, row.eligibility?.trim() || existing.eligibility, row.safetyInstructions?.trim() || existing.safety_instructions, regStatus, row.registrationUrl?.trim() || existing.registration_url, row.reportText?.trim() || existing.report_text, row.published === '1' ? 1 : row.published === '0' ? 0 : existing.published, row.archived === '1' ? 1 : row.archived === '0' ? 0 : existing.archived, at, entry.replaceId).run()
+      const updated = await editionById(db, entry.replaceId)
+      if (updated && Number(updated.published) === 1) {
+        try { await syncRamblerTrip(db, updated, user.sub) }
+        catch (err) {
+          // Put the whole edition record back, not only its flags: a failed
+          // replacement must not leave new imported fields or a new trail link.
+          const broken = await editionById(db, entry.replaceId)
+          await db
+            .prepare(
+              `UPDATE rambler_editions
+               SET name = ?, edition_at = ?, timezone = ?, location = ?, meeting_point = ?, description = ?,
+                   route_name = ?, route_url = ?, trail_id = ?, trip_id = ?, distance_km = ?, elevation_m = ?,
+                   duration_min = ?, expected_duration_text = ?, difficulty = ?, required_equipment = ?,
+                   eligibility = ?, safety_instructions = ?, registration_status = ?, registration_url = ?,
+                   report_text = ?, published = ?, archived = ?, updated_at = ?
+               WHERE id = ?`,
+            )
+            .bind(
+              existing.name, existing.edition_at, existing.timezone, existing.location, existing.meeting_point,
+              existing.description, existing.route_name, existing.route_url, existing.trail_id, existing.trip_id,
+              existing.distance_km, existing.elevation_m, existing.duration_min, existing.expected_duration_text,
+              existing.difficulty, existing.required_equipment, existing.eligibility, existing.safety_instructions,
+              existing.registration_status, existing.registration_url, existing.report_text, existing.published,
+              existing.archived, existing.updated_at, entry.replaceId,
+            )
+            .run()
+          if (broken?.trail_id && broken.trail_id !== existing.trail_id) {
+            await db.prepare(`DELETE FROM trails WHERE id = ?`).bind(broken.trail_id).run()
+          }
+          if (broken?.trip_id && broken.trip_id !== existing.trip_id) {
+            await db.prepare(`DELETE FROM trips WHERE id = ?`).bind(broken.trip_id).run()
+          }
+          results.push({ rowIndex, status: 'error', message: `Failed to sync hike: ${err instanceof Error ? err.message : String(err)}` })
+          continue
+        }
+      }
+      await recordAudit(db, { actor: user, action: 'rambler.edition.import.replace', targetType: 'rambler_edition', targetId: entry.replaceId, targetLabel: updated?.name ?? existing.name, details: { year, source: 'csv' } })
+      results.push({ rowIndex, status: 'replaced', editionId: entry.replaceId })
+      continue
+    }
+    if (isDuplicate) { results.push({ rowIndex, status: 'error', message: 'Duplicate edition exists. Use replace or skip.' }); continue }
+    const editionId = id()
+    const name = row.name?.trim() || `RAMBLER ${year}`
+    const at2 = now()
+    const regStatus = (REGISTRATION_STATUSES as readonly string[]).includes(row.registrationStatus?.trim()) ? row.registrationStatus.trim() : 'not_announced'
+    await db.prepare(`INSERT INTO rambler_editions (id, year, name, edition_at, timezone, location, meeting_point, description, route_name, route_url, trail_id, trip_id, distance_km, elevation_m, duration_min, expected_duration_text, difficulty, required_equipment, eligibility, safety_instructions, registration_status, registration_url, report_text, published, archived, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(editionId, year, name, editionAt, row.timezone?.trim() || null, location, row.meetingPoint?.trim() || null, row.description?.trim() || null, row.routeName?.trim() || null, row.routeUrl?.trim() || null, null, null, row.distanceKm?.trim() ? Number(row.distanceKm) : null, row.elevationM?.trim() ? Number(row.elevationM) : null, row.durationMin?.trim() ? Number(row.durationMin) : null, row.expectedDurationText?.trim() || null, row.difficulty?.trim() || null, row.requiredEquipment?.trim() || null, row.eligibility?.trim() || null, row.safetyInstructions?.trim() || null, regStatus, row.registrationUrl?.trim() || null, row.reportText?.trim() || null, row.published === '1' ? 1 : 0, row.archived === '1' ? 1 : 0, at2, at2).run()
+    await recordAudit(db, { actor: user, action: 'rambler.edition.import', targetType: 'rambler_edition', targetId: editionId, targetLabel: name, details: { year, source: 'csv' } })
+    const row2 = await editionById(db, editionId)
+    if (row2 && Number(row2.published) === 1) {
+      try { await syncRamblerTrip(db, row2, user.sub) }
+      catch (err) {
+        // A failed sync must not leave a published edition or orphan links.
+        const broken = await editionById(db, editionId)
+        await db.prepare(`DELETE FROM rambler_editions WHERE id = ?`).bind(editionId).run()
+        if (broken?.trip_id) await db.prepare(`DELETE FROM trips WHERE id = ?`).bind(broken.trip_id).run()
+        if (broken?.trail_id) await db.prepare(`DELETE FROM trails WHERE id = ?`).bind(broken.trail_id).run()
+        results.push({ rowIndex, status: 'error', message: `Failed to sync hike: ${err instanceof Error ? err.message : String(err)}` })
+        continue
+      }
+    }
+    results.push({ rowIndex, status: 'created', editionId })
+  }
+  const summary = {
+    total: rows.length,
+    created: results.filter((r) => r.status === 'created').length,
+    replaced: results.filter((r) => r.status === 'replaced').length,
+    skipped: results.filter((r) => r.status === 'skipped').length,
+    errors: results.filter((r) => r.status === 'error').length,
+  }
+  return privateJson(c, { results, summary })
+})
