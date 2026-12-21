@@ -201,7 +201,7 @@ describe('records backup', () => {
     // tokens, none of which may travel in a backup file.
     const localAuthTables = ['local_credentials', 'local_sessions', 'password_reset_tokens']
     expect(created.map((row) => row.name).filter((name) => !localAuthTables.includes(name)).sort()).toEqual([...BACKUP_TABLES].sort())
-    expect(BACKUP_TABLES).toHaveLength(99)
+    expect(BACKUP_TABLES).toHaveLength(100)
   })
 
   it('restores only the tables its file carries', () => {
@@ -635,7 +635,7 @@ describe('restoring images with the records', () => {
       .run()
 
     const backup = await dumpAll(source)
-    expect(Object.keys(backup.tables)).toHaveLength(99)
+    expect(Object.keys(backup.tables)).toHaveLength(100)
     // The logbook trigger keeps this total; the restore must end with the same one.
     expect(backup.tables.log_totals?.[0]).toMatchObject({ hikes_logged: 1 })
 
