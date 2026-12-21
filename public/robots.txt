@@ -10,6 +10,9 @@ Disallow: /settings/
 Disallow: /account/
 Disallow: /api/
 
+# Content-Signal: declare how site content may be used
+Content-Signal: search=yes, ai-train=no
+
 # Sitemap
 Sitemap: https://adventurnext.com/sitemap.xml
 
