@@ -140,11 +140,35 @@ async function manageGuard(c: Context<AppContext>, editionId?: string): Promise<
   return c.json({ error: 'forbidden', message: 'Only the Master Admin or an authorised RAMBLER organiser can manage RAMBLER.' }, 403)
 }
 
-async function editionByYear(db: D1Database, year: number): Promise<EditionRow | null> {
-  return db.prepare(`SELECT * FROM rambler_editions WHERE year = ?`).bind(year).first<EditionRow>()
-}
 async function editionById(db: D1Database, editionId: string): Promise<EditionRow | null> {
   return db.prepare(`SELECT * FROM rambler_editions WHERE id = ?`).bind(editionId).first<EditionRow>()
+}
+
+/** True when the route param is a 4-digit legacy year (1900-2200). */
+function isYearParam(param: string): boolean {
+  const n = Number(param)
+  return Number.isInteger(n) && n >= 1900 && n <= 2200
+}
+
+/** Resolve an edition from either a legacy year or an edition id. */
+async function editionByParam(db: D1Database, param: string): Promise<EditionRow | null> {
+  if (isYearParam(param)) {
+    const year = Number(param)
+    return db.prepare(`SELECT * FROM rambler_editions WHERE year = ? ORDER BY created_at DESC LIMIT 1`).bind(year).first<EditionRow>()
+  }
+  return editionById(db, param)
+}
+
+/** Count editions for a given year (used for 409 on legacy writes). */
+async function countEditionsByYear(db: D1Database, year: number): Promise<number> {
+  const row = await db.prepare(`SELECT COUNT(*) AS c FROM rambler_editions WHERE year = ?`).bind(year).first<{ c: number }>()
+  return Number(row?.c ?? 0)
+}
+
+/** For legacy year params, return true if multiple editions exist. */
+async function legacyYearConflict(db: D1Database, param: string): Promise<boolean> {
+  if (!isYearParam(param)) return false
+  return (await countEditionsByYear(db, Number(param))) > 1
 }
 
 function photoUrl(photoId: string): string {
@@ -261,9 +285,9 @@ rambler.get('/', async (c) => {
 /** GET /api/rambler/:year — one edition, with verified finishers. */
 rambler.get('/:year', async (c) => {
   const db = c.get('db')
-  const year = Number(c.req.param('year'))
-  if (!Number.isInteger(year) || year < 1900 || year > 2200) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
-  const row = await editionByYear(db, year)
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
   const admin = isAdminUser(c.env, c.get('user'))
   if (Number(row.published) !== 1 && !admin) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
@@ -348,8 +372,6 @@ rambler.post('/', async (c) => {
   const year = Number(body.year)
   if (!Number.isInteger(year) || year < 1900 || year > 2200) return c.json({ error: 'bad_request', message: 'Choose a valid edition year.' }, 400)
   const name = text(body.name, 160) ?? `RAMBLER ${year}`
-  const existing = await editionByYear(db, year)
-  if (existing) return c.json({ error: 'conflict', message: `RAMBLER ${year} already exists.` }, 409)
   const at = now()
   const editionId = id()
   const status = (REGISTRATION_STATUSES as readonly string[]).includes(String(body.registrationStatus))
@@ -388,8 +410,10 @@ rambler.patch('/:year', async (c) => {
   if (denied) return denied
   const db = c.get('db')
   const user = c.get('user')
-  const year = Number(c.req.param('year'))
-  const row = await editionByYear(db, year)
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
+  const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
   const deniedEdition = await manageGuard(c, row.id)
   if (deniedEdition) return deniedEdition
@@ -439,8 +463,10 @@ rambler.post('/:year/announcements', async (c) => {
   const denied = await manageGuard(c)
   if (denied) return denied
   const db = c.get('db')
-  const year = Number(c.req.param('year'))
-  const row = await editionByYear(db, year)
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
+  const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
   const deniedEdition = await manageGuard(c, row.id)
   if (deniedEdition) return deniedEdition
@@ -463,8 +489,10 @@ rambler.post('/:year/organisers', async (c) => {
   const denied = await manageGuard(c)
   if (denied) return denied
   const db = c.get('db')
-  const year = Number(c.req.param('year'))
-  const row = await editionByYear(db, year)
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
+  const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
   const body = (await c.req.json<Record<string, unknown>>().catch(() => ({}))) as Record<string, unknown>
   const displayName = text(body.displayName, 160)
@@ -495,7 +523,10 @@ rambler.delete('/:year/organisers/:id', async (c) => {
   const denied = await manageGuard(c)
   if (denied) return denied
   const db = c.get('db')
-  const row = await editionByYear(db, Number(c.req.param('year')))
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
+  const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
   const deniedEdition = await manageGuard(c, row.id)
   if (deniedEdition) return deniedEdition
@@ -512,7 +543,10 @@ rambler.post('/:year/finishers', async (c) => {
   if (denied) return denied
   const db = c.get('db')
   const user = c.get('user')
-  const row = await editionByYear(db, Number(c.req.param('year')))
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
+  const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
   const body = (await c.req.json<Record<string, unknown>>().catch(() => ({}))) as Record<string, unknown>
   const hikerSub = text(body.hikerSub, 120)
@@ -571,7 +605,10 @@ rambler.post('/:year/finishers/revoke', async (c) => {
   if (!isMasterAdmin(c.env, c.get('user'))) return c.json({ error: 'forbidden', message: 'Only the Master Admin can revoke a verified finisher.' }, 403)
   const db = c.get('db')
   const user = c.get('user')
-  const row = await editionByYear(db, Number(c.req.param('year')))
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
+  const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
   const body = (await c.req.json<Record<string, unknown>>().catch(() => ({}))) as Record<string, unknown>
   const hikerSub = text(body.hikerSub, 120)
@@ -600,7 +637,9 @@ rambler.get('/:year/finishers', async (c) => {
   const denied = await manageGuard(c)
   if (denied) return denied
   const db = c.get('db')
-  const row = await editionByYear(db, Number(c.req.param('year')))
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
   const deniedEdition = await manageGuard(c, row.id)
   if (deniedEdition) return deniedEdition
@@ -627,7 +666,10 @@ rambler.post('/:year/photos', async (c) => {
   if (denied) return denied
   const db = c.get('db')
   const user = c.get('user')
-  const row = await editionByYear(db, Number(c.req.param('year')))
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
+  const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
   if (!c.env.FILES) return c.json({ error: 'storage_missing', message: 'Photo uploads need R2 storage named FILES.' }, 503)
   const form = await c.req.formData().catch(() => null)
@@ -670,7 +712,10 @@ rambler.delete('/:year/photos/:id', async (c) => {
   const denied = await manageGuard(c)
   if (denied) return denied
   const db = c.get('db')
-  const row = await editionByYear(db, Number(c.req.param('year')))
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
+  const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
   const deniedEdition = await manageGuard(c, row.id)
   if (deniedEdition) return deniedEdition

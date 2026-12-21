@@ -56,8 +56,11 @@ describe('RAMBLER annual expedition', () => {
     expect((await req('amina', '/api/rambler/2027', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ location: 'X' }) })).status).toBe(403)
     // plain admin without organiser link also cannot manage
     expect((await req('admin', '/api/rambler/2027/finishers', json({ hikerSub: 'bilal', completedOn: '2027-01-24' }))).status).toBe(403)
-    // duplicate year rejected
-    expect((await req('master', '/api/rambler', json({ year: 2027 }), 'master@example.com')).status).toBe(409)
+    // multiple editions per year are now allowed
+    const second = await req('master', '/api/rambler', json({ year: 2027, name: 'RAMBLER 2027 Second' }), 'master@example.com')
+    expect(second.status).toBe(201)
+    // legacy year write returns 409 when multiple editions exist
+    expect((await req('master', '/api/rambler/2027', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ location: 'X' }) }, 'master@example.com')).status).toBe(409)
   })
 
   it('hides unpublished editions from members but shows them to admins', async () => {

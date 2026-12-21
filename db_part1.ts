@@ -934,7 +934,7 @@ const SCHEMA = [
   // Finishers are only from organiser verification — never from attendance.
   `CREATE TABLE IF NOT EXISTS rambler_editions (
     id TEXT PRIMARY KEY,
-    year INTEGER NOT NULL UNIQUE,
+    year INTEGER NOT NULL,
     name TEXT NOT NULL,
     edition_at INTEGER,
     timezone TEXT,
