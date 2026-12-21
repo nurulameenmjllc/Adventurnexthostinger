@@ -239,10 +239,17 @@ export function TripDetail() {
         )
       },
       onError: (error, input) => {
-        // The server blocks an unacknowledged sign-up on an extreme-heat day.
-        // Turn that refusal into a dialog rather than a red error on the page.
-        if (error instanceof ApiError && error.code === 'extreme_heat') {
-          setHeatJoin({ message: error.message, input })
+        if (error instanceof ApiError) {
+          // The server blocks an unacknowledged sign-up on an extreme-heat day.
+          // Turn that refusal into a dialog rather than a red error on the page.
+          if (error.code === 'extreme_heat') {
+            setHeatJoin({ message: error.message, input })
+          } else {
+            // Show other errors as a toast so the user gets feedback
+            toast(error.message ?? 'Failed to join hike', 'danger')
+          }
+        } else {
+          toast('Failed to join hike', 'danger')
         }
       },
     },
