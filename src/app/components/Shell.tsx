@@ -126,6 +126,16 @@ export function Shell() {
   const siteName = site?.siteName || 'Adventur Next'
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+
+  // Prevent document-level scrolling for Shell pages. Only the inner scroll
+  // containers (sidebar and main content) should scroll. This fixes double
+  // scrollbars, blank areas, and content disappearing during scroll.
+  useEffect(() => {
+    document.documentElement.classList.add('shell-active')
+    return () => {
+      document.documentElement.classList.remove('shell-active')
+    }
+  }, [])
   const needsRegistration = Boolean(me && !me.hiker.registrationComplete) && location.pathname !== '/register'
   // Registration is the louder message; once that is done, the gender gap
   // is the next thing this member needs. Never on the Settings page itself,

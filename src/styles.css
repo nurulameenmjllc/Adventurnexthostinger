@@ -128,6 +128,9 @@
     overscroll-behavior: none;
     height: 100vh;
   }
+  html.shell-active {
+    overflow: hidden;
+  }
   html.dark {
     color-scheme: dark;
   }
