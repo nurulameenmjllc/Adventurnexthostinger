@@ -8,10 +8,14 @@ import {
   archiveRamblerEdition,
   completeRamblerEdition,
   createRamblerEdition,
+  deleteRamblerAnnouncement,
+  duplicateRamblerEdition,
   deleteRamblerPhoto,
   publishRamblerEdition,
+  reorderRamblerPhotos,
   restoreRamblerEdition,
   unpublishRamblerEdition,
+  updateRamblerAnnouncement,
   removeRamblerOrganiser,
   revokeRamblerFinisher,
   searchStoryMembers,
@@ -326,6 +330,14 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                 <Eye className="size-3.5" /> Publish
               </Button>
             )}
+            {isMaster && (
+              <Button type="button" variant="ghost" size="sm" disabled={actionBusy} onClick={async () => {
+                try { const r = await duplicateRamblerEdition(current.id); toast(`Duplicated as “${r.duplicateName}”.`); await refresh() }
+                catch (e) { toast2(e instanceof Error ? e.message : 'Could not duplicate.') }
+              }}>
+                Duplicate
+              </Button>
+            )}
             {current.published && (
               <Button type="button" variant="secondary" size="sm" disabled={actionBusy} onClick={() => doAction(() => unpublishRamblerEdition(current.id), `${current.name} unpublished.`)}>
                 <EyeOff className="size-3.5" /> Unpublish
@@ -432,6 +444,23 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                   try { await addRamblerAnnouncement(current.id, { title: annTitle.trim(), body: annBody.trim() }); toast('Announcement published.'); setAnnTitle(''); setAnnBody(''); await refresh() }
                   catch (e) { toast2(e instanceof Error ? e.message : 'Could not publish.') }
                 }}>Publish announcement</Button>
+                {isMaster && (
+                  <>
+                    <Button type="button" variant="ghost" size="sm" disabled={!annTitle.trim() || !annBody.trim()} onClick={async () => {
+                      try { await updateRamblerAnnouncement(current.id, current.announcements[0]?.id ?? '', { title: annTitle.trim(), body: annBody.trim() }); toast('Announcement updated.'); setAnnTitle(''); setAnnBody(''); await refresh() }
+                      catch (e) { toast2(e instanceof Error ? e.message : 'Could not update.') }
+                    }}>
+                      Edit first
+                    </Button>
+                    <Button type="button" variant="danger" size="sm" disabled={current.announcements.length === 0} onClick={async () => {
+                      if (!window.confirm('Delete this announcement?')) return
+                      try { await deleteRamblerAnnouncement(current.id, current.announcements[0]?.id ?? ''); toast('Announcement deleted.'); await refresh() }
+                      catch (e) { toast2(e instanceof Error ? e.message : 'Could not delete.') }
+                    }}>
+                      Delete first
+                    </Button>
+                  </>
+                )}
               </div>
               {current.announcements.length > 0 && (
                 <ul className="mt-4 space-y-2 text-[12.5px] text-muted">
@@ -495,6 +524,13 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                       <img src={p.src} alt="" className="aspect-[4/3] w-full object-cover" />
                       {p.isBanner && <span className="absolute left-1 top-1 rounded bg-[#0f2a1e]/85 px-1.5 py-0.5 text-[9px] font-bold text-[#e9d9a8]">BANNER</span>}
                       <button type="button" aria-label="Remove photograph" className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition group-hover:opacity-100" onClick={async () => { try { await deleteRamblerPhoto(current.id, p.id); toast('Photograph removed.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Could not remove.') } }}>Remove</button>
+                      <button type="button" aria-label="Move up" className="absolute right-1 bottom-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition group-hover:opacity-100" onClick={async () => {
+                        const idx = current.photos.findIndex((ph) => ph.id === p.id)
+                        if (idx <= 0) return
+                        const newOrder = [...current.photos.map((ph) => ph.id)]
+                        ;[newOrder[idx - 1], newOrder[idx]] = [newOrder[idx], newOrder[idx - 1]]
+                        try { await reorderRamblerPhotos(current.id, newOrder); toast('Order updated.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Could not reorder.') }
+                      }}>↑</button>
                     </div>
                   ))}
                 </div>

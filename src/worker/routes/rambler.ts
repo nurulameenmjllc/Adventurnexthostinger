@@ -717,6 +717,92 @@ rambler.post('/:year/announcements', async (c) => {
   return privateJson(c, { ok: true, id: annId }, 201)
 })
 
+/** PATCH /api/rambler/:id/announcements/:annId — edit an announcement. */
+rambler.patch('/:year/announcements/:annId', async (c) => {
+  const denied = await manageGuard(c)
+  if (denied) return denied
+  const db = c.get('db')
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
+  const row = await editionByParam(db, param)
+  if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
+  const deniedEdition = await manageGuard(c, row.id)
+  if (deniedEdition) return deniedEdition
+  const annId = c.req.param('annId')
+  const existing = await db.prepare(`SELECT id, title, body FROM rambler_announcements WHERE id = ? AND edition_id = ?`).bind(annId, row.id).first<{ id: string; title: string; body: string }>()
+  if (!existing) return c.json({ error: 'not_found', message: 'No such announcement.' }, 404)
+  const body = (await c.req.json<Record<string, unknown>>().catch(() => ({}))) as Record<string, unknown>
+  const title = body.title !== undefined ? text(body.title, 200) : existing.title
+  const textBody = body.body !== undefined ? longText(body.body) : existing.body
+  if (!title || !textBody) return c.json({ error: 'bad_request', message: 'An announcement needs a title and text.' }, 400)
+  await db.prepare(`UPDATE rambler_announcements SET title = ?, body = ? WHERE id = ?`).bind(title, textBody, annId).run()
+  await recordAudit(db, { actor: c.get('user'), action: 'rambler.announcement.edit', targetType: 'rambler_edition', targetId: row.id, targetLabel: row.name, details: { announcementId: annId, title } })
+  return privateJson(c, { ok: true, id: annId })
+})
+
+/** DELETE /api/rambler/:year/announcements/:id — delete an announcement. */
+rambler.delete('/:year/announcements/:annId', async (c) => {
+  const denied = await manageGuard(c)
+  if (denied) return denied
+  const db = c.get('db')
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
+  const row = await editionByParam(db, param)
+  if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
+  const deniedEdition = await manageGuard(c, row.id)
+  if (deniedEdition) return deniedEdition
+  const annId = c.req.param('annId')
+  const existing = await db.prepare(`SELECT id FROM rambler_announcements WHERE id = ? AND edition_id = ?`).bind(annId, row.id).first<{ id: string }>()
+  if (!existing) return c.json({ error: 'not_found', message: 'No such announcement.' }, 404)
+  await db.prepare(`DELETE FROM rambler_announcements WHERE id = ?`).bind(annId).run()
+  await recordAudit(db, { actor: c.get('user'), action: 'rambler.announcement.delete', targetType: 'rambler_edition', targetId: row.id, targetLabel: row.name, details: { announcementId: annId } })
+  return privateJson(c, { ok: true })
+})
+
+/** POST /api/rambler/:editionId/duplicate — duplicate an edition as a new one. */
+rambler.post('/:editionId/duplicate', async (c) => {
+  const denied = await masterGuard(c)
+  if (denied) return denied
+  const db = c.get('db')
+  const sourceId = c.req.param('editionId')
+  const source = await db.prepare(`SELECT * FROM rambler_editions WHERE id = ?`).bind(sourceId).first<{ id: string; year: number; name: string; description: string | null; location: string | null; edition_at: number | null; published: number; archived: number }>()
+  if (!source) return c.json({ error: 'not_found', message: 'No such edition.' }, 404)
+  const duplicateId = id()
+  const at = now()
+  const duplicateName = source.name + ' (copy)'
+  await db.prepare(`INSERT INTO rambler_editions (id, year, name, description, location, edition_at, published, archived, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`)
+    .bind(duplicateId, source.year, duplicateName, source.description, source.location, source.edition_at, at, at)
+  // Copy organisers
+  const orgRows = await db.prepare(`SELECT hiker_sub, display_name, role, sort_order FROM rambler_organisers WHERE edition_id = ?`).bind(source.id).all<{ hiker_sub: string; display_name: string; role: string; sort_order: number }>()
+  for (const org of orgRows.results ?? []) {
+    const orgId = id()
+    await db.prepare(`INSERT INTO rambler_organisers (id, edition_id, hiker_sub, display_name, role, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .bind(orgId, duplicateId, org.hiker_sub, org.display_name, org.role, org.sort_order, at)
+      .run()
+  }
+  // Copy photos (copy object keys, keep separate)
+  // Photos are not copied (file references remain shared); DB records are not duplicated.
+  // Copy announcements
+  const annRows = await db.prepare(`SELECT id, title, body, published_at FROM rambler_announcements WHERE edition_id = ?`).bind(source.id).all<{ id: string; title: string; body: string; published_at: number }>()
+  for (const ann of annRows.results ?? []) {
+    const annId = id()
+    await db.prepare(`INSERT INTO rambler_announcements (id, edition_id, title, body, published_at, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
+      .bind(annId, duplicateId, ann.title, ann.body, ann.published_at, at)
+      .run()
+  }
+  // Copy finishers
+  const finisherRows = await db.prepare(`SELECT id, hiker_sub, completed_on, verified_by, verified_at, revoked_at, revoke_reason FROM rambler_finishers WHERE edition_id = ?`).bind(source.id).all<{ id: string; hiker_sub: string; completed_on: string; verified_by: string; verified_at: number; revoked_at: number | null; revoke_reason: string | null }>()
+  for (const fin of finisherRows.results ?? []) {
+    await db.prepare(`INSERT INTO rambler_finishers (id, edition_id, hiker_sub, completed_on, verified_by, verified_at, verification_note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(id(), duplicateId, fin.hiker_sub, fin.completed_on, fin.verified_by, fin.verified_at, fin.verified_at, fin.verified_at, at)
+      .run()
+  }
+  await recordAudit(db, { actor: c.get('user'), action: 'rambler.edition.duplicate', targetType: 'rambler_edition', targetId: source.id, targetLabel: source.name, details: { duplicateId, duplicateName } })
+  return privateJson(c, { ok: true, duplicateId, duplicateName })
+})
+
 /** POST /api/rambler/:year/organisers — add/replace organiser rows for the edition. */
 rambler.post('/:year/organisers', async (c) => {
   const denied = await manageGuard(c)
@@ -737,6 +823,9 @@ rambler.post('/:year/organisers', async (c) => {
   if (hikerSub) {
     const member = await db.prepare(`SELECT sub FROM hikers WHERE sub = ?`).bind(hikerSub).first()
     if (!member) return c.json({ error: 'not_found', message: 'Member not found.' }, 404)
+    // Prevent duplicate organiser assignments
+    const existingOrg = await db.prepare(`SELECT id FROM rambler_organisers WHERE edition_id = ? AND hiker_sub = ?`).bind(row.id, hikerSub).first<{ id: string }>()
+    if (existingOrg) return c.json({ error: 'conflict', message: 'This member is already an organiser of this edition.' }, 409)
   }
   let sortOrder = 0
   const countRow = await db.prepare(`SELECT COUNT(*) AS c FROM rambler_organisers WHERE edition_id = ?`).bind(row.id).first<{ c: number }>()
@@ -962,6 +1051,29 @@ rambler.delete('/:year/photos/:id', async (c) => {
   await recordAudit(db, { actor: c.get('user'), action: 'rambler.photo.remove', targetType: 'rambler_edition', targetId: row.id, targetLabel: row.name, details: { photoId: c.req.param('id') } })
   return privateJson(c, { ok: true })
 })
+
+/** PATCH /api/rambler/:year/photos/reorder — reorder photos by providing ordered photo IDs. */
+rambler.patch('/:year/photos/reorder', async (c) => {
+  const denied = await manageGuard(c)
+  if (denied) return denied
+  const db = c.get('db')
+  const param = c.req.param('year')
+  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
+  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
+  const row = await editionByParam(db, param)
+  if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
+  const deniedEdition = await manageGuard(c, row.id)
+  if (deniedEdition) return deniedEdition
+  const body = (await c.req.json<Record<string, unknown>>().catch(() => ({}))) as Record<string, unknown>
+  const photoIds = Array.isArray(body.photoIds) ? body.photoIds.map(String) : []
+  if (photoIds.length === 0) return c.json({ error: 'bad_request', message: 'Provide at least one photo ID.' }, 400)
+  for (let i = 0; i < photoIds.length; i++) {
+    await db.prepare(`UPDATE rambler_photos SET sort_order = ? WHERE id = ? AND edition_id = ?`).bind(i, photoIds[i], row.id).run()
+  }
+  await recordAudit(db, { actor: c.get('user'), action: 'rambler.photo.reorder', targetType: 'rambler_edition', targetId: row.id, targetLabel: row.name, details: { photoIds } })
+  return privateJson(c, { ok: true })
+})
+
 
 // ---------------------------------------------------------------------------
 // Phase 6 — CSV historical import
