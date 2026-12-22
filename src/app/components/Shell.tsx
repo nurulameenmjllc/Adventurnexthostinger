@@ -207,7 +207,7 @@ export function Shell() {
           <span className="text-[12.5px] font-medium text-muted">Appearance</span>
           <ThemeToggle compact={drawer} />
         </div>
-        {me?.user.isAdmin && (
+        {me?.user.isMasterAdmin && (
           <NavLink to="/admin/dashboard" className={navItem(drawer)}>
             <ShieldAlert className="size-4" /> Admin Dashboard
           </NavLink>
