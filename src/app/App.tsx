@@ -221,7 +221,7 @@ function ScrollToTopOnNavigate() {
     const timeout = setTimeout(() => {
       window.scrollTo(0, 0)
       // Also scroll the member Shell's internal scroll container to top
-      const scrollContainer = document.querySelector('.scrollbar-thin.h-full')
+      const scrollContainer = document.querySelector('.scrollbar-thin.flex-1')
       if (scrollContainer) {
         scrollContainer.scrollTop = 0
       }

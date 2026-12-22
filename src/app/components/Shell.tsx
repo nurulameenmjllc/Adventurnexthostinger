@@ -271,7 +271,7 @@ export function Shell() {
 
       return (
     <div className="flex h-screen overflow-hidden">
-      <aside className="hidden w-[236px] shrink-0 overflow-y-auto border-r border-line/70 lg:sticky lg:top-0 lg:block lg:max-h-screen">{sidebar()}</aside>
+      <aside className="hidden w-[236px] shrink-0 overflow-x-hidden overflow-y-auto border-r border-line/70 lg:sticky lg:top-0 lg:block lg:max-h-screen">{sidebar()}</aside>
 
       {/* Frosted glass bar: the trail photo behind it stays readable as colour
           while the wordmark and controls keep their contrast. */}
@@ -298,8 +298,9 @@ export function Shell() {
             <button type="button" aria-label="Close menu" onClick={() => setMobileOpen(false)} className="absolute right-2 top-3 z-10 grid size-9 place-items-center rounded-control">
               <X className="size-5" />
             </button>
-            {/* Sized to fit a 320x620 screen without scrolling; the scroll
-                fallback only matters on something smaller than that. */}
+            {/* Sidebar scroll area. The aside has sticky positioning and
+                max-h-screen, so this scroll area is only used when the menu
+                items are taller than the viewport. */}
             <div className="h-full overflow-y-auto overscroll-contain">{sidebar(true)}</div>
           </aside>
         </div>

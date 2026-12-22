@@ -126,7 +126,7 @@
     background: var(--color-bg);
     color-scheme: light;
     overscroll-behavior: none;
-    height: 100%;
+    height: 100vh;
   }
   html.dark {
     color-scheme: dark;
@@ -145,14 +145,14 @@
     letter-spacing: -0.006em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    height: 100%;
+    height: 100vh;
     /* No overflow clipping here: pages rendered outside the Shell (Register,
        Settings) are taller than the viewport, so the document has to scroll.
        Shell pages fill the viewport exactly and scroll in their own container. */
     overflow: visible;
   }
   #root {
-    height: 100%;
+    height: 100vh;
   }
   button,
   input,
