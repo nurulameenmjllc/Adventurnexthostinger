@@ -53,3 +53,4 @@ export/
 *.db
 *.db-wal
 *.db-shm
+.hostinger/

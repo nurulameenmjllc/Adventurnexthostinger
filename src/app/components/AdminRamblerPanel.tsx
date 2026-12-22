@@ -172,6 +172,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
   const [saving, setSaving] = useState(false)
   const [annTitle, setAnnTitle] = useState('')
   const [annBody, setAnnBody] = useState('')
+  const [selectedAnnId, setSelectedAnnId] = useState<string | null>(null)
   const [orgName, setOrgName] = useState('')
   const [orgRole, setOrgRole] = useState('')
   const [orgSub, setOrgSub] = useState<string | null>(null)
@@ -446,25 +447,37 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                 }}>Publish announcement</Button>
                 {isMaster && (
                   <>
-                    <Button type="button" variant="ghost" size="sm" disabled={!annTitle.trim() || !annBody.trim()} onClick={async () => {
-                      try { await updateRamblerAnnouncement(current.id, current.announcements[0]?.id ?? '', { title: annTitle.trim(), body: annBody.trim() }); toast('Announcement updated.'); setAnnTitle(''); setAnnBody(''); await refresh() }
+                    <Button type="button" variant="ghost" size="sm" disabled={!annTitle.trim() || !annBody.trim() || !selectedAnnId} onClick={async () => {
+                      try { await updateRamblerAnnouncement(current.id, selectedAnnId!, { title: annTitle.trim(), body: annBody.trim() }); toast('Announcement updated.'); setAnnTitle(''); setAnnBody(''); setSelectedAnnId(null); await refresh() }
                       catch (e) { toast2(e instanceof Error ? e.message : 'Could not update.') }
                     }}>
-                      Edit first
+                      Update selected
                     </Button>
-                    <Button type="button" variant="danger" size="sm" disabled={current.announcements.length === 0} onClick={async () => {
+                    <Button type="button" variant="danger" size="sm" disabled={!selectedAnnId} onClick={async () => {
                       if (!window.confirm('Delete this announcement?')) return
-                      try { await deleteRamblerAnnouncement(current.id, current.announcements[0]?.id ?? ''); toast('Announcement deleted.'); await refresh() }
+                      try { await deleteRamblerAnnouncement(current.id, selectedAnnId!); toast('Announcement deleted.'); setSelectedAnnId(null); setAnnTitle(''); setAnnBody(''); await refresh() }
                       catch (e) { toast2(e instanceof Error ? e.message : 'Could not delete.') }
                     }}>
-                      Delete first
+                      Delete selected
                     </Button>
                   </>
                 )}
               </div>
               {current.announcements.length > 0 && (
                 <ul className="mt-4 space-y-2 text-[12.5px] text-muted">
-                  {current.announcements.map((a) => <li key={a.id}><span className="font-semibold text-fg">{a.title}</span> — {a.body.slice(0, 90)}{a.body.length > 90 ? '…' : ''}</li>)}
+                  {current.announcements.map((a) => (
+                    <li key={a.id} className="flex items-start gap-2">
+                      <button type="button" className="flex-1 text-left" onClick={() => {
+                        setSelectedAnnId(a.id)
+                        setAnnTitle(a.title)
+                        setAnnBody(a.body)
+                      }}>
+                        <span className={`font-semibold ${selectedAnnId === a.id ? 'text-accent' : 'text-fg'}`}>{a.title}</span>
+                        <span className="text-muted"> — {a.body.slice(0, 90)}{a.body.length > 90 ? '…' : ''}</span>
+                      </button>
+                      {selectedAnnId === a.id && <span className="text-[10px] font-bold text-accent">SELECTED</span>}
+                    </li>
+                  ))}
                 </ul>
               )}
             </section>
@@ -531,6 +544,13 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                         ;[newOrder[idx - 1], newOrder[idx]] = [newOrder[idx], newOrder[idx - 1]]
                         try { await reorderRamblerPhotos(current.id, newOrder); toast('Order updated.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Could not reorder.') }
                       }}>↑</button>
+                      <button type="button" aria-label="Move down" className="absolute right-9 bottom-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition group-hover:opacity-100" onClick={async () => {
+                        const idx = current.photos.findIndex((ph) => ph.id === p.id)
+                        if (idx < 0 || idx >= current.photos.length - 1) return
+                        const newOrder = [...current.photos.map((ph) => ph.id)]
+                        ;[newOrder[idx], newOrder[idx + 1]] = [newOrder[idx + 1], newOrder[idx]]
+                        try { await reorderRamblerPhotos(current.id, newOrder); toast('Order updated.'); await refresh() } catch (err) { toast2(err instanceof Error ? err.message : 'Could not reorder.') }
+                      }}>↓</button>
                     </div>
                   ))}
                 </div>

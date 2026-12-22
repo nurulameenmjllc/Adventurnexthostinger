@@ -208,6 +208,11 @@ export function Shell() {
           <ThemeToggle compact={drawer} />
         </div>
         {me?.user.isAdmin && (
+          <NavLink to="/admin/dashboard" className={navItem(drawer)}>
+            <ShieldAlert className="size-4" /> Admin Dashboard
+          </NavLink>
+        )}
+        {me?.user.isAdmin && (
           <NavLink to="/admin/requests" className={navItem(drawer)}>
             <Inbox className="size-4" /> Requests &amp; Notifications
           </NavLink>

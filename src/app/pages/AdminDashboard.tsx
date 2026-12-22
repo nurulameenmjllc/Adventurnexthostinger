@@ -8,6 +8,7 @@ import { AdminBackupPanel } from '../components/AdminBackupPanel'
 import { AdminStoragePanel } from '../components/AdminStoragePanel'
 import { AdminLogRepairPanel, type RepairSelection } from '../components/AdminLogRepairPanel'
 import { AdminMasterPanel } from '../components/AdminMasterPanel'
+import { AdminRamblerPanel } from '../components/AdminRamblerPanel'
 import { Button, Card, ConfirmDialog, ConsentLinkBox, Field, Input, PageHeader, Skeleton, useToast } from '../components/ui'
 import {
   mergeDuplicateTrip,
@@ -539,6 +540,8 @@ export function AdminDashboard() {
       <AdminStoragePanel />
 
       <AdminMasterPanel master={master} ownEmail={me?.user.email ?? ''} hikerList={hikers.data?.items ?? []} />
+
+      {master && <AdminRamblerPanel />}
 
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Reconciliation</h2>
