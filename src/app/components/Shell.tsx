@@ -307,7 +307,7 @@ export function Shell() {
       )}
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col pt-12 lg:p-2 lg:pl-0 lg:pt-2">
-        <div className="scrollbar-thin flex-1 overflow-x-hidden overflow-y-auto bg-surface lg:rounded-card lg:border lg:border-line">
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface lg:rounded-card lg:border lg:border-line">
           {needsRegistration && (
             <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-warning/25 bg-warning-soft px-4 py-2 sm:px-6">
               <ShieldAlert className="size-4 shrink-0 text-warning" />
