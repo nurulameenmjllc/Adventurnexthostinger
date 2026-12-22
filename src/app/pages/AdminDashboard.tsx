@@ -288,17 +288,7 @@ export function AdminDashboard() {
     },
   })
 
-  if (me && !master) {
-    return (
-      <div className="mx-auto max-w-[640px] px-5 py-10 sm:px-8">
-        <PageHeader title="Master Administration" subtitle="Only the master admin can open this dashboard." />
-        <Link to="/" className="mt-4 inline-flex text-[13px] font-semibold text-accent">
-          Back to home
-        </Link>
-      </div>
-    )
-  }
-
+  
   const items = missing.data?.items ?? []
   const missingName = items.filter((hiker) => hiker.isMissingName).length
   const missingPhone = items.filter((hiker) => hiker.isMissingPhone).length
@@ -308,8 +298,8 @@ export function AdminDashboard() {
   return (
     <div className="mx-auto max-w-[900px] px-5 py-6 sm:px-8 sm:py-8">
       <PageHeader
-        title="Master Administration"
-        subtitle="Platform-wide safety and member oversight. Emergency details are only visible to the master admin."
+        title={master ? 'Master Administration' : 'Admin Dashboard'}
+        subtitle={master ? 'Platform-wide safety and member oversight. Emergency details are only visible to the master admin.' : 'Operational overview and management.'}
       />
 
       <section className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
@@ -724,9 +714,11 @@ export function AdminDashboard() {
             { to: '/schedule', label: 'Manage hikes', hint: 'Plan, edit or cancel a scheduled hike.' },
             { to: '/admin/requests', label: 'Requests & Notifications', hint: 'Pending member requests and admin notifications in one place.' },
             { to: '/admin/site', label: 'Customize site', hint: 'Copy, colours and menu toggles.' },
-            { to: '/admin/analytics', label: 'Analytics', hint: 'Hikers, hikes, RSVPs and trail popularity.' },
-            { to: '/admin/safety-review', label: 'Safety review', hint: 'Open closing checklists, incidents and follow-up actions.' },
-            { to: '/admin/import-export', label: 'Hikes import and export', hint: 'Add many hikes from a CSV file, or download the schedule.' },
+            ...(master ? [
+              { to: '/admin/analytics', label: 'Analytics', hint: 'Hikers, hikes, RSVPs and trail popularity.' },
+              { to: '/admin/safety-review', label: 'Safety review', hint: 'Open closing checklists, incidents and follow-up actions.' },
+              { to: '/admin/import-export', label: 'Hikes import and export', hint: 'Add many hikes from a CSV file, or download the schedule.' },
+            ] : []),
             { to: '/admin/registration-form', label: 'Hiker Registration Form', hint: 'Add, hide and reorder registration fields. Draft, preview and publish.' },
           ].map((action) => (
             <Link

@@ -23,6 +23,7 @@ const savedAt = (ms: number) =>
  * admin dashboard so its five mutations and confirm dialogs stay together.
  */
 export function AdminBackupPanel({ master }: { master: boolean }) {
+  if (!master) return null
   const queryClient = useQueryClient()
   const backups = useBackups(master)
   const [restoring, setRestoring] = useState<string | null>(null)
