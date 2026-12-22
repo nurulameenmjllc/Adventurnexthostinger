@@ -126,7 +126,8 @@ export const useMe = () =>
       }
     },
     retry: false,
-    staleTime: 300_000,
+    staleTime: 0,
+  // Always revalidate on login to detect admin role changes immediately
   })
 
 // Admin notifications: only fetched for admins/master admins.
