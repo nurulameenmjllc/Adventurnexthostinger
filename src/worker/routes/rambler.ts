@@ -693,7 +693,7 @@ rambler.post('/:year/complete', async (c) => {
 
 /** POST /api/rambler/:year/announcements */
 rambler.post('/:year/announcements', async (c) => {
-  const denied = masterGuard(c)
+  const denied = masterGuard(c, false)
   if (denied) return denied
   const db = c.get('db')
   const param = c.req.param('year')
@@ -701,7 +701,7 @@ rambler.post('/:year/announcements', async (c) => {
   if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
   const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
-  const deniedEdition = masterGuard(c)
+  const deniedEdition = masterGuard(c, false)
   if (deniedEdition) return deniedEdition
   const body = (await c.req.json<Record<string, unknown>>().catch(() => ({}))) as Record<string, unknown>
   const title = text(body.title, 200)
@@ -719,7 +719,7 @@ rambler.post('/:year/announcements', async (c) => {
 
 /** PATCH /api/rambler/:id/announcements/:annId — edit an announcement. */
 rambler.patch('/:year/announcements/:annId', async (c) => {
-  const denied = masterGuard(c)
+  const denied = masterGuard(c, false)
   if (denied) return denied
   const db = c.get('db')
   const param = c.req.param('year')
@@ -727,7 +727,7 @@ rambler.patch('/:year/announcements/:annId', async (c) => {
   if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
   const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
-  const deniedEdition = masterGuard(c)
+  const deniedEdition = masterGuard(c, false)
   if (deniedEdition) return deniedEdition
   const annId = c.req.param('annId')
   const existing = await db.prepare(`SELECT id, title, body FROM rambler_announcements WHERE id = ? AND edition_id = ?`).bind(annId, row.id).first<{ id: string; title: string; body: string }>()
@@ -743,7 +743,7 @@ rambler.patch('/:year/announcements/:annId', async (c) => {
 
 /** DELETE /api/rambler/:year/announcements/:id — delete an announcement. */
 rambler.delete('/:year/announcements/:annId', async (c) => {
-  const denied = masterGuard(c)
+  const denied = masterGuard(c, false)
   if (denied) return denied
   const db = c.get('db')
   const param = c.req.param('year')
@@ -751,7 +751,7 @@ rambler.delete('/:year/announcements/:annId', async (c) => {
   if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
   const row = await editionByParam(db, param)
   if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
-  const deniedEdition = masterGuard(c)
+  const deniedEdition = masterGuard(c, false)
   if (deniedEdition) return deniedEdition
   const annId = c.req.param('annId')
   const existing = await db.prepare(`SELECT id FROM rambler_announcements WHERE id = ? AND edition_id = ?`).bind(annId, row.id).first<{ id: string }>()
