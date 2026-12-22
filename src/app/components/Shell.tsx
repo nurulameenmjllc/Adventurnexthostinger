@@ -183,7 +183,7 @@ export function Shell() {
       )}
 
       <nav className={cx('flex flex-col', drawer ? 'mt-3 gap-0' : 'mt-5 gap-0.5')}>
-        {NAV_LINKS.filter((entry) => navEntryVisible(entry, site ?? {})).map((entry) => {
+        {NAV_LINKS.filter((entry) => navEntryVisible(entry, site ?? {}) && (!(entry as { adminOnly?: boolean }).adminOnly || Boolean(me?.user?.isAdmin))).map((entry) => {
           if (isNavGroup(entry)) {
             return <SidebarGroup key={entry.label} group={entry} drawer={drawer} content={site ?? {}} subItemClass={navSubItem(drawer)} />
           }

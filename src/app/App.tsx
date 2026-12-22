@@ -366,9 +366,9 @@ function Gate() {
   if (masterOnlyAdminPaths.includes(location.pathname) && !me.data?.user?.isMasterAdmin) {
     return <Navigate to="/admin/site" replace />
   }
-  // Hide carpool utilization from non-organisers: redirect to schedule instead of rendering.
+  // Hide carpool utilization from non-admins: redirect to home instead of rendering.
   if (location.pathname === '/carpool/utilization' && !me.data?.user?.isAdmin) {
-    return <Navigate to="/schedule" replace />
+    return <Navigate to="/" replace />
   }
   return (
     <Routes>
