@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 
-import { isAdminUser, isMasterAdmin } from '../admin'
+import { isAdminUser, isMasterAdmin, masterGuard } from '../admin'
 import { recordAudit } from '../audit'
 import { privateJson } from '../auth'
 import { id, now } from '../db'
@@ -584,7 +584,7 @@ rambler.patch('/:year', async (c) => {
 
 /** POST /api/rambler/:year/publish */
 rambler.post('/:year/publish', async (c) => {
-  const denied = await manageGuard(c)
+  const denied = masterGuard(c)
   if (denied) return denied
   const db = c.get('db')
   const user = c.get('user')
@@ -613,7 +613,7 @@ rambler.post('/:year/publish', async (c) => {
 
 /** POST /api/rambler/:year/unpublish */
 rambler.post('/:year/unpublish', async (c) => {
-  const denied = await manageGuard(c)
+  const denied = masterGuard(c)
   if (denied) return denied
   const db = c.get('db')
   const user = c.get('user')
@@ -633,7 +633,7 @@ rambler.post('/:year/unpublish', async (c) => {
 
 /** POST /api/rambler/:year/archive */
 rambler.post('/:year/archive', async (c) => {
-  const denied = await manageGuard(c)
+  const denied = masterGuard(c)
   if (denied) return denied
   const db = c.get('db')
   const user = c.get('user')
@@ -653,7 +653,7 @@ rambler.post('/:year/archive', async (c) => {
 
 /** POST /api/rambler/:year/restore */
 rambler.post('/:year/restore', async (c) => {
-  const denied = await manageGuard(c)
+  const denied = masterGuard(c)
   if (denied) return denied
   const db = c.get('db')
   const user = c.get('user')
@@ -673,111 +673,7 @@ rambler.post('/:year/restore', async (c) => {
 
 /** POST /api/rambler/:year/complete */
 rambler.post('/:year/complete', async (c) => {
-  const denied = await manageGuard(c)
-  if (denied) return denied
-  const db = c.get('db')
-  const user = c.get('user')
-  const param = c.req.param('year')
-  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
-  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
-  const row = await editionByParam(db, param)
-  if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
-  const deniedEdition = await manageGuard(c, row.id)
-  if (deniedEdition) return deniedEdition
-  const at = now()
-  await db.prepare(`UPDATE rambler_editions SET registration_status = 'completed', updated_at = ? WHERE id = ?`).bind(at, row.id).run()
-  await recordAudit(db, { actor: user, action: 'rambler.edition.complete', targetType: 'rambler_edition', targetId: row.id, targetLabel: row.name, details: { year: row.year } })
-  const updated = await editionById(db, row.id)
-  return privateJson(c, { edition: updated ? await editionPayload(db, updated) : null })
-})
-
-rambler.post('/:year/publish', async (c) => {
-  const denied = await manageGuard(c)
-  if (denied) return denied
-  const db = c.get('db')
-  const user = c.get('user')
-  const param = c.req.param('year')
-  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
-  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
-  const row = await editionByParam(db, param)
-  if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
-  const deniedEdition = await manageGuard(c, row.id)
-  if (deniedEdition) return deniedEdition
-  const at = now()
-  await db.prepare(`UPDATE rambler_editions SET published = 1, archived = 0, updated_at = ? WHERE id = ?`).bind(at, row.id).run()
-  await recordAudit(db, { actor: user, action: 'rambler.edition.publish', targetType: 'rambler_edition', targetId: row.id, targetLabel: row.name, details: { year: row.year } })
-  const updated = await editionById(db, row.id)
-  let tripSyncError: string | null = null
-  if (updated) {
-    try { await syncRamblerTrip(db, updated, user.sub) } catch (err) { tripSyncError = err instanceof Error ? err.message : String(err); console.error('[rambler] trip sync failed on publish:', err) }
-  }
-  const finalRow = await editionById(db, row.id)
-  const payload: Record<string, unknown> = { edition: finalRow ? await editionPayload(db, finalRow) : null }
-  if (tripSyncError) payload.tripSyncWarning = `Linked hike could not be created: ${tripSyncError}`
-  if (finalRow && Number(finalRow.published) === 1 && !finalRow.edition_at) payload.tripSyncWarning = payload.tripSyncWarning ?? 'Published edition has no event date. Set a date to create a linked hike.'
-  if (finalRow && Number(finalRow.published) === 1 && !finalRow.trip_id && finalRow.edition_at) payload.tripSyncWarning = payload.tripSyncWarning ?? 'Published edition has no linked hike. Retry by saving again.'
-  return privateJson(c, payload)
-})
-
-rambler.post('/:year/unpublish', async (c) => {
-  const denied = await manageGuard(c)
-  if (denied) return denied
-  const db = c.get('db')
-  const user = c.get('user')
-  const param = c.req.param('year')
-  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
-  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
-  const row = await editionByParam(db, param)
-  if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
-  const deniedEdition = await manageGuard(c, row.id)
-  if (deniedEdition) return deniedEdition
-  const at = now()
-  await db.prepare(`UPDATE rambler_editions SET published = 0, updated_at = ? WHERE id = ?`).bind(at, row.id).run()
-  await recordAudit(db, { actor: user, action: 'rambler.edition.unpublish', targetType: 'rambler_edition', targetId: row.id, targetLabel: row.name, details: { year: row.year } })
-  const updated = await editionById(db, row.id)
-  return privateJson(c, { edition: updated ? await editionPayload(db, updated) : null })
-})
-
-rambler.post('/:year/archive', async (c) => {
-  const denied = await manageGuard(c)
-  if (denied) return denied
-  const db = c.get('db')
-  const user = c.get('user')
-  const param = c.req.param('year')
-  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
-  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
-  const row = await editionByParam(db, param)
-  if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
-  const deniedEdition = await manageGuard(c, row.id)
-  if (deniedEdition) return deniedEdition
-  const at = now()
-  await db.prepare(`UPDATE rambler_editions SET archived = 1, updated_at = ? WHERE id = ?`).bind(at, row.id).run()
-  await recordAudit(db, { actor: user, action: 'rambler.edition.archive', targetType: 'rambler_edition', targetId: row.id, targetLabel: row.name, details: { year: row.year } })
-  const updated = await editionById(db, row.id)
-  return privateJson(c, { edition: updated ? await editionPayload(db, updated) : null })
-})
-
-rambler.post('/:year/restore', async (c) => {
-  const denied = await manageGuard(c)
-  if (denied) return denied
-  const db = c.get('db')
-  const user = c.get('user')
-  const param = c.req.param('year')
-  if (/^\d+$/.test(param) && !isYearParam(param)) return c.json({ error: 'bad_request', message: 'Invalid RAMBLER year.' }, 400)
-  if (await legacyYearConflict(db, param)) return c.json({ error: 'conflict', message: 'Multiple RAMBLER editions exist for this year. Use the edition ID instead.' }, 409)
-  const row = await editionByParam(db, param)
-  if (!row) return c.json({ error: 'not_found', message: 'No such RAMBLER edition.' }, 404)
-  const deniedEdition = await manageGuard(c, row.id)
-  if (deniedEdition) return deniedEdition
-  const at = now()
-  await db.prepare(`UPDATE rambler_editions SET archived = 0, updated_at = ? WHERE id = ?`).bind(at, row.id).run()
-  await recordAudit(db, { actor: user, action: 'rambler.edition.restore', targetType: 'rambler_edition', targetId: row.id, targetLabel: row.name, details: { year: row.year } })
-  const updated = await editionById(db, row.id)
-  return privateJson(c, { edition: updated ? await editionPayload(db, updated) : null })
-})
-
-rambler.post('/:year/complete', async (c) => {
-  const denied = await manageGuard(c)
+  const denied = masterGuard(c)
   if (denied) return denied
   const db = c.get('db')
   const user = c.get('user')
