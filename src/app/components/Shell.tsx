@@ -161,7 +161,7 @@ export function Shell() {
 
   // `drawer` reserves room for the close button that only the mobile drawer has.
   const sidebar = (drawer = false) => (
-    <div className={cx('flex min-h-full flex-col px-3.5', drawer ? 'py-2.5' : 'py-4')}>
+    <div className={cx('flex flex-col px-3.5', drawer ? 'min-h-full py-2.5' : 'h-full overflow-y-auto py-4')}>
       <div className={cx('flex items-center justify-between', drawer ? 'pl-2 pr-10' : 'px-1.5')}>
         <Wordmark name={siteName} />
         {(me?.user.isAdmin || me?.user.isMasterAdmin) && !drawer && <NotificationBell />}
@@ -269,9 +269,9 @@ export function Shell() {
     </div>
   )
 
-  return (
-    <div className="flex h-full">
-      <aside className="hidden w-[236px] shrink-0 border-r border-line/70 lg:block">{sidebar()}</aside>
+      return (
+    <div className="flex h-full overflow-hidden">
+      <aside className="hidden h-full min-h-0 w-[236px] shrink-0 overflow-hidden border-r border-line/70 lg:block">{sidebar()}</aside>
 
       {/* Frosted glass bar: the trail photo behind it stays readable as colour
           while the wordmark and controls keep their contrast. */}
@@ -305,7 +305,7 @@ export function Shell() {
         </div>
       )}
 
-      <main className="min-w-0 flex-1 pt-12 lg:p-2 lg:pl-0 lg:pt-2">
+      <main className="min-h-0 min-w-0 flex-1 pt-12 lg:p-2 lg:pl-0 lg:pt-2">
         <div className="scrollbar-thin h-full overflow-y-auto bg-surface lg:rounded-card lg:border lg:border-line">
           {needsRegistration && (
             <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-warning/25 bg-warning-soft px-4 py-2 sm:px-6">

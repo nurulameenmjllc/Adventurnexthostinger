@@ -431,8 +431,9 @@ export function AdminSite() {
         }
       />
 
-      <div className="mt-5 flex flex-wrap gap-1.5">
-        {SITE_GROUPS.map((item) => (
+      <div className="sticky top-0 z-10 -mx-5 bg-bg/95 px-5 py-2 backdrop-blur sm:-mx-8 sm:px-8">
+        <div className="flex flex-wrap gap-1.5">
+          {SITE_GROUPS.map((item) => (
           <button
             key={item.key}
             type="button"
@@ -445,6 +446,7 @@ export function AdminSite() {
             {item.label}
           </button>
         ))}
+        </div>
       </div>
 
       {activeGroup && <p className="mt-3 text-[12.5px] text-muted">{activeGroup.hint}</p>}
