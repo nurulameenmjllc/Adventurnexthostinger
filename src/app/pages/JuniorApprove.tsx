@@ -3,7 +3,8 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 
 import { BrandLockup } from '../components/Brand'
-import { Button, Field, Input } from '../components/ui'
+import { Button, Field, Input } from '../components/ui'
+import { formatDateTimeDMY } from '../lib/format'
 import { api } from '../lib/api'
 import {
   JUNIOR_CONSENT_CONFIRMATION,
@@ -123,7 +124,7 @@ export function JuniorApprove() {
   }
 
   const { hiker, guardian, documentVersion, expiresAt } = review.data
-  const expiresLabel = new Date(expiresAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const expiresLabel = formatDateTimeDMY(expiresAt)
   const canSign = guardianName.trim() && relationship.trim() && signature.trim() && confirmed && !act.isPending
 
   return (

@@ -5,20 +5,12 @@ import { Link } from 'react-router'
 import { HIKE_OUTCOME_LABEL } from '../../shared/types'
 import type { SafetyReviewItem } from '../../shared/safety-review'
 import { Card, PageHeader, Skeleton } from '../components/ui'
+import { formatDateDMY, formatDateTimeDMY } from '../lib/format'
 import { useMe, useSafetyReview } from '../lib/api'
 
-const slotLabel = (ms: number) =>
-  new Date(ms).toLocaleString('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Dubai',
-  })
+const slotLabel = (ms: number) => formatDateTimeDMY(ms, 'Asia/Dubai')
 
-const dayLabel = (ms: number) =>
-  new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Dubai' })
+const dayLabel = (ms: number) => formatDateDMY(ms, 'Asia/Dubai')
 
 function Stat({ label, value, icon }: { label: string; value: string; icon: ReactNode }) {
   return (

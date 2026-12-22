@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { Button, Card, PageHeader, Select, Skeleton, useToast } from '../components/ui'
+import { formatDateTimeDMY } from '../lib/format'
 import {
   approveAchievement,
   decideAdminRequest,
@@ -28,14 +29,7 @@ const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
 
 function when(ms: number | null | undefined): string {
   if (!ms) return '—'
-  return new Date(ms).toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Dubai',
-  })
+  return formatDateTimeDMY(ms)
 }
 
 function statusChip(status: string) {

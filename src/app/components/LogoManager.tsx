@@ -2,6 +2,7 @@ import { ImagePlus, RotateCcw, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { cx } from '../lib/cx'
+import { formatDateTimeDMY } from '../lib/format'
 import {
   fetchLogoSlots,
   publishLogo,
@@ -56,8 +57,7 @@ const ACCEPT = 'image/png,image/jpeg,image/webp,image/svg+xml,.svg'
 
 function formatWhen(at: number | null): string {
   if (!at) return ''
-  const d = new Date(at)
-  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return formatDateTimeDMY(at)
 }
 
 /** One logo slot: live logo, staged preview, and its publish/restore/remove actions. */

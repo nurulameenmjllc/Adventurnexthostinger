@@ -9,6 +9,7 @@ import {
   useAdminRequestSummary,
 } from '../lib/api'
 import { cx } from '../lib/cx'
+import { formatDateTimeDMY } from '../lib/format'
 
 export function NotificationBell() {
   const queryClient = useQueryClient()
@@ -100,7 +101,7 @@ export function NotificationBell() {
                           <p className="mt-0.5 truncate text-[12px] text-muted">
                             {item.member?.name ?? 'Unknown member'} · {item.record.title}
                           </p>
-                          <p className="mt-1 text-[11px] text-faint">{new Date(item.submittedAt).toLocaleString()}</p>
+                          <p className="mt-1 text-[11px] text-faint">{formatDateTimeDMY(item.submittedAt)}</p>
                         </div>
                       </div>
                     </Link>
@@ -165,7 +166,7 @@ export function NotificationBell() {
                                 {n.requestStatus}
                               </span>
                             )}
-                            {new Date(n.createdAt).toLocaleString()}
+                            {formatDateTimeDMY(n.createdAt)}
                           </p>
                         </div>
                       </div>

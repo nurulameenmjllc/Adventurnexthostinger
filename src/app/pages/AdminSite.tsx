@@ -8,6 +8,7 @@ import { AdminReviewsPanel } from '../components/AdminReviewsPanel'
 import { AdminCommunityPanel } from '../components/AdminCommunityPanel'
 import { AdminRamblerPanel } from '../components/AdminRamblerPanel'
 import { Button, ConfirmDialog, Field, Input, PageHeader, Textarea, useToast } from '../components/ui'
+import { formatDateDMY } from '../lib/format'
 import { resetSiteContent, saveSiteContent, useMe, useSiteContent } from '../lib/api'
 import { cx } from '../lib/cx'
 import { navIcon } from '../components/navIcons'
@@ -214,9 +215,9 @@ function HiddenFeatureStatus({ until }: { until: string }) {
   const when = new Date(until)
   if (Number.isNaN(when.getTime())) return <span className="text-[11.5px] text-danger">Check the date</span>
   if (when.getTime() <= Date.now()) {
-    return <span className="text-[11.5px] text-muted">Reactivated {when.toLocaleString()}</span>
+    return <span className="text-[11.5px] text-muted">Reactivated {formatDateDMY(when.getTime())}</span>
   }
-  return <span className="text-[11.5px] text-muted">Hidden until {when.toLocaleString()}</span>
+  return <span className="text-[11.5px] text-muted">Hidden until {formatDateDMY(when.getTime())}</span>
 }
 
 function HiddenFeaturesEditor({ value, onChange }: { value: string; onChange: (next: string) => void }) {

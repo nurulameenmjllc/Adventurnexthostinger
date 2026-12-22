@@ -10,6 +10,7 @@ import {
 } from '../../shared/trail-reports'
 import { TRAIL_CONDITIONS, type TrailCondition, type TrailReport } from '../../shared/types'
 import { api, useApiMutation } from '../lib/api'
+import { formatDateDMY } from '../lib/format'
 import { Badge, Button, Card, Field, Select, Textarea, useToast } from './ui'
 
 const TONE: Record<TrailCondition, 'success' | 'warning' | 'danger' | 'neutral'> = {
@@ -29,7 +30,7 @@ function ageLabel(ms: number): string {
   if (hours < 24) return `${hours}h ago`
   const days = Math.round(hours / 24)
   if (days < 30) return `${days}d ago`
-  return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return formatDateDMY(ms)
 }
 
 /** Who said it and how recently somebody stood behind it. */

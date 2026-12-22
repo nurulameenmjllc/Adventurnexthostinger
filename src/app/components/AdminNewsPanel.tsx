@@ -24,6 +24,7 @@ import {
   isFeedShrinking,
 } from '../lib/feed-health'
 import { Button, Checkbox, ConfirmDialog, Field, Input, Select, Skeleton, Textarea } from './ui'
+import { formatDateDMY } from '../lib/format'
 
 const categoryLabel = (value: string) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : 'General')
 
@@ -458,7 +459,7 @@ export function AdminNewsPanel() {
                     {categoryLabel(item.category)}
                     {item.sourceName ? ` · ${item.sourceName}` : ''}
                     {item.publishedAt
-                      ? ` · ${new Date(item.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                      ? ` · ${formatDateDMY(item.publishedAt)}`
                       : ''}
                     {item.featured ? ' · Featured' : ''}
                   </p>

@@ -21,6 +21,7 @@ import { Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 
 import type { PassportBadge } from '../../shared/types'
+import { formatIsoDmy } from '../../shared/date'
 import { Button, Card, PageHeader, Skeleton, useToast } from '../components/ui'
 import {
   celebrateBadge,
@@ -46,8 +47,7 @@ const CATEGORIES: { key: string; title: string }[] = [
 
 const DATE = (value: string | null) => {
   if (!value) return '—'
-  const date = new Date(`${value}T00:00:00`)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  return formatIsoDmy(value)
 }
 
 function BadgeIcon({ badge, size = 40 }: { badge: PassportBadge; size?: number }) {

@@ -30,6 +30,7 @@ import {
   type RamblerEdition,
 } from '../lib/api'
 import { Badge, Button, Card, Dialog, Field, Input, Select, Skeleton, Textarea, useToast } from './ui'
+import { formatDateDMY } from '../lib/format'
 
 const STATUSES = [
   ['not_announced', 'Not yet announced'],
@@ -308,7 +309,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${CATEGORY_COLORS[cat]}`}>{cat}</span>
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-muted">
-                        {e.editionAt && <span>{new Date(e.editionAt).toLocaleDateString()}</span>}
+                        {e.editionAt && <span>{formatDateDMY(e.editionAt)}</span>}
                         {e.tripId && <span>· Linked hike</span>}
                         <span>· {e.finisherCount} finisher{e.finisherCount !== 1 ? 's' : ''}</span>
                       </div>

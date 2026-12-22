@@ -8,6 +8,7 @@ import {
   type RegistrationValues,
 } from '../components/DynamicRegistrationFields'
 import { Button, ConfirmDialog, Dialog, Field, Input, PageHeader, Select, Textarea, useToast } from '../components/ui'
+import { formatDateTimeDMY } from '../lib/format'
 import {
   publishRegistrationForm,
   resetRegistrationDraft,
@@ -264,7 +265,7 @@ export function AdminRegistrationFormPage() {
           Live: version {state?.published.version}
         </span>
         <span>{dirty ? 'Draft has unsaved changes.' : 'Draft matches the last save.'}</span>
-        {draft.savedAt && <span>Last saved {new Date(draft.savedAt).toLocaleString()}.</span>}
+        {draft.savedAt && <span>Last saved {formatDateTimeDMY(draft.savedAt)}.</span>}
         <span className="ml-auto flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" disabled={!dirty && !state?.previous} onClick={() => setShowPreview(true)}>
             <Eye className="size-3.5" /> Preview form

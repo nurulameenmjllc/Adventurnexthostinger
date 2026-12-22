@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 
 import { Avatar, Button, Dialog, Skeleton, inputClass, useToast } from './ui'
 import { api, useApiMutation, useCarpool, useDriverCarpoolPrefs, saveDriverCarpoolPrefs, useCarryForwardInfo, carryForwardCarpool, flagCarpoolRide } from '../lib/api'
-import { avatarUrl } from '../lib/format'
+import { avatarUrl, formatDateTimeDMY } from '../lib/format'
 import {
   CARPOOL_BOOKING_MODES,
   CARPOOL_DIRECTIONS,
@@ -25,7 +25,7 @@ import {
  */
 
 const dateTime = (value: number | null) =>
-  value == null ? null : new Date(value).toLocaleString('en-AE', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+  value == null ? null : formatDateTimeDMY(value)
 
 const toLocalInput = (value: number | null) => {
   if (value == null) return ''

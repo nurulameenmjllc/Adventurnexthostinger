@@ -37,7 +37,7 @@ import {
   useMe,
 } from '../lib/api'
 import { Avatar, Badge, Button, Card, Dialog, EmptyState, Field, Input, Select, Skeleton, Textarea, useToast } from '../components/ui'
-import { avatarUrl } from '../lib/format'
+import { avatarUrl, formatDateDMY } from '../lib/format'
 
 /**
  * HALL OF FAME.
@@ -63,7 +63,7 @@ const CATEGORY_ICON: Record<HallCategoryKey, typeof Trophy> = {
 }
 
 const date = (value: number | null | undefined) =>
-  value == null ? '—' : new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  value == null ? '—' : formatDateDMY(value)
 
 function Emblem({ award, size = 44 }: { award: HallAward; size?: number }) {
   const Icon = CATEGORY_ICON[award.category] ?? Trophy

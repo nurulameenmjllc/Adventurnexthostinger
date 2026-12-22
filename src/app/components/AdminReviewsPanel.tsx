@@ -2,10 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, CircleAlert, Clock, RefreshCw, Star } from 'lucide-react'
 
 import { syncGoogleReviewsNow, useReviewsDiagnostics } from '../lib/api'
-import { relativeTime } from '../lib/format'
+import { relativeTime, formatDateTimeDMY } from '../lib/format'
 import { Button, Skeleton } from './ui'
 
-const when = (ms: number | null) => (ms ? `${relativeTime(ms)} · ${new Date(ms).toLocaleString()}` : 'Never')
+const when = (ms: number | null) => (ms ? `${relativeTime(ms)} · ${formatDateTimeDMY(ms)}` : 'Never')
 
 function Status({ tone, children }: { tone: 'ok' | 'warn' | 'bad'; children: React.ReactNode }) {
   const styles =

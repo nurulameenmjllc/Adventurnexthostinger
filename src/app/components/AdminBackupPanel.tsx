@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ApiError, createBackup, dryRunBackup, restoreBackup, useBackups } from '../lib/api'
 import { backupAgeLabel, isBackupStale } from '../lib/backup-age'
 import { Button, ConfirmDialog, Skeleton } from './ui'
+import { formatDateTimeDMY } from '../lib/format'
 
 const fileSize = (bytes: number) => (bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
 
@@ -15,8 +16,7 @@ const imageLine = (images: { present: number; referenced: number; missing: numbe
 const copyLine = (images: { recoverable: number; pending?: number }) =>
   `${images.recoverable > 0 ? ` · ${images.recoverable} recoverable from the backup` : ''}${images.pending ? ` · ${images.pending} not copied yet` : ''}`
 
-const savedAt = (ms: number) =>
-  new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dubai' })
+const savedAt = (ms: number) => formatDateTimeDMY(ms, 'Asia/Dubai')
 
 /**
  * Records backup: export, list, download, dry run and restore. Extracted from the

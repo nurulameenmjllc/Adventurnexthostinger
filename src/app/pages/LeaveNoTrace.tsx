@@ -45,11 +45,12 @@ import {
   verifyEnvContribution,
 } from '../lib/api'
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Skeleton, Textarea, useToast } from '../components/ui'
+import { formatDateDMY } from '../lib/format'
 
 const FOREST = 'bg-[#0d2419]'
 const GOLD = 'text-[#d8b45a]'
 const fmtDate = (value: number | null | undefined) =>
-  value == null ? 'Not recorded' : new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  value == null ? 'Not recorded' : formatDateDMY(value)
 const fmtTime = (value: number | null | undefined) =>
   value == null ? '' : ' · ' + new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 

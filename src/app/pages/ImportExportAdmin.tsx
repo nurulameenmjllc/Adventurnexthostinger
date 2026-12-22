@@ -4,16 +4,10 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { Button, Card, PageHeader, Skeleton } from '../components/ui'
+import { formatDateTimeDMY } from '../lib/format'
 import { importHikesFromCsv, useHikeTransferHistory, useMe } from '../lib/api'
 
-const when = (ms: number) =>
-  new Date(ms).toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Dubai',
-  })
+const when = (ms: number) => formatDateTimeDMY(ms, 'Asia/Dubai')
 
 /** The counts a previous import or export wrote into its audit row. */
 function counts(details: string | null): string {

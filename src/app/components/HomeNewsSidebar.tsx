@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import { useNews, type NewsItem } from '../lib/api'
 import { curateSidebarNews } from '../lib/sidebar-news'
+import { formatDateDMY } from '../lib/format'
 import { Card, Skeleton } from './ui'
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -25,7 +26,7 @@ function ageLabel(ms: number): string {
   if (hours < 24) return `${hours}h ago`
   const days = Math.floor(hours / 24)
   if (days < 30) return `${days}d ago`
-  return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return formatDateDMY(ms)
 }
 
 function NewsRow({ item }: { item: NewsItem }) {

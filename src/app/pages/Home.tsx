@@ -25,7 +25,7 @@ import { KitChecklist } from '../components/WeatherWidget'
 import { HomeNewsSidebar } from '../components/HomeNewsSidebar'
 import { useHallHome, useBrand, useHome, useMe, useGallery, usePhotoMonthHome, useSiteContent, useLeaveNoTrace } from '../lib/api'
 import { cx } from '../lib/cx'
-import { count, fullDateIn, km, timeOfDayIn, untilLabel } from '../lib/format'
+import { count, formatDateDMY, fullDateIn, km, timeOfDayIn, untilLabel } from '../lib/format'
 import { galleryThumb } from '../lib/images'
 import { mapsLabel } from '../../shared/maps'
 import {
@@ -104,7 +104,7 @@ function PhotoMonthCard({ hidden }: { hidden: boolean }) {
   const { data } = usePhotoMonthHome()
   const card = data?.card
   if (hidden || !card) return null
-  const deadline = (ts: number) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  const deadline = (ts: number) => formatDateDMY(ts)
   return (
     <section className="mt-12 overflow-hidden rounded-card border border-line bg-surface shadow-card" aria-label="Photo of the Month">
       <div className="grid gap-0 sm:grid-cols-[1.1fr_1fr]">

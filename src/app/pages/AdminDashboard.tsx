@@ -29,16 +29,10 @@ import {
   type JuniorRecord,
   api,
 } from '../lib/api'
+import { formatDateDMY, formatDateTimeDMY } from '../lib/format'
 
 const slotLabel = (ms: number) =>
-  new Date(ms).toLocaleString('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Dubai',
-  })
+  formatDateTimeDMY(ms, 'Asia/Dubai')
 
 function Stat({ label, value, icon }: { label: string; value: string; icon: ReactNode }) {
   return (
@@ -111,7 +105,7 @@ function JuniorManagementPanel({ master }: { master: boolean }) {
 
   const items = juniors.data?.items ?? []
   const fmtDate = (ms: number | null | undefined) =>
-    ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
+    ms ? formatDateDMY(ms) : '—'
 
   return (
     <section className="mt-6" id="junior-hikers">

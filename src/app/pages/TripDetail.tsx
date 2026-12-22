@@ -42,7 +42,7 @@ import { readCachedManifest, writeCachedManifest } from '../lib/manifest-cache'
 import { connectRealtime } from '../lib/freebuff-realtime-browser'
 import { startTripFallbackRefresh } from '../lib/trip-live-refresh'
 import { mapsHref, mapsLabel } from '../../shared/maps'
-import { avatarUrl, dayNumberIn, duration, fullDateIn, km, metres, monthDayIn, monthShortIn, timeOfDayIn, untilLabel, zoneLabel } from '../lib/format'
+import { avatarUrl, dayNumberIn, duration, fullDateIn, formatDateTimeDMY, km, metres, monthDayIn, monthShortIn, timeOfDayIn, untilLabel, zoneLabel } from '../lib/format'
 import { formatDmyDate } from '../../shared/date'
 import { galleryThumb } from '../lib/images'
 import {
@@ -2222,7 +2222,7 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
         {closing && (
           <p className="text-[11.5px] text-faint">
             {HIKE_OUTCOME_LABEL[closing.outcome]} · Saved{' '}
-            {new Date(closing.updatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+            {formatDateTimeDMY(closing.updatedAt)}
           </p>
         )}
         {save.error && <p className="text-[12px] text-danger">{save.error.message}</p>}

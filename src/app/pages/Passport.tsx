@@ -19,6 +19,8 @@ import { Link } from 'react-router'
 
 import type { PassportHike, PassportPlace } from '../../shared/types'
 import { Avatar, Button, Card, Dialog, PageHeader, Skeleton, inputClass, useToast } from '../components/ui'
+import { formatDateDMY } from '../lib/format'
+import { formatIsoDmy } from '../../shared/date'
 import {
   rebuildPassport,
   savePassportShare,
@@ -31,9 +33,8 @@ const TAGLINE = 'LIVE • LOVE • HIKE'
 
 const DATE = (value: string | number | null) => {
   if (value === null || value === '') return '—'
-  const date = typeof value === 'number' ? new Date(value) : new Date(`${value}T00:00:00`)
-  if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  if (typeof value === 'string') return formatIsoDmy(value)
+  return formatDateDMY(value)
 }
 
 const KM = (value: number | null) => (value === null ? 'Not recorded' : `${value.toLocaleString('en-GB', { maximumFractionDigits: 2 })} km`)

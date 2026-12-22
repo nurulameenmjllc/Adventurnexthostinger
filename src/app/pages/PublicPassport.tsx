@@ -3,15 +3,16 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 
 import { Avatar, Button, Card, Skeleton, useToast } from '../components/ui'
+import { formatDateDMY } from '../lib/format'
+import { formatIsoDmy } from '../../shared/date'
 import { fetchSharedPassport, type PassportSharedView } from '../lib/api'
 
 const TAGLINE = 'LIVE • LOVE • HIKE'
 
 const DATE = (value: string | number | null) => {
   if (value === null || value === '') return '—'
-  const date = typeof value === 'number' ? new Date(value) : new Date(`${value}T00:00:00`)
-  if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  if (typeof value === 'string') return formatIsoDmy(value)
+  return formatDateDMY(value)
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {

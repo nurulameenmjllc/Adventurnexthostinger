@@ -38,6 +38,7 @@ import {
   OPERATION_KINDS,
 } from '../../shared/leader'
 import { formatDmyDateTime } from '../../shared/date'
+import { formatDateDMY, formatDateTimeDMY } from '../lib/format'
 import {
   addLeaderNote,
   addTripOperation,
@@ -438,7 +439,7 @@ function Operations({ data }: { data: LeaderDashboardData }) {
             <li key={operation.id} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
               <span className="font-medium">{OPERATION_KINDS.find((entry) => entry.kind === operation.kind)?.label ?? operation.kind}</span>
               <span className="text-muted">
-                {new Date(operation.createdAt).toLocaleString('en-GB', { timeZone: data.hike.timezone ?? 'Asia/Dubai' })}
+                {formatDateTimeDMY(operation.createdAt, data.hike.timezone ?? 'Asia/Dubai')}
               </span>
               {operation.note && <span className="text-muted">— {operation.note}</span>}
             </li>
@@ -617,9 +618,9 @@ function ParticipantRow({ participant }: { participant: LeaderParticipant }) {
             label="Attendance"
             value={
               participant.attendance.status
-                ? `${ATTENDANCE_LABELS[participant.attendance.status]}${participant.attendance.at ? ` · ${new Date(participant.attendance.at).toLocaleString('en-GB')}` : ''}${participant.attendance.by ? ` · by ${participant.attendance.by}` : ''}`
+                ? `${ATTENDANCE_LABELS[participant.attendance.status]}${participant.attendance.at ? ` · ${formatDateTimeDMY(participant.attendance.at)}` : ''}${participant.attendance.by ? ` · by ${participant.attendance.by}` : ''}`
                 : participant.attendanceMarkedAt
-                  ? `Self-marked ${new Date(participant.attendanceMarkedAt).toLocaleDateString('en-GB')}`
+                  ? `Self-marked ${formatDateDMY(participant.attendanceMarkedAt)}`
                   : participant.status === 'checked_in'
                     ? 'Checked in by a leader'
                     : 'Not recorded'
@@ -780,7 +781,7 @@ function Attendance({ data }: { data: LeaderDashboardData }) {
                 </p>
                 {participant.attendance.at && (
                   <p className="text-[11px] text-faint">
-                    Recorded {new Date(participant.attendance.at).toLocaleString('en-GB')}
+                    Recorded {formatDateTimeDMY(participant.attendance.at)}
                     {participant.attendance.by ? ` by ${participant.attendance.by}` : ''}
                   </p>
                 )}
@@ -1170,7 +1171,7 @@ function Report({ data }: { data: LeaderDashboardData }) {
             </Badge>
           </div>
           <p className="mt-1 text-[12px] text-muted">
-            Submitted {new Date(data.report.submittedAt).toLocaleString('en-GB', { timeZone: data.hike.timezone ?? 'Asia/Dubai' })}
+            Submitted {formatDateTimeDMY(data.report.submittedAt, data.hike.timezone ?? 'Asia/Dubai')}
           </p>
         </Card>
       )}
@@ -1342,7 +1343,7 @@ function IncidentRow({ incident }: { incident: LeaderIncident }) {
     <li className="rounded-tile bg-surface-2 p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-1">
         <p className="text-[12.5px] font-semibold text-danger">{incident.category}</p>
-        <p className="text-[11.5px] text-muted">{new Date(incident.occurredAt).toLocaleString('en-GB')}</p>
+        <p className="text-[11.5px] text-muted">{formatDateTimeDMY(incident.occurredAt)}</p>
       </div>
       <p className="mt-1 whitespace-pre-wrap text-[12.5px]">{incident.description}</p>
       <dl className="mt-1.5 grid gap-1 text-[11.5px] text-muted sm:grid-cols-2">
@@ -1438,7 +1439,7 @@ function NoteRow({ note }: { note: LeaderNote }) {
     <li className="rounded-tile bg-surface-2 p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-1">
         <p className="text-[12px] font-semibold">{NOTE_KINDS.find((entry) => entry.kind === note.kind)?.label ?? note.kind}</p>
-        <p className="text-[11.5px] text-muted">{new Date(note.createdAt).toLocaleString('en-GB')}</p>
+        <p className="text-[11.5px] text-muted">{formatDateTimeDMY(note.createdAt)}</p>
       </div>
       <p className="mt-1 whitespace-pre-wrap text-[12.5px]">{note.body}</p>
       <p className="mt-1 text-[11.5px] text-muted">

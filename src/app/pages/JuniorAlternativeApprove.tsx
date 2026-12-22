@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router'
 
 import { BrandLockup } from '../components/Brand'
 import { Button, Field, Input } from '../components/ui'
+import { formatDateTimeDMY } from '../lib/format'
 import { api } from '../lib/api'
 import {
   JUNIOR_ALTERNATIVE_CONSENT_CONFIRMATION,
@@ -130,8 +131,8 @@ export function JuniorAlternativeApprove() {
   }
 
   const { hiker, guardian, trip, arrangement, documentVersion, expiresAt } = review.data
-  const expiresLabel = new Date(expiresAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-  const hikeLabel = new Date(trip.meetAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const expiresLabel = formatDateTimeDMY(expiresAt)
+  const hikeLabel = formatDateTimeDMY(trip.meetAt)
   const canSign = guardianName.trim() && relationship.trim() && signature.trim() && confirmed && !act.isPending
 
   return (

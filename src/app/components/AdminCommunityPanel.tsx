@@ -13,7 +13,7 @@ import {
   restrictStoryPosting,
   useCommunityAdmin,
 } from '../lib/api'
-import { relativeTime } from '../lib/format'
+import { relativeTime, formatDateTimeDMY } from '../lib/format'
 import { Badge, Button, Dialog, Field, Input, Select, Skeleton, useToast } from './ui'
 
 type Report = {
@@ -59,7 +59,7 @@ type HiddenPost = {
 
 type PendingPost = { id: string; title: string; author_sub: string; category: string; created_at: number }
 
-const when = (ms: number | null | undefined) => (ms ? `${relativeTime(ms)} · ${new Date(ms).toLocaleString()}` : '—')
+const when = (ms: number | null | undefined) => (ms ? `${relativeTime(ms)} · ${formatDateTimeDMY(ms)}` : '—')
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="text-[13px] font-semibold text-fg">{children}</h3>
