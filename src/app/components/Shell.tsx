@@ -270,8 +270,8 @@ export function Shell() {
   )
 
       return (
-    <div className="flex h-full overflow-hidden">
-      <aside className="hidden w-[236px] shrink-0 self-start overflow-y-auto border-r border-line/70 lg:sticky lg:top-0 lg:block lg:max-h-screen">{sidebar()}</aside>
+    <div className="flex h-screen overflow-hidden">
+      <aside className="hidden w-[236px] shrink-0 overflow-y-auto border-r border-line/70 lg:sticky lg:top-0 lg:block lg:max-h-screen">{sidebar()}</aside>
 
       {/* Frosted glass bar: the trail photo behind it stays readable as colour
           while the wordmark and controls keep their contrast. */}
@@ -305,8 +305,8 @@ export function Shell() {
         </div>
       )}
 
-      <main className="min-h-0 min-w-0 flex-1 pt-12 lg:p-2 lg:pl-0 lg:pt-2">
-        <div className="scrollbar-thin h-full overflow-x-hidden overflow-y-auto bg-surface lg:rounded-card lg:border lg:border-line">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col pt-12 lg:p-2 lg:pl-0 lg:pt-2">
+        <div className="scrollbar-thin flex-1 overflow-x-hidden overflow-y-auto bg-surface lg:rounded-card lg:border lg:border-line">
           {needsRegistration && (
             <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-warning/25 bg-warning-soft px-4 py-2 sm:px-6">
               <ShieldAlert className="size-4 shrink-0 text-warning" />
