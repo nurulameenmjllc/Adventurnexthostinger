@@ -29,8 +29,10 @@ import {
   executeRamblerImport,
   type RamblerEdition,
 } from '../lib/api'
+import { DateInput, DateTimeInput } from './date-field'
 import { Badge, Button, Card, Dialog, Field, Input, Select, Skeleton, Textarea, useToast } from './ui'
-import { formatDateDMY } from '../lib/format'
+import { formatDateDMY, toDateTimeInput } from '../lib/format'
+import { formatIsoDmy } from '../../shared/date'
 
 const STATUSES = [
   ['not_announced', 'Not yet announced'],
@@ -85,7 +87,7 @@ const CATEGORY_COLORS = { draft: 'bg-amber-100 text-amber-800', upcoming: 'bg-gr
 function toForm(e: RamblerEdition): FormState {
   return {
     year: String(e.year), name: e.name,
-    editionAt: e.editionAt ? new Date(e.editionAt).toISOString().slice(0, 16) : '',
+    editionAt: toDateTimeInput(e.editionAt),
     location: e.location ?? '', meetingPoint: e.meetingPoint ?? '', description: e.description ?? '',
     routeName: e.routeName ?? '', routeUrl: e.routeUrl ?? '',
     distanceKm: e.distanceKm != null ? String(e.distanceKm) : '', elevationM: e.elevationM != null ? String(e.elevationM) : '',
@@ -373,8 +375,8 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
         <Field label="Edition name">
           <Input value={form.name} onChange={set('name')} placeholder={`RAMBLER ${form.year || effectiveEditionId || ''}`} />
         </Field>
-        <Field label="Date & time">
-          <Input type="datetime-local" value={form.editionAt} onChange={set('editionAt')} />
+        <Field label="Date & time" hint="Date DD/MM/YYYY · Time HH:MM (24-hour).">
+          <DateTimeInput value={form.editionAt} onChange={(next) => setForm({ ...form, editionAt: next })} />
         </Field>
         <Field label="Registration status">
           <Select value={form.registrationStatus} onChange={set('registrationStatus')}>
@@ -570,8 +572,8 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
               <div className="mt-3 space-y-3">
                 <MemberPicker label="Member who completed the expedition" onPick={(sub, name) => { setFinisherSub(sub); setFinisherName(name) }} />
                 {finisherSub && <p className="text-[12.5px] text-fg">Selected: <span className="font-semibold">{finisherName}</span></p>}
-                <Field label="Verified completion date">
-                  <Input type="date" value={completedOn} onChange={(e) => setCompletedOn(e.target.value)} />
+                <Field label="Verified completion date" hint="Date format: DD/MM/YYYY (Day/Month/Year).">
+                  <DateInput value={completedOn} onChange={setCompletedOn} />
                 </Field>
                 <Button type="button" disabled={!finisherSub || !completedOn} onClick={async () => {
                   try { await verifyRamblerFinisher(current.id, { hikerSub: finisherSub, completedOn }); toast(`${finisherName} verified as a RAMBLER ${current.year} finisher.`); setFinisherSub(''); setFinisherName(''); setCompletedOn(''); await refresh() }
@@ -583,7 +585,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                   {finishersAdmin.data.finishers.map((f) => (
                     <li key={f.sub} className="flex items-center gap-2">
                       <span className="font-semibold text-fg">{f.name}</span>
-                      <span className="text-muted">· {f.completedOn}{f.revokedAt ? ' · revoked' : ''}</span>
+                      <span className="text-muted">· {formatIsoDmy(f.completedOn)}{f.revokedAt ? ' · revoked' : ''}</span>
                       {!f.revokedAt && <button type="button" className="ml-auto text-red-600 hover:underline" onClick={() => setRevokeTarget({ sub: f.sub, name: f.name })}>Revoke</button>}
                     </li>
                   ))}

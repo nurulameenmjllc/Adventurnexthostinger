@@ -31,6 +31,7 @@ import {
   votePhotoEntry,
   withdrawPhotoEntry,
 } from '../lib/api'
+import { DateInput, MonthInput } from '../components/date-field'
 import { Badge, Button, Card, Checkbox, EmptyState, Field, Input, PageHeader, Select, Spinner, Textarea, useToast } from '../components/ui'
 
 /**
@@ -717,11 +718,11 @@ function AdminPanel({ contest, onChanged }: { contest: PhotoContestView; onChang
 
       <div className="space-y-2 border-t border-line pt-3">
         <p className="text-[12px] font-medium text-fg">Open a new month</p>
-        <Field label="Month">
-          <Input type="month" value={monthKey} onChange={(event) => setMonthKey(event.target.value)} />
+        <Field label="Month" hint="Month format: MM/YYYY (Month/Year).">
+          <MonthInput value={monthKey} onChange={setMonthKey} />
         </Field>
-        <Field label="Voting closes">
-          <Input type="date" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
+        <Field label="Voting closes" hint="Date format: DD/MM/YYYY (Day/Month/Year).">
+          <DateInput value={deadline} onChange={setDeadline} />
         </Field>
         <Button
           className="w-full"

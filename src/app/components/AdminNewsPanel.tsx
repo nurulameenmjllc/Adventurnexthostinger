@@ -23,6 +23,7 @@ import {
   isFeedQuiet,
   isFeedShrinking,
 } from '../lib/feed-health'
+import { DateInput } from './date-field'
 import { Button, Checkbox, ConfirmDialog, Field, Input, Select, Skeleton, Textarea } from './ui'
 import { formatDateDMY } from '../lib/format'
 
@@ -422,7 +423,7 @@ export function AdminNewsPanel() {
             </Select>
           </Field>
           <Field label="Published (optional)" hint="Defaults to today. Date format: DD/MM/YYYY (Day/Month/Year).">
-            <Input type="date" lang="en-GB" value={post.publishedAt} onChange={(event) => setPost({ ...post, publishedAt: event.target.value })} />
+            <DateInput value={post.publishedAt} onChange={(next) => setPost({ ...post, publishedAt: next })} />
           </Field>
           <Field label="Description (optional)" className="sm:col-span-2">
             <Textarea

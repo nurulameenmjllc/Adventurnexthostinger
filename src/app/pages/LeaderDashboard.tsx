@@ -59,6 +59,7 @@ import {
   useLeaderHikes,
   useMe,
 } from '../lib/api'
+import { DateTimeInput } from '../components/date-field'
 import { Avatar, Badge, Button, Card, Checkbox, EmptyState, Field, Input, PageHeader, Select, Spinner, Textarea, useToast } from '../components/ui'
 
 const TABS = [
@@ -1290,8 +1291,8 @@ function Incidents({ data }: { data: LeaderDashboardData }) {
               ))}
             </Select>
           </Field>
-          <Field label="When it happened" hint="Leave empty for now.">
-            <Input type="datetime-local" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} />
+          <Field label="When it happened" hint="Leave empty for now. Date DD/MM/YYYY · Time HH:MM (24-hour).">
+            <DateTimeInput value={occurredAt} onChange={setOccurredAt} aria-label="When it happened" />
           </Field>
         </div>
         <Field label="What happened">

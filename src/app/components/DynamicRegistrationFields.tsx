@@ -6,6 +6,7 @@ import { formatHikerName, formatHikerNameLive } from '../../shared/hiker-name'
 import { HIKING_YEAR_LABELS, hikingYearsLabelForStored } from '../../shared/hiking-years'
 import { RELATIONSHIPS } from '../lib/profile-options'
 import { CountrySelect } from './country-select'
+import { DateInput } from './date-field'
 import { Field, Input, Select, Textarea } from './ui'
 import { InternationalPhoneInput } from './phone-input'
 
@@ -229,7 +230,7 @@ export function RegistrationFieldControl({ field, value, onChange, disabled, pre
     case 'date':
       return (
         <Field label={fieldLabel(field)} hint={field.help ? `${field.help} Date format: DD/MM/YYYY (Day/Month/Year).` : 'Date format: DD/MM/YYYY (Day/Month/Year).'}>
-          <Input type="date" lang="en-GB" disabled={ro} required={field.required} value={asString(value)} onChange={(e) => set(e.target.value)} />
+          <DateInput disabled={ro} required={field.required} value={asString(value)} onChange={(next) => set(next)} />
         </Field>
       )
     case 'email':

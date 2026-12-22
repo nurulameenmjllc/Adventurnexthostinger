@@ -44,6 +44,7 @@ import {
   useMe,
   verifyEnvContribution,
 } from '../lib/api'
+import { DateInput } from '../components/date-field'
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Skeleton, Textarea, useToast } from '../components/ui'
 import { formatDateDMY } from '../lib/format'
 
@@ -899,11 +900,11 @@ export function LeaveNoTrace() {
               <Textarea value={cInstructions} onChange={(e) => setCInstructions(e.target.value)} rows={3} />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Starts">
-                <Input type="date" value={cStarts} onChange={(e) => setCStarts(e.target.value)} />
+              <Field label="Starts" hint="Date format: DD/MM/YYYY (Day/Month/Year).">
+                <DateInput value={cStarts} onChange={setCStarts} />
               </Field>
-              <Field label="Ends">
-                <Input type="date" value={cEnds} onChange={(e) => setCEnds(e.target.value)} />
+              <Field label="Ends" hint="Date format: DD/MM/YYYY (Day/Month/Year).">
+                <DateInput value={cEnds} onChange={setCEnds} />
               </Field>
             </div>
             <div className="flex gap-2">

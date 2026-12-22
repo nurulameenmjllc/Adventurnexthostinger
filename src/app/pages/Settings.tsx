@@ -9,6 +9,7 @@ import { canonicalCountry } from '../../shared/community'
 import { formatHikerName, formatHikerNameLive } from '../../shared/hiker-name'
 import { formatDmyDate } from '../../shared/date'
 import { UndertakingDialog, UndertakingSections } from '../components/undertaking'
+import { DateInput } from '../components/date-field'
 import { Avatar, Badge, Button, ConfirmDialog, ConsentLinkBox, Field, Input, PageHeader, Select, Textarea, useToast } from '../components/ui'
 import { InternationalPhoneInput } from '../components/phone-input'
 import { LogoManager } from '../components/LogoManager'
@@ -1292,7 +1293,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
               <CountrySelect value={value.nationality} onChange={(nationality) => setForm({ ...value, nationality })} />
             </Field>
             <Field label="Date of birth" hint="Shown only on your own profile. Date format: DD/MM/YYYY (Day/Month/Year).">
-              <Input type="date" lang="en-GB" value={value.dateOfBirth} onChange={(e) => setForm({ ...value, dateOfBirth: e.target.value })} />
+              <DateInput value={value.dateOfBirth} onChange={(next) => setForm({ ...value, dateOfBirth: next })} />
             </Field>
             <div id="profile-gender" className="scroll-mt-4">
               <Field label="Gender" hint="Optional. Visible only to the master admin on a hike manifest.">

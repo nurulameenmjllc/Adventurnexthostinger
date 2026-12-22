@@ -1,6 +1,7 @@
 import { Clock, MapPin, Navigation, ShieldAlert, Star, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { DateTimeInput } from './date-field'
 import { Avatar, Button, Dialog, Skeleton, inputClass, useToast } from './ui'
 import { api, useApiMutation, useCarpool, useDriverCarpoolPrefs, saveDriverCarpoolPrefs, useCarryForwardInfo, carryForwardCarpool, flagCarpoolRide } from '../lib/api'
 import { avatarUrl, formatDateTimeDMY } from '../lib/format'
@@ -257,7 +258,8 @@ function OfferForm({ open, onClose, board, offer, tripId }: {
           <input className={inputClass + ' mt-1'} value={meetingPoint} onChange={(e) => setMeetingPoint(e.target.value)} placeholder="e.g. Al Majaz Park" />
         </label>
         <label className="block text-[12px] font-medium">Departure time
-          <input type="datetime-local" className={inputClass + ' mt-1'} value={departureAt} onChange={(e) => setDepartureAt(e.target.value)} />
+          <DateTimeInput wrapperClassName="mt-1" value={departureAt} onChange={setDepartureAt} aria-label="Departure time" />
+          <span className="mt-1 block text-[11px] font-normal text-muted">Date DD/MM/YYYY · Time HH:MM (24-hour).</span>
         </label>
         <label className="block text-[12px] font-medium">Passenger seats
           <input type="number" min={1} max={maxSeats} className={inputClass + ' mt-1'} value={seats} onChange={(e) => setSeats(e.target.value)} />
@@ -497,8 +499,8 @@ function SettingsDialog({ open, onClose, settings, tripId }: {
           <input type="number" min={1} max={CARPOOL_MAX_SEATS} className={inputClass + ' mt-1'} value={maxSeats} onChange={(e) => setMaxSeats(e.target.value)} />
         </label>
         <label className="block text-[12px] font-medium">Booking deadline
-          <input type="datetime-local" className={inputClass + ' mt-1'} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
-          <span className="mt-1 block text-[11px] font-normal text-muted">Empty means the hike start time.</span>
+          <DateTimeInput wrapperClassName="mt-1" value={deadline} onChange={setDeadline} aria-label="Booking deadline" />
+          <span className="mt-1 block text-[11px] font-normal text-muted">Date DD/MM/YYYY · Time HH:MM (24-hour). Empty means the hike start time.</span>
         </label>
         <label className="flex items-center gap-2 text-[12px] font-medium">
           <input type="checkbox" checked={waitlist} onChange={(e) => setWaitlist(e.target.checked)} /> Allow a waitlist

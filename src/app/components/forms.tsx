@@ -31,6 +31,7 @@ import { canonicalCountry } from '../../shared/community'
 import { GEAR_ITEMS, type GearKey } from '../../shared/gear'
 import { GearOption } from './gear'
 import { CountrySelect } from './country-select'
+import { DateInput, DateTimeInput } from './date-field'
 import { TrailPicker, NEW_TRAIL } from './trail-picker'
 import { Button, Checkbox, Dialog, Field, Input, Select, Textarea, useFieldId, useToast } from './ui'
 
@@ -1094,29 +1095,28 @@ export function TripForm({
           />
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={form.category === 'social' ? 'Event starts' : 'Hike starts'} hint="Date format: DD/MM/YYYY (Day/Month/Year)." error={errors.when}>
-            <FieldInput
+          <Field
+            label={form.category === 'social' ? 'Event starts' : 'Hike starts'}
+            hint="Date DD/MM/YYYY · Time HH:MM (24-hour)."
+            error={errors.when}
+          >
+            <DateTimeInput
               required
               name="when"
-              type="datetime-local"
-              lang="en-GB"
               value={form.when}
-              onChange={(e) => setForm({ ...form, when: e.target.value })}
+              onChange={(next) => setForm({ ...form, when: next })}
             />
           </Field>
           <Field
             label={form.category === 'social' ? 'Event ends' : 'Hike ends'}
-            hint="Required. The expected finish time. Date format: DD/MM/YYYY (Day/Month/Year)."
+            hint="Required. Date DD/MM/YYYY · Time HH:MM (24-hour)."
             error={errors.ends}
           >
-            <FieldInput
-              type="datetime-local"
-              lang="en-GB"
-              min={form.when || undefined}
+            <DateTimeInput
               required
               name="ends"
               value={form.ends}
-              onChange={(e) => setForm({ ...form, ends: e.target.value })}
+              onChange={(next) => setForm({ ...form, ends: next })}
             />
           </Field>
         </div>
@@ -1311,14 +1311,11 @@ export function TripForm({
               </Field>
               {form.repeat !== 'none' && (
                 <Field label="Last event" hint={`${RECURRENCES.find((r) => r.key === form.repeat)?.hint ?? ''} Date format: DD/MM/YYYY (Day/Month/Year).`} error={errors.repeatUntil}>
-                  <FieldInput
+                  <DateInput
                     required
                     name="repeatUntil"
-                    type="date"
-                    lang="en-GB"
-                    min={form.when.slice(0, 10) || undefined}
                     value={form.repeatUntil}
-                    onChange={(e) => setForm({ ...form, repeatUntil: e.target.value })}
+                    onChange={(next) => setForm({ ...form, repeatUntil: next })}
                   />
                 </Field>
               )}

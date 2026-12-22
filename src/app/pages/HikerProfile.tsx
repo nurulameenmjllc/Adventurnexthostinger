@@ -8,6 +8,7 @@ import { GearGlyph } from '../components/gear'
 import { GEAR_ITEMS } from '../../shared/gear'
 import { LogRow } from '../components/logs'
 import { DateBlock, MountainScene, NO_ROUTE_LABEL, distanceLabel, hasRoute } from '../components/trail'
+import { DateInput } from '../components/date-field'
 import { Avatar, BadgeChips, Button, Card, ConfirmDialog, Dialog, Field, Input, Select, EmptyState, Skeleton, Textarea, useToast } from '../components/ui'
 import { InternationalPhoneInput } from '../components/phone-input'
 import {
@@ -776,11 +777,9 @@ export function HikerProfile() {
                 </Select>
               </Field>
               <Field label="Date of birth" hint="Date format: DD/MM/YYYY (Day/Month/Year).">
-                <Input
-                  type="date"
-                  lang="en-GB"
+                <DateInput
                   value={adminEdit.dateOfBirth}
-                  onChange={(e) => setAdminEdit({ ...adminEdit, dateOfBirth: e.target.value })}
+                  onChange={(next) => setAdminEdit({ ...adminEdit, dateOfBirth: next })}
                 />
               </Field>
               <Field label="Gender">
@@ -800,11 +799,9 @@ export function HikerProfile() {
                 />
               </Field>
               <Field label="Date of joining" hint="Date format: DD/MM/YYYY (Day/Month/Year).">
-                <Input
-                  type="date"
-                  lang="en-GB"
+                <DateInput
                   value={adminEdit.joinedOn}
-                  onChange={(e) => setAdminEdit({ ...adminEdit, joinedOn: e.target.value })}
+                  onChange={(next) => setAdminEdit({ ...adminEdit, joinedOn: next })}
                 />
               </Field>
             </div>

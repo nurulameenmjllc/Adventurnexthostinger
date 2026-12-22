@@ -7,6 +7,7 @@ import { AdminNewsPanel } from '../components/AdminNewsPanel'
 import { AdminReviewsPanel } from '../components/AdminReviewsPanel'
 import { AdminCommunityPanel } from '../components/AdminCommunityPanel'
 import { AdminRamblerPanel } from '../components/AdminRamblerPanel'
+import { DateTimeInput } from '../components/date-field'
 import { Button, ConfirmDialog, Field, Input, PageHeader, Textarea, useToast } from '../components/ui'
 import { formatDateDMY } from '../lib/format'
 import { resetSiteContent, saveSiteContent, useMe, useSiteContent } from '../lib/api'
@@ -272,13 +273,13 @@ function HiddenFeaturesEditor({ value, onChange }: { value: string; onChange: (n
             </label>
             <label className="block">
               <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">Reactivate at</span>
-              <input
-                type="datetime-local" lang="en-GB"
+              <DateTimeInput
                 value={row.until}
-                onChange={(e) => patch(row.id, { until: e.target.value })}
+                onChange={(next) => patch(row.id, { until: next })}
                 className="h-9 w-full rounded-control border border-line-strong bg-surface px-2.5 text-[12.5px] text-fg outline-none focus:border-pine"
+                wrapperClassName="flex flex-wrap gap-2"
               />
-              <span className="mt-1 block text-[11px] text-faint">Date format: DD/MM/YYYY (Day/Month/Year).</span>
+              <span className="mt-1 block text-[11px] text-faint">Date format: DD/MM/YYYY (Day/Month/Year) · Time HH:MM (24-hour).</span>
             </label>
           </div>
                       <div className="mt-2 flex items-center justify-between gap-3">
