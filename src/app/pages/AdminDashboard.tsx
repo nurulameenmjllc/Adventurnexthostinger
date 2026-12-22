@@ -324,6 +324,7 @@ export function AdminDashboard() {
         </a>
       </section>
 
+      {master && (
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Safety records needing attention</h2>
 
@@ -398,7 +399,9 @@ export function AdminDashboard() {
           </p>
         ) : null}
       </section>
+      )}
 
+      {master && (
       <section id="gender-gaps" className="mt-7 scroll-mt-6">
         <h2 className="text-[14px] font-semibold">Gender not recorded</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -437,6 +440,7 @@ export function AdminDashboard() {
           </ul>
         )}
       </section>
+      )}
 
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Possible duplicate hikes</h2>
@@ -523,7 +527,7 @@ export function AdminDashboard() {
         />
       </section>
 
-      <JuniorManagementPanel master={master} />
+      {master && <JuniorManagementPanel master={master} />}
 
       <AdminBackupPanel master={master} />
 
@@ -533,6 +537,7 @@ export function AdminDashboard() {
 
       {master && <AdminRamblerPanel />}
 
+      {master && (
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Reconciliation</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -623,6 +628,7 @@ export function AdminDashboard() {
           </>
         ) : null}
       </section>
+      )}
 
       <AdminLogRepairPanel selected={repairHiker} onSelect={setRepairHiker} />
 
@@ -671,6 +677,7 @@ export function AdminDashboard() {
         )}
       </section>
 
+      {master && (
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Recent audit entries</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -705,6 +712,7 @@ export function AdminDashboard() {
           </ul>
         )}
       </section>
+      )}
 
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Quick actions</h2>
