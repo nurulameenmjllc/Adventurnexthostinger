@@ -30,7 +30,7 @@ function counts(details: string | null): string {
  * Bulk hike import and export. Master admin only, on the page and on every
  * request: the worker refuses the same routes for anyone else.
  */
-export function ImportExportAdmin() {
+export function ImportExportAdmin({ embedded = false }: { embedded?: boolean } = {}) {
   const { data: me } = useMe()
   const master = Boolean(me?.user.isMasterAdmin)
   const client = useQueryClient()
@@ -67,13 +67,15 @@ export function ImportExportAdmin() {
   const result = upload.data
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
-      <PageHeader
-        title="Hikes import and export"
-        subtitle="Add many hikes from a spreadsheet, and download the whole schedule as a CSV file. Master admin only."
-      />
+    <div className={embedded ? '' : 'mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8'}>
+      {!embedded && (
+        <PageHeader
+          title="Hikes import and export"
+          subtitle="Add many hikes from a spreadsheet, and download the whole schedule as a CSV file. Master admin only."
+        />
+      )}
 
-      <Card className="mt-5 p-4">
+      <Card className={embedded ? 'p-4' : 'mt-5 p-4'}>
         <div className="flex items-center gap-2">
           <Upload className="size-4 text-accent" aria-hidden />
           <h2 className="text-[14px] font-semibold">Import hikes</h2>

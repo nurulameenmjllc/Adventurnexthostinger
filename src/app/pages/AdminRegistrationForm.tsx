@@ -55,7 +55,7 @@ function sectionOrderOf(fields: RegistrationField[]): string[] {
   return out.length ? out : ['Member details']
 }
 
-export function AdminRegistrationFormPage() {
+export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { data: me } = useMe()
   const toast = useToast()
   const client = useQueryClient()
@@ -254,11 +254,13 @@ export function AdminRegistrationFormPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-8 sm:px-8">
-      <PageHeader
-        title="Hiker registration form customisation"
-        subtitle="Add, rename, reorder, enable or hide fields, then save a draft and publish when ready. Renaming a field never changes where its answers are stored, and hiding a field never deletes member data."
-      />
+    <div className={embedded ? '' : 'mx-auto max-w-[1120px] px-5 py-8 sm:px-8'}>
+      {!embedded && (
+        <PageHeader
+          title="Hiker registration form customisation"
+          subtitle="Add, rename, reorder, enable or hide fields, then save a draft and publish when ready. Renaming a field never changes where its answers are stored, and hiding a field never deletes member data."
+        />
+      )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2 rounded-tile border border-line bg-surface p-3 text-[12.5px] text-muted">
         <span className="metric inline-flex h-6 items-center rounded-full border border-line bg-surface-2 px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.06em]">
@@ -523,7 +525,7 @@ export function AdminRegistrationFormPage() {
       </Dialog>
 
       <p className="mt-6 text-[12px] text-faint">
-        <Link to="/admin/dashboard" className="font-medium text-accent hover:underline">Back to Admin Dashboard</Link>
+        <Link to="/admin?tab=members" className="font-medium text-accent hover:underline">Back to Admin Panel</Link>
       </p>
     </div>
   )

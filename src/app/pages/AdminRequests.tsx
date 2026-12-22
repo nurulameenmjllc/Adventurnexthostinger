@@ -48,7 +48,7 @@ function statusChip(status: string) {
   )
 }
 
-export function AdminRequests() {
+export function AdminRequests({ embedded = false }: { embedded?: boolean } = {}) {
   const toast = useToast()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -424,11 +424,13 @@ export function AdminRequests() {
   }
 
   return (
-    <div className="mx-auto max-w-[1000px] px-5 py-6 sm:px-8 sm:py-8">
-      <PageHeader
-        title="Requests & Notifications"
-        subtitle="All member requests that need an Admin decision, plus website and community notifications, in one place."
-      />
+    <div className={embedded ? '' : 'mx-auto max-w-[1000px] px-5 py-6 sm:px-8 sm:py-8'}>
+      {!embedded && (
+        <PageHeader
+          title="Requests & Notifications"
+          subtitle="All member requests that need an Admin decision, plus website and community notifications, in one place."
+        />
+      )}
 
       {isLoading ? (
         <div className="mt-5 grid gap-3">

@@ -313,7 +313,7 @@ function HiddenFeaturesEditor({ value, onChange }: { value: string; onChange: (n
   )
 }
 
-export function AdminSite() {
+export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
   const { data: me } = useMe()
   const isMasterAdmin = Boolean(me?.user.isMasterAdmin)
   const { data: site } = useSiteContent()
@@ -421,7 +421,8 @@ export function AdminSite() {
     )
 
   return (
-    <div className="mx-auto max-w-[820px] px-5 py-6 pb-28 sm:px-8 sm:py-8">
+    <div className={embedded ? '' : 'mx-auto max-w-[820px] px-5 py-6 pb-28 sm:px-8 sm:py-8'}>
+      {!embedded && (
       <PageHeader
         title="Customize site"
         subtitle="Change the words, colours and menu across the website. Saved changes are live for every visitor."
@@ -431,8 +432,9 @@ export function AdminSite() {
           </Button>
         }
       />
+      )}
 
-      <div className="sticky top-0 z-10 -mx-5 bg-bg/95 px-5 py-2 backdrop-blur sm:-mx-8 sm:px-8">
+      <div className={embedded ? 'sticky top-0 z-10 bg-bg/95 py-2 backdrop-blur' : 'sticky top-0 z-10 -mx-5 bg-bg/95 px-5 py-2 backdrop-blur sm:-mx-8 sm:px-8'}>
         <div className="flex flex-wrap gap-1.5">
           {SITE_GROUPS.map((item) => (
           <button
@@ -478,20 +480,23 @@ export function AdminSite() {
       </div>
 
       <p className="mt-2 text-[12px] text-faint">
-        Tip: the logo image and the homepage hero photo are uploaded in Settings → Site branding. Restoring the shipped copy also restores the
-        default colours. Menu toggles hide a page from the sidebar; the page itself stays reachable by link.
+        Tip: the logo image and the homepage hero photo are uploaded in Admin Panel → Website &amp; Customisation → Branding &amp; images.
+        Restoring the shipped copy also restores the default colours. Menu toggles hide a page from the sidebar; the page itself stays reachable by
+        link.
       </p>
 
       {/* Kept here rather than the master-only dashboard so every admin can
           manage the homepage news and see why the reviews sync is healthy. */}
-      <div className="mt-7 border-t border-line pt-1">
-        <AdminNewsPanel />
-        <AdminReviewsPanel />
-        <AdminCommunityPanel />
-        {isMasterAdmin && <AdminRamblerPanel />}
-      </div>
+      {!embedded && (
+        <div className="mt-7 border-t border-line pt-1">
+          <AdminNewsPanel />
+          <AdminReviewsPanel />
+          <AdminCommunityPanel />
+          {isMasterAdmin && <AdminRamblerPanel />}
+        </div>
+      )}
 
-      <div className="sticky bottom-0 z-20 -mx-5 mt-5 flex flex-wrap items-center gap-2 border-t border-line bg-surface/95 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+      <div className={embedded ? 'sticky bottom-0 z-20 mt-5 flex flex-wrap items-center gap-2 border-t border-line bg-surface/95 py-3 backdrop-blur' : 'sticky bottom-0 z-20 -mx-5 mt-5 flex flex-wrap items-center gap-2 border-t border-line bg-surface/95 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8'}>
         <p className="min-w-0 flex-1 text-[12px] text-muted">
           {dirty ? 'You have unsaved changes.' : 'Everything here is saved.'}
         </p>

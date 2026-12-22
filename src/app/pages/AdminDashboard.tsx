@@ -232,10 +232,16 @@ function JuniorManagementPanel({ master }: { master: boolean }) {
   )
 }
 
-export function AdminDashboard() {
+export type AdminDashboardPart =
+  | 'overview' | 'safety' | 'gender' | 'duplicates' | 'juniors' | 'backup'
+  | 'storage' | 'master' | 'rambler' | 'reconciliation' | 'logrepair'
+  | 'hidden' | 'audit' | 'quick'
+
+export function AdminDashboard({ only, embedded = false }: { only?: AdminDashboardPart[]; embedded?: boolean } = {}) {
   const queryClient = useQueryClient()
   const { data: me } = useMe()
   const master = Boolean(me?.user.isMasterAdmin)
+  const show = (part: AdminDashboardPart) => !only || only.includes(part)
 
   const missing = useMissingEmergency(master)
   const missingGender = useMissingGender(master)
@@ -290,12 +296,15 @@ export function AdminDashboard() {
   const count = (value: number | undefined) => (value === undefined ? '—' : String(value))
 
   return (
-    <div className="mx-auto max-w-[900px] px-5 py-6 sm:px-8 sm:py-8">
-      <PageHeader
-        title={master ? 'Master Administration' : 'Admin Dashboard'}
-        subtitle={master ? 'Platform-wide safety and member oversight. Emergency details are only visible to the master admin.' : 'Operational overview and management.'}
-      />
+    <div className={embedded ? '' : 'mx-auto max-w-[900px] px-5 py-6 sm:px-8 sm:py-8'}>
+      {!embedded && (
+        <PageHeader
+          title={master ? 'Master Administration' : 'Admin Dashboard'}
+          subtitle={master ? 'Platform-wide safety and member oversight. Emergency details are only visible to the master admin.' : 'Operational overview and management.'}
+        />
+      )}
 
+      {show('overview') && (
       <section className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
         <Stat label="Hikers" value={count(hikers.data?.items.length)} icon={<Users className="size-4" aria-hidden />} />
         <Stat label="Trails" value={count(trails.data?.items.length)} icon={<Mountain className="size-4" aria-hidden />} />
@@ -317,8 +326,9 @@ export function AdminDashboard() {
           />
         </a>
       </section>
+      )}
 
-      {master && (
+      {show('safety') && master && (
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Safety records needing attention</h2>
 
@@ -395,7 +405,7 @@ export function AdminDashboard() {
       </section>
       )}
 
-      {master && (
+      {show('gender') && master && (
       <section id="gender-gaps" className="mt-7 scroll-mt-6">
         <h2 className="text-[14px] font-semibold">Gender not recorded</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -436,6 +446,7 @@ export function AdminDashboard() {
       </section>
       )}
 
+      {show('duplicates') && (
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Possible duplicate hikes</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -520,18 +531,19 @@ export function AdminDashboard() {
           loading={merge.isPending}
         />
       </section>
+      )}
 
-      {master && <JuniorManagementPanel master={master} />}
+      {show('juniors') && master && <JuniorManagementPanel master={master} />}
 
-      <AdminBackupPanel master={master} />
+      {show('backup') && <AdminBackupPanel master={master} />}
 
-      <AdminStoragePanel />
+      {show('storage') && <AdminStoragePanel />}
 
-      <AdminMasterPanel master={master} ownEmail={me?.user.email ?? ''} hikerList={hikers.data?.items ?? []} />
+      {show('master') && <AdminMasterPanel master={master} ownEmail={me?.user.email ?? ''} hikerList={hikers.data?.items ?? []} />}
 
-      {master && <AdminRamblerPanel />}
+      {show('rambler') && master && <AdminRamblerPanel />}
 
-      {master && (
+      {show('reconciliation') && master && (
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Reconciliation</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -624,8 +636,9 @@ export function AdminDashboard() {
       </section>
       )}
 
-      <AdminLogRepairPanel selected={repairHiker} onSelect={setRepairHiker} />
+      {show('logrepair') && <AdminLogRepairPanel selected={repairHiker} onSelect={setRepairHiker} />}
 
+      {show('hidden') && (
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Trails hidden from the library</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -670,8 +683,9 @@ export function AdminDashboard() {
           </ul>
         )}
       </section>
+      )}
 
-      {master && (
+      {show('audit') && master && (
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Recent audit entries</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -708,20 +722,21 @@ export function AdminDashboard() {
       </section>
       )}
 
+      {show('quick') && (
       <section className="mt-7">
         <h2 className="text-[14px] font-semibold">Quick actions</h2>
         <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { to: '/hikers', label: 'Manage hikers', hint: 'Profiles, safety details and badges.' },
             { to: '/schedule', label: 'Manage hikes', hint: 'Plan, edit or cancel a scheduled hike.' },
-            { to: '/admin/requests', label: 'Requests & Notifications', hint: 'Pending member requests and admin notifications in one place.' },
-            { to: '/admin/site', label: 'Customize site', hint: 'Copy, colours and menu toggles.' },
+            { to: '/admin?tab=requests', label: 'Requests & Notifications', hint: 'Pending member requests and admin notifications in one place.' },
+            { to: '/admin?tab=website', label: 'Customize site', hint: 'Copy, colours and menu toggles.' },
             ...(master ? [
-              { to: '/admin/analytics', label: 'Analytics', hint: 'Hikers, hikes, RSVPs and trail popularity.' },
-              { to: '/admin/safety-review', label: 'Safety review', hint: 'Open closing checklists, incidents and follow-up actions.' },
-              { to: '/admin/import-export', label: 'Hikes import and export', hint: 'Add many hikes from a CSV file, or download the schedule.' },
+              { to: '/admin?tab=reports', label: 'Analytics', hint: 'Hikers, hikes, RSVPs and trail popularity.' },
+              { to: '/admin?tab=community', label: 'Safety review', hint: 'Open closing checklists, incidents and follow-up actions.' },
+              { to: '/admin?tab=reports', label: 'Hikes import and export', hint: 'Add many hikes from a CSV file, or download the schedule.' },
             ] : []),
-            { to: '/admin/registration-form', label: 'Hiker Registration Form', hint: 'Add, hide and reorder registration fields. Draft, preview and publish.' },
+            { to: '/admin?tab=members', label: 'Hiker Registration Form', hint: 'Add, hide and reorder registration fields. Draft, preview and publish.' },
           ].map((action) => (
             <Link
               key={action.to}
@@ -734,6 +749,7 @@ export function AdminDashboard() {
           ))}
         </div>
       </section>
+      )}
     </div>
   )
 }

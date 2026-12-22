@@ -3,15 +3,17 @@ import { Car, Users, MapPin, TrendingUp } from 'lucide-react'
 import { PageHeader, Skeleton } from '../components/ui'
 import { useCarpoolUtilization } from '../lib/api'
 
-export function CarpoolUtilization() {
+export function CarpoolUtilization({ embedded = false }: { embedded?: boolean } = {}) {
   const util = useCarpoolUtilization()
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
-      <PageHeader
-        title="Carpool Utilization"
-        subtitle="Seats offered, confirmed and needed across the hikes you operate."
-      />
+    <div className={embedded ? '' : 'mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8'}>
+      {!embedded && (
+        <PageHeader
+          title="Carpool Utilization"
+          subtitle="Seats offered, confirmed and needed across the hikes you operate."
+        />
+      )}
 
       {util.isLoading ? (
         <Skeleton className="h-32 rounded-card" />

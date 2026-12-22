@@ -3,7 +3,7 @@ import { BarChart3, TrendingUp, Users, Mountain, Calendar, Activity } from 'luci
 import { PageHeader, Skeleton } from '../components/ui'
 import { useMe, useAnalyticsOverview, useAnalyticsTrails, useAnalyticsHikers, useAnalyticsHomepage } from '../lib/api'
 
-export function AnalyticsDashboard() {
+export function AnalyticsDashboard({ embedded = false }: { embedded?: boolean } = {}) {
   const { data: me } = useMe()
   const master = Boolean(me?.user.isMasterAdmin)
 
@@ -21,11 +21,13 @@ export function AnalyticsDashboard() {
   }
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
-      <PageHeader
-        title="Analytics Dashboard"
-        subtitle="Platform-wide metrics and engagement insights."
-      />
+    <div className={embedded ? '' : 'mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8'}>
+      {!embedded && (
+        <PageHeader
+          title="Analytics Dashboard"
+          subtitle="Platform-wide metrics and engagement insights."
+        />
+      )}
 
       {/* Overview stats */}
       <section className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">

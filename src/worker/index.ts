@@ -91,6 +91,7 @@ for (const path of [
   '/trailblazers',
   '/settings',
   '/photo-of-month',
+  '/admin',
   '/admin/site',
   '/admin/import-export',
   '/admin/analytics',

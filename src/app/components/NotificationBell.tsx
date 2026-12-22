@@ -90,7 +90,7 @@ export function NotificationBell() {
                 {pendingItems.slice(0, 5).map((item) => (
                   <li key={item.key}>
                     <Link
-                      to={`/admin/requests?request=${encodeURIComponent(item.key)}`}
+                      to={`/admin?tab=requests&request=${encodeURIComponent(item.key)}`}
                       onClick={() => setOpen(false)}
                       className="block px-3 py-2.5 transition-colors hover:bg-raised/40"
                     >
@@ -110,7 +110,7 @@ export function NotificationBell() {
               </ul>
               {pendingItems.length > 5 && (
                 <Link
-                  to="/admin/requests?status=pending"
+                  to="/admin?tab=requests&status=pending"
                   onClick={() => setOpen(false)}
                   className="block border-t border-line/50 px-3 py-2 text-[12px] font-medium text-pine hover:underline"
                 >
@@ -133,7 +133,7 @@ export function NotificationBell() {
                 {historyItems.slice(0, 10).map((n) => (
                   <li key={n.id}>
                     <Link
-                      to={n.link || '/admin/requests'}
+                      to={n.link || '/admin?tab=requests'}
                       onClick={() => void handleNotificationClick(n.id)}
                       className="block px-3 py-2.5 transition-colors hover:bg-raised/40"
                     >
@@ -176,7 +176,7 @@ export function NotificationBell() {
               </ul>
             )}
             <Link
-              to="/admin/requests"
+              to="/admin?tab=requests"
               onClick={() => setOpen(false)}
               className="block border-t border-line px-3 py-2 text-[12px] font-medium text-pine hover:underline"
             >

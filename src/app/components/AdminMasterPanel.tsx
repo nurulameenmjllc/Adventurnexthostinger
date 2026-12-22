@@ -47,15 +47,20 @@ const errorText = (error: unknown, fallback: string) =>
  * masterGuard-checked on the server; the dashboard only renders this panel
  * for a master, and the queries stay off until then.
  */
+export type AdminMasterPart = 'admins' | 'merge' | 'demo' | 'orphans' | 'funnel'
+
 export function AdminMasterPanel({
   master,
   ownEmail,
   hikerList,
+  parts,
 }: {
   master: boolean
   ownEmail: string
   hikerList: HikerWithStats[]
+  parts?: AdminMasterPart[]
 }) {
+  const show = (part: AdminMasterPart) => !parts || parts.includes(part)
   const queryClient = useQueryClient()
   const admins = useAdminEmails(master)
   const orphans = useOrphans(master)
@@ -186,7 +191,8 @@ export function AdminMasterPanel({
   return (
     <>
       {/* Admin accounts --------------------------------------------------- */}
-      <section className="mt-7">
+      {show('admins') && (
+      <section className="mt-7 first:mt-0">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold">
           <ShieldCheck className="size-4" aria-hidden /> Admin accounts
         </h2>
@@ -239,9 +245,11 @@ export function AdminMasterPanel({
           </ul>
         )}
       </section>
+      )}
 
       {/* Duplicate profiles ----------------------------------------------- */}
-      <section className="mt-7">
+      {show('merge') && (
+      <section className="mt-7 first:mt-0">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold">
           <Users className="size-4" aria-hidden /> Merge duplicate profiles
         </h2>
@@ -281,9 +289,11 @@ export function AdminMasterPanel({
         </div>
         <Notice notice={mergeNotice} />
       </section>
+      )}
 
       {/* Demo profiles ----------------------------------------------------- */}
-      <section className="mt-7">
+      {show('demo') && (
+      <section className="mt-7 first:mt-0">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold">
           <Sparkles className="size-4" aria-hidden /> Starter demo profiles
         </h2>
@@ -323,9 +333,11 @@ export function AdminMasterPanel({
         )}
         <Notice notice={demoNotice} />
       </section>
+      )}
 
       {/* Orphan records ---------------------------------------------------- */}
-      <section className="mt-7">
+      {show('orphans') && (
+      <section className="mt-7 first:mt-0">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold">
           <Trash2 className="size-4" aria-hidden /> Leftover records
         </h2>
@@ -371,9 +383,11 @@ export function AdminMasterPanel({
         )}
         <Notice notice={cleanNotice} />
       </section>
+      )}
 
       {/* Sign-in funnel ---------------------------------------------------- */}
-      <section className="mt-7">
+      {show('funnel') && (
+      <section className="mt-7 first:mt-0">
         <h2 className="text-[14px] font-semibold">Sign-in funnel (30 days)</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           Where people start signing in or registering, and how many finish. Abandonments are starts that never
@@ -423,6 +437,7 @@ export function AdminMasterPanel({
           </>
         )}
       </section>
+      )}
 
       <ConfirmDialog
         open={Boolean(demoting)}

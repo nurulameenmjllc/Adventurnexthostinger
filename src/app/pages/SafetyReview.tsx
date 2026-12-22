@@ -119,7 +119,7 @@ function SafetyRow({ item }: { item: SafetyReviewItem }) {
   )
 }
 
-export function SafetyReview() {
+export function SafetyReview({ embedded = false }: { embedded?: boolean } = {}) {
   const { data: me } = useMe()
   const master = Boolean(me?.user.isMasterAdmin)
   const review = useSafetyReview(master)
@@ -138,11 +138,13 @@ export function SafetyReview() {
   }
 
   return (
-    <div className="mx-auto max-w-[900px] px-5 py-6 sm:px-8 sm:py-8">
-      <PageHeader
-        title="Safety review"
-        subtitle="Every hike with a safety record still open: a missing closing checklist, someone not accounted for, an incident, or a follow-up action that still needs work."
-      />
+    <div className={embedded ? '' : 'mx-auto max-w-[900px] px-5 py-6 sm:px-8 sm:py-8'}>
+      {!embedded && (
+        <PageHeader
+          title="Safety review"
+          subtitle="Every hike with a safety record still open: a missing closing checklist, someone not accounted for, an incident, or a follow-up action that still needs work."
+        />
+      )}
 
       <section className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         <Stat label="Open hikes" value={counts ? String(counts.hikes) : '—'} icon={<ShieldAlert className="size-4" aria-hidden />} />

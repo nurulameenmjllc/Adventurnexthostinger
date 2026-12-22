@@ -55,6 +55,7 @@ const loaders = {
   settings: () => import('./pages/Settings').then((m) => ({ default: m.Settings })),
   discoverTrailLink: () => import('./pages/Discover').then((m) => ({ default: m.DiscoverTrailLink })),
   notFound: () => import('./pages/NotFound').then((m) => ({ default: m.NotFound })),
+  adminPanel: () => import('./pages/AdminPanel').then((m) => ({ default: m.AdminPanel })),
   adminSite: () => import('./pages/AdminSite').then((m) => ({ default: m.AdminSite })),
   adminDashboard: () => import('./pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })),
   carpoolUtilization: () => import('./pages/CarpoolUtilization').then((m) => ({ default: m.CarpoolUtilization })),
@@ -94,6 +95,7 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/privacy': loaders.privacy,
   '/register': loaders.register,
   '/settings': loaders.settings,
+  '/admin': loaders.adminPanel,
   '/admin/site': loaders.adminSite,
   '/admin/dashboard': loaders.adminDashboard,
   '/admin/requests': loaders.adminRequests,
@@ -158,6 +160,7 @@ const Register = page(loaders.register)
 const Settings = page(loaders.settings)
 const DiscoverTrailLink = page(loaders.discoverTrailLink)
 const NotFound = page(loaders.notFound)
+const AdminPanel = page(loaders.adminPanel)
 const AdminSite = page(loaders.adminSite)
 const AdminDashboard = page(loaders.adminDashboard)
 const AdminRequestsPage = page(loaders.adminRequests)
@@ -358,13 +361,13 @@ function Gate() {
     return <SignIn notice="We could not confirm your session. Please sign in again." />
   }
   // Hide admin pages from non-admins: redirect to home instead of rendering.
-  if (location.pathname.startsWith('/admin/') && !me.data?.user?.isAdmin) {
+  if ((location.pathname === '/admin' || location.pathname.startsWith('/admin/')) && !me.data?.user?.isAdmin) {
     return <Navigate to="/" replace />
   }
-  // Master Admin-only pages: ordinary admins are redirected to the admin dashboard.
+  // Master Admin-only pages: ordinary admins are redirected to the Admin Panel.
   const masterOnlyAdminPaths = ['/admin/safety-review', '/admin/import-export', '/admin/analytics']
   if (masterOnlyAdminPaths.includes(location.pathname) && !me.data?.user?.isMasterAdmin) {
-    return <Navigate to="/admin/site" replace />
+    return <Navigate to="/admin" replace />
   }
   // Hide carpool utilization from non-admins: redirect to home instead of rendering.
   if (location.pathname === '/carpool/utilization' && !me.data?.user?.isAdmin) {
@@ -408,6 +411,7 @@ function Gate() {
         <Route path="gear" element={<GearGuide />} />
         <Route path="passport" element={<Passport />} />
         <Route path="badges" element={<Badges />} />
+        <Route path="admin" element={<AdminPanel />} />
         <Route path="admin/site" element={<AdminSite />} />
         <Route path="admin/dashboard" element={<AdminDashboard />} />
         <Route path="admin/requests" element={<AdminRequestsPage />} />
