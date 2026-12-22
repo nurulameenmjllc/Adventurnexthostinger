@@ -361,6 +361,11 @@ function Gate() {
   if (location.pathname.startsWith('/admin/') && !me.data?.user?.isAdmin) {
     return <Navigate to="/" replace />
   }
+  // Master Admin-only pages: ordinary admins are redirected to the admin dashboard.
+  const masterOnlyAdminPaths = ['/admin/dashboard', '/admin/safety-review', '/admin/import-export', '/admin/analytics']
+  if (masterOnlyAdminPaths.includes(location.pathname) && !me.data?.user?.isMasterAdmin) {
+    return <Navigate to="/admin/site" replace />
+  }
   // Hide carpool utilization from non-organisers: redirect to schedule instead of rendering.
   if (location.pathname === '/carpool/utilization' && !me.data?.user?.isAdmin) {
     return <Navigate to="/schedule" replace />
