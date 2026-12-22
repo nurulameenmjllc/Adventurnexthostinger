@@ -161,7 +161,7 @@ export function Shell() {
 
   // `drawer` reserves room for the close button that only the mobile drawer has.
   const sidebar = (drawer = false) => (
-    <div className={cx('flex flex-col px-3.5', drawer ? 'min-h-full py-2.5' : 'h-full overflow-y-auto py-4')}>
+    <div className={cx('flex flex-col px-3.5', drawer ? 'min-h-full py-2.5' : 'py-4')}>
       <div className={cx('flex items-center justify-between', drawer ? 'pl-2 pr-10' : 'px-1.5')}>
         <Wordmark name={siteName} />
         {(me?.user.isAdmin || me?.user.isMasterAdmin) && !drawer && <NotificationBell />}
@@ -271,7 +271,7 @@ export function Shell() {
 
       return (
     <div className="flex h-full overflow-hidden">
-      <aside className="hidden h-full min-h-0 w-[236px] shrink-0 overflow-hidden border-r border-line/70 lg:block">{sidebar()}</aside>
+      <aside className="hidden w-[236px] shrink-0 self-start overflow-y-auto border-r border-line/70 lg:sticky lg:top-0 lg:block lg:max-h-screen">{sidebar()}</aside>
 
       {/* Frosted glass bar: the trail photo behind it stays readable as colour
           while the wordmark and controls keep their contrast. */}
