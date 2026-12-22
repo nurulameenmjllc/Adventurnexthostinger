@@ -13,7 +13,7 @@ let db: DatabaseSync
 let d1: ReturnType<typeof sqliteD1>
 
 const notificationsFor = (sub: string) =>
-  db.prepare(`SELECT type, title FROM notifications WHERE recipient_sub = ? ORDER BY rowid ASC`).all(sub) as { type: string; title: string }[]
+  db.prepare(`SELECT type, title, body FROM notifications WHERE recipient_sub = ? ORDER BY rowid ASC`).all(sub) as { type: string; title: string; body: string }[]
 
 beforeEach(async () => {
   db = new DatabaseSync(':memory:')
@@ -68,7 +68,9 @@ describe('smart carpooling > departure reminders', () => {
 
     // Driver should have a notification
     const driverNotifs = notificationsFor('driver')
-    expect(driverNotifs.some((n) => n.type === 'carpool_departure')).toBe(true)
+    const departureNotice = driverNotifs.find((n) => n.type === 'carpool_departure')
+    expect(departureNotice).toBeTruthy()
+    expect(departureNotice?.body).toMatch(/departs at \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\./)
 
     // At least one confirmed passenger should have a notification
     const riderOneNotifs = notificationsFor('rider-one')

@@ -38,7 +38,7 @@ describe('changeAlertText', () => {
     })
     expect(text).toContain('New hike added: Sunrise Ridge')
     expect(text).toContain('by master@example.com')
-    expect(text).toContain('2026-11-27 21:43 UTC')
+    expect(text).toContain('28/11/2026 01:43 (UAE)')
     expect(text).not.toContain('/api/')
   })
 })

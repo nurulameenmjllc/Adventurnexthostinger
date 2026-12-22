@@ -1,5 +1,6 @@
 import { now } from './db'
 import { createNotification } from './notifications-helper'
+import { formatDmyDateTime } from '../shared/date'
 
 /** Lead time before departure: about 2 hours. */
 const LEAD_MS = 2 * 60 * 60 * 1000
@@ -22,7 +23,7 @@ export async function maybeSendCarpoolDepartureReminders(db: D1Database): Promis
     const offers = await db
       .prepare(
         `SELECT o.id AS offer_id, o.trip_id, o.driver_sub, o.departure_at, o.meeting_point,
-                t.title AS trip_title, t.meeting_point AS trip_meeting_point
+                t.title AS trip_title, t.meeting_point AS trip_meeting_point, t.timezone AS trip_timezone
          FROM trip_ride_offers o
          JOIN trips t ON t.id = o.trip_id
          WHERE o.status IN ('active', 'paused')
@@ -39,6 +40,7 @@ export async function maybeSendCarpoolDepartureReminders(db: D1Database): Promis
         meeting_point: string | null
         trip_title: string
         trip_meeting_point: string | null
+        trip_timezone: string | null
       }>()
 
     for (const offer of offers.results ?? []) {
@@ -72,7 +74,7 @@ export async function maybeSendCarpoolDepartureReminders(db: D1Database): Promis
         if (Number(reserved.meta.changes ?? 0) === 0) continue
 
         const meetingPoint = offer.meeting_point ?? offer.trip_meeting_point ?? 'the meeting point'
-        const departureTime = new Date(offer.departure_at).toLocaleString('en-AE', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+        const departureTime = formatDmyDateTime(Number(offer.departure_at), offer.trip_timezone || 'Asia/Dubai')
         const isDriver = recipientSub === offer.driver_sub
         const title = isDriver ? 'Departure reminder' : 'Your ride departs soon'
         const body = isDriver

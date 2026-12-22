@@ -52,7 +52,7 @@ describe('heat warning', () => {
 describe('local time', () => {
   it('reads the wall clock in the hike time zone', () => {
     expect(localParts(MEET_AT, 'Asia/Dubai')).toMatchObject({ date: '2026-11-28', hour: '06', minute: '30' })
-    expect(localDayLabel(MEET_AT, 'Asia/Dubai')).toBe('Sat 28 Nov')
+    expect(localDayLabel(MEET_AT, 'Asia/Dubai')).toBe('28/11/2026')
   })
 
   it('counts whole days to the hike in that zone', () => {
@@ -79,7 +79,7 @@ describe('forecastFromPayload', () => {
   it('takes the day maximum and the temperature at the start hour', () => {
     expect(forecastFromPayload(payload, MEET_AT, 'Asia/Dubai')).toEqual({
       date: '2026-11-28',
-      dayLabel: 'Sat 28 Nov',
+      dayLabel: '28/11/2026',
       clock: '06:30',
       maxC: 41,
       minC: 24,

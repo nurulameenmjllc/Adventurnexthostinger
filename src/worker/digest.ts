@@ -1,3 +1,4 @@
+import { formatDmyDate } from '../shared/date'
 import { masterEmails } from './admin'
 import { now } from './db'
 import { sendEmail } from './email'
@@ -68,7 +69,7 @@ export function missingEmergencyDigest(
   sentAt: number,
   origin?: string,
 ): { subject: string; text: string } {
-  const day = new Date(sentAt).toISOString().slice(0, 10)
+  const day = formatDmyDate(sentAt, 'Asia/Dubai')
   const report = origin ? `${origin.replace(/\/$/, '')}/admin/dashboard` : null
 
   if (items.length === 0) {

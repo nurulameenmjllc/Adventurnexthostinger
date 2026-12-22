@@ -1,3 +1,4 @@
+import { formatDmyDate } from '../shared/date'
 import { isUnder18 } from '../shared/junior'
 import { ENV_KINDS, ENV_KIND_KEYS, envKindLabel, type EnvActivity, type EnvBoard, type EnvCampaign, type EnvCategoryCount, type EnvContribution, type EnvImpact, type EnvImpactPeriod, type EnvImpactSet, type EnvTrendPoint } from '../shared/leave-no-trace'
 import { id, now } from './db'
@@ -311,7 +312,7 @@ export function envImpactToCsv(rows: Record<string, unknown>[]): string {
   for (const r of rows) {
     lines.push([
       r.title, envKindLabel(String(r.kind ?? '')), r.kind,
-      r.meet_at ? new Date(Number(r.meet_at)).toISOString().slice(0, 10) : '',
+      r.meet_at ? formatDmyDate(Number(r.meet_at), 'Asia/Dubai') : '',
       r.location, r.emirate, r.organiser_name,
       r.report_status === 'approved' ? 'Approved report' : r.report_status === 'submitted' ? 'Awaiting approval' : 'Not reported',
       r.verified_participants,

@@ -121,7 +121,7 @@ describe('missing-emergency digest', () => {
   it('reports an all-clear week rather than an empty list', () => {
     const { subject, text } = missingEmergencyDigest([], Date.UTC(2026, 10, 14), undefined)
     expect(subject).toContain('everyone is covered')
-    expect(text).toContain('2026-11-14')
+    expect(text).toContain('14/11/2026')
     expect(text).toContain('Every member has an emergency contact')
   })
 

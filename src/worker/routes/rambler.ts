@@ -8,6 +8,7 @@ import type { AppContext } from '../env'
 import { readImageUpload } from '../image-metadata'
 import { createNotification } from '../notifications-helper'
 import { storyPrefs } from '../stories'
+import { formatIsoDmy } from '../../shared/date'
 import { isJuniorForDisplay } from '../../shared/junior'
 
 /**
@@ -916,7 +917,7 @@ rambler.post('/:year/finishers', async (c) => {
   await createNotification(db, {
     recipientSub: hikerSub, recipientRole: 'hiker', type: 'rambler_finisher',
     title: `RAMBLER ${row.year} completion verified`,
-    body: `Your verified completion of ${row.name} on ${completedOnRaw} is recorded. It now appears in your Adventure Passport and RAMBLER history. LIVE • LOVE • HIKE`,
+    body: `Your verified completion of ${row.name} on ${formatIsoDmy(completedOnRaw)} is recorded. It now appears in your Adventure Passport and RAMBLER history. LIVE • LOVE • HIKE`,
     link: '/rambler',
   }).catch(() => undefined)
   return privateJson(c, { ok: true }, 201)
@@ -1094,7 +1095,7 @@ const CSV_COLUMNS = [
 const CSV_TEMPLATE_HEADER = CSV_COLUMNS.join(',')
 
 const CSV_TEMPLATE_EXAMPLE = [
-  '2024', 'RAMBLER 2024', '2024-03-15T05:00:00+04:00', 'Asia/Dubai',
+  '2024', 'RAMBLER 2024', '15/03/2024 05:00', 'Asia/Dubai',
   'Hatta, Dubai', 'Hatta Dam car park', '', 'Hatta Ridge Loop', '',
   '25', '1200', '480', '8 hours', 'Hard', '', '', '', 'completed', '', '', '1', '0',
 ].join(',')
@@ -1257,6 +1258,15 @@ function isCalendarDate(value: string): boolean {
 function parseEditionDate(value: string): number | null {
   const trimmed = value.trim()
   if (!trimmed) return null
+  // DD/MM/YYYY HH:mm (or DD/MM/YYYY) in UAE time, the same order the site shows.
+  const dmy = /^(\d{2})\/(\d{2})\/(\d{4})(?:[ T](\d{2}):(\d{2}))?$/.exec(trimmed)
+  if (dmy) {
+    const [, day, month, year, hour = '00', minute = '00'] = dmy
+    if (!isCalendarDate(`${year}-${month}-${day}`)) return null
+    if (Number(hour) > 23 || Number(minute) > 59) return null
+    const parsed = Date.parse(`${year}-${month}-${day}T${hour}:${minute}:00+04:00`)
+    return Number.isNaN(parsed) ? null : parsed
+  }
   if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(trimmed)) {
     if (!isCalendarDate(trimmed)) return null
     const parsed = Date.parse(trimmed + 'T00:00:00+04:00')

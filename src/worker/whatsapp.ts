@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from 'hono'
 
+import { formatDmyDateTime } from '../shared/date'
 import type { AppContext, Env } from './env'
 
 /**
@@ -141,8 +142,7 @@ async function responseItemName(response: Response): Promise<string | null> {
 
 /** The message sent to the admin's phone. Kept short enough for a lock screen. */
 export function changeAlertText(input: { actor: string; description: string; at?: number }): string {
-  const at = new Date(input.at ?? Date.now())
-  const when = at.toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
+  const when = `${formatDmyDateTime(input.at ?? Date.now(), 'Asia/Dubai')} (UAE)`
   return [
     'Adventur Next — website change',
     input.description,

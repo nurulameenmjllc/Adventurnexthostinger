@@ -334,6 +334,7 @@ describe('incidents, notes and the summary export', () => {
     expect(csv.headers.get('content-type')).toContain('text/csv')
     const body = await csv.text()
     expect(body).toContain('Registered')
+    expect(body).toMatch(/"Date","\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}"/)
     expect(body).not.toContain('+971500000123')
     expect(body).not.toContain('Anita Member')
   })

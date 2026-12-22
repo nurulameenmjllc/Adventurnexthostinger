@@ -11,6 +11,7 @@ import { canApproveEquipmentException, canCloseHike, canDecideSupervision, leade
 import { createNotification } from '../notifications-helper'
 import { effectiveJuniorStatus, hasSignedJuniorConsent, loadFreshJunior } from '../junior'
 import { juniorSupervisionDecision, juniorSupervisionMode } from './trips'
+import { formatDmyDateTime } from '../../shared/date'
 import { gearLabel, parseGear } from '../../shared/gear'
 import { ageYearsAt, isUnder18 } from '../../shared/junior'
 import {
@@ -1103,7 +1104,7 @@ leaderRoutes.get('/hikes/:id/summary.csv', async (c) => {
   const dashboard = await dashboardFor(db, trip, role)
   const rows: string[][] = [
     ['Hike', trip.title],
-    ['Date', new Date(Number(trip.meet_at)).toISOString()],
+    ['Date', formatDmyDateTime(Number(trip.meet_at), trip.timezone || 'Asia/Dubai')],
     ['Registered', String(dashboard.counts.registered)],
     ['Confirmed', String(dashboard.counts.confirmed)],
     ['Present', String(dashboard.attendanceSummary.present + dashboard.attendanceSummary.late)],

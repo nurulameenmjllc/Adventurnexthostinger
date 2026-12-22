@@ -295,6 +295,7 @@ const positive = (value: number | null | undefined): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+import { formatIsoDmy } from '../shared/date'
 import { isJuniorForDisplay } from '../shared/junior'
 
 /** The member's local calendar day for a moment, using the hike's own zone. */
@@ -860,7 +861,7 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
       await createNotification(db, {
         recipientSub: sub, recipientRole: 'hiker', type: 'badge_earned',
         title: `New badge earned: ${badge.label}`,
-        body: `${badge.detail} Earned on ${badge.earnedOn}.`,
+        body: `${badge.detail} Earned on ${formatIsoDmy(String(badge.earnedOn))}.`,
         link: '/badges',
       })
       await db.prepare(`UPDATE passport_achievements SET notified_at = ? WHERE hiker_sub = ? AND key = ?`).bind(at, sub, badge.key).run()

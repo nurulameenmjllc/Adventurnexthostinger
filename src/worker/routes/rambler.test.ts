@@ -673,6 +673,17 @@ describe('RAMBLER annual expedition', () => {
 
 
 
+  it('CSV template and import use DD/MM/YYYY HH:mm', async () => {
+    const template = await req('master', '/api/rambler/import/template', {}, 'master@example.com')
+    expect(template.status).toBe(200)
+    expect(await template.text()).toContain('15/03/2024 05:00')
+    const dmy = `year,name,editionAt,location,published,archived
+2043,RAMBLER 2043,15/03/2043 05:00,Hatta,0,0`
+    const preview = await req('master', '/api/rambler/import/preview', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: dmy }, 'master@example.com')
+    const previewData = await preview.json() as { rows: Array<{ valid: boolean }> }
+    expect(previewData.rows[0].valid).toBe(true)
+  })
+
   it('CSV execute creates new editions', async () => {
     const csv = `year,name,editionAt,location,published,archived
 2042,RAMBLER 2042,2042-03-15T05:00:00+04:00,Hatta,0,0`

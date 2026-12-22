@@ -7,6 +7,7 @@ import { DAY_MS, sqliteD1 } from '../test-d1'
 import { background, run } from './trips-test-helpers'
 import { envRoutes } from './leave-no-trace'
 import { leaderRoutes } from './leader'
+import { formatDmyDate } from '../../shared/date'
 import { loadPassport } from '../passport'
 import type { AppContext } from '../env'
 import type { EnvBoard } from '../../shared/leave-no-trace'
@@ -424,6 +425,7 @@ describe('leave no trace', () => {
     const csv = await res.text()
     expect(csv).toContain('Activity,Category,Kind key,Date,Location,Emirate,Organiser,Verification status,Verified participants,Volunteer hours (recorded),Waste bags (approved reports),Waste weight kg (measured),Recycled weight kg (measured),Recycling note,Report')
     expect(csv).toContain('Mountain Clean-up Hike')
+    expect(csv).toContain(formatDmyDate(baseTime - DAY_MS, 'Asia/Dubai'))
     expect(csv).toContain('Approved report')
     expect(csv).toContain('Collected litter.')
     expect(csv).toContain(',9,20,5,')

@@ -6,6 +6,8 @@
  * place lookup can be tested without a browser.
  */
 
+import { formatDmyDate } from './date'
+
 /** The hard warning threshold: at or above this, the hike page says so loudly. */
 export const HEAT_WARNING_C = 40
 
@@ -112,14 +114,9 @@ export function localParts(ts: number, zone?: string | null) {
   }
 }
 
-/** "Sat 28 November" in the hike's own zone. */
+/** "28/11/2026" in the hike's own zone. */
 export function localDayLabel(ts: number, zone?: string | null): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: zone || DEFAULT_TIMEZONE,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  }).format(new Date(ts))
+  return formatDmyDate(ts, zone || DEFAULT_TIMEZONE)
 }
 
 export interface ForecastPayload {

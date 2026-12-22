@@ -6,6 +6,7 @@ import { recordAudit } from './audit'
 import type { Env } from './env'
 import { now } from './db'
 import { formatHikerName } from '../shared/hiker-name'
+import { formatDmyDateTime, formatIsoDmy } from '../shared/date'
 import {
   JUNIOR_ALTERNATIVE_CONSENT_CONFIRMATION,
   JUNIOR_ALTERNATIVE_CONSENT_SECTIONS,
@@ -291,7 +292,7 @@ export function alternativeConsentPdfLines(input: {
   push('')
   push(`Junior Hiker: ${input.juniorName}`)
   push(`Hike: ${input.tripTitle}`)
-  push(`Hike date: ${new Date(input.tripMeetAt).toISOString()}`)
+  push(`Hike date: ${formatDmyDateTime(input.tripMeetAt, 'Asia/Dubai')}`)
   push(`Designated responsible adult: ${input.supervisorName}`)
   push('')
   push('Reason parent/guardian accompaniment is not required for this hike:')
@@ -314,7 +315,7 @@ export function alternativeConsentPdfLines(input: {
   push(`Mobile: ${input.guardianMobile ?? 'not provided'}`)
   push(`Relationship to Junior Hiker: ${input.relationship}`)
   push(`Electronic signature: ${input.signature}`)
-  push(`Date and time: ${new Date(input.consentedAt).toISOString()}`)
+  push(`Date and time: ${formatDmyDateTime(input.consentedAt, 'Asia/Dubai')}`)
   push(`Consent document version: ${input.documentVersion}`)
   return lines
 }
@@ -431,7 +432,7 @@ export function consentPdfLines(input: {
   push(`Document version ${input.documentVersion}`)
   push('')
   push(`Junior Hiker: ${input.juniorName}`)
-  push(`Date of birth: ${input.dateOfBirth ?? 'not recorded'}`)
+  push(`Date of birth: ${input.dateOfBirth ? formatIsoDmy(input.dateOfBirth) : 'not recorded'}`)
   push('')
   for (const section of JUNIOR_CONSENT_SECTIONS) {
     push(section.heading)
@@ -447,7 +448,7 @@ export function consentPdfLines(input: {
   push(`Mobile: ${input.guardianMobile ?? 'not provided'}`)
   push(`Relationship to Junior Hiker: ${input.relationship}`)
   push(`Electronic signature: ${input.signature}`)
-  push(`Date and time: ${new Date(input.consentedAt).toISOString()}`)
+  push(`Date and time: ${formatDmyDateTime(input.consentedAt, 'Asia/Dubai')}`)
   push(`Consent document version: ${input.documentVersion}`)
   return lines
 }
