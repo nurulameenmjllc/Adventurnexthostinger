@@ -1913,6 +1913,11 @@ export const useMemberRambler = (sub: string | undefined) =>
 
 export const createRamblerEdition = (input: Record<string, unknown>) => api<{ edition: RamblerEdition }>(`/rambler`, { method: 'POST', json: input })
 export const updateRamblerEdition = (editionId: string, input: Record<string, unknown>) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}`, { method: 'PATCH', json: input })
+export const publishRamblerEdition = (editionId: string) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}/publish`, { method: 'POST', json: {} })
+export const unpublishRamblerEdition = (editionId: string) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}/unpublish`, { method: 'POST', json: {} })
+export const archiveRamblerEdition = (editionId: string) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}/archive`, { method: 'POST', json: {} })
+export const restoreRamblerEdition = (editionId: string) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}/restore`, { method: 'POST', json: {} })
+export const completeRamblerEdition = (editionId: string) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}/complete`, { method: 'POST', json: {} })
 export const addRamblerAnnouncement = (editionId: string, input: { title: string; body: string }) => api<{ ok: boolean; id: string }>(`/rambler/${encodeURIComponent(editionId)}/announcements`, { method: 'POST', json: input })
 export const addRamblerOrganiser = (editionId: string, input: { displayName: string; role: string; hikerSub?: string | null }) => api<{ ok: boolean; id: string }>(`/rambler/${encodeURIComponent(editionId)}/organisers`, { method: 'POST', json: input })
 export const removeRamblerOrganiser = (editionId: string, id: string) => api<{ ok: boolean }>(`/rambler/${encodeURIComponent(editionId)}/organisers/${encodeURIComponent(id)}`, { method: 'DELETE' })

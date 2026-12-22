@@ -1,12 +1,17 @@
-import { Flag, ImagePlus, Megaphone, ShieldCheck, Trophy, UserPlus, Users } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Flag, ImagePlus, Megaphone, ShieldCheck, Trophy, UserPlus, Users, Search, Archive, ArchiveRestore, Eye, EyeOff, CheckCircle2 } from 'lucide-react'
+import { useEffect, useState, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
 import {
   addRamblerAnnouncement,
   addRamblerOrganiser,
+  archiveRamblerEdition,
+  completeRamblerEdition,
   createRamblerEdition,
   deleteRamblerPhoto,
+  publishRamblerEdition,
+  restoreRamblerEdition,
+  unpublishRamblerEdition,
   removeRamblerOrganiser,
   revokeRamblerFinisher,
   searchStoryMembers,
@@ -59,8 +64,18 @@ const emptyForm: FormState = {
   year: '', name: '', editionAt: '', location: '', meetingPoint: '', description: '', routeName: '', routeUrl: '',
   distanceKm: '', elevationM: '', durationMin: '', difficulty: '', requiredEquipment: '', eligibility: '',
   safetyInstructions: '', registrationStatus: 'not_announced', registrationUrl: '', reportText: '',
-  published: true, archived: false,
+  published: false, archived: false,
 }
+
+function categoryOf(e: RamblerEdition): 'draft' | 'upcoming' | 'completed' | 'archived' {
+  if (e.archived) return 'archived'
+  if (!e.published) return 'draft'
+  if (e.registrationStatus === 'completed') return 'completed'
+  return 'upcoming'
+}
+
+const CATEGORY_LABELS = { draft: 'Draft / Unpublished', upcoming: 'Upcoming / Published', completed: 'Completed', archived: 'Archived' } as const
+const CATEGORY_COLORS = { draft: 'bg-amber-100 text-amber-800', upcoming: 'bg-green-100 text-green-800', completed: 'bg-blue-100 text-blue-800', archived: 'bg-gray-100 text-gray-600' } as const
 
 function toForm(e: RamblerEdition): FormState {
   return {
@@ -141,6 +156,10 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
   const { data: me } = useMe()
   const isMaster = Boolean(data?.isMasterAdmin || me?.user.isMasterAdmin)
   const editions = data?.editions ?? []
+
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [actionBusy, setActionBusy] = useState(false)
   const [selectedEditionId, setSelectedEditionId] = useState<string | null>(preset?.id ?? null)
   const effectiveEditionId = selectedEditionId ?? preset?.id ?? editions[0]?.id ?? null
   const current = editions.find((e) => e.id === effectiveEditionId) ?? preset ?? null
@@ -204,6 +223,29 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
   }
 
   const newEdition = () => { setCreating(true); setForm(emptyForm) }
+
+  const doAction = async (action: () => Promise<any>, successMsg: string) => {
+    setActionBusy(true)
+    try { await action(); toast(successMsg); await refresh() }
+    catch (e) { toast2(e instanceof Error ? e.message : 'Action failed.') }
+    finally { setActionBusy(false) }
+  }
+
+  const filteredEditions = useMemo(() => {
+    let list = editions
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase()
+      list = list.filter((e) => e.name.toLowerCase().includes(q) || String(e.year).includes(q) || (e.location ?? '').toLowerCase().includes(q))
+    }
+    if (statusFilter !== 'all') list = list.filter((e) => categoryOf(e) === statusFilter)
+    return list
+  }, [editions, searchQuery, statusFilter])
+
+  const grouped = useMemo(() => {
+    const groups: Record<string, RamblerEdition[]> = { draft: [], upcoming: [], completed: [], archived: [] }
+    for (const e of filteredEditions) groups[categoryOf(e)].push(e)
+    return groups
+  }, [filteredEditions])
   const pendingReplace = Boolean(importPreview) && importPreview.rows.some(
     (r: any) => r.valid && (importActions[r.rowIndex] || (r.duplicate ? 'skip' : 'create')) === 'replace',
   )
@@ -227,6 +269,86 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
           {isMaster && <Button type="button" variant="secondary" onClick={newEdition}>New edition</Button>}
         </div>
       </div>
+
+      {!creating && (
+        <div className="mt-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
+              <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search editions by name, year or location…" className="pl-8" />
+            </div>
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-44">
+              <option value="all">All statuses</option>
+              <option value="draft">Draft / Unpublished</option>
+              <option value="upcoming">Upcoming / Published</option>
+              <option value="completed">Completed</option>
+              <option value="archived">Archived</option>
+            </Select>
+          </div>
+          {(['draft', 'upcoming', 'completed', 'archived'] as const).map((cat) => {
+            const items = grouped[cat]
+            if (items.length === 0) return null
+            return (
+              <section key={cat} className="space-y-2">
+                <h3 className="text-[13px] font-bold uppercase tracking-wider text-muted">{CATEGORY_LABELS[cat]} ({items.length})</h3>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {items.map((e) => (
+                    <button key={e.id} type="button" onClick={() => { setSelectedEditionId(e.id); setCreating(false) }}
+                      className={`rounded-card border p-3 text-left transition hover:shadow-md ${selectedEditionId === e.id ? 'border-[#8a6d2f] bg-[#f6f1e4]' : 'border-line bg-surface'}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-[14px] font-bold text-fg">{e.name}</p>
+                          <p className="text-[11.5px] text-muted">{e.year} · {e.location ?? 'No location'}</p>
+                        </div>
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${CATEGORY_COLORS[cat]}`}>{cat}</span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-muted">
+                        {e.editionAt && <span>{new Date(e.editionAt).toLocaleDateString()}</span>}
+                        {e.tripId && <span>· Linked hike</span>}
+                        <span>· {e.finisherCount} finisher{e.finisherCount !== 1 ? 's' : ''}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+        </div>
+      )}
+
+      {current && !creating && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+          <span className="text-[12.5px] font-semibold text-fg">{current.name}</span>
+          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${CATEGORY_COLORS[categoryOf(current)]}`}>{categoryOf(current)}</span>
+          <div className="ml-auto flex flex-wrap gap-2">
+            {!current.published && (
+              <Button type="button" variant="secondary" size="sm" disabled={actionBusy} onClick={() => doAction(() => publishRamblerEdition(current.id), `${current.name} published.`)}>
+                <Eye className="size-3.5" /> Publish
+              </Button>
+            )}
+            {current.published && (
+              <Button type="button" variant="secondary" size="sm" disabled={actionBusy} onClick={() => doAction(() => unpublishRamblerEdition(current.id), `${current.name} unpublished.`)}>
+                <EyeOff className="size-3.5" /> Unpublish
+              </Button>
+            )}
+            {current.registrationStatus !== 'completed' && current.published && (
+              <Button type="button" variant="secondary" size="sm" disabled={actionBusy} onClick={() => doAction(() => completeRamblerEdition(current.id), `${current.name} marked completed.`)}>
+                <CheckCircle2 className="size-3.5" /> Mark completed
+              </Button>
+            )}
+            {!current.archived && (
+              <Button type="button" variant="ghost" size="sm" disabled={actionBusy} onClick={() => doAction(() => archiveRamblerEdition(current.id), `${current.name} archived.`)}>
+                <Archive className="size-3.5" /> Archive
+              </Button>
+            )}
+            {current.archived && (
+              <Button type="button" variant="ghost" size="sm" disabled={actionBusy} onClick={() => doAction(() => restoreRamblerEdition(current.id), `${current.name} restored.`)}>
+                <ArchiveRestore className="size-3.5" /> Restore
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
 
       <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void save() }}>
         {creating && (
