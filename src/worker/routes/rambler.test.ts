@@ -977,4 +977,294 @@ describe('RAMBLER annual expedition', () => {
     expect(db.prepare(`SELECT id FROM hike_attendance WHERE id = ? AND trip_id = ?`).get('att-hide-1', tripId)).toBeTruthy()
   })
 
+  async function previewImportCsv(csv: string) {
+    const res = await req('master', '/api/rambler/import/preview', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: csv }, 'master@example.com')
+    const data = await res.json() as {
+      header: string[]
+      rows: Array<{ rowIndex: number; data: Record<string, string>; errors: string[]; warnings: string[]; duplicate: { id: string; name: string; year: number; exact: boolean } | null; valid: boolean }>
+      total: number
+      valid: number
+      parseErrors?: string[]
+      error?: string
+    }
+    return { res, data }
+  }
+
+  async function executeImportRows(rows: unknown[], headers: Record<string, string> = {}) {
+    const res = await req('master', '/api/rambler/import/execute', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify({ rows }),
+    }, 'master@example.com')
+    const data = await res.json() as {
+      results: Array<{ rowIndex: number; status: string; editionId?: string; message?: string }>
+      summary: { total: number; created: number; replaced: number; skipped: number; errors: number }
+      rolledBack?: boolean
+      rejected?: boolean
+      error?: string
+    }
+    return { res, data }
+  }
+
+  it('only the Master Admin can access every RAMBLER import endpoint', async () => {
+    const csv = 'year,name\n2100,RAMBLER 2100'
+    expect((await req('amina', '/api/rambler/import/template')).status).toBe(403)
+    expect((await req('amina', '/api/rambler/import/preview', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: csv })).status).toBe(403)
+    expect((await req('amina', '/api/rambler/import/execute', json({ rows: [] }))).status).toBe(403)
+    expect((await req('admin', '/api/rambler/import/template', {}, 'admin@example.com')).status).toBe(403)
+    expect((await req('master', '/api/rambler/import/template', {}, 'master@example.com')).status).toBe(200)
+  })
+
+  it('CSV parser handles BOM, CRLF, commas, escaped quotes and multiline values', async () => {
+    const csv = '\uFEFFyear,name,description,location\r\n2050,"RAMBLER ""50"", Hatta","Line one\r\nLine two","Hatta, Dubai"\r\n'
+    const { res, data } = await previewImportCsv(csv)
+    expect(res.status).toBe(200)
+    expect(data.parseErrors ?? []).toEqual([])
+    expect(data.rows[0].valid).toBe(true)
+    expect(data.rows[0].data.name).toBe('RAMBLER "50", Hatta')
+    expect(data.rows[0].data.description).toContain('Line one')
+    expect(data.rows[0].data.description).toContain('Line two')
+    expect(data.rows[0].data.location).toBe('Hatta, Dubai')
+  })
+
+  it('CSV parser reports unclosed quotes, unknown columns and extra fields', async () => {
+    const unclosed = await previewImportCsv('year,name\n2051,"Unclosed')
+    expect(unclosed.res.status).toBe(200)
+    expect(unclosed.data.parseErrors?.join(' ')).toContain('unclosed quoted field')
+    expect(unclosed.data.rows[0].valid).toBe(false)
+    const unknown = await previewImportCsv('year,name,typoColumn\n2052,RAMBLER 2052,x')
+    expect(unknown.res.status).toBe(200)
+    expect(unknown.data.parseErrors?.join(' ')).toContain('Unknown CSV column: typoColumn')
+    expect(unknown.data.valid).toBe(0)
+    const extra = await previewImportCsv('year,name\n2053,RAMBLER 2053,extra')
+    expect(extra.res.status).toBe(200)
+    expect(extra.data.rows[0].valid).toBe(false)
+    expect(extra.data.rows[0].errors.join(' ')).toContain('fields but the header')
+  })
+
+  it('import enforces size limits and the 500-row limit', async () => {
+    const bigCsv = 'year,name\n' + Array.from({ length: 501 }, (_, i) => `${2000 + (i % 200)},RAMBLER ${i}`).join('\n')
+    const tooManyPreview = await previewImportCsv(bigCsv)
+    expect(tooManyPreview.res.status).toBe(400)
+    expect(tooManyPreview.data.error).toBe('too_many_rows')
+    const tooManyRows = Array.from({ length: 501 }, () => ({ data: {}, skip: true }))
+    const tooManyExec = await executeImportRows(tooManyRows)
+    expect(tooManyExec.res.status).toBe(400)
+    expect(tooManyExec.data.error).toBe('too_many_rows')
+    const overPreview = await req('master', '/api/rambler/import/preview', {
+      method: 'POST', headers: { 'content-type': 'text/plain', 'content-length': '9999999' }, body: 'year,name\n2050,RAMBLER 2050',
+    }, 'master@example.com')
+    expect(overPreview.status).toBe(413)
+    const overExec = await executeImportRows([], { 'content-length': '9999999' })
+    expect(overExec.res.status).toBe(413)
+    const emptyExec = await executeImportRows([])
+    expect(emptyExec.res.status).toBe(400)
+    expect(emptyExec.data.error).toBe('bad_request')
+  })
+
+  it('validates every row before writing and rejects the whole import on errors', async () => {
+    const { res, data } = await executeImportRows([
+      { data: { year: '2060', name: 'RAMBLER 2060', editionAt: '2060-03-15', location: 'Hatta', published: '0', archived: '0' } },
+      { data: { year: '2061', name: 'RAMBLER 2061', distanceKm: 'abc' } },
+    ])
+    expect(res.status).toBe(200)
+    expect(data.rejected).toBe(true)
+    expect(data.summary.created).toBe(0)
+    expect(data.summary.errors).toBe(2)
+    expect(data.results.every((r) => r.status === 'error')).toBe(true)
+    expect(data.results[1].message).toContain('distanceKm')
+    const unknown = await executeImportRows([{ data: { year: '2067', name: 'RAMBLER 2067', editionAt: '2067-03-15', location: 'Hatta', published: '0', archived: '0', typoColumn: 'x' } }])
+    expect(unknown.data.rejected).toBe(true)
+    expect(unknown.data.results[0].message).toContain('Unknown column: typoColumn')
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM rambler_editions WHERE year IN (2060, 2061, 2067)`).get() as { c: number }).c)).toBe(0)
+    const audit = db.prepare(`SELECT outcome FROM audit_log WHERE action = 'rambler.edition.import.execute' ORDER BY created_at DESC LIMIT 1`).get() as { outcome: string } | undefined
+    expect(audit?.outcome).toBe('rejected')
+  })
+
+  it('rejects invalid flags, long fields and impossible dates in preview', async () => {
+    const csv = 'year,name,editionAt,published,difficulty\n2062,RAMBLER 2062,2062-02-30,yes,' + 'x'.repeat(100)
+    const { res, data } = await previewImportCsv(csv)
+    expect(res.status).toBe(200)
+    expect(data.rows[0].valid).toBe(false)
+    const joined = data.rows[0].errors.join(' ')
+    expect(joined).toContain('Invalid edition date')
+    expect(joined).toContain('Invalid published')
+    expect(joined).toContain('difficulty is too long')
+    const missingDate = await previewImportCsv('year,name,published\n2063,RAMBLER 2063,1')
+    expect(missingDate.data.rows[0].valid).toBe(false)
+    expect(missingDate.data.rows[0].errors.join(' ')).toContain('Published editions need an edition date')
+    const badDateTime = await previewImportCsv('year,name,editionAt\n2064,RAMBLER 2064,2064-02-30T05:00:00+04:00')
+    expect(badDateTime.data.rows[0].valid).toBe(false)
+    expect(badDateTime.data.rows[0].errors.join(' ')).toContain('Invalid edition date')
+  })
+
+  it('validates replacement edition IDs and requires explicit confirmation', async () => {
+    const base = { year: '2065', name: 'RAMBLER 2065', editionAt: '2065-03-15', location: 'Hatta', published: '0', archived: '0' }
+    const first = await executeImportRows([{ data: base }])
+    expect(first.data.summary.created).toBe(1)
+    const targetId = first.data.results[0].editionId!
+    const replaceData = { ...base, name: 'RAMBLER 2065 Updated' }
+    const missing = await executeImportRows([{ data: replaceData, replaceId: 'no-such-edition', confirmReplace: true }])
+    expect(missing.data.results[0].status).toBe('error')
+    expect(missing.data.results[0].message).toContain('not found')
+    const badType = await executeImportRows([{ data: replaceData, replaceId: 123, confirmReplace: true }])
+    expect(badType.data.results[0].message).toContain('Invalid replacement edition ID')
+    const longId = await executeImportRows([{ data: replaceData, replaceId: 'x'.repeat(121), confirmReplace: true }])
+    expect(longId.data.results[0].message).toContain('Invalid replacement edition ID')
+    const unconfirmed = await executeImportRows([{ data: replaceData, replaceId: targetId, confirmReplace: 'true' }])
+    expect(unconfirmed.data.results[0].message).toContain('confirmation')
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM rambler_editions WHERE year = 2065`).get() as { c: number }).c)).toBe(1)
+    const ok = await executeImportRows([{ data: replaceData, replaceId: targetId, confirmReplace: true }])
+    expect(ok.data.results[0].status).toBe('replaced')
+    expect(ok.data.summary.replaced).toBe(1)
+    const row = db.prepare(`SELECT name FROM rambler_editions WHERE id = ?`).get(targetId) as { name: string }
+    expect(row.name).toBe('RAMBLER 2065 Updated')
+  })
+
+  it('rejects replacing a non-exact or mismatched edition and duplicate targets', async () => {
+    const base = { year: '2066', name: 'RAMBLER 2066', editionAt: '2066-03-15', location: 'Hatta', published: '0', archived: '0' }
+    const first = await executeImportRows([{ data: base }])
+    const targetId = first.data.results[0].editionId!
+    const partial = await executeImportRows([{ data: { ...base, location: 'Fujairah' }, replaceId: targetId, confirmReplace: true }])
+    expect(partial.data.results[0].status).toBe('error')
+    expect(partial.data.results[0].message).toMatch(/does not match|not the detected duplicate/)
+    const twice = await executeImportRows([
+      { data: { ...base, name: 'RAMBLER 2066 A' }, replaceId: targetId, confirmReplace: true },
+      { data: { ...base, name: 'RAMBLER 2066 B' }, replaceId: targetId, confirmReplace: true },
+    ])
+    expect(twice.data.rejected).toBe(true)
+    expect(twice.data.summary.replaced).toBe(0)
+    expect(twice.data.results[1].message).toContain('more than once')
+    const row = db.prepare(`SELECT name FROM rambler_editions WHERE id = ?`).get(targetId) as { name: string }
+    expect(row.name).toBe('RAMBLER 2066')
+  })
+
+  it('blocks duplicate rows and repeat imports, and skips on request', async () => {
+    const csv = 'year,name,editionAt,location,published,archived\n2070,RAMBLER 2070,2070-03-15,Hatta,0,0'
+    const first = await previewImportCsv(csv)
+    expect(first.data.rows[0].valid).toBe(true)
+    await executeImportRows([{ data: first.data.rows[0].data }])
+    const repeatPreview = await previewImportCsv(csv)
+    expect(repeatPreview.data.rows[0].duplicate?.exact).toBe(true)
+    const repeatCreate = await executeImportRows([{ data: repeatPreview.data.rows[0].data }])
+    expect(repeatCreate.data.rejected).toBe(true)
+    expect(repeatCreate.data.results[0].message).toContain('Duplicate edition already exists')
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM rambler_editions WHERE year = 2070`).get() as { c: number }).c)).toBe(1)
+    const repeatSkip = await executeImportRows([{ data: repeatPreview.data.rows[0].data, skip: true }])
+    expect(repeatSkip.data.summary.skipped).toBe(1)
+    expect(repeatSkip.data.summary.created).toBe(0)
+    expect(repeatSkip.data.rolledBack).toBe(false)
+    const partialPreview = await previewImportCsv('year,name,editionAt,location\n2070,RAMBLER 2070,2070-03-16,Hatta')
+    expect(partialPreview.data.rows[0].duplicate?.exact).toBe(false)
+    expect(partialPreview.data.rows[0].warnings.join(' ')).toContain('Possible duplicate')
+    const dupCsv = await previewImportCsv('year,name,editionAt,location,published\n2085,RAMBLER 2085 A,2085-03-15,Hatta,0\n2085,RAMBLER 2085 B,2085-03-15,Hatta,0')
+    expect(dupCsv.data.rows[0].valid).toBe(true)
+    expect(dupCsv.data.rows[1].valid).toBe(false)
+    expect(dupCsv.data.rows[1].errors.join(' ')).toContain('Duplicate row in this CSV')
+    const dupBatch = await executeImportRows([
+      { data: { year: '2071', name: 'RAMBLER 2071', editionAt: '2071-03-15', location: 'Hatta', published: '0', archived: '0' } },
+      { data: { year: '2071', name: 'RAMBLER 2071', editionAt: '2071-03-15', location: 'Hatta', published: '0', archived: '0' } },
+    ])
+    expect(dupBatch.data.rejected).toBe(true)
+    expect(dupBatch.data.results[1].message).toContain('Duplicate row in this import')
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM rambler_editions WHERE year = 2071`).get() as { c: number }).c)).toBe(0)
+  })
+
+  it('creates, replaces and skips in one import and records audit entries', async () => {
+    const targetData = { year: '2080', name: 'RAMBLER 2080', editionAt: '2080-03-15', location: 'Hatta', published: '0', archived: '0' }
+    const first = await executeImportRows([{ data: targetData }])
+    const targetId = first.data.results[0].editionId!
+    const result = await executeImportRows([
+      { data: { year: '2081', name: 'RAMBLER 2081', editionAt: '2081-03-15', location: 'Hatta', published: '0', archived: '0' } },
+      { data: { year: '2082' }, skip: true },
+      { data: { ...targetData, name: 'RAMBLER 2080 Updated' }, replaceId: targetId, confirmReplace: true },
+    ])
+    expect(result.data.rolledBack).toBe(false)
+    expect(result.data.summary).toMatchObject({ created: 1, replaced: 1, skipped: 1, errors: 0 })
+    expect(result.data.results.map((r) => r.status)).toEqual(['created', 'skipped', 'replaced'])
+    expect(result.data.results[2].editionId).toBe(targetId)
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM rambler_editions WHERE year = 2081`).get() as { c: number }).c)).toBe(1)
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM rambler_editions WHERE year = 2082`).get() as { c: number }).c)).toBe(0)
+    expect((db.prepare(`SELECT name FROM rambler_editions WHERE id = ?`).get(targetId) as { name: string }).name).toBe('RAMBLER 2080 Updated')
+    const createdId = result.data.results[0].editionId!
+    const audits = db.prepare(`SELECT action, target_id, outcome, details FROM audit_log WHERE action LIKE 'rambler.edition.import%'`).all() as Array<{ action: string; target_id: string; outcome: string | null; details: string | null }>
+    expect(audits.some((a) => a.action === 'rambler.edition.import' && a.target_id === createdId && (a.details ?? '').includes('csv'))).toBe(true)
+    expect(audits.some((a) => a.action === 'rambler.edition.import.replace' && a.target_id === targetId)).toBe(true)
+    expect(audits.some((a) => a.action === 'rambler.edition.import.execute' && a.outcome === 'success')).toBe(true)
+  })
+
+  it('rolls back every row when the import fails and audits the failure', async () => {
+    run(db, `CREATE TRIGGER fail_import_batch BEFORE INSERT ON trips WHEN NEW.title = 'RAMBLER 2092' BEGIN SELECT RAISE(ABORT, 'sync failed'); END`)
+    const result = await executeImportRows([
+      { data: { year: '2091', name: 'RAMBLER 2091', editionAt: '2091-03-15', location: 'Hatta', published: '1', archived: '0' } },
+      { data: { year: '2092', name: 'RAMBLER 2092', editionAt: '2092-03-15', location: 'Hatta', published: '1', archived: '0' } },
+    ])
+    expect(result.res.status).toBe(200)
+    expect(result.data.rolledBack).toBe(true)
+    expect(result.data.summary.created).toBe(0)
+    expect(result.data.summary.errors).toBe(2)
+    expect(result.data.results.every((r) => r.status === 'error')).toBe(true)
+    expect(result.data.results[0].message).toContain('Failed to sync hike')
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM rambler_editions WHERE year IN (2091, 2092)`).get() as { c: number }).c)).toBe(0)
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM trips WHERE series_id = 'rambler'`).get() as { c: number }).c)).toBe(0)
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM trails WHERE name IN ('RAMBLER 2091', 'RAMBLER 2092')`).get() as { c: number }).c)).toBe(0)
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM audit_log WHERE action IN ('rambler.edition.import', 'rambler.edition.import.replace')`).get() as { c: number }).c)).toBe(0)
+    const failed = db.prepare(`SELECT outcome, details FROM audit_log WHERE action = 'rambler.edition.import.execute' ORDER BY created_at DESC LIMIT 1`).get() as { outcome: string; details: string }
+    expect(failed.outcome).toBe('failed')
+    expect(failed.details).toContain('rolledBack')
+  })
+
+  it('repeated replacements reuse one linked hike and preserve registrations and attendance', async () => {
+    const created = await createEditionWithDate(2095, true)
+    const editionId = created.edition.id
+    const tripId = created.edition.tripId!
+    const at = Date.now()
+    run(db, `INSERT INTO rsvps (id, trip_id, hiker_sub, status, created_at) VALUES (?, ?, ?, 'going', ?)`, 'rsvp-rep-1', tripId, 'amina', at)
+    run(db, `INSERT INTO hike_attendance (id, trip_id, hiker_sub, created_at) VALUES (?, ?, ?, ?)`, 'att-rep-1', tripId, 'amina', at)
+    run(db, `INSERT INTO rambler_photos (id, edition_id, object_key, caption, is_banner, sort_order, uploaded_by, created_at) VALUES ('photo-rep-1', ?, 'rambler/rep.jpg', 'Summit', 1, 0, 'master', ?)`, editionId, at)
+    run(db, `INSERT INTO rambler_organisers (id, edition_id, hiker_sub, display_name, role, sort_order, created_at) VALUES ('org-rep-1', ?, 'admin', 'Admin', 'Lead', 0, ?)`, editionId, at)
+    run(db, `INSERT INTO rambler_announcements (id, edition_id, title, body, published_at, created_at) VALUES ('ann-rep-1', ?, 'Briefing', 'Bring water', ?, ?)`, editionId, at, at)
+    run(db, `INSERT INTO rambler_finishers (id, edition_id, hiker_sub, completed_on, verified_by, verified_at, created_at, updated_at) VALUES ('fin-rep-1', ?, 'amina', '2027-01-24', 'master', ?, ?, ?)`, editionId, at, at, at)
+    const firstCsv = 'year,name,editionAt,location,published,archived,distanceKm\n2095,RAMBLER 2095 First,2027-01-24T05:00:00+04:00,"Hatta, Dubai",1,0,30'
+    const p1 = await previewImportCsv(firstCsv)
+    const r1 = await executeImportRows([{ data: p1.data.rows[0].data, replaceId: editionId, confirmReplace: true }])
+    expect(r1.data.summary.replaced).toBe(1)
+    const secondCsv = 'year,name,editionAt,location,published,archived,distanceKm\n2095,RAMBLER 2095 Second,2027-01-24T05:00:00+04:00,"Hatta, Dubai",1,0,33'
+    const p2 = await previewImportCsv(secondCsv)
+    const r2 = await executeImportRows([{ data: p2.data.rows[0].data, replaceId: editionId, confirmReplace: true }])
+    expect(r2.data.summary.replaced).toBe(1)
+    const edition = db.prepare(`SELECT name, trip_id, distance_km, published FROM rambler_editions WHERE id = ?`).get(editionId) as { name: string; trip_id: string | null; distance_km: number; published: number }
+    expect(edition.name).toBe('RAMBLER 2095 Second')
+    expect(edition.trip_id).toBe(tripId)
+    expect(Number(edition.distance_km)).toBe(33)
+    expect(Number(edition.published)).toBe(1)
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM trips WHERE series_id = 'rambler' AND provenance = 'rambler'`).get() as { c: number }).c)).toBe(1)
+    expect(db.prepare(`SELECT id FROM rsvps WHERE id = ? AND trip_id = ? AND hiker_sub = ?`).get('rsvp-rep-1', tripId, 'amina')).toBeTruthy()
+    expect(db.prepare(`SELECT id FROM hike_attendance WHERE id = ? AND trip_id = ? AND hiker_sub = ?`).get('att-rep-1', tripId, 'amina')).toBeTruthy()
+    expect(db.prepare(`SELECT id FROM rambler_photos WHERE id = 'photo-rep-1' AND edition_id = ?`).get(editionId)).toBeTruthy()
+    expect(db.prepare(`SELECT id FROM rambler_organisers WHERE id = 'org-rep-1' AND edition_id = ?`).get(editionId)).toBeTruthy()
+    expect(db.prepare(`SELECT id FROM rambler_announcements WHERE id = 'ann-rep-1' AND edition_id = ?`).get(editionId)).toBeTruthy()
+    expect(db.prepare(`SELECT id FROM rambler_finishers WHERE id = 'fin-rep-1' AND edition_id = ?`).get(editionId)).toBeTruthy()
+  })
+
+  it('an imported unpublished edition creates no hike until it is published', async () => {
+    const csv = 'year,name,editionAt,location,published,archived\n2096,RAMBLER 2096,2096-03-15,Hatta,0,0'
+    const preview = await previewImportCsv(csv)
+    const exec = await executeImportRows([{ data: preview.data.rows[0].data }])
+    expect(exec.data.summary.created).toBe(1)
+    const editionId = exec.data.results[0].editionId!
+    const before = db.prepare(`SELECT trip_id, trail_id FROM rambler_editions WHERE id = ?`).get(editionId) as { trip_id: string | null; trail_id: string | null }
+    expect(before.trip_id).toBeNull()
+    expect(before.trail_id).toBeNull()
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM trips WHERE series_id = 'rambler'`).get() as { c: number }).c)).toBe(0)
+    const pub = await req('master', `/api/rambler/${editionId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: true }) }, 'master@example.com')
+    expect(pub.status).toBe(200)
+    const after = db.prepare(`SELECT trip_id, trail_id FROM rambler_editions WHERE id = ?`).get(editionId) as { trip_id: string | null; trail_id: string | null }
+    expect(after.trip_id).not.toBeNull()
+    expect(after.trail_id).not.toBeNull()
+    const trip = db.prepare(`SELECT series_id, provenance FROM trips WHERE id = ?`).get(after.trip_id!) as { series_id: string; provenance: string }
+    expect(trip.series_id).toBe('rambler')
+    expect(trip.provenance).toBe('rambler')
+    expect(Number((db.prepare(`SELECT COUNT(*) AS c FROM trips WHERE series_id = 'rambler'`).get() as { c: number }).c)).toBe(1)
+  })
 })

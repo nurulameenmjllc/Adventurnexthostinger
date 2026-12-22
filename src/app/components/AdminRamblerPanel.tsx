@@ -204,6 +204,12 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
   }
 
   const newEdition = () => { setCreating(true); setForm(emptyForm) }
+  const pendingReplace = Boolean(importPreview) && importPreview.rows.some(
+    (r: any) => r.valid && (importActions[r.rowIndex] || (r.duplicate ? 'skip' : 'create')) === 'replace',
+  )
+  const hasParseErrors = Boolean(importPreview?.parseErrors?.length)
+  const hasInvalidRows = Boolean(importPreview) && importPreview.rows.some((r: any) => !r.valid)
+  const importBlocked = importBusy || importPreview?.valid === 0 || hasParseErrors || hasInvalidRows || (pendingReplace && !confirmReplaceAll)
 
   if (!data && !preset) return <Skeleton className="h-32" />
 
@@ -429,7 +435,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
       {isMaster && (
         <div className="mt-6 border-t border-line pt-5">
           <h3 className="text-[14px] font-bold text-fg">Historical CSV import</h3>
-          <p className="mt-1 text-[12px] text-muted">Download the template, fill in historical edition data, then upload for preview before importing.</p>
+          <p className="mt-1 text-[12px] text-muted">Download the template, fill in historical edition data, then upload for preview before importing. Master Admin only. Maximum 1 MB and 500 rows.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <a href="/api/rambler/import/template" className="inline-flex h-9 items-center rounded-control border border-line px-3.5 text-[13px] font-semibold text-fg hover:bg-raised" download>Download CSV template</a>
           </div>
@@ -449,10 +455,15 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
               onChange={async (e) => {
                 const file = e.target.files?.[0]
                 if (!file) return
+                if (file.size > 1_000_000) {
+                  toast2('CSV file is larger than 1 MB.')
+                  e.target.value = ''
+                  return
+                }
                 const text = await file.text()
                 setImportCsv(text)
               }}
-              className="text-[12px]"
+              className="max-w-full text-[12px]"
             />
             <Button
               size="sm"
@@ -460,9 +471,12 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
               onClick={async () => {
                 setImportBusy(true)
                 setImportResult(null)
+                setImportActions({})
+                setConfirmReplaceAll(false)
                 try {
                   const preview = await previewRamblerImport(importCsv)
                   setImportPreview(preview)
+                  if (preview.parseErrors && preview.parseErrors.length > 0) toast2('The CSV file has errors. Fix them before importing.')
                 } catch (err) {
                   toast2(err instanceof Error ? err.message : 'Preview failed')
                 } finally { setImportBusy(false) }
@@ -473,6 +487,12 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
           {importPreview && (
             <div className="mt-4">
               <p className="text-[13px] font-semibold text-fg">{importPreview.valid} of {importPreview.total} rows valid</p>
+              {hasParseErrors && (
+                <p className="mt-1 text-[12px] text-red-600">{importPreview.parseErrors.join(' ')}</p>
+              )}
+              {hasInvalidRows && (
+                <p className="mt-1 text-[12px] text-red-600">Fix all row errors before importing. No row will be written until every row is valid.</p>
+              )}
               <div className="mt-2 max-h-64 overflow-auto rounded-control border border-line">
                 <table className="w-full text-[11.5px]">
                   <thead className="bg-raised">
@@ -492,8 +512,9 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                         <td className="px-2 py-1">{r.data.name || `RAMBLER ${r.data.year}`}</td>
                         <td className="px-2 py-1">
                           {r.errors.length > 0 ? <span className="text-red-600">{r.errors.join(', ')}</span> :
-                           r.duplicate ? <span className="text-amber-600">Duplicate: {r.duplicate.name}</span> :
+                           r.duplicate ? <span className="text-amber-600">{r.duplicate.exact ? 'Duplicate' : 'Possible duplicate'}: {r.duplicate.name}</span> :
                            <span className="text-green-600">OK</span>}
+                          {r.warnings?.length > 0 && <div className="text-[11px] text-amber-600">{r.warnings.join(', ')}</div>}
                         </td>
                         <td className="px-2 py-1">
                           {r.valid && (
@@ -502,8 +523,7 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                               value={importActions[r.rowIndex] || (r.duplicate ? 'skip' : 'create')}
                               onChange={(e) => setImportActions((prev) => ({ ...prev, [r.rowIndex]: e.target.value }))}
                             >
-                              <option value="create">Create</option>
-                              {r.duplicate && <option value="replace">Replace</option>}
+                              {r.duplicate?.exact ? <option value="replace">Replace</option> : <option value="create">Create</option>}
                               <option value="skip">Skip</option>
                             </select>
                           )}
@@ -513,20 +533,23 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                   </tbody>
                 </table>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
-                  disabled={importBusy || importPreview.valid === 0}
+                  disabled={importBlocked}
                   onClick={async () => {
                     setImportBusy(true)
                     try {
                       const rows = importPreview.rows
-                        .filter((r: any) => r.valid)
                         .map((r: any) => {
+                          if (!r.valid) return { data: r.data, skip: false }
                           const action = importActions[r.rowIndex] || (r.duplicate ? 'skip' : 'create')
                           if (action === 'skip') return { data: r.data, skip: true }
-                          if (action === 'replace' && r.duplicate) {
-                            return { data: r.data, skip: false, replaceId: r.duplicate.id, confirmReplace: confirmReplaceAll }
+                          if (action === 'replace') {
+                            if (r.duplicate?.exact && confirmReplaceAll) {
+                              return { data: r.data, skip: false, replaceId: r.duplicate.id, confirmReplace: true }
+                            }
+                            return { data: r.data, skip: true }
                           }
                           return { data: r.data, skip: false }
                         })
@@ -534,8 +557,11 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                       setImportResult(result)
                       setImportPreview(null)
                       setImportActions({})
+                      setConfirmReplaceAll(false)
                       await refresh()
-                      toast(`Import complete: ${result.summary.created} created, ${result.summary.replaced} replaced, ${result.summary.skipped} skipped, ${result.summary.errors} errors.`)
+                      if (result.rolledBack) toast2('Import failed. All changes were rolled back.')
+                      else if (result.rejected) toast2('Import rejected. Fix the row errors and try again.')
+                      else toast(`Import complete: ${result.summary.created} created, ${result.summary.replaced} replaced, ${result.summary.skipped} skipped, ${result.summary.errors} errors.`)
                     } catch (err) {
                       toast2(err instanceof Error ? err.message : 'Import failed')
                     } finally { setImportBusy(false) }
@@ -544,7 +570,10 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                   <input type="checkbox" checked={confirmReplaceAll} onChange={(e) => setConfirmReplaceAll(e.target.checked)} />
                   Confirm replacements
                 </label>
-                <Button size="sm" variant="ghost" onClick={() => { setImportPreview(null); setImportResult(null) }}>Clear</Button>
+                {pendingReplace && !confirmReplaceAll && (
+                  <span className="text-[12px] text-amber-600">Tick Confirm replacements before importing. Replacement overwrites the matched edition and keeps its ID and linked hike.</span>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => { setImportPreview(null); setImportResult(null); setImportActions({}); setConfirmReplaceAll(false) }}>Clear</Button>
               </div>
             </div>
           )}
@@ -553,6 +582,16 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
             <div className="mt-3 rounded-control border border-line bg-raised p-3 text-[12.5px]">
               <p className="font-semibold">Import summary</p>
               <p>Created: {importResult.summary.created} · Replaced: {importResult.summary.replaced} · Skipped: {importResult.summary.skipped} · Errors: {importResult.summary.errors}</p>
+              {importResult.rolledBack && (
+                <p className="mt-1 text-red-600">The import failed and all changes were rolled back.</p>
+              )}
+              {importResult.results?.some((r: any) => r.status === 'error') && (
+                <ul className="mt-1 list-disc pl-4 text-[12px] text-red-600">
+                  {importResult.results.filter((r: any) => r.status === 'error').slice(0, 10).map((r: any) => (
+                    <li key={r.rowIndex}>Row {r.rowIndex}: {r.message}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </div>
