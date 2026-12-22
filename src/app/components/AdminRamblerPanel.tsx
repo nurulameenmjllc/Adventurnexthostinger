@@ -475,7 +475,13 @@ export function AdminRamblerPanel({ edition: preset }: { edition?: RamblerEditio
                         <span className={`font-semibold ${selectedAnnId === a.id ? 'text-accent' : 'text-fg'}`}>{a.title}</span>
                         <span className="text-muted"> — {a.body.slice(0, 90)}{a.body.length > 90 ? '…' : ''}</span>
                       </button>
-                      {selectedAnnId === a.id && <span className="text-[10px] font-bold text-accent">SELECTED</span>}
+                      <button type="button" className="shrink-0 rounded border border-line px-2 py-0.5 text-[10px] font-semibold text-muted hover:text-fg" onClick={() => {
+                        setSelectedAnnId(a.id)
+                        setAnnTitle(a.title)
+                        setAnnBody(a.body)
+                      }}>
+                        {selectedAnnId === a.id ? 'Selected' : 'Select'}
+                      </button>
                     </li>
                   ))}
                 </ul>
