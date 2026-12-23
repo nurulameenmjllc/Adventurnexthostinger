@@ -313,7 +313,7 @@ export function Dialog({
             <X />
           </Button>
         </header>
-        <div className="scrollbar-thin overflow-y-auto px-6 py-5">{children}</div>
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer && <footer className="flex items-center justify-end gap-2 border-t border-line px-6 py-4">{footer}</footer>}
       </div>
     </div>
