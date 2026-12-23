@@ -116,11 +116,13 @@ export class SqliteDatabase {
     // WAL lets a reader and the scheduled sweeps overlap without one blocking
     // the other; synchronous NORMAL keeps a crash from corrupting the file. A
     // single-file deployment trades managed durability for owning the file, so
-    // this is the honest default.
+    // this is the honest default. busy_timeout makes SQLite wait briefly
+    // instead of immediately failing with SQLITE_BUSY when a write lock is held.
     try {
       db.exec('PRAGMA journal_mode = WAL')
       db.exec('PRAGMA synchronous = NORMAL')
       db.exec('PRAGMA foreign_keys = ON')
+      db.exec('PRAGMA busy_timeout = 5000')
     } catch {
       // ':memory:' databases report some pragmas as no-ops; never fail to open.
     }
