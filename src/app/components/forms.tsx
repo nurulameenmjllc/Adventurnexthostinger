@@ -549,44 +549,6 @@ export function TrailForm({
         <Field label="Parking location name" hint="Name of the parking area or meeting point.">
           <FieldInput value={form.parkingName} onChange={(e) => setForm({ ...form, parkingName: e.target.value })} placeholder="Wadi Shawkha parking" />
         </Field>
-        <Field label="Parking address" hint="Full address of the parking area.">
-          <FieldInput value={form.parkingAddress} onChange={(e) => setForm({ ...form, parkingAddress: e.target.value })} placeholder="Wadi Shawkha, Ras Al Khaimah, UAE" />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Latitude">
-            <FieldInput value={form.parkingLat} onChange={(e) => setForm({ ...form, parkingLat: e.target.value })} placeholder="25.1234" />
-          </Field>
-          <Field label="Longitude">
-            <FieldInput value={form.parkingLng} onChange={(e) => setForm({ ...form, parkingLng: e.target.value })} placeholder="56.1234" />
-          </Field>
-        </div>
-        <Field label="Google Maps Place ID" hint="Optional.">
-          <FieldInput value={form.parkingPlaceId} onChange={(e) => setForm({ ...form, parkingPlaceId: e.target.value })} placeholder="ChIJ..." />
-        </Field>
-        <Field label="Google Maps link" hint="Optional. A Google Maps link to the parking location." error={errors.parkingUrl}>
-          <FieldInput name="parkingUrl" value={form.parkingUrl} onChange={(e) => setForm({ ...form, parkingUrl: e.target.value })} placeholder="https://maps.google.com/?q=25.1234,56.1234" />
-        </Field>
-        <div className="flex flex-wrap gap-2">
-          <a
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(form.parkingAddress || form.parkingName || '')}`}
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-lg border border-border bg-surface px-3 py-1.5 text-[12.5px] font-medium"
-          >
-            Search on Google Maps
-          </a>
-          <button
-            type="button"
-            className="rounded-lg border border-border bg-surface px-3 py-1.5 text-[12.5px] font-medium"
-            onClick={() => {
-              if (form.parkingLat.trim() && form.parkingLng.trim()) {
-                setForm({ ...form, parkingUrl: `https://www.google.com/maps?q=${form.parkingLat.trim()},${form.parkingLng.trim()}` })
-              }
-            }}
-          >
-            Build link from coordinates
-          </button>
-        </div>
         <p className="text-[12px] text-muted">Search Google Maps, then paste the coordinates or link here.</p>
         <Field label="One-line summary">
           <FieldInput value={form.summary} maxLength={240} onChange={(e) => setForm({ ...form, summary: e.target.value })} placeholder="Three summits linked by an open ridge." />
