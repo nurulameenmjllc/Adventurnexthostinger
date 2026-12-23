@@ -204,6 +204,48 @@ export const useAdminUnreadCount = (enabled: boolean) =>
     refetchInterval: 180_000,
     staleTime: 120_000,
   })
+
+// Member notifications: fetched for all signed-in members.
+export interface MemberNotification {
+  id: string
+  type: string
+  title: string
+  body: string | null
+  link: string | null
+  readAt: number | null
+  createdAt: number
+}
+
+export interface MemberNotificationsResponse {
+  items: MemberNotification[]
+}
+
+export const useMemberNotifications = (enabled = true) =>
+  useQuery({
+    queryKey: ['member', 'notifications'],
+    queryFn: () => api<MemberNotificationsResponse>('/notifications'),
+    enabled,
+    retry: false,
+    staleTime: 0,
+  })
+
+export const useMemberUnreadCount = (enabled = true) =>
+  useQuery({
+    queryKey: ['member', 'notifications', 'unread-count'],
+    queryFn: () => api<{ count: number }>('/notifications/unread-count'),
+    enabled,
+    retry: false,
+    refetchInterval: 180_000,
+    staleTime: 120_000,
+  })
+
+export async function markMemberNotificationRead(id: string) {
+  await api(`/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' })
+}
+
+export async function markAllMemberNotificationsRead() {
+  await api('/notifications/read-all', { method: 'PATCH' })
+}
 // The home screen holds the next hike, the club totals and the latest news.
 // They move slowly, and the server already serves them fresh to a request; a
 // minute of client cache stops a member who taps between pages from paying for

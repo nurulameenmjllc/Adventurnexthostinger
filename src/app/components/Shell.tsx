@@ -8,6 +8,8 @@ import { hikingYearsLabelForStored } from '../../shared/hiking-years'
 import { isNavGroup, isPageUnpublished, navEntryVisible, navSubmenu, NAV_LINKS, type NavGroup } from '../../shared/navigation'
 import { useMe, useSiteContent } from '../lib/api'
 import { NotificationBell } from './NotificationBell'
+import { MemberNotificationBell } from './MemberNotificationBell'
+import { NotificationPopup } from './NotificationPopup'
 import { cx } from '../lib/cx'
 import { navIcon } from './navIcons'
 import { ThemeToggle } from './ThemeToggle'
@@ -182,6 +184,7 @@ export function Shell() {
     <div className={cx('flex flex-col px-3.5', drawer ? 'min-h-full py-2.5' : 'py-4')}>
       <div className={cx('flex items-center justify-between', drawer ? 'pl-2 pr-10' : 'px-1.5')}>
         <Wordmark name={siteName} />
+        {!drawer && <MemberNotificationBell />}
         {(me?.user.isAdmin || me?.user.isMasterAdmin) && !drawer && <NotificationBell />}
       </div>
 
@@ -291,6 +294,7 @@ export function Shell() {
           <Wordmark name={siteName} slot="mobile" />
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {<MemberNotificationBell />}
           {(me?.user.isAdmin || me?.user.isMasterAdmin) && <NotificationBell />}
           <ThemeToggle compact />
           <Link to={`/hikers/${encodeURIComponent(me?.hiker.sub ?? '')}`} aria-label="Your profile" className="grid size-8 place-items-center">
@@ -344,6 +348,7 @@ export function Shell() {
           </Suspense>
         </div>
       </main>
+      <NotificationPopup />
       <footer className="border-t border-line bg-surface px-4 py-3 text-center text-[11.5px] text-muted sm:px-6">
         <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <Link to="/about" className="hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">About</Link>
