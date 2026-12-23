@@ -438,9 +438,10 @@ export function TripDetail() {
     checklist = null,
     myChecklist = null,
     closing = null,
-    myAttendance = data?.myAttendance ?? false,
+    myAttendance = false,
   } = data
-  const past = trip.meetAt < Date.now()
+  const now = Date.now()
+  const past = trip.meetAt < now
   const submitReview = async () => {
     if (difficultyRating < 1 || conditionRating < 1 || !reviewText) {
       setReviewError('Please fill in all fields (ratings 1-5, and write a review)')
@@ -516,7 +517,6 @@ export function TripDetail() {
     trip.endsAt ?? trip.meetAt + (trip.trail.durationMin > 0 ? trip.trail.durationMin : 120) * 60_000
   // The sweep only escalates the last seven days, so an archived hike beyond
   // that must not open on an "Overdue" card that will never alert anyone.
-  const now = Date.now()
   const recentEnoughForOverdue = effectiveEndsAt >= now - 7 * 24 * 60 * 60 * 1000
   const overdueAt = trip.safeAt == null && effectiveEndsAt < now && recentEnoughForOverdue
   const showGroupCheckIn =

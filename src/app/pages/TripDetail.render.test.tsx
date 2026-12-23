@@ -165,10 +165,8 @@ function organiserMe(): Me {
 
 function organiserPayload(options: {
   meetAt?: number
-  completedAt?: number | null
   isOrganizer?: boolean
   myAttendance?: boolean
-  status?: string
 } = {}): TripDetailPayload {
   const now = Date.now()
   const meetAt = options.meetAt ?? now + 7 * 24 * 60 * 60 * 1000
@@ -182,7 +180,7 @@ function organiserPayload(options: {
       meetAt,
       endsAt: meetAt + 3 * 60 * 60 * 1000,
       safeAt: null,
-      completedAt: options.completedAt ?? null,
+      completedAt: null,
       whatsappUrl: null,
       meetingPoint: 'Car park',
       pace: 'steady',
@@ -196,7 +194,7 @@ function organiserPayload(options: {
       requiredGear: [],
       approvalRequired: false,
       details: 'A test hike.',
-      status: options.status ?? 'open',
+      status: 'open',
       timezone: 'Asia/Dubai',
       seriesId: null,
       recurrence: 'none',
