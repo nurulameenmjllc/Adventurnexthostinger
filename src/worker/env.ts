@@ -37,10 +37,11 @@ export interface Env {
   // Optional: Google Analytics 4 measurement ID (G-XXXXXXXXXX). The admin
   // Analytics settings in site content win; this is the deployment fallback.
   GA_MEASUREMENT_ID?: string
-  // Optional: comma-separated admin emails; defaults to the community admin list.
+  // Optional: comma-separated admin emails. No default is used when unset;
+  // admin access is denied until the host sets this variable with owner approval.
   ADMIN_EMAILS?: string
   // Optional: comma-separated master admin emails — they can edit/delete hikers
-  // and promote admins. List two mailboxes so one lost account is not a lockout.
+  // and promote admins. No default is used when unset. List two mailboxes so one lost account is not a lockout.
   MASTER_ADMIN_EMAIL?: string
   // Optional: WhatsApp change alerts through Sent (https://sent.dm). Set all
   // three to switch alerts on; any missing value means no alert is sent.

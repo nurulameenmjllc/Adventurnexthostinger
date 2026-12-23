@@ -174,6 +174,17 @@ Without them, forgot-password answers cleanly but sends nothing.
 | `BUILD_SHA` | The commit being deployed (so `/api/health` reports the right version) |
 | Optional | `SENT_*`, `SENTRY_DSN`, Google/social keys — same names as live |
 
+### Owner-controlled administrator settings
+
+`ADMIN_EMAILS` and `MASTER_ADMIN_EMAIL` belong only to the site owner.
+
+- Never change them from a script, workflow, build, migration, seed, or Freebuff session without the owner's explicit approval for that exact change.
+- Show the variable name and the proposed change first. Do not print the value.
+- Do not copy administrator addresses from `.env`, `.env.example`, local files, tests, or Freebuff settings into Hostinger.
+- Do not use `hostinger hosting nodejs replace-environment-variables` to change one administrator variable. It replaces the full set and masks existing values. Edit only the named variable in the Hostinger panel.
+- If a variable is missing, the server logs a clear warning and grants no default admin address. It never substitutes a fallback email.
+- The repository must not track a root `.env` file; the prebuild guard refuses to build if one is tracked.
+
 **Warning — check this one Hostinger fact before any data lands there:**
 Hostinger replaces the build folder on every deploy. So `DATA_DIR` must point
 to a writable folder **outside** the build folder and outside `public_html`,

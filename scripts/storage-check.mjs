@@ -79,6 +79,9 @@ async function startLocalServer(dataDir) {
   const port = await freePort()
   const baseUrl = `http://127.0.0.1:${port}`
   let log = ''
+  // Never set or replace ADMIN_EMAILS or MASTER_ADMIN_EMAIL here. The storage
+  // proof does not need admin rights, and a test must never substitute a test
+  // address when the host already configured an administrator.
   const env = {
     ...process.env,
     HOST: '127.0.0.1',
@@ -88,7 +91,6 @@ async function startLocalServer(dataDir) {
     LOCAL_AUTH: 'on',
     NODE_ENV: 'production',
     FREEBUFF_CLIENT_ID: '',
-    MASTER_ADMIN_EMAIL: EMAIL,
   }
   const child = spawn(process.execPath, [BUNDLE], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
   child.stdout?.on('data', (c) => (log += c.toString()))

@@ -37,6 +37,7 @@ import { extname, join, resolve, sep } from 'node:path'
 import { serve } from '@hono/node-server'
 
 import worker from '../worker/index'
+import { missingAdminEnvWarnings } from '../worker/admin-env'
 import type { Env } from '../worker/env'
 import { realtimeHub } from '../shared/realtime'
 import { dataDirProblem } from './data-dir'
@@ -236,6 +237,12 @@ const server = serve(
       console.log('[server] LOCAL_AUTH=on: members sign in with email and password on this host.')
     } else if (!process.env.FREEBUFF_CLIENT_ID) {
       console.log('[server] no FREEBUFF_CLIENT_ID: sign-in is off except the local development user, never behind a proxy or in production.')
+    }
+    for (const warning of missingAdminEnvWarnings({
+      ADMIN_EMAILS: process.env.ADMIN_EMAILS,
+      MASTER_ADMIN_EMAIL: process.env.MASTER_ADMIN_EMAIL,
+    })) {
+      console.warn(warning)
     }
     // Non-essential work runs after the listener is open. The backfill walks
     // the upload folder in small async steps, so requests are not blocked.
