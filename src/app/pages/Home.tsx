@@ -49,7 +49,7 @@ function Eyebrow({ children, light }: { children: ReactNode; light?: boolean }) 
   return (
     <p
       className={cx(
-        'flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.18em]',
+        'flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.18em]',
         light ? 'text-white/60' : 'text-accent',
       )}
     >
@@ -117,7 +117,7 @@ function PhotoMonthCard({ hidden }: { hidden: boolean }) {
             <Camera className="size-7" />
           </div>
         )}
-        <div className="flex flex-col justify-center gap-2 p-5 sm:p-6">
+        <div className="flex flex-col justify-center gap-1.5 p-5 sm:p-6">
           <Eyebrow>Photo of the Month</Eyebrow>
           <h2 className="text-[18px] font-semibold leading-tight text-fg">
             {card.winner ? card.winner.title : card.title}
@@ -184,7 +184,7 @@ function EnvImpactCard({ hidden }: { hidden: boolean }) {
   return (
     <section className="mt-12 overflow-hidden rounded-card border border-[#2f6b4f]/40 bg-[#0d2419] text-[#f4efe2] shadow-card" aria-label="Environmental impact">
       <div className="p-5 sm:p-6">
-        <p className="flex items-center gap-2 text-[10.5px] font-semibold tracking-[0.3em] text-[#9fc9ae]">
+        <p className="flex items-center gap-1.5 text-[10.5px] font-semibold tracking-[0.3em] text-[#9fc9ae]">
           <Leaf className="size-4" /> OUR IMPACT. OUR RESPONSIBILITY.
         </p>
         <h2 className="mt-1.5 font-serif text-[20px] leading-tight sm:text-[22px]">Explore Responsibly. Protect Nature. Leave No Trace.</h2>
@@ -315,16 +315,16 @@ export function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_85%_10%,rgba(242,227,189,0.16),transparent_60%)]" />
         <Contours className="absolute inset-0 h-full w-full" />
 
-        <div className="relative mx-auto flex min-h-[380px] max-w-[1120px] flex-col justify-end px-5 pb-12 pt-10 sm:min-h-[460px] sm:px-8 sm:pb-16 sm:pt-14">
+        <div className="relative mx-auto flex min-h-[340px] max-w-[1120px] flex-col justify-end px-5 pb-8 pt-6 sm:min-h-[420px] sm:px-8 sm:pb-16 sm:pt-14">
           <div className="animate-rise max-w-[640px]">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/85 backdrop-blur-sm">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-white/85 backdrop-blur-sm">
                 <Compass className="size-3.5" /> {c.heroBadge}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65 backdrop-blur-sm">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-white/65 backdrop-blur-sm">
                 Since 2019
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65 backdrop-blur-sm">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-white/65 backdrop-blur-sm">
                 Free to join
               </span>
             </div>
@@ -335,7 +335,7 @@ export function Home() {
             <p className="display mt-2 text-[19px] font-medium leading-snug tracking-[-0.02em] text-white/85 sm:text-[25px]">
               {c.heroSubtitle}
             </p>
-            <p className="mt-3 max-w-[54ch] text-[14px] leading-relaxed text-white/72 sm:text-[15px]">
+            <p className="mt-2 max-w-[54ch] text-[13px] leading-relaxed text-white/72 sm:text-[14px] hidden sm:block">
               {c.welcomeGreeting.trim()
                 ? firstName
                   ? `${c.welcomeGreeting.trim()}, ${firstName}. `
@@ -344,17 +344,17 @@ export function Home() {
               {c.heroIntro}
             </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-2.5">
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <Link
                 to="/schedule"
-                className="inline-flex h-11 items-center gap-2 rounded-control bg-cta px-5 text-[13.5px] font-semibold text-cta-ink shadow-[0_14px_34px_-16px_rgba(234,88,12,0.95)] transition-all hover:-translate-y-px hover:bg-cta-2"
+                className="inline-flex h-11 items-center gap-1.5 rounded-control bg-cta px-5 text-[13.5px] font-semibold text-cta-ink shadow-[0_14px_34px_-16px_rgba(234,88,12,0.95)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 hover:-translate-y-px hover:bg-cta-2"
               >
                 <Compass className="size-4" /> {c.heroPrimaryLabel}
               </Link>
               <Link
                 to="/hikes"
                 onClick={() => trackHomeEvent('view_trips_click')}
-                className="inline-flex h-11 items-center gap-2 rounded-control border border-white/25 bg-white/10 px-4.5 text-[13.5px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/15"
+                className="inline-flex h-11 items-center gap-1.5 rounded-control border border-white/25 bg-white/10 px-4.5 text-[13.5px] font-semibold text-white backdrop-blur-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 hover:bg-white/15"
               >
                 {c.heroSecondaryLabel} <ArrowRight className="size-4" />
               </Link>
@@ -381,7 +381,7 @@ export function Home() {
         </div>
       </section>
 
-      <section className="mx-auto mt-6 max-w-[1120px] px-5 sm:mt-8 sm:px-8">
+      <section className="mx-auto mt-4 max-w-[1120px] px-5 sm:mt-8 sm:px-8">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {stats.map((stat, i) => (
             <div
@@ -469,14 +469,14 @@ export function Home() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#071f2b]/75 via-[#071f2b]/15 to-transparent sm:bg-gradient-to-r sm:from-transparent sm:to-[#071f2b]/10" />
                 <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-full bg-cta px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-cta-ink">
+                  <span className="rounded-full bg-cta px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-cta-ink">
                     {TRIP_CATEGORY_LABEL[featured.category]}
                   </span>
                   <span className="rounded-full bg-white/15 px-2.5 py-1 text-[10.5px] font-semibold text-white backdrop-blur-sm">
                     {untilLabel(featured.meetAt)}
                   </span>
                 </div>
-                <span className="absolute bottom-3 left-3 text-[11px] font-medium text-white/80 sm:hidden">
+                <span className="absolute bottom-3 left-3 text-[11px] font-medium text-white/80 hidden sm:block">
                   {fullDateIn(featured.meetAt, featured.timezone)} · {timeOfDayIn(featured.meetAt, featured.timezone)}
                 </span>
               </div>
@@ -510,7 +510,7 @@ export function Home() {
                   className="mt-3"
                 />
 
-                <div className={`mt-4 grid ${featured.category === 'social' ? 'grid-cols-1' : 'grid-cols-3'} gap-2 border-y border-line py-2.5 text-center`}>
+                <div className={`mt-4 grid ${featured.category === 'social' ? 'grid-cols-1' : 'grid-cols-3'} gap-1.5 border-y border-line py-2.5 text-center`}>
                   {[
                     ...(featured.category !== 'social'
                       ? [
@@ -523,12 +523,12 @@ export function Home() {
                     <div key={metric.label}>
                       <span className="inline-flex items-center gap-1 text-faint [&_svg]:size-3.5">{metric.icon}</span>
                       <p className="mt-0.5 text-[13px] font-semibold tabular-nums">{metric.value}</p>
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-faint">{metric.label}</p>
+                      <p className="text-[9px] font-semibold uppercase tracking-[0.08em] text-faint">{metric.label}</p>
                     </div>
                   ))}
                 </div>
 
-                <div className="mt-auto flex items-center justify-between gap-2 pt-3.5">
+                <div className="mt-auto flex items-center justify-between gap-1.5 pt-3.5">
                   {featured.category === 'social' ? (
                     <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-muted">
                       {TRIP_CATEGORY_LABEL[featured.category]}
@@ -548,7 +548,7 @@ export function Home() {
                       href={featured.whatsappUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-accent"
+                      className="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.05em] text-accent"
                     >
                       <MessageCircle className="size-3" /> WhatsApp
                     </a>
@@ -619,7 +619,7 @@ export function Home() {
                         </p>
                         <p className="mt-0.5 flex flex-wrap items-center gap-1 gap-y-1 text-[11.5px] text-faint">
                           <Users className="size-3" /> {trip.going} going · {untilLabel(trip.meetAt)}
-                          <Under18Chip policy={trip.under18} className="h-5 px-2 text-[10px]" />
+                          <Under18Chip policy={trip.under18} className="h-5 px-2 text-[9px]" />
                         </p>
                       </div>
                       {trip.category !== 'social' && (
@@ -749,14 +749,14 @@ export function Home() {
         </div>
         <div className="absolute inset-0 bg-[linear-gradient(to_top,#071f2b_5%,rgba(7,31,43,0.78)_48%,rgba(7,31,43,0.18)_100%)]" />
         <Contours className="absolute inset-0 h-full w-full" />
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-5 pb-5 text-center sm:pb-6">
+        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-1.5 px-5 pb-5 text-center sm:pb-6">
           <Eyebrow light>From the trail</Eyebrow>
           <p className="display max-w-[20ch] text-[18px] font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[22px]">
             {c.photoBandCaption}
           </p>
           <Link
             to="/gallery"
-            className="inline-flex h-9 items-center gap-2 rounded-control bg-white/95 px-4 text-[12px] font-semibold text-pine backdrop-blur-sm transition-colors hover:bg-white"
+            className="inline-flex h-9 items-center gap-1.5 rounded-control bg-white/95 px-4 text-[12px] font-semibold text-pine backdrop-blur-sm transition-colors hover:bg-white"
           >
             <Camera className="size-3.5" /> {(gallery?.items?.length ?? GALLERY.length)}+ photos from our hikes
           </Link>
@@ -779,16 +779,16 @@ export function Home() {
           <p className="mx-auto mt-3 max-w-[52ch] text-[13.5px] leading-relaxed text-white/72 sm:text-[14.5px]">
             {c.closingBody}
           </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+          <div className="mt-4 flex flex-wrap justify-center gap-2.5">
             <Link
               to="/schedule"
-              className="inline-flex h-11 items-center gap-2 rounded-control bg-cta px-5 text-[13.5px] font-semibold text-cta-ink shadow-[0_14px_34px_-18px_rgba(234,88,12,0.95)] transition-colors hover:bg-cta-2"
+              className="inline-flex h-11 items-center gap-1.5 rounded-control bg-cta px-5 text-[13.5px] font-semibold text-cta-ink shadow-[0_14px_34px_-18px_rgba(234,88,12,0.95)] transition-colors hover:bg-cta-2"
             >
               Join the next hike <ArrowRight className="size-4" />
             </Link>
             <Link
               to="/register"
-              className="inline-flex h-11 items-center gap-2 rounded-control border border-white/25 bg-white/10 px-4.5 text-[13.5px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/15"
+              className="inline-flex h-11 items-center gap-1.5 rounded-control border border-white/25 bg-white/10 px-4.5 text-[13.5px] font-semibold text-white backdrop-blur-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 hover:bg-white/15"
             >
               <Users className="size-4" /> Join the community
             </Link>

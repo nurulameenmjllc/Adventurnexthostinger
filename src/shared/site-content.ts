@@ -70,8 +70,8 @@ export const SITE_FIELDS: SiteField[] = [
   { key: 'siteName', group: 'identity', label: 'Site name', type: 'text', value: 'Adventur Next', maxLength: 60 },
   { key: 'tagline', group: 'identity', label: 'Tagline', type: 'text', value: 'LIVE . LOVE . HIKE', maxLength: 80 },
   { key: 'heroBadge', group: 'identity', label: 'Hero badge', type: 'text', value: 'UAE mountains', maxLength: 60 },
-  { key: 'heroTitle', group: 'identity', label: 'Hero headline', type: 'text', value: 'LIVE . LOVE . HIKE', maxLength: 90 },
-  { key: 'heroSubtitle', group: 'identity', label: 'Hero sub-headline', type: 'text', value: 'Chase summits. Find your people.', maxLength: 120 },
+  { key: 'heroTitle', group: 'identity', label: 'Hero headline', type: 'text', value: 'Join Free Weekend Group Hikes in UAE Mountains', maxLength: 90 },
+  { key: 'heroSubtitle', group: 'identity', label: 'Hero sub-headline', type: 'text', value: 'A hiking family in the UAE mountains. We walk together every weekend — beginners, regulars and anyone who wants to test their strength on a new peak.', maxLength: 120 },
   { key: 'heroIntro', group: 'identity', label: 'Hero introduction', type: 'textarea', value: GROUP.intro, maxLength: 600 },
   {
     key: 'welcomeGreeting',
