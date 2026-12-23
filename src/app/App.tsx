@@ -59,6 +59,7 @@ const loaders = {
   adminSite: () => import('./pages/AdminSite').then((m) => ({ default: m.AdminSite })),
   adminDashboard: () => import('./pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })),
   carpoolUtilization: () => import('./pages/CarpoolUtilization').then((m) => ({ default: m.CarpoolUtilization })),
+  carpool: () => import('./pages/Carpool').then((m) => ({ default: m.Carpool })),
   adminRequests: () => import('./pages/AdminRequests').then((m) => ({ default: m.AdminRequests })),
   safetyReview: () => import('./pages/SafetyReview').then((m) => ({ default: m.SafetyReview })),
   adminRegistrationForm: () => import('./pages/AdminRegistrationForm').then((m) => ({ default: m.AdminRegistrationFormPage })),
@@ -103,6 +104,7 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/admin/import-export': loaders.adminImportExport,
   '/admin/analytics': loaders.analyticsDashboard,
   '/carpool/utilization': loaders.carpoolUtilization,
+  '/carpool': loaders.carpool,
   '/admin/registration-form': loaders.adminRegistrationForm,
 }
 const PREFIX_LOADERS: [string, PageLoader][] = [
@@ -169,6 +171,7 @@ const AdminRegistrationForm = page(loaders.adminRegistrationForm)
 const ImportExportAdmin = page(loaders.adminImportExport)
 const AnalyticsDashboard = page(loaders.analyticsDashboard)
 const CarpoolUtilization = page(loaders.carpoolUtilization)
+const Carpool = page(loaders.carpool)
 
 /**
  * Warms the chunk behind a link the moment the pointer, the keyboard focus or a
@@ -420,6 +423,7 @@ function Gate() {
         <Route path="admin/import-export" element={<ImportExportAdmin />} />
         <Route path="admin/analytics" element={<AnalyticsDashboard />} />
         <Route path="carpool/utilization" element={<CarpoolUtilization />} />
+        <Route path="carpool" element={<Carpool />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<NotFound />} />
       </Route>
