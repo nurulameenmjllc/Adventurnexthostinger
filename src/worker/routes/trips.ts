@@ -3080,6 +3080,13 @@ trips.delete('/:id', async (c) => {
   const juniorParentRows = (
     await db.prepare(`SELECT DISTINCT h.parent_sub AS parent_sub, h.sub AS junior_sub FROM hikers h JOIN rsvps r ON r.hiker_sub = h.sub WHERE r.trip_id = ? AND h.parent_sub IS NOT NULL`).bind(tripId).all()
   ).results ?? []
+
+  // Cancel carpool offers and requests before deleting the trip
+  const affectedRiders = await db.prepare(`SELECT DISTINCT r.hiker_sub FROM rsvps r WHERE r.trip_id = ? AND r.ride_driver_sub IS NOT NULL`).bind(tripId).all<{ hiker_sub: string }>()
+  const affectedDrivers = await db.prepare(`SELECT DISTINCT driver_sub FROM trip_ride_offers WHERE trip_id = ? AND status <> 'cancelled'`).bind(tripId).all<{ driver_sub: string }>()
+  const reason = 'Hike has been cancelled.'
+  await db.prepare(`UPDATE trip_ride_offers SET status = 'cancelled', cancel_reason = ?, cancelled_at = ?, updated_at = ? WHERE trip_id = ? AND status <> 'cancelled'`).bind(reason, now(), now(), tripId).run()
+  await db.prepare(`UPDATE trip_ride_requests SET status = 'cancelled', decided_by = ?, decided_at = ?, updated_at = ? WHERE trip_id = ? AND status IN ('pending','confirmed','waitlisted')`).bind(owner, now(), now(), tripId).run()
   await db.batch([
     db.prepare(`DELETE FROM rsvps WHERE trip_id = ?`).bind(tripId),
     db.prepare(`DELETE FROM hike_attendance WHERE trip_id = ?`).bind(tripId),
@@ -3104,6 +3111,67 @@ trips.delete('/:id', async (c) => {
     notifyLater(c, broadcastTripCancelled(c.env, db, cancelledNotice))
   }
   for (const row of juniorParentRows as { parent_sub: string; junior_sub: string }[]) {
+
+
+  // Notify affected carpool passengers
+
+  for (const rider of affectedRiders.results ?? []) {
+
+    await createNotification(db, {
+
+      recipientSub: String(rider.hiker_sub),
+
+      recipientRole: 'member',
+
+      type: 'carpool_cancelled',
+
+      title: 'Your ride was cancelled',
+
+      body: `The associated hike "${existing.title}" has been cancelled. Your ride arrangement is no longer available. Please check your upcoming activities.`,
+
+      link: '/schedule',
+
+    })
+
+  }
+
+  // Notify affected carpool drivers
+
+  for (const driver of affectedDrivers.results ?? []) {
+
+    await createNotification(db, {
+
+      recipientSub: String(driver.driver_sub),
+
+      recipientRole: 'member',
+
+      type: 'carpool_driver_cancelled',
+
+      title: 'Your ride was cancelled',
+
+      body: `The associated hike "${existing.title}" has been cancelled. Your ride offer has been automatically cancelled.`,
+
+      link: '/schedule',
+
+    })
+
+  }
+
+  // Notify admin/master admin about carpool auto-cancellation
+
+  await notifyHikeLeaders(db, {
+
+    tripId,
+
+    title: 'Hike cancelled and carpool auto-cancelled',
+
+    body: `The hike "${existing.title}" has been cancelled. All associated carpool offers and ride requests have been automatically cancelled. Affected members have been notified.`,
+
+    excludeSub: owner,
+
+    type: 'trip_cancelled_carpool',
+
+  })
     const junior = await loadFreshJunior(db, row.junior_sub)
     notifyLater(c, createNotification(db, {
       recipientSub: row.parent_sub, recipientRole: 'member', type: 'junior_trip_cancelled',
