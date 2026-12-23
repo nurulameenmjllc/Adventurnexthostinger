@@ -31,7 +31,8 @@ import { canonicalCountry } from '../../shared/community'
 import { GEAR_ITEMS, type GearKey } from '../../shared/gear'
 import { GearOption } from './gear'
 import { CountrySelect } from './country-select'
-import { DateInput, DateTimeInput } from './date-field'
+import { DateInput } from './date-field'
+import { ScheduleDateTimeInput } from './schedule-datetime'
 import { TrailPicker, NEW_TRAIL } from './trail-picker'
 import { Button, Checkbox, Dialog, Field, Input, Select, Textarea, useFieldId, useToast } from './ui'
 
@@ -1062,7 +1063,7 @@ export function TripForm({
             hint="Date DD/MM/YYYY · Time HH:MM (24-hour)."
             error={errors.when}
           >
-            <DateTimeInput
+            <ScheduleDateTimeInput
               required
               name="when"
               value={form.when}
@@ -1074,7 +1075,7 @@ export function TripForm({
             hint="Required. Date DD/MM/YYYY · Time HH:MM (24-hour)."
             error={errors.ends}
           >
-            <DateTimeInput
+            <ScheduleDateTimeInput
               required
               name="ends"
               value={form.ends}

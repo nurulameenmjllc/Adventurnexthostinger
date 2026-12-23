@@ -1,0 +1,238 @@
+import { useEffect, useRef, useState } from 'react'
+
+import { dmyInputToIso, isoDateToDmyInput, timeInputToHm } from '../../shared/date'
+import { Clock } from 'lucide-react'
+import { cx } from '../lib/cx'
+import { inputClass, useFieldId } from './ui'
+import { DateInput } from './date-field'
+
+export type ScheduleDateTimeInputProps = {
+  value: string
+  onChange: (isoLocal: string) => void
+  disabled?: boolean
+  required?: boolean
+  name?: string
+  id?: string
+  className?: string
+  wrapperClassName?: string
+  'aria-label'?: string
+}
+
+export function ScheduleDateTimeInput({
+  value,
+  onChange,
+  disabled,
+  required,
+  name,
+  id,
+  className,
+  wrapperClassName,
+  'aria-label': ariaLabel,
+}: ScheduleDateTimeInputProps) {
+  const fieldId = useFieldId()
+  const [dateText, setDateText] = useState(() => {
+    const [dp] = String(value ?? '').split('T')
+    return isoDateToDmyInput(dp)
+  })
+  const [timeText, setTimeText] = useState(() => {
+    const [, tp] = String(value ?? '').split('T')
+    return timeInputToHm(tp?.slice(0, 5) ?? '') ?? (tp?.slice(0, 5) ?? '')
+  })
+  const [timePickerOpen, setTimePickerOpen] = useState(false)
+  const [selectedHour, setSelectedHour] = useState(12)
+  const [selectedMinute, setSelectedMinute] = useState(0)
+  const [selectedAmPm, setSelectedAmPm] = useState('AM')
+  const [confirmedTime, setConfirmedTime] = useState(timeText)
+  const lastEmitted = useRef(value)
+
+  useEffect(() => {
+    if (value !== lastEmitted.current) {
+      lastEmitted.current = value
+      const [dp, tp] = String(value ?? '').split('T')
+      setDateText(isoDateToDmyInput(dp))
+      setTimeText(timeInputToHm(tp?.slice(0, 5) ?? '') ?? (tp?.slice(0, 5) ?? ''))
+    }
+  }, [value])
+
+  const emit = (nextDate: string, nextTime: string) => {
+    const isoDate = dmyInputToIso(nextDate)
+    const hm = timeInputToHm(nextTime)
+    const next = isoDate && hm ? isoDate + 'T' + hm : ''
+    lastEmitted.current = next
+    onChange(next)
+  }
+
+  const openPicker = () => {
+    if (disabled) return
+    setTimePickerOpen(true)
+  }
+
+  const handleOk = () => {
+    const hm = selectedHour + ':' + String(selectedMinute).padStart(2, '0') + ' ' + selectedAmPm
+    setTimeText(hm)
+    setConfirmedTime(hm)
+    emit(dateText, hm)
+    setTimePickerOpen(false)
+  }
+
+  const handleCancel = () => {
+    setTimeText(confirmedTime)
+    setTimePickerOpen(false)
+  }
+
+  // Close on Escape
+  useEffect(() => {
+    if (!timePickerOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleCancel()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [timePickerOpen])
+
+  // Close on click outside
+  useEffect(() => {
+    if (!timePickerOpen) return
+    const onClick = (e: MouseEvent) => {
+      const modal = document.querySelector('[role="dialog"]')
+      if (modal && !modal.contains(e.target as Node)) {
+        handleCancel()
+      }
+    }
+    document.addEventListener('mousedown', onClick)
+    return () => document.removeEventListener('mousedown', onClick)
+  }, [timePickerOpen])
+
+  const hourOptions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  const minuteOptions = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]
+
+  return (
+    <span className={cx('inline-flex items-center gap-2', wrapperClassName)}>
+      <div className="relative flex-1 min-w-0">
+        <DateInput
+          value={dateText}
+          onChange={(next) => {
+            setDateText(next)
+            emit(next, timeText)
+          }}
+          disabled={disabled}
+          required={required}
+          id={id ?? fieldId}
+          aria-label={ariaLabel ? `${ariaLabel} — date` : 'Date'}
+          className={className}
+        />
+      </div>
+      <div className="relative w-[6.5rem] shrink-0">
+        <input
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="HH:MM"
+          title="Time format: HH:MM (24-hour)"
+          aria-label={ariaLabel ? `${ariaLabel} — time (HH:MM, 24-hour)` : 'Time (HH:MM, 24-hour)'}
+          disabled={disabled}
+          required={required}
+          value={timeText}
+          onChange={(e) => {
+            setTimeText(e.target.value)
+            emit(dateText, e.target.value)
+          }}
+          onBlur={() => {
+            const hm = timeInputToHm(timeText)
+            if (hm) setTimeText(hm)
+          }}
+          className={cx(inputClass, 'w-[6.5rem] shrink-0 text-center pr-8', className)}
+        />
+        <button
+          type="button"
+          onClick={openPicker}
+          disabled={disabled}
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+          aria-label="Open time picker"
+          tabIndex={-1}
+        >
+          <Clock className="size-4" />
+        </button>
+      </div>
+      <input type="hidden" name={name ? `${name}-date` : undefined} value={dmyInputToIso(dateText) || ''} />
+      <input type="hidden" name={name ? `${name}-time` : undefined} value={timeInputToHm(timeText) || ''} />
+      {timePickerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Time picker">
+          <div className="w-full max-w-[300px] rounded-lg bg-white p-6 shadow-2xl">
+            <div className="mb-4 text-center">
+              <p className="text-sm font-medium uppercase tracking-[0.1em] text-faint">Select time</p>
+              <p className="mt-2 text-3xl font-bold leading-none tabular-nums text-fg">
+                {selectedHour}:{String(selectedMinute).padStart(2, '0')} {selectedAmPm}
+              </p>
+            </div>
+            <div className="mb-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.05em] text-faint">Hour</p>
+              <div className="grid grid-cols-6 gap-1">
+                {hourOptions.map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    onClick={() => setSelectedHour(h)}
+                    className="rounded bg-faint text-center text-sm font-medium py-1.5 transition-colors hover:bg-fg"
+                  >
+                    {h}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mb-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.05em] text-faint">Minute</p>
+              <div className="grid grid-cols-6 gap-1">
+                {minuteOptions.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setSelectedMinute(m)}
+                    className="rounded bg-faint text-center text-sm font-medium py-1.5 transition-colors hover:bg-fg"
+                  >
+                    {String(m).padStart(2, '0')}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mb-4 flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedAmPm('AM')}
+                className="rounded px-4 py-1.5 text-sm font-medium transition-colors"
+                style={{ backgroundColor: selectedAmPm === 'AM' ? 'var(--color-accent)' : 'transparent', color: selectedAmPm === 'AM' ? 'white' : 'inherit' }}
+              >
+                AM
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedAmPm('PM')}
+                className="rounded px-4 py-1.5 text-sm font-medium transition-colors"
+                style={{ backgroundColor: selectedAmPm === 'PM' ? 'var(--color-accent)' : 'transparent', color: selectedAmPm === 'PM' ? 'white' : 'inherit' }}
+              >
+                PM
+              </button>
+            </div>
+            <div className="mb-6 flex justify-between">
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="rounded bg-white border border-faint text-sm font-medium text-fg px-4 py-2 hover:bg-fg transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleOk}
+                className="rounded bg-accent text-white text-sm font-medium px-4 py-2 hover:bg-accent-2 transition-colors"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </span>
+  )
+}
