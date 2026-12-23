@@ -27,7 +27,6 @@ const sidebarOrder = [
   'Hiking Levels',
   'Leadership',
   'Safety Center',
-  'Entertainment',
   'Gear & Equipment',
   'Reviews',
   'About',
@@ -83,7 +82,7 @@ describe('menu toggles in Customize site', () => {
     const group = NAV_LINKS.find(
       (entry): entry is NavGroup => isNavGroup(entry) && entry.label === 'All About Hiking',
     )
-    expect(group?.submenu.map((item) => item.to)).toEqual(['/news', '/levels', '/safety', '/entertainment', '/gear'])
+    expect(group?.submenu.map((item) => item.to)).toEqual(['/news', '/levels', '/safety', '/gear'])
     // The heading is not a destination, so every page it lists is a link here.
     const linked = new Set(NAV_LINKS.flatMap((entry) => (isNavGroup(entry) ? [] : [entry.to])))
     for (const item of group?.submenu ?? []) expect(linked.has(item.to)).toBe(false)

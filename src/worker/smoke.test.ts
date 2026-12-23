@@ -15,7 +15,6 @@ import { describe, expect, it } from 'vitest'
 
 const PAGE_PATHS = [
   'Home.tsx',
-  'Entertainment.tsx',
   'SafetyCenter.tsx',
   'Settings.tsx',
   'About.tsx',

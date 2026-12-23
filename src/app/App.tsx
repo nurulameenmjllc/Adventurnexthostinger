@@ -40,7 +40,6 @@ const loaders = {
   leadership: () => import('./pages/Leadership').then((m) => ({ default: m.Leadership })),
   reviews: () => import('./pages/Reviews').then((m) => ({ default: m.Reviews })),
   safety: () => import('./pages/SafetyCenter').then((m) => ({ default: m.SafetyCenter })),
-  entertainment: () => import('./pages/Entertainment').then((m) => ({ default: m.Entertainment })),
   gear: () => import('./pages/GearGuide').then((m) => ({ default: m.GearGuide })),
   about: () => import('./pages/About').then((m) => ({ default: m.About })),
   contact: () => import('./pages/Contact').then((m) => ({ default: m.Contact })),
@@ -80,7 +79,6 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/leadership': loaders.leadership,
   '/reviews': loaders.reviews,
   '/safety': loaders.safety,
-  '/entertainment': loaders.entertainment,
   '/gear': loaders.gear,
   '/about': loaders.about,
   '/contact': loaders.contact,
@@ -137,7 +135,6 @@ const HikingLevels = page(loaders.levels)
 const Leadership = page(loaders.leadership)
 const Reviews = page(loaders.reviews)
 const SafetyCenter = page(loaders.safety)
-const Entertainment = page(loaders.entertainment)
 const GearGuide = page(loaders.gear)
 const About = page(loaders.about)
 const Contact = page(loaders.contact)
@@ -389,7 +386,6 @@ function Gate() {
         <Route path="social" element={<Social />} />
         <Route path="reviews" element={<Reviews />} />
         <Route path="safety" element={<SafetyCenter />} />
-        <Route path="entertainment" element={<Entertainment />} />
         <Route path="gear" element={<GearGuide />} />
         <Route path="passport" element={<Passport />} />
         <Route path="badges" element={<Badges />} />

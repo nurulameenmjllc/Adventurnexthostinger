@@ -357,7 +357,6 @@ export const SITE_FIELDS: SiteField[] = [
   { key: 'showLevels', group: 'navigation', section: 'Resources', label: 'Hiking Levels', hint: 'Show Hiking Levels in the menu.', type: 'toggle', value: '1' },
   { key: 'showLeadership', group: 'navigation', section: 'Resources', label: 'Leadership', hint: 'Show the Leadership page in the menu.', type: 'toggle', value: '1' },
   { key: 'showSafety', group: 'navigation', section: 'Resources', label: 'Safety Center', hint: 'Show the Safety Center in the menu.', type: 'toggle', value: '1' },
-  { key: 'showEntertainment', group: 'navigation', section: 'Resources', label: 'Entertainment', hint: 'Show the Entertainment page in the menu.', type: 'toggle', value: '1' },
   { key: 'showGear', group: 'navigation', section: 'Resources', label: 'Gear & Equipment', hint: 'Show Gear & Equipment in the menu.', type: 'toggle', value: '1' },
   { key: 'showReviews', group: 'navigation', section: 'Club', label: 'Reviews', hint: 'Show the reviews page in the menu.', type: 'toggle', value: '1' },
   { key: 'showAbout', group: 'navigation', section: 'Club', label: 'About', hint: 'Show the about page in the menu.', type: 'toggle', value: '1' },
