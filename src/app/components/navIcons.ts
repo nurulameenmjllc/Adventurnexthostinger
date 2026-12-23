@@ -20,7 +20,6 @@ export const NAV_ICONS: Record<string, typeof Compass> = {
   '/gear': Box,
   '/admin': ShieldAlert,
   '/reviews': Star,
-  '/photo-of-month': Camera,
   '/hall-of-fame': Trophy,
   '/leadership': Users,
   '/about': Info,

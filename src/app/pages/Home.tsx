@@ -106,19 +106,16 @@ function PhotoMonthCard({ hidden }: { hidden: boolean }) {
   if (hidden || !card) return null
   const deadline = (ts: number) => formatDateDMY(ts)
   return (
-    <section className="mt-12 overflow-hidden rounded-card border border-line bg-surface shadow-card" aria-label="Photo of the Month">
+          <section className="mt-12 overflow-hidden rounded-card border border-line bg-surface shadow-card" aria-label="Photo gallery">
       <div className="grid gap-0 sm:grid-cols-[1.1fr_1fr]">
         {card.winner?.src ? (
-          <Link to="/photo-of-month" className="block">
-            <img src={card.winner.src} alt={card.winner.title} className="h-48 w-full object-cover sm:h-full" loading="lazy" />
-          </Link>
+          <img src={card.winner.src} alt={card.winner.title} className="h-48 w-full object-cover sm:h-full" loading="lazy" />
         ) : (
           <div className="grid min-h-40 place-items-center bg-surface-2 text-muted">
             <Camera className="size-7" />
           </div>
         )}
         <div className="flex flex-col justify-center gap-1.5 p-5 sm:p-6">
-          <Eyebrow>Photo of the Month</Eyebrow>
           <h2 className="text-[18px] font-semibold leading-tight text-fg">
             {card.winner ? card.winner.title : card.title}
           </h2>
@@ -131,9 +128,6 @@ function PhotoMonthCard({ hidden }: { hidden: boolean }) {
                   ? `Submissions close ${deadline(card.submissionDeadline)} · one vote per member`
                   : `${card.monthLabel} · opens soon`}
           </p>
-          <Link to="/photo-of-month" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent">
-            Open the gallery <ArrowRight className="size-3.5" />
-          </Link>
         </div>
       </div>
     </section>

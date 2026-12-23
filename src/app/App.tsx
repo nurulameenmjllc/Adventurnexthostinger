@@ -31,7 +31,6 @@ const loaders = {
   publicPassport: () => import('./pages/PublicPassport').then((m) => ({ default: m.PublicPassport })),
   badges: () => import('./pages/Badges').then((m) => ({ default: m.Badges })),
   gallery: () => import('./pages/PhotoGallery').then((m) => ({ default: m.PhotoGallery })),
-  photoOfMonth: () => import('./pages/PhotoOfMonth').then((m) => ({ default: m.PhotoOfMonth })),
   rambler: () => import('./pages/Rambler').then((m) => ({ default: m.Rambler })),
   hallOfFame: () => import('./pages/HallOfFame').then((m) => ({ default: m.HallOfFame })),
   leaveNoTrace: () => import('./pages/LeaveNoTrace').then((m) => ({ default: m.LeaveNoTrace })),
@@ -135,7 +134,6 @@ const LeaveNoTracePage = page(loaders.leaveNoTrace)
 const RamblerEditionPage = page(loaders.ramblerEdition)
 const Social = page(loaders.social)
 const HikingLevels = page(loaders.levels)
-const PhotoOfMonthPage = page(loaders.photoOfMonth)
 const Leadership = page(loaders.leadership)
 const Reviews = page(loaders.reviews)
 const SafetyCenter = page(loaders.safety)
@@ -384,7 +382,6 @@ function Gate() {
         <Route path="terms" element={<Terms />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="gallery" element={<PhotoGallery />} />
-        <Route path="photo-of-month" element={<PhotoOfMonthPage />} />
         <Route path="rambler" element={<Rambler />} />
         <Route path="hall-of-fame" element={<HallOfFamePage />} />
         <Route path="leave-no-trace" element={<LeaveNoTracePage />} />

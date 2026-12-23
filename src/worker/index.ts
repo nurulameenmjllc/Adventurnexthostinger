@@ -88,7 +88,6 @@ for (const path of [
   '/hall-of-fame',
   '/leave-no-trace',
   '/settings',
-  '/photo-of-month',
   '/admin',
   '/admin/site',
   '/admin/import-export',
