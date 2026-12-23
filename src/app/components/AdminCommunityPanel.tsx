@@ -1,7 +1,6 @@
 import { Ban, CheckCircle2, Eye, EyeOff, Flag, History, MessageCircleOff, ShieldCheck, UserX } from 'lucide-react'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router'
 
 import {
   approveAchievement,
@@ -150,7 +149,7 @@ export function AdminCommunityPanel() {
               {pendingPosts.map((post) => (
                 <li key={post.id} className="flex flex-wrap items-center gap-2 rounded-tile bg-surface-2/60 px-3 py-2.5">
                   <span className="min-w-0 flex-1">
-                    <Link to={`/achievements/${post.id}`} className="block truncate text-[13.5px] font-medium text-fg hover:text-accent">{post.title}</Link>
+                    {post.title}
                     <span className="text-[12px] text-muted">{when(post.created_at)}</span>
                   </span>
                   <Button size="sm" variant="primary" disabled={busy} onClick={() => void run(() => approveAchievement(post.id, true), 'Story approved.')}>
@@ -181,7 +180,7 @@ export function AdminCommunityPanel() {
                   </div>
                   <p className="mt-1 text-[12.5px] text-muted">
                     Reported by {report.reporter_name ?? 'a member'}
-                    {report.post_title ? <> on <Link to={`/achievements/${report.achievement_id}`} className="font-medium text-accent hover:underline">“{report.post_title}”</Link></> : null}
+                    {report.post_title ? <> on {report.post_title}</> : null}
                     {report.details ? <> — “{report.details}”</> : null}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -223,7 +222,7 @@ export function AdminCommunityPanel() {
                 <li key={post.id} className="flex flex-wrap items-center gap-2 rounded-tile bg-surface-2/60 px-3 py-2.5">
                   <EyeOff className="size-4 shrink-0 text-muted" />
                   <span className="min-w-0 flex-1">
-                    <Link to={`/achievements/${post.id}`} className="block truncate text-[13.5px] font-medium text-fg hover:text-accent">{post.title}</Link>
+                    {post.title}
                     <span className="text-[12px] text-muted">by {post.author_name}{post.moderation_reason ? ` · ${post.moderation_reason}` : ''}</span>
                   </span>
                   <Button size="sm" disabled={busy} onClick={() => void run(() => moderateStory(post.id, 'restore'), 'Story restored.')}>

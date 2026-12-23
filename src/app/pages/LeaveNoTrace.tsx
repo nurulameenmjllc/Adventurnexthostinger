@@ -1015,9 +1015,7 @@ export function LeaveNoTrace() {
             Junior Hikers need a parent or guardian to agree first.
           </p>
           <div className="mt-3">
-            <Link to="/achievements">
-              <Button variant="secondary">Open Adventure Stories</Button>
-            </Link>
+            <Button variant="secondary">Open Adventure Stories</Button>
           </div>
         </Card>
       </section>

@@ -1,6 +1,5 @@
 import { Award, Flag, Heart, MapPin, MessageCircle, Share2, Star } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
 
 import { cx } from '../lib/cx'
 import { relativeTime, dateTime } from '../lib/format'
@@ -58,7 +57,7 @@ export function storyMediaSrc(item: StoryPost['media'][number]): string | null {
 }
 
 export function shareStory(post: StoryPost) {
-  const url = `${window.location.origin}/achievements/${post.id}`
+  const url = `${window.location.origin}/`
   const text = `${post.title} — an ADVENTUR NEXT member story`
   if (navigator.share) {
     navigator.share({ title: post.title, text, url }).catch(() => undefined)
@@ -220,9 +219,7 @@ export function StoryCard({
       </div>
 
       <div className="px-4 pt-3 sm:px-5">
-        <Link to={`/achievements/${post.id}`} className="group">
-          <h3 className="text-[16px] font-semibold leading-snug text-fg group-hover:text-accent">{post.title}</h3>
-        </Link>
+        <h3 className="text-[16px] font-semibold leading-snug text-fg">{post.title}</h3>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <Badge tone="accent">{storyCategoryLabel(post.category)}</Badge>
           {post.trip && (
@@ -275,14 +272,13 @@ export function StoryCard({
           {post.likeCount ?? 0}
           <span className="hidden sm:inline">{liked ? 'Liked' : 'Like'}</span>
         </button>
-        <Link
-          to={`/achievements/${post.id}#comments`}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+        <span
+          className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted"
         >
           <MessageCircle className="size-4.5" />
           {post.commentCount ?? 0}
           <span className="hidden sm:inline">Comments</span>
-        </Link>
+        </span>
         <button
           type="button"
           onClick={() => {

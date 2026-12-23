@@ -603,9 +603,6 @@ export function HikerProfile() {
       <section className="mt-7">
         <div className="flex items-center justify-between">
           <h2 className="text-[14px] font-semibold">{isSelf ? 'My Adventure Stories' : 'Adventure Stories'}</h2>
-          <Link to="/achievements" className="text-[12px] font-medium text-accent hover:underline">
-            Open the ADVENTURE STORIES feed
-          </Link>
         </div>
         {memberStories.isPending ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -618,7 +615,7 @@ export function HikerProfile() {
         ) : (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(memberStories.data?.achievements ?? []).map((story: any) => (
-              <Link key={story.id} to={`/achievements/${story.id}`} className="group overflow-hidden rounded-card border border-line bg-surface shadow-card">
+              <span className="group overflow-hidden rounded-card border border-line bg-surface shadow-card">
                 {story.media?.[0] && (
                   <img src={story.media[0].src ?? story.media[0].url} alt="" className="aspect-[16/9] w-full object-cover" loading="lazy" />
                 )}
@@ -626,7 +623,7 @@ export function HikerProfile() {
                   <span className="block truncate text-[13.5px] font-semibold text-fg group-hover:text-accent">{story.title}</span>
                   <span className="mt-0.5 block line-clamp-2 text-[12.5px] leading-relaxed text-muted">{story.body}</span>
                 </span>
-              </Link>
+              </span>
             ))}
           </div>
         )}

@@ -1,5 +1,4 @@
 import { Mountain } from 'lucide-react'
-import { Link } from 'react-router'
 
 /**
  * One card in the members' achievement lists. The member endpoint answers with a
@@ -14,8 +13,7 @@ export type AchievementCardData = {
 
 export function AchievementCard({ achievement }: { achievement: AchievementCardData }) {
   return (
-    <Link
-      to={`/achievements/${achievement.id}`}
+    <div
       className="group overflow-hidden rounded-card border border-line bg-surface transition-shadow hover:shadow-card"
     >
       {achievement.previewImage ? (
@@ -31,9 +29,9 @@ export function AchievementCard({ achievement }: { achievement: AchievementCardD
         </div>
       )}
       <div className="p-3">
-        <p className="truncate text-[13px] font-medium group-hover:underline">{achievement.title}</p>
+        <p className="truncate text-[13px] font-medium">{achievement.title}</p>
         {achievement.category && <p className="text-[11.5px] text-faint">{achievement.category}</p>}
       </div>
-    </Link>
+    </div>
   )
 }

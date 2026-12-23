@@ -70,7 +70,6 @@ export const NAV_LINKS: NavEntry[] = [
   { to: '/carpool', label: 'Carpool', key: 'showCarpool' },
   { to: '/social', label: 'Social media', key: 'showSocial' },
   { to: '/gallery', label: 'Photo Gallery', key: 'showGallery' },
-  { to: '/achievements', label: 'Adventure Stories', key: 'showAchievements' },
   { to: '/photo-of-month', label: 'Photo of the Month', key: 'showPhotoOfMonth' },
   { to: '/rambler', label: 'RAMBLER', key: 'showRambler', featured: true },
   { to: '/hall-of-fame', label: 'Hall of Fame', key: 'showHallOfFame', featured: true },

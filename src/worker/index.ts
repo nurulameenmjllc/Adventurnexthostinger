@@ -99,7 +99,6 @@ app.get('/schedule/:id', servePage)
 // A trail page is often opened from a shared link or a bookmark, not in-app
 // navigation, so its address must serve the shell with a 200 like a hike does.
 app.get('/hikes/:id', servePage)
-app.get('/achievements/:id', servePage)
 app.get('/rambler/:editionId', servePage)
 app.get('/admin/registration-form', servePage)
 // The master admin dashboard is reached by a shared link or a bookmark too,

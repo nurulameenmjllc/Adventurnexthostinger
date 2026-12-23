@@ -222,7 +222,7 @@ function Landing() {
         <div className="mt-6 flex flex-wrap gap-2.5">
           <Link to="/badges" className="inline-flex h-9 items-center rounded-control border border-white/20 px-3.5 text-[13px] font-semibold hover:bg-white/10">RAMBLER badges</Link>
           <Link to="/passport" className="inline-flex h-9 items-center rounded-control border border-white/20 px-3.5 text-[13px] font-semibold hover:bg-white/10">My Adventure Passport</Link>
-          <Link to="/achievements" className="inline-flex h-9 items-center rounded-control border border-white/20 px-3.5 text-[13px] font-semibold hover:bg-white/10">Adventure Stories</Link>
+          <span className="inline-flex h-9 items-center rounded-control border border-white/20 px-3.5 text-[13px] font-semibold hover:bg-white/10">Adventure Stories</span>
         </div>
       </section>
 
@@ -344,7 +344,7 @@ function EditionPage({ editionId }: { editionId: string }) {
             <Card className="p-5">
               <h2 className="text-[15px] font-bold">Share your RAMBLER story</h2>
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted">Took photographs or memories from this expedition? Share them in Adventure Stories only when you are happy for them to be public — nothing is published for you automatically.</p>
-              <Link to={`/achievements?tripId=${encodeURIComponent(edition.tripId)}`} className="mt-3 inline-flex h-9 items-center rounded-control bg-[#17352a] px-3.5 text-[13px] font-semibold text-[#e9d9a8] hover:bg-[#1d3a2c]">Open linked stories</Link>
+              <span className="mt-3 inline-flex h-9 items-center rounded-control bg-[#17352a] px-3.5 text-[13px] font-semibold text-[#e9d9a8] hover:bg-[#1d3a2c]">Open linked stories</span>
             </Card>
           )}
         </div>

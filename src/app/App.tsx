@@ -31,7 +31,6 @@ const loaders = {
   publicPassport: () => import('./pages/PublicPassport').then((m) => ({ default: m.PublicPassport })),
   badges: () => import('./pages/Badges').then((m) => ({ default: m.Badges })),
   gallery: () => import('./pages/PhotoGallery').then((m) => ({ default: m.PhotoGallery })),
-  achievements: () => import('./pages/Achievements').then((m) => ({ default: m.Achievements })),
   photoOfMonth: () => import('./pages/PhotoOfMonth').then((m) => ({ default: m.PhotoOfMonth })),
   rambler: () => import('./pages/Rambler').then((m) => ({ default: m.Rambler })),
   hallOfFame: () => import('./pages/HallOfFame').then((m) => ({ default: m.HallOfFame })),
@@ -74,7 +73,6 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/passport': loaders.passport,
   '/badges': loaders.badges,
   '/gallery': loaders.gallery,
-  '/achievements': loaders.achievements,
   '/rambler': loaders.rambler,
   '/hall-of-fame': loaders.hallOfFame,
   '/leave-no-trace': loaders.leaveNoTrace,
@@ -107,7 +105,6 @@ const PREFIX_LOADERS: [string, PageLoader][] = [
   ['/schedule/', loaders.tripDetail],
   ['/hikers/', loaders.hikerProfile],
   ['/discover/trails/', loaders.discoverTrailLink],
-  ['/achievements/', loaders.achievements],
   ['/rambler/', loaders.ramblerEdition],
   ['/passport/shared/', loaders.publicPassport],
 ]
@@ -132,7 +129,6 @@ const Passport = page(loaders.passport)
 const PublicPassport = page(loaders.publicPassport)
 const Badges = page(loaders.badges)
 const PhotoGallery = page(loaders.gallery)
-const Achievements = page(loaders.achievements)
 const Rambler = page(loaders.rambler)
 const HallOfFamePage = page(loaders.hallOfFame)
 const LeaveNoTracePage = page(loaders.leaveNoTrace)
@@ -388,8 +384,6 @@ function Gate() {
         <Route path="terms" element={<Terms />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="gallery" element={<PhotoGallery />} />
-        <Route path="achievements" element={<Achievements />} />
-        <Route path="achievements/:id" element={<Achievements />} />
         <Route path="photo-of-month" element={<PhotoOfMonthPage />} />
         <Route path="rambler" element={<Rambler />} />
         <Route path="hall-of-fame" element={<HallOfFamePage />} />
