@@ -8,7 +8,6 @@ export const NAV_ICONS: Record<string, typeof Compass> = {
   '/': Compass,
   '/hikes': Mountain,
   '/schedule': CalendarDays,
-  '/leader': Users,
   '/trailblazers': Trophy,
   '/social': Star,
   '/news': Newspaper,

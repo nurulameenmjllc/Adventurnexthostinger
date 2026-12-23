@@ -23,8 +23,6 @@ const loaders = {
   trails: () => import('./pages/Trails').then((m) => ({ default: m.Trails })),
   trailDetail: () => import('./pages/TrailDetail').then((m) => ({ default: m.TrailDetail })),
   schedule: () => import('./pages/Schedule').then((m) => ({ default: m.Schedule })),
-  leader: () => import('./pages/LeaderDashboard').then((m) => ({ default: m.LeaderDashboard })),
-  leaderHike: () => import('./pages/LeaderDashboard').then((m) => ({ default: m.LeaderHikeDashboard })),
   news: () => import('./pages/News').then((m) => ({ default: m.News })),
   tripDetail: () => import('./pages/TripDetail').then((m) => ({ default: m.TripDetail })),
   hikers: () => import('./pages/Hikers').then((m) => ({ default: m.Hikers })),
@@ -72,7 +70,6 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/': loaders.home,
   '/hikes': loaders.trails,
   '/schedule': loaders.schedule,
-  '/leader': loaders.leader,
   '/news': loaders.news,
   '/hikers': loaders.hikers,
   '/passport': loaders.passport,
@@ -110,7 +107,6 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
 const PREFIX_LOADERS: [string, PageLoader][] = [
   ['/hikes/', loaders.trailDetail],
   ['/schedule/', loaders.tripDetail],
-  ['/leader/', loaders.leaderHike],
   ['/hikers/', loaders.hikerProfile],
   ['/discover/trails/', loaders.discoverTrailLink],
   ['/achievements/', loaders.achievements],
@@ -130,8 +126,6 @@ const Home = page(loaders.home)
 const Trails = page(loaders.trails)
 const TrailDetail = page(loaders.trailDetail)
 const Schedule = page(loaders.schedule)
-const LeaderDashboardPage = page(loaders.leader)
-const LeaderHikePage = page(loaders.leaderHike)
 const News = page(loaders.news)
 const TripDetail = page(loaders.tripDetail)
 const Hikers = page(loaders.hikers)
@@ -384,8 +378,6 @@ function Gate() {
         <Route path="hikes/:id" element={<TrailDetail />} />
         <Route path="schedule" element={<Schedule />} />
         <Route path="schedule/:id" element={<TripDetail />} />
-        <Route path="leader" element={<LeaderDashboardPage />} />
-        <Route path="leader/:id" element={<LeaderHikePage />} />
         {/* A shared /discover/trails link from outside the club: valid ones land
             on the schedule, a dead one says the trail is gone. */}
         <Route path="discover/trails/:id" element={<DiscoverTrailLink />} />

@@ -4,8 +4,6 @@ import type { DuplicateGroup } from '../../shared/trip-duplicates'
 import type { ManifestPerson, ManifestTrip } from '../../shared/manifest'
 import type {
   EquipmentStatus,
-  LeaderDashboard,
-  LeaderHikeSummary,
 } from '../../shared/leader'
 import type { SocialFeed } from '../../shared/social'
 import type { PhotoEntryView, PhotoGalleryPayload } from '../../shared/photo-month'
@@ -2187,20 +2185,6 @@ export type { PassportSharedView }
 // Hike Leader Dashboard
 // ---------------------------------------------------------------------------
 
-export const useLeaderHikes = () =>
-  useQuery({
-    queryKey: ['leader-hikes'],
-    queryFn: () => api<{ hikes: LeaderHikeSummary[] }>('/leader/hikes'),
-  })
-
-export const useLeaderHike = (id: string | undefined) =>
-  useQuery({
-    queryKey: ['leader-hike', id ?? ''],
-    queryFn: () => api<LeaderDashboard>(`/leader/hikes/${encodeURIComponent(id ?? '')}`),
-    enabled: Boolean(id),
-    retry: false,
-  })
-
 /** Organiser/admin: set one participant's place only (accepted, rejected,
  *  cancelled or waiting). Attendance at the meeting point is set only by
  *  `setGateStatus` — the same endpoint, so the two can never disagree. */
@@ -2259,7 +2243,6 @@ export function reportLeaderIncident(tripId: string, form: FormData) {
   })
 }
 
-export const leaderSummaryUrl = (tripId: string) => `/api/leader/hikes/${encodeURIComponent(tripId)}/summary.csv`
 
 export function setBriefingItem(tripId: string, item: string, done: boolean) {
   return api<{ ok: boolean }>(`/leader/hikes/${encodeURIComponent(tripId)}/briefing`, { method: 'POST', json: { item, done } })

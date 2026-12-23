@@ -25,9 +25,9 @@ import { storageStatsRoutes } from './routes/storage-stats'
 import { fetchAndParseFeed, getActiveFeeds, pruneOldArticles } from './services/rss.service'
 import { logRepairRoutes } from './log-repair'
 import { carpoolRoutes } from './routes/carpool'
+import { leaderRoutes } from './routes/leader'
 import { hallRoutes } from './routes/hall'
 import { envRoutes } from './routes/leave-no-trace'
-import { leaderRoutes } from './routes/leader'
 import { photoMonth } from './routes/photo-month'
 import { describeError, environmentFor, logServerError, reportError } from './monitoring'
 import { BUILD_SHA, BUILD_TIME } from '../shared/build-info'
@@ -83,7 +83,6 @@ for (const path of PUBLIC_PAGE_PATHS) app.get(path, servePage)
 // still draws, but the status lies and a refresh or bookmark reads as
 // missing. Add the path here whenever the client router gains a page.
 for (const path of [
-  '/leader',
   '/passport',
   '/badges',
   '/hall-of-fame',
@@ -114,7 +113,6 @@ app.get('/signin', servePage)
 app.get('/reset-password', servePage)
 app.get('/hikers/:sub', servePage)
 app.get('/passport/shared/:token', servePage)
-app.get('/leader/:id', servePage)
 app.get('/discover/trails/:id', servePage)
 // The parental approval page is public-but-tokenised: a signed-out parent
 // opens it from the email link, and the token alone authorises the review.
