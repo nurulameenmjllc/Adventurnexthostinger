@@ -344,6 +344,14 @@ export function Shell() {
           </Suspense>
         </div>
       </main>
+      <footer className="border-t border-line bg-surface px-4 py-3 text-center text-[11.5px] text-muted sm:px-6">
+        <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          <Link to="/about" className="hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">About</Link>
+          <Link to="/contact" className="hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">Contact</Link>
+          <Link to="/privacy" className="hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">Privacy</Link>
+          <Link to="/terms" className="hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">Terms</Link>
+        </nav>
+      </footer>
     </div>
   )
 }

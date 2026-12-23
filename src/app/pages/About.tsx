@@ -162,6 +162,43 @@ export function About() {
         </div>
       </section>
 
+      <section className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="rounded-card border border-line p-5 sm:p-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">What you can expect</p>
+          <h2 className="display mt-1.5 text-[18px] font-semibold tracking-[-0.02em]">A welcoming community</h2>
+          <ul className="mt-3 space-y-2 text-[13px] leading-relaxed text-muted">
+            <li>Free weekend hikes across the UAE mountains.</li>
+            <li>Guides who look after beginners and experienced hikers alike.</li>
+            <li>Clear meeting points shared before each hike.</li>
+            <li>Carpool coordination between confirmed hikers.</li>
+            <li>A family-friendly atmosphere on every trail.</li>
+          </ul>
+        </div>
+        <div className="rounded-card border border-line p-5 sm:p-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">How to join</p>
+          <h2 className="display mt-1.5 text-[18px] font-semibold tracking-[-0.02em]">Get started</h2>
+          <p className="mt-3 text-[13px] leading-relaxed text-muted">
+            Join the WhatsApp group, browse upcoming hikes, and register as a member. No membership fees for trail access.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <a
+              href={GROUP.contact.whatsapp}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-control bg-pine px-3 text-[12.5px] font-medium text-white transition-colors hover:bg-pine-2"
+            >
+              <MessageCircle className="size-3.5" /> WhatsApp group
+            </a>
+            <Link
+              to="/register"
+              className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line-strong bg-surface px-3 text-[12.5px] font-medium transition-colors hover:bg-surface-2"
+            >
+              Register
+            </Link>
+          </div>
+        </div>
+      </section>
+
       <section className="mt-7">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -216,4 +253,4 @@ export function About() {
       </section>
     </div>
   )
-}
+}
