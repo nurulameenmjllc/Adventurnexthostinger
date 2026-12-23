@@ -26,7 +26,7 @@ import { HomeNewsSidebar } from '../components/HomeNewsSidebar'
 import { useHallHome, useBrand, useHome, useMe, useGallery, usePhotoMonthHome, useSiteContent, useLeaveNoTrace } from '../lib/api'
 import { cx } from '../lib/cx'
 import { count, formatDateDMY, fullDateIn, km, timeOfDayIn, untilLabel } from '../lib/format'
-import { galleryThumb } from '../lib/images'
+import { gallerySrcset, galleryThumb } from '../lib/images'
 import { mapsLabel } from '../../shared/maps'
 import {
   ADVENTURES,
@@ -742,6 +742,8 @@ export function Home() {
             <img
               key={src}
               src={galleryThumb(src)}
+              srcSet={gallerySrcset(src)}
+              sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 16vw"
               alt=""
               className="h-24 w-full object-cover sm:h-28 lg:h-32"
               loading="lazy"

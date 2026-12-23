@@ -8,3 +8,14 @@ export function galleryThumb(src: string, width: 480 | 960 = 480): string {
   if (!src.startsWith('/gallery/thumbs/')) return src
   return src.replace(/-960\.webp$/, `-${width}.webp`)
 }
+
+/**
+ * Returns a srcset string for bundled gallery images, so mobile devices
+ * download the 480w variant and desktops can request the 960w variant.
+ * Uploaded photos (not under /gallery/thumbs/) return undefined.
+ */
+export function gallerySrcset(src: string): string | undefined {
+  if (!src.startsWith('/gallery/thumbs/')) return undefined
+  const base = src.replace(/-960\.webp$/, '')
+  return `${base}-480.webp 480w, ${base}-960.webp 960w`
+}

@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import { BrandLockup } from '../components/Brand'
 import { MountainScene } from '../components/trail'
-import { galleryThumb } from '../lib/images'
+import { gallerySrcset, galleryThumb } from '../lib/images'
 import { useBrand, useSiteContent } from '../lib/api'
 import { initSeoMeta } from '../components/SeoMeta'
 import { GROUP, GALLERY } from '../../shared/community'
@@ -219,6 +219,8 @@ export function About() {
             >
               <img
                 src={galleryThumb(src)}
+                srcSet={gallerySrcset(src)}
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                 alt={`Adventur Next hike, photo ${i + 1}`}
                 loading="lazy"
                 decoding="async"

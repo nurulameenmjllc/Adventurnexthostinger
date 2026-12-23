@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { Button, Card, EmptyState, PageHeader, Skeleton, useToast } from '../components/ui'
 import { removeGalleryPhoto, restoreGalleryPhoto, uploadGalleryPhotos, useGallery, useInvalidate, useMe, useSiteContent } from '../lib/api'
 import { DEFAULT_SITE_CONTENT } from '../../shared/site-content'
-import { galleryThumb } from '../lib/images'
+import { gallerySrcset, galleryThumb } from '../lib/images'
 import type { GalleryPhoto } from '../../shared/types'
 
 function Lightbox({
@@ -203,6 +203,8 @@ export function PhotoGallery() {
                 <button type="button" className="block w-full text-left" onClick={() => setView(i)} aria-label={`View photo ${i + 1}`}>
                   <img
                     src={galleryThumb(item.src)}
+                    srcSet={gallerySrcset(item.src)}
+                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                     alt={item.caption || `Adventur Next photo ${i + 1}`}
                     loading={i < 4 ? 'eager' : 'lazy'}
                     decoding="async"
@@ -241,6 +243,7 @@ export function PhotoGallery() {
               <div key={item.id} className="w-[86px]">
                 <img
                   src={galleryThumb(item.src)}
+                  srcSet={gallerySrcset(item.src)}
                   alt="Removed gallery photo"
                   loading="lazy"
                   decoding="async"
