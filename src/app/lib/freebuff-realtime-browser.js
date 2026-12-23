@@ -10,6 +10,8 @@ export function connectRealtime({ ticketUrl = '/api/realtime/ticket', room, onMe
   const endpoint = new URL(ticketUrl, window.location.href);
   if (endpoint.origin !== window.location.origin) throw new Error('The realtime ticket endpoint must be same-origin.');
   let socket, timer, renewal, pollController, stopped = false, retry = 0, pending;
+  // Track active poll loops to prevent duplicates: room -> AbortController
+  let activePolls = new Map();
   const members = new Map(), encoder = new TextEncoder();
   function send(message) {
     if (socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > 64 * 1024) return false;
@@ -36,9 +38,10 @@ export function connectRealtime({ ticketUrl = '/api/realtime/ticket', room, onMe
 
   // Long-poll loop for Node hosts. seq tracks the room cursor; onMessage
   // receives the same { type, data } shape the WebSocket path delivers.
-  async function pollLoop(pollUrl, seq) {
+  async function pollLoop(pollUrl, seq, room) {
     const url = new URL(pollUrl, window.location.href);
     onStatus('connected');
+    activePolls.set(room, new AbortController());
     while (!stopped) {
       const controller = new AbortController();
       pollController = controller;
@@ -64,12 +67,21 @@ export function connectRealtime({ ticketUrl = '/api/realtime/ticket', room, onMe
         await new Promise((resolve) => setTimeout(resolve, Math.min(30_000, 500 * 2 ** Math.min(retry++, 6)) * (0.5 + Math.random())));
       } finally {
         if (pollController === controller) pollController = undefined;
+        // Remove from active tracking when poll loop ends
+        activePolls.delete(room);
       }
     }
   }
 
-  async function open() {
+  async function open(roomArg) {
+    const room = roomArg || (typeof room !== 'undefined' ? room : undefined);
     if (stopped || pending) return;
+    // Prevent duplicate poll loops for the same room
+    if (activePolls.has(room)) {
+      const existing = activePolls.get(room);
+      if (!existing.aborted) return;
+      activePolls.delete(room);
+    }
     onStatus('connecting');
     const controller = new AbortController(); pending = controller;
     const timeout = setTimeout(() => controller.abort(), 20_000);
@@ -82,7 +94,7 @@ export function connectRealtime({ ticketUrl = '/api/realtime/ticket', room, onMe
       if (stopped) return;
       if (ticket.transport === 'poll') {
         pending = undefined;
-        void pollLoop(ticket.pollUrl || '/api/realtime/poll', Number(ticket.seq ?? 0));
+        void pollLoop(ticket.pollUrl || '/api/realtime/poll', Number(ticket.seq ?? 0), room);
         return;
       }
       const connection = new WebSocket(websocketUrl(ticket.websocketUrl));
@@ -124,6 +136,6 @@ export function connectRealtime({ ticketUrl = '/api/realtime/ticket', room, onMe
   return {
     broadcast(event, data) { return send({ type: 'broadcast', event, data }); },
     presence(data) { return send({ type: 'presence', data }); },
-    close() { stopped = true; clearTimeout(timer); pending?.abort(); pollController?.abort(); retire(socket); onStatus('closed'); },
+    close() { stopped = true; clearTimeout(timer); pending?.abort(); pollController?.abort(); activePolls.forEach((ctrl) => { if (!ctrl.aborted) ctrl.abort(); }); activePolls.clear(); retire(socket); onStatus('closed'); },
   };
 }
