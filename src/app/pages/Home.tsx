@@ -310,6 +310,8 @@ export function Home() {
           loading="eager"
           fetchPriority="high"
           decoding="async"
+          width="1600"
+          height="900"
         />
         <div className="absolute inset-0 bg-[linear-gradient(to_top,#071f2b_0%,rgba(7,31,43,0.86)_32%,rgba(7,31,43,0.34)_65%,rgba(7,31,43,0.5)_100%)]" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_85%_10%,rgba(242,227,189,0.16),transparent_60%)]" />
