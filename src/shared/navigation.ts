@@ -40,18 +40,26 @@ export type NavEntry = NavLink | NavGroup
 
 export const isNavGroup = (entry: NavEntry): entry is NavGroup => 'submenu' in entry
 
-/** A toggle hides a page for good; a scheduled hidden feature hides it until its date. */
-const shown = (key: string | undefined, content: Record<string, string>) =>
-  !key || (content[key] !== '0' && !isFeatureHidden(key, content))
+/** A toggle hides a page for good; a scheduled hidden feature hides it until its date.
+ *  Master admins still see unpublished pages (toggle value '0'). */
+const shown = (key: string | undefined, content: Record<string, string>, isMasterAdmin = false) =>
+  !key || ((isMasterAdmin || content[key] !== '0') && !isFeatureHidden(key, content))
 
 /** The pages of a group the current toggles leave visible. */
-export function navSubmenu(group: NavGroup, content: Record<string, string>): SubNavLink[] {
-  return group.submenu.filter((item) => shown(item.key, content))
+export function navSubmenu(group: NavGroup, content: Record<string, string>, isMasterAdmin = false): SubNavLink[] {
+  return group.submenu.filter((item) => shown(item.key, content, isMasterAdmin))
 }
 
-/** A page is drawn while its own toggle is on; a group while it still has one. */
-export function navEntryVisible(entry: NavEntry, content: Record<string, string>): boolean {
-  return isNavGroup(entry) ? navSubmenu(entry, content).length > 0 : shown(entry.key, content)
+/** A page is drawn while its own toggle is on; a group while it still has one.
+ *  Master admins still see unpublished pages. */
+export function navEntryVisible(entry: NavEntry, content: Record<string, string>, isMasterAdmin = false): boolean {
+  return isNavGroup(entry) ? navSubmenu(entry, content, isMasterAdmin).length > 0 : shown(entry.key, content, isMasterAdmin)
+}
+
+
+/** Whether a page is currently unpublished (toggle set to '0'). */
+export function isPageUnpublished(key: string | undefined, content: Record<string, string>): boolean {
+  return Boolean(key) && content[key as string] === '0'
 }
 
 export const NAV_LINKS: NavEntry[] = [

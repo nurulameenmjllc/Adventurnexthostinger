@@ -5,7 +5,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { avatarUrl } from '../lib/format'
 import { BrandMark } from './Brand'
 import { hikingYearsLabelForStored } from '../../shared/hiking-years'
-import { isNavGroup, navEntryVisible, navSubmenu, NAV_LINKS, type NavGroup } from '../../shared/navigation'
+import { isNavGroup, isPageUnpublished, navEntryVisible, navSubmenu, NAV_LINKS, type NavGroup } from '../../shared/navigation'
 import { useMe, useSiteContent } from '../lib/api'
 import { NotificationBell } from './NotificationBell'
 import { cx } from '../lib/cx'
@@ -23,13 +23,15 @@ function SidebarGroup({
   drawer,
   content,
   subItemClass,
+  isMasterAdmin = false,
 }: {
   group: NavGroup
   drawer: boolean
   content: Record<string, string>
   subItemClass: (state: { isActive: boolean }) => string
+  isMasterAdmin?: boolean
 }) {
-  const items = navSubmenu(group, content)
+  const items = navSubmenu(group, content, isMasterAdmin)
   if (items.length === 0) return null
   return (
     <div className={cx('flex flex-col', drawer ? 'mt-2' : 'mt-3')}>
@@ -39,6 +41,11 @@ function SidebarGroup({
           <NavLink key={item.to} to={item.to} className={subItemClass}>
             <span className="size-1 shrink-0 rounded-full bg-current opacity-40" aria-hidden />
             <span className="truncate">{item.label}</span>
+            {isMasterAdmin && isPageUnpublished(item.key, content) && (
+              <span className="ml-auto shrink-0 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-amber-700 dark:text-amber-300">
+                Not Published
+              </span>
+            )}
           </NavLink>
         ))}
       </div>
@@ -122,6 +129,7 @@ function Wordmark({ name, slot = 'main' }: { name: string; slot?: 'main' | 'mobi
 
 export function Shell() {
   const { data: me } = useMe()
+  const isMasterAdmin = Boolean(me?.user?.isMasterAdmin)
   const { data: site } = useSiteContent()
   const siteName = site?.siteName || 'Adventur Next'
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -193,9 +201,9 @@ export function Shell() {
       )}
 
       <nav className={cx('flex flex-col', drawer ? 'mt-3 gap-0' : 'mt-5 gap-0.5')}>
-        {NAV_LINKS.filter((entry) => navEntryVisible(entry, site ?? {}) && (!(entry as { adminOnly?: boolean }).adminOnly || Boolean(me?.user?.isAdmin))).map((entry) => {
+        {NAV_LINKS.filter((entry) => navEntryVisible(entry, site ?? {}, isMasterAdmin) && (!(entry as { adminOnly?: boolean }).adminOnly || Boolean(me?.user?.isAdmin))).map((entry) => {
           if (isNavGroup(entry)) {
-            return <SidebarGroup key={entry.label} group={entry} drawer={drawer} content={site ?? {}} subItemClass={navSubItem(drawer)} />
+            return <SidebarGroup key={entry.label} group={entry} drawer={drawer} content={site ?? {}} subItemClass={navSubItem(drawer)} isMasterAdmin={isMasterAdmin} />
           }
           const Icon = navIcon(entry.to)
           const featured = (entry as { featured?: boolean }).featured
@@ -203,6 +211,11 @@ export function Shell() {
             <NavLink key={entry.to} to={entry.to} end={entry.end} className={({ isActive }) => cx('flex items-center gap-2.5 rounded-control px-2.5 font-medium transition-colors', drawer ? 'h-8 text-[13px]' : 'h-9 text-[13.5px]', featured ? (isActive ? 'bg-[#17352a] text-[#f6f1e4] shadow-[inset_0_0_0_1px_rgba(201,178,115,0.65)]' : 'bg-[#17352a]/85 text-[#e9d9a8] hover:bg-[#17352a] hover:text-[#f6f1e4]') : (isActive ? 'bg-surface text-fg shadow-card' : 'text-muted hover:bg-raised/50 hover:text-fg'))}>
               <Icon className="size-4 shrink-0" />
               {entry.labelKey ? site?.[entry.labelKey] || entry.label : entry.label}
+              {isMasterAdmin && isPageUnpublished((entry as { key?: string }).key, site ?? {}) && (
+                <span className="ml-auto shrink-0 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-amber-700 dark:text-amber-300">
+                  Not Published
+                </span>
+              )}
               {featured && <span className="ml-auto text-[9px] font-bold uppercase tracking-[0.14em] text-[#c9b273]" aria-hidden>★</span>}
             </NavLink>
           )
