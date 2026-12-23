@@ -1273,10 +1273,11 @@ carpoolRoutes.get('/utilization', async (c) => {
   const db = c.get('db')
   const user = c.get('user')
   const master = isMasterAdmin(c.env, user)
-  const where = master
+  const admin = isAdminUser(c.env, user)
+  const where = master || admin
     ? '1 = 1'
     : `(t.organizer_sub = ? OR t.id IN (SELECT trip_id FROM hike_leader_access WHERE hiker_sub = ?))`
-  const binds = master ? [] : [user.sub, user.sub]
+  const binds = master || admin ? [] : [user.sub, user.sub]
 
   // Per-hike aggregation.
   const hikes = await db
