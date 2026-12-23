@@ -7,6 +7,7 @@ import {
   myInputToIsoMonth,
   timeInputToHm,
 } from '../../shared/date'
+import { CalendarDays, Clock } from 'lucide-react'
 import { cx } from '../lib/cx'
 import { inputClass, useFieldId } from './ui'
 
@@ -117,6 +118,8 @@ export function DateTimeInput({
   const fieldId = useFieldId()
   const dateRef = useRef<HTMLInputElement>(null)
   const timeRef = useRef<HTMLInputElement>(null)
+  const hiddenDateRef = useRef<HTMLInputElement>(null)
+  const hiddenTimeRef = useRef<HTMLInputElement>(null)
   const shown = splitDateTime(value)
   const [dateText, setDateText] = useState(shown.date)
   const [timeText, setTimeText] = useState(shown.time)
@@ -139,6 +142,51 @@ export function DateTimeInput({
     onChange(next)
   }
 
+  // Open the native calendar or time picker when the user clicks the icon
+  const openCalendar = () => {
+    const hidden = hiddenDateRef.current
+    if (hidden) {
+      hidden.value = dmyInputToIso(dateText) || ''
+      hidden.showPicker?.()
+    }
+  }
+  const openTimePicker = () => {
+    const hidden = hiddenTimeRef.current
+    if (hidden) {
+      hidden.value = timeInputToHm(timeText) || ''
+      hidden.showPicker?.()
+    }
+  }
+
+  // Sync native picker changes back to the text inputs
+  useEffect(() => {
+    const hiddenDate = hiddenDateRef.current
+    const hiddenTime = hiddenTimeRef.current
+    if (!hiddenDate || !hiddenTime) return
+    const onDateChange = () => {
+      if (hiddenDate.value) {
+        const dmy = isoDateToDmyInput(hiddenDate.value)
+        setDateText(dmy)
+        emit(dmy, timeText)
+      }
+    }
+    const onTimeChange = () => {
+      if (hiddenTime.value) {
+        const hm = timeInputToHm(hiddenTime.value)
+        if (hm) {
+          setTimeText(hm)
+          emit(dateText, hm)
+        }
+      }
+    }
+    hiddenDate.addEventListener('change', onDateChange)
+    hiddenTime.addEventListener('change', onTimeChange)
+    return () => {
+      hiddenDate.removeEventListener('change', onDateChange)
+      hiddenTime.removeEventListener('change', onTimeChange)
+    }
+  }, [dateText, timeText])
+
   const dateInvalid = dateText.trim() !== '' && dmyInputToIso(dateText) === null
   const timeInvalid = timeText.trim() !== '' && timeInputToHm(timeText) === null
   const timeMissing = dateText.trim() !== '' && timeText.trim() === ''
@@ -154,54 +202,92 @@ export function DateTimeInput({
 
   return (
     <span className={cx('flex min-w-0 items-center gap-2', wrapperClassName)}>
-      <input
-        ref={dateRef}
-        id={id ?? fieldId}
-        name={name}
-        type="text"
-        inputMode="text"
-        autoComplete="off"
-        spellCheck={false}
-        placeholder="DD/MM/YYYY"
-        title={DATE_HINT}
-        aria-label={ariaLabel ? `${ariaLabel} — date (DD/MM/YYYY)` : 'Date (DD/MM/YYYY)'}
-        disabled={disabled}
-        required={required}
-        value={dateText}
-        onChange={(event) => {
-          setDateText(event.target.value)
-          emit(event.target.value, timeText)
-        }}
-        onBlur={() => {
-          const iso = dmyInputToIso(dateText)
-          if (iso) setDateText(isoDateToDmyInput(iso))
-        }}
-        aria-invalid={dateInvalid || undefined}
-        className={cx(inputClass, 'min-w-[8.5rem] flex-1', dateInvalid && invalidClass, className)}
-      />
-      <input
-        ref={timeRef}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        spellCheck={false}
-        placeholder="HH:MM"
-        title={TIME_HINT}
-        aria-label={ariaLabel ? `${ariaLabel} — time (HH:MM, 24-hour)` : 'Time (HH:MM, 24-hour)'}
-        disabled={disabled}
-        required={required}
-        value={timeText}
-        onChange={(event) => {
-          setTimeText(event.target.value)
-          emit(dateText, event.target.value)
-        }}
-        onBlur={() => {
-          const hm = timeInputToHm(timeText)
-          if (hm) setTimeText(hm)
-        }}
-        aria-invalid={timeInvalid || undefined}
-        className={cx(inputClass, 'w-[5.5rem] shrink-0 text-center', timeInvalid && invalidClass, className)}
-      />
+      <div className="relative flex-1 min-w-0">
+        <input
+          ref={dateRef}
+          id={id ?? fieldId}
+          name={name}
+          type="text"
+          inputMode="text"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="DD/MM/YYYY"
+          title={DATE_HINT}
+          aria-label={ariaLabel ? `${ariaLabel} — date (DD/MM/YYYY)` : 'Date (DD/MM/YYYY)'}
+          disabled={disabled}
+          required={required}
+          value={dateText}
+          onChange={(event) => {
+            setDateText(event.target.value)
+            emit(event.target.value, timeText)
+          }}
+          onBlur={() => {
+            const iso = dmyInputToIso(dateText)
+            if (iso) setDateText(isoDateToDmyInput(iso))
+          }}
+          aria-invalid={dateInvalid || undefined}
+          className={cx(inputClass, 'min-w-[8.5rem] flex-1 pr-9', dateInvalid && invalidClass, className)}
+        />
+        <button
+          type="button"
+          onClick={openCalendar}
+          disabled={disabled}
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-fg transition-colors"
+          aria-label="Open calendar"
+          tabIndex={-1}
+        >
+          <CalendarDays className="size-4" />
+        </button>
+        <input
+          ref={hiddenDateRef}
+          type="date"
+          className="absolute opacity-0 pointer-events-none w-0 h-0"
+          tabIndex={-1}
+          aria-hidden="true"
+        />
+      </div>
+      <div className="relative w-[5.5rem] shrink-0">
+        <input
+          ref={timeRef}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="HH:MM"
+          title={TIME_HINT}
+          aria-label={ariaLabel ? `${ariaLabel} — time (HH:MM, 24-hour)` : 'Time (HH:MM, 24-hour)'}
+          disabled={disabled}
+          required={required}
+          value={timeText}
+          onChange={(event) => {
+            setTimeText(event.target.value)
+            emit(dateText, event.target.value)
+          }}
+          onBlur={() => {
+            const hm = timeInputToHm(timeText)
+            if (hm) setTimeText(hm)
+          }}
+          aria-invalid={timeInvalid || undefined}
+          className={cx(inputClass, 'w-[5.5rem] shrink-0 text-center pr-7', timeInvalid && invalidClass, className)}
+        />
+        <button
+          type="button"
+          onClick={openTimePicker}
+          disabled={disabled}
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-fg transition-colors"
+          aria-label="Open time picker"
+          tabIndex={-1}
+        >
+          <Clock className="size-4" />
+        </button>
+        <input
+          ref={hiddenTimeRef}
+          type="time"
+          className="absolute opacity-0 pointer-events-none w-0 h-0"
+          tabIndex={-1}
+          aria-hidden="true"
+        />
+      </div>
     </span>
   )
 }
