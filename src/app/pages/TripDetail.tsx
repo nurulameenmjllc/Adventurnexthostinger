@@ -1524,28 +1524,10 @@ export function TripDetail() {
                       <p className="text-[12px] font-medium">
                         Completed on {fullDateIn(trip.completedAt, trip.timezone)} at {timeOfDayIn(trip.completedAt, trip.timezone)}. Members can now mark that they were there.
                       </p>
-                      {past ? (
-                        <>
-                          {myAttendance ? (
-                            <p className="text-[12px] text-muted">
-                              Already confirmed your participation
-                            </p>
-                          ) : (
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              className="mt-3"
-                            >
-                              I Was on This Hike
-                            </Button>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <p className="text-[12px] text-muted">
-                            No longer available
-                          </p>
-                        </>
+                      {past && (
+                        <p className="text-[12px] text-muted">
+                          Members can mark that they were there.
+                        </p>
                       )}
                       <Button
                         variant="secondary"
@@ -1577,6 +1559,29 @@ export function TripDetail() {
                     </>
                   )}
                   {setCompleted.error && <p className="mt-2 text-[12px] text-danger">{setCompleted.error.message}</p>}
+                </div>
+              )}
+              {past && (
+                <div className="mt-4 border-t border-line pt-4">
+                  {myAttendance ? (
+                    <p className="text-[12px] text-muted">
+                      Already confirmed your participation
+                    </p>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="mt-3"
+                      onClick={() => {
+                        if (me?.hiker.sub) {
+                          setAttendance.mutate({ sub: me.hiker.sub, status: 'checked_in' })
+                        }
+                      }}
+                      loading={setAttendance.isPending}
+                    >
+                      I Was on This Hike
+                    </Button>
+                  )}
                 </div>
               )}
                 </div>
