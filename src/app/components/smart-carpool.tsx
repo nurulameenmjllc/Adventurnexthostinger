@@ -44,7 +44,7 @@ function StatusChip({ status }: { status: keyof typeof RIDE_REQUEST_LABELS }) {
         : status === 'waitlisted'
           ? 'bg-surface-2 text-muted'
           : 'bg-surface-2 text-faint'
-  return <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${tone}`}>{RIDE_REQUEST_LABELS[status]}</span>
+  return <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${tone}`} role="status" aria-label={RIDE_REQUEST_LABELS[status]}>{RIDE_REQUEST_LABELS[status]}</span>
 }
 
 function Seats({ offer }: { offer: CarpoolOffer }) {
@@ -399,7 +399,7 @@ function ManageDialog({ open, onClose, offer, tripId, onReport }: {
                       {person.name}{person.membershipNumber ? ` · ${person.membershipNumber}` : ''}
                       <span className="block text-[11px] text-muted">{person.pickup ?? 'Pickup not set'} · {person.seats} seat{person.seats === 1 ? '' : 's'}</span>
                       {person.emergency && (person.emergency.name || person.emergency.phone) && (
-                        <span className="block text-[11px] text-muted">Emergency: {person.emergency.name ?? '—'}{person.emergency.phone ? ` · ${person.emergency.phone}` : ''}</span>
+                        <span className="block text-[11px] font-medium text-fg" aria-label={`Emergency contact: ${person.emergency.name ?? 'not set'}${person.emergency.phone ? `, phone ${person.emergency.phone}` : ''}`}>Emergency contact: {person.emergency.name ?? '—'}{person.emergency.phone ? ` · ${person.emergency.phone}` : ''}</span>
                       )}
                     </span>
                   </li>
@@ -436,7 +436,7 @@ function ManageDialog({ open, onClose, offer, tripId, onReport }: {
                 ))}
               </ul>
             )}
-          {decide.error && <p className="mt-2 text-[12px] text-danger">{decide.error.message}</p>}
+          {decide.error && <p className="mt-2 text-[12px] text-danger" role="alert" aria-live="assertive">{decide.error.message}</p>}
         </section>
 
         <section className="border-t border-line pt-3">
@@ -450,7 +450,7 @@ function ManageDialog({ open, onClose, offer, tripId, onReport }: {
                   <Button size="sm" variant="danger" loading={cancel.isPending} disabled={!reason.trim()} onClick={() => cancel.mutate(undefined)}>Confirm cancellation</Button>
                   <Button size="sm" variant="ghost" onClick={() => setConfirmCancel(false)}>Keep ride</Button>
                 </div>
-                {cancel.error && <p className="text-[12px] text-danger">{cancel.error.message}</p>}
+                {cancel.error && <p className="text-[12px] text-danger" role="alert" aria-live="assertive">{cancel.error.message}</p>}
               </div>
             )
             : <Button size="sm" variant="secondary" className="mt-2" onClick={() => setConfirmCancel(true)}>Cancel ride…</Button>}
@@ -531,7 +531,7 @@ function ConcernDialog({ open, onClose, tripId }: { open: boolean; onClose: () =
       footer={<Button variant="primary" loading={send.isPending} disabled={!message.trim()} onClick={() => send.mutate(undefined)}>Send concern</Button>}
     >
       <textarea className={inputClass + ' min-h-24 py-2'} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="What happened?" />
-      {send.error && <p className="mt-2 text-[12px] text-danger">{send.error.message}</p>}
+      {send.error && <p className="mt-2 text-[12px] text-danger" role="alert" aria-live="assertive">{send.error.message}</p>}
     </Dialog>
   )
 }
@@ -604,7 +604,7 @@ function OrganiserLists({ board, tripId }: { board: CarpoolBoard; tripId: string
         {board.waitlist.length > 0 && (
           <p className="mt-1.5 text-[11.5px]">On the waitlist: {board.waitlist.map((person) => person.name).join(', ')}</p>
         )}
-        {assign.error && <p className="mt-1 text-[11.5px] text-danger">{assign.error.message}</p>}
+        {assign.error && <p className="mt-1 text-[11.5px] text-danger" role="alert" aria-live="assertive">{assign.error.message}</p>}
       </div>
     </div>
   )
