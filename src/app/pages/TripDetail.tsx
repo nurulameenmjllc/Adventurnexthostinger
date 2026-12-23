@@ -432,6 +432,7 @@ export function TripDetail() {
     checklist = null,
     myChecklist = null,
     closing = null,
+    myAttendance = data?.myAttendance ?? false,
   } = data
   const past = trip.meetAt < Date.now()
   const submitReview = async () => {
@@ -1523,6 +1524,29 @@ export function TripDetail() {
                       <p className="text-[12px] font-medium">
                         Completed on {fullDateIn(trip.completedAt, trip.timezone)} at {timeOfDayIn(trip.completedAt, trip.timezone)}. Members can now mark that they were there.
                       </p>
+                      {past ? (
+                        <>
+                          {myAttendance ? (
+                            <p className="text-[12px] text-muted">
+                              Already confirmed your participation
+                            </p>
+                          ) : (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              className="mt-3"
+                            >
+                              I Was on This Hike
+                            </Button>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-[12px] text-muted">
+                            No longer available
+                          </p>
+                        </>
+                      )}
                       <Button
                         variant="secondary"
                         size="sm"
