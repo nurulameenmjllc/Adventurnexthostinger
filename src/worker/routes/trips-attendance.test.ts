@@ -305,6 +305,96 @@ describe('cancelling a hike', () => {
   })
 })
 
+describe('POST /api/trips/:id/attendance', () => {
+  const markPast = async (sub: string, tripId: string, email = `${sub}@example.com`) => {
+    const bg = background()
+    const response = await tripsApp(db, { sub, email }).request(
+      `/api/trips/${tripId}/attendance`,
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+      ENV,
+      bg.executionCtx,
+    )
+    await Promise.all(bg.pending)
+    return response
+  }
+  const finishRegistration = (sub: string) =>
+    run(db, `UPDATE hikers SET registration_complete = 1 WHERE sub = ?`, sub)
+  const markCount = (tripId: string, sub: string) =>
+    Number(
+      (
+        db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = ? AND hiker_sub = ?`) as unknown as {
+          get(...values: unknown[]): { n: number } | undefined
+        }
+      ).get(tripId, sub)?.n ?? 0,
+    )
+
+  it('lets a regular member confirm their own attendance on a past hike without a completed marker', async () => {
+    hike('was-there', 5, Date.now() - DAY_MS)
+    finishRegistration(REQUESTER)
+
+    const response = await markPast(REQUESTER, 'was-there')
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as { ok: boolean; myAttendance: boolean; createdAt: number }
+    expect(body).toMatchObject({ ok: true, myAttendance: true })
+    expect(typeof body.createdAt).toBe('number')
+    expect(markCount('was-there', REQUESTER)).toBe(1)
+    const tripRow = db.prepare(`SELECT completed_at FROM trips WHERE id = ?`).get('was-there') as { completed_at: number | null }
+    expect(tripRow.completed_at).toBeNull()
+
+    const again = await markPast(REQUESTER, 'was-there')
+    expect(again.status).toBe(200)
+    const againBody = (await again.json()) as { createdAt: number }
+    // One row per member and hike: a repeat tap keeps the first time.
+    expect(againBody.createdAt).toBe(body.createdAt)
+    expect(markCount('was-there', REQUESTER)).toBe(1)
+  })
+
+  it('refuses attendance on an upcoming hike', async () => {
+    hike('upcoming-attendance', 5)
+    finishRegistration(REQUESTER)
+
+    const response = await markPast(REQUESTER, 'upcoming-attendance')
+    expect(response.status).toBe(409)
+    expect(markCount('upcoming-attendance', REQUESTER)).toBe(0)
+  })
+
+  it('refuses attendance on a cancelled hike', async () => {
+    hike('cancelled-attendance', 5, Date.now() - DAY_MS)
+    run(db, `UPDATE trips SET status = 'cancelled' WHERE id = ?`, 'cancelled-attendance')
+    finishRegistration(REQUESTER)
+
+    const response = await markPast(REQUESTER, 'cancelled-attendance')
+    expect(response.status).toBe(409)
+    expect(markCount('cancelled-attendance', REQUESTER)).toBe(0)
+  })
+
+  it('refuses a member who has not finished registration', async () => {
+    hike('no-registration', 5, Date.now() - DAY_MS)
+
+    const response = await markPast(REQUESTER, 'no-registration')
+    expect(response.status).toBe(403)
+    expect(markCount('no-registration', REQUESTER)).toBe(0)
+  })
+
+  it('keeps the leader attendance endpoint closed to regular members', async () => {
+    hike('leader-only', 5, Date.now() - DAY_MS)
+    finishRegistration(REQUESTER)
+    RSVP('leader-only', REQUESTER, 'accepted')
+
+    const bg = background()
+    const response = await tripsApp(db, { sub: REQUESTER, email: REQUESTER_EMAIL }).request(
+      '/api/trips/leader-only/attendees/' + REQUESTER,
+      { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'checked_in' }) },
+      ENV,
+      bg.executionCtx,
+    )
+    await Promise.all(bg.pending)
+
+    expect(response.status).toBe(403)
+    expect(markCount('leader-only', REQUESTER)).toBe(0)
+  })
+})
+
 describe('GET /api/trips/:id on a past hike', () => {
   it('clears requests and waitlist places once the hike has started', async () => {
     hike('past', 5, Date.now() - DAY_MS)

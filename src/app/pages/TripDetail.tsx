@@ -17,6 +17,7 @@ import {
   ApiError,
   api,
   claimWaitlistPlace,
+  markAttendance,
   markTripSafe,
   setTripCompleted,
   setGateStatus,
@@ -276,6 +277,11 @@ export function TripDetail() {
     (input: { sub: string; gate: (typeof GATE_CHOICES)[number]['key'] }) =>
       setGateStatus(id ?? '', input.sub, input.gate),
     ['trip', 'trips', 'trip-manifest'],
+  )
+  const markOnHike = useApiMutation(
+    () => markAttendance(id ?? ''),
+    ['trip', 'trips', 'home', 'hiker'],
+    { onSuccess: () => toast('You confirmed you were on this hike') },
   )
   const setAttendance = useApiMutation(
     ({ sub, status }: { sub: string; status: RsvpStatus }) =>
@@ -1561,7 +1567,7 @@ export function TripDetail() {
                   {setCompleted.error && <p className="mt-2 text-[12px] text-danger">{setCompleted.error.message}</p>}
                 </div>
               )}
-              {past && (
+              {past && trip.status === 'open' && (
                 <div className="mt-4 border-t border-line pt-4">
                   {myAttendance ? (
                     <p className="text-[12px] text-muted">
@@ -1572,12 +1578,8 @@ export function TripDetail() {
                       variant="primary"
                       size="sm"
                       className="mt-3"
-                      onClick={() => {
-                        if (me?.hiker.sub) {
-                          setAttendance.mutate({ sub: me.hiker.sub, status: 'checked_in' })
-                        }
-                      }}
-                      loading={setAttendance.isPending}
+                      onClick={() => markOnHike.mutate(undefined)}
+                      loading={markOnHike.isPending}
                     >
                       I Was on This Hike
                     </Button>

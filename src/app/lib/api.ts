@@ -633,6 +633,11 @@ export async function claimWaitlistPlace(tripId: string): Promise<void> {
   await api(`/trips/${encodeURIComponent(tripId)}/waitlist/claim`, { method: 'POST', json: {} })
 }
 
+/** Mark that you were on this hike. One mark per member; a repeat tap keeps the first time. */
+export async function markAttendance(tripId: string): Promise<{ ok: boolean; myAttendance: boolean; createdAt: number }> {
+  return api(`/trips/${encodeURIComponent(tripId)}/attendance`, { method: 'POST', json: {} })
+}
+
 /** Organiser or admin: mark the whole group back safely after the hike. */
 export async function markTripSafe(tripId: string): Promise<{ ok: boolean; safeAt: number }> {
   return api(`/trips/${encodeURIComponent(tripId)}/check-in`, { method: 'POST', json: {} })

@@ -2105,6 +2105,47 @@ trips.post('/:id/complete', async (c) => {
 })
 
 /**
+ * "I Was on This Hike": a member confirms their own participation on a hike
+ * that has moved into Past Hikes (meet_at has passed). It writes the same
+ * hike_attendance row used by the organiser and admin attendance controls.
+ * One row per member per hike, so a second tap keeps the first time. Joining
+ * never marks it, and marking it never changes an RSVP or an admin record.
+ */
+trips.post('/:id/attendance', async (c) => {
+  const db = c.get('db')
+  const viewer = c.get('user').sub
+  const tripId = c.req.param('id')
+  const trip = await db
+    .prepare(`SELECT id, status, meet_at, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
+    .bind(tripId)
+    .first<{ id: string; status: string; meet_at: number; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
+  if (!trip) return c.json({ error: 'Not found.' }, 404)
+  if (trip.status !== 'open') return c.json({ error: 'This hike was cancelled.' }, 409)
+  if (Number(trip.meet_at) >= now()) return c.json({ error: 'This hike has not happened yet.' }, 409)
+  const profile = await db
+    .prepare(`SELECT registration_complete FROM hikers WHERE sub = ?`)
+    .bind(viewer)
+    .first<{ registration_complete: number }>()
+  if (!profile || !Number(profile.registration_complete)) {
+    return c.json({ error: 'registration_incomplete', message: 'Complete your member registration before marking a hike.' }, 403)
+  }
+  const recordBlock = await juniorRecordBlock(db, viewer, trip)
+  if (recordBlock) {
+    return c.json({ error: recordBlock.error, message: recordBlock.message }, recordBlock.status as 403)
+  }
+  const at = now()
+  await db
+    .prepare(`INSERT OR IGNORE INTO hike_attendance (id, trip_id, hiker_sub, created_at) VALUES (?, ?, ?, ?)`)
+    .bind(id(), tripId, viewer, at)
+    .run()
+  const row = await db
+    .prepare(`SELECT created_at FROM hike_attendance WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, viewer)
+    .first<{ created_at: number }>()
+  return privateJson(c, { ok: true, myAttendance: true, createdAt: row ? Number(row.created_at) : at })
+})
+
+/**
  * One decision path for past-hike participation requests, shared by the hike
  * page and the central Admin Requests & Notifications Centre. Only a pending
  * request can be decided, so two Admins cannot process the same request twice.
