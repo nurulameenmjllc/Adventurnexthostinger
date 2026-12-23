@@ -1567,26 +1567,28 @@ export function TripDetail() {
                   {setCompleted.error && <p className="mt-2 text-[12px] text-danger">{setCompleted.error.message}</p>}
                 </div>
               )}
-              {past && trip.status === 'open' && (
-                <div className="mt-4 border-t border-line pt-4">
-                  {myAttendance ? (
-                    <p className="text-[12px] text-muted">
-                      Already confirmed your participation
-                    </p>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      className="mt-3"
-                      onClick={() => markOnHike.mutate(undefined)}
-                      loading={markOnHike.isPending}
-                    >
-                      I Was on This Hike
-                    </Button>
-                  )}
                 </div>
               )}
-                </div>
+            </Card>
+          )}
+
+          {past && trip.status === 'open' && (
+            <Card className="p-5">
+              <h2 className="text-[14px] font-semibold">Your attendance</h2>
+              {myAttendance ? (
+                <p className="mt-2 text-[12px] text-muted">
+                  Already confirmed your participation
+                </p>
+              ) : (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => markOnHike.mutate(undefined)}
+                  loading={markOnHike.isPending}
+                >
+                  I Was on This Hike
+                </Button>
               )}
             </Card>
           )}

@@ -15,16 +15,12 @@ import type { Me, TripDetail as TripDetailPayload } from '../../shared/types'
 const hooks = vi.hoisted(() => ({
   tripResult: null as unknown,
   meResult: null as unknown,
+  attendanceClick: undefined as (() => void) | undefined,
 }))
 
-function unusedMutation() {
-  return {
-    mutate: () => {},
-    isPending: false,
-    error: null,
-    data: undefined,
-  }
-}
+const apiSpies = vi.hoisted(() => ({
+  markAttendance: vi.fn(async () => ({ ok: true, myAttendance: true, createdAt: 1 })),
+}))
 
 vi.mock('../lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/api')>()
@@ -34,13 +30,41 @@ vi.mock('../lib/api', async (importOriginal) => {
     useMe: () => hooks.meResult,
     useRideOffers: () => ({ offers: [], isLoading: false, isError: false }),
     useTripManifest: () => ({ data: undefined, isLoading: false, isError: false }),
-    useApiMutation: () => unusedMutation(),
+    markAttendance: apiSpies.markAttendance,
+    useApiMutation: (fn: (vars?: unknown) => unknown) => ({
+      mutate: (vars?: unknown) => fn(vars),
+      isPending: false,
+      error: null,
+      data: undefined,
+    }),
+  }
+})
+
+vi.mock('../components/ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../components/ui')>()
+  const React = await import('react')
+  return {
+    ...actual,
+    Button: (props: { children?: unknown; onClick?: () => void }) => {
+      if (typeof props.children === 'string' && props.children.includes('I Was on This Hike')) {
+        hooks.attendanceClick = props.onClick
+      }
+      return React.createElement(actual.Button, props as never)
+    },
   }
 })
 
 vi.mock('../lib/freebuff-realtime-browser', () => ({
   connectRealtime: () => ({ close: () => {}, broadcast: () => true, presence: () => true }),
 }))
+
+vi.mock('react-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-router')>()
+  return {
+    ...actual,
+    useParams: () => ({ id: 'trip-test' }),
+  }
+})
 
 vi.mock('../components/forms', () => ({
   LogForm: () => null,
@@ -139,9 +163,16 @@ function organiserMe(): Me {
   } as unknown as Me
 }
 
-function organiserPayload(): TripDetailPayload {
+function organiserPayload(options: {
+  meetAt?: number
+  completedAt?: number | null
+  isOrganizer?: boolean
+  myAttendance?: boolean
+  status?: string
+} = {}): TripDetailPayload {
   const now = Date.now()
-  const meetAt = now + 7 * 24 * 60 * 60 * 1000
+  const meetAt = options.meetAt ?? now + 7 * 24 * 60 * 60 * 1000
+  const isOrganizer = options.isOrganizer ?? true
   const payload = {
     trip: {
       id: 'trip-test',
@@ -151,7 +182,7 @@ function organiserPayload(): TripDetailPayload {
       meetAt,
       endsAt: meetAt + 3 * 60 * 60 * 1000,
       safeAt: null,
-      completedAt: null,
+      completedAt: options.completedAt ?? null,
       whatsappUrl: null,
       meetingPoint: 'Car park',
       pace: 'steady',
@@ -165,7 +196,7 @@ function organiserPayload(): TripDetailPayload {
       requiredGear: [],
       approvalRequired: false,
       details: 'A test hike.',
-      status: 'open',
+      status: options.status ?? 'open',
       timezone: 'Asia/Dubai',
       seriesId: null,
       recurrence: 'none',
@@ -174,9 +205,9 @@ function organiserPayload(): TripDetailPayload {
       updatedAt: now,
       going: 1,
       spotsLeft: 9,
-      isGoing: false,
-      isOrganizer: true,
-      myRsvpStatus: null,
+      isGoing: !isOrganizer,
+      isOrganizer,
+      myRsvpStatus: isOrganizer ? null : 'accepted',
       trail: {
         isSummit: false,
         summitName: null,
@@ -208,9 +239,9 @@ function organiserPayload(): TripDetailPayload {
     },
     attendees: [],
     readiness: null,
-    myRsvpStatus: null,
+    myRsvpStatus: isOrganizer ? null : 'accepted',
     myClaim: null,
-    myAttendance: false,
+    myAttendance: options.myAttendance ?? false,
     attendance: null,
     claims: null,
     notes: [],
@@ -264,5 +295,68 @@ describe('TripDetail junior supervision panel', () => {
 
     expect(html).toContain('Junior Hiker supervision')
     expect(html).toContain('Alternative Supervision Arrangement')
+  })
+})
+
+function regularMemberMe(): Me {
+  const me = organiserMe()
+  return {
+    ...me,
+    user: { ...me.user, sub: 'member-1', name: 'Regular Member', email: 'member@example.com', isAdmin: false },
+    hiker: { ...me.hiker, sub: 'member-1', name: 'Regular Member', email: 'member@example.com' },
+  }
+}
+
+function renderDetail(payload: TripDetailPayload, me: Me) {
+  hooks.tripResult = { data: payload, isLoading: false }
+  hooks.meResult = { data: me }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return renderToString(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/trips/trip-test']}>
+        <TripDetail />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('TripDetail I Was on This Hike attendance flow', () => {
+  const DAY_MS = 24 * 60 * 60 * 1000
+
+  it('hides the button on an upcoming hike', () => {
+    hooks.attendanceClick = undefined
+    const html = renderDetail(
+      organiserPayload({ meetAt: Date.now() + 7 * DAY_MS, isOrganizer: false }),
+      regularMemberMe(),
+    )
+    expect(html).not.toContain('I Was on This Hike')
+    expect(html).not.toContain('Already confirmed your participation')
+    expect(hooks.attendanceClick).toBeUndefined()
+  })
+
+  it('shows the button on a past hike and the click saves attendance', () => {
+    hooks.attendanceClick = undefined
+    apiSpies.markAttendance.mockClear()
+    const html = renderDetail(
+      organiserPayload({ meetAt: Date.now() - DAY_MS, isOrganizer: false, myAttendance: false }),
+      regularMemberMe(),
+    )
+    expect(html).toContain('I Was on This Hike')
+    expect(html).not.toContain('Already confirmed your participation')
+    const click = hooks.attendanceClick as (() => void) | undefined
+    expect(typeof click).toBe('function')
+    click?.()
+    expect(apiSpies.markAttendance).toHaveBeenCalledWith('trip-test')
+  })
+
+  it('keeps the confirmation after refresh and hides the button', () => {
+    hooks.attendanceClick = undefined
+    const html = renderDetail(
+      organiserPayload({ meetAt: Date.now() - DAY_MS, isOrganizer: false, myAttendance: true }),
+      regularMemberMe(),
+    )
+    expect(html).toContain('Already confirmed your participation')
+    expect(html).not.toContain('I Was on This Hike')
+    expect(hooks.attendanceClick).toBeUndefined()
   })
 })

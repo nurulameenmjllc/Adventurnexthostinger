@@ -341,10 +341,22 @@ describe('POST /api/trips/:id/attendance', () => {
     const tripRow = db.prepare(`SELECT completed_at FROM trips WHERE id = ?`).get('was-there') as { completed_at: number | null }
     expect(tripRow.completed_at).toBeNull()
 
+    // A page refresh reads the saved confirmation back from the trip payload.
+    const refreshed = await tripsApp(db, { sub: REQUESTER, email: REQUESTER_EMAIL }).request(
+      '/api/trips/was-there',
+      {},
+      ENV,
+      background().executionCtx,
+    )
+    expect(refreshed.status).toBe(200)
+    const refreshedBody = (await refreshed.json()) as { myAttendance: boolean }
+    expect(refreshedBody.myAttendance).toBe(true)
+
+    // A second tap is blocked from adding another mark and keeps the first time.
     const again = await markPast(REQUESTER, 'was-there')
     expect(again.status).toBe(200)
-    const againBody = (await again.json()) as { createdAt: number }
-    // One row per member and hike: a repeat tap keeps the first time.
+    const againBody = (await again.json()) as { myAttendance: boolean; createdAt: number }
+    expect(againBody.myAttendance).toBe(true)
     expect(againBody.createdAt).toBe(body.createdAt)
     expect(markCount('was-there', REQUESTER)).toBe(1)
   })
