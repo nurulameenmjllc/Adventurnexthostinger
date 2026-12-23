@@ -18,7 +18,6 @@ const sidebarOrder = [
   'Trails',
   'Schedule',
     'Hikers',
-  'Trailblazers',
   'Social media',
   'Photo Gallery',
   "Adventure Stories",

@@ -87,7 +87,6 @@ for (const path of [
   '/badges',
   '/hall-of-fame',
   '/leave-no-trace',
-  '/trailblazers',
   '/settings',
   '/photo-of-month',
   '/admin',

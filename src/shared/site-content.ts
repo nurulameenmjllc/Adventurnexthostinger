@@ -346,7 +346,6 @@ export const SITE_FIELDS: SiteField[] = [
   { key: 'showTrails', group: 'navigation', section: 'Hikes & people', label: 'Trails', hint: 'Show the trail guide in the menu.', type: 'toggle', value: '1' },
   { key: 'showSchedule', group: 'navigation', section: 'Hikes & people', label: 'Schedule', hint: 'Show the hike calendar in the menu.', type: 'toggle', value: '1' },
   { key: 'showHikers', group: 'navigation', section: 'Hikes & people', label: 'Hikers', hint: 'Show the member directory in the menu.', type: 'toggle', value: '1' },
-  { key: 'showTrailblazers', group: 'navigation', section: 'Hikes & people', label: 'Trailblazers', hint: 'Show Trailblazers in the menu.', type: 'toggle', value: '1' },
   { key: 'showSocial', group: 'navigation', section: 'Resources', label: 'Social media', hint: 'Show Social media in the menu.', type: 'toggle', value: '1' },
   { key: 'showGallery', group: 'navigation', section: 'Resources', label: 'Photo Gallery', hint: 'Show the Photo Gallery in the menu.', type: 'toggle', value: '1' },
   { key: 'showAchievements', group: 'navigation', section: 'Resources', label: 'Adventure Stories', hint: 'Show the Adventure Stories community feed in the menu.', type: 'toggle', value: '1' },
