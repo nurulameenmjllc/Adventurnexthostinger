@@ -73,6 +73,7 @@ export function Schedule() {
   const qText = searchParams.get('q') ?? ''
   const q = qText.trim() || undefined
   const { data: me } = useMe()
+  const isMasterAdminUser = Boolean(me?.user?.isMasterAdmin)
   const { data, isLoading } = useTrips({ scope, category, year, q, page })
   const years = data?.years ?? []
   // Sync scope to search params when it changes (past/upcoming/going)
@@ -648,8 +649,14 @@ export function Schedule() {
                             <Button
                               size="sm"
                               variant="ghost"
+                              disabled={!isMasterAdminUser}
+                              title={!isMasterAdminUser ? 'Only the Master Admin can delete hikes.' : undefined}
                               loading={remove.isPending && remove.variables === trip.id}
                               onClick={() => {
+                                if (!isMasterAdminUser) {
+                                  window.alert('Only the Master Admin can delete hikes.')
+                                  return
+                                }
                                 if (window.confirm('Delete this hike? This cannot be undone.')) remove.mutate(trip.id)
                               }}
                               aria-label="Delete hike"

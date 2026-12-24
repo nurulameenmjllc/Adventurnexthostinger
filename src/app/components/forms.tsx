@@ -747,8 +747,9 @@ export function TripForm({
   const { data: me } = useMe()
   // Only admins can create a trail (the server checks this on save). The form
   // must not offer "+ Add a new trail…" to anyone else, or the save will fail.
-  const isAdmin = Boolean(me?.user?.isAdmin || me?.user?.isMasterAdmin)
-  const canCreateTrail = isAdmin
+     const isAdmin = Boolean(me?.user?.isAdmin || me?.user?.isMasterAdmin)
+   const isMasterAdmin = Boolean(me?.user?.isMasterAdmin)
+   const canCreateTrail = isAdmin
   const [form, setForm] = useState(blankTrip(initial, defaultTrailId, defaultCategory))
   const { data: trails } = useTrails({ sort: 'name' })
   const [newTrail, setNewTrail] = useState<NewTrailDraft>(blankNewTrail())
@@ -931,17 +932,28 @@ export function TripForm({
       width={560}
       footer={
         <>
-          {initial && isAdmin && (
-            <Button
-              variant="danger"
-              type="button"
-              loading={deleteTrip.isPending}
-              onClick={() => {
-                if (window.confirm(`Delete “${initial.title}”? This cannot be undone.`)) deleteTrip.mutate(initial.id)
-              }}
-            >
-              Delete hike
-            </Button>
+          {initial && (
+            <div className="flex flex-col items-start gap-1">
+              <Button
+                variant="danger"
+                type="button"
+                disabled={!isMasterAdmin}
+                title={!isMasterAdmin ? 'Only the Master Admin can delete hikes.' : undefined}
+                loading={deleteTrip.isPending}
+                onClick={() => {
+                  if (!isMasterAdmin) {
+                    window.alert('Only the Master Admin can delete hikes.')
+                    return
+                  }
+                  if (window.confirm(`Delete “${initial.title}”? This cannot be undone.`)) deleteTrip.mutate(initial.id)
+                }}
+              >
+                Delete hike
+              </Button>
+              {!isMasterAdmin && (
+                <span className="text-[11.5px] text-muted">Only the Master Admin can delete hikes.</span>
+              )}
+            </div>
           )}
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" type="submit" form="trip-form" loading={save.isPending}>

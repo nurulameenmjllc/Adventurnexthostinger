@@ -3085,14 +3085,10 @@ trips.delete('/:id', async (c) => {
       provenance: string | null
     }>()
   if (!existing) return c.json({ error: 'Not found.' }, 404)
-  // Generated historical hikes are archive records the group keeps until a
-  // Master Admin removes them by hand, so no other admin or organiser can.
-  if (existing.provenance === 'generated' && !isMasterAdmin(c.env, c.get('user'))) {
-    return c.json({ error: 'Only the master admin can delete a historical archive hike.' }, 403)
-  }
-  // The organiser, or an admin stepping in to take a hike down.
-  if (existing.organizer_sub !== owner && !isAdminUser(c.env, c.get('user'))) {
-    return c.json({ error: 'Only the organiser or an admin can cancel this hike.' }, 403)
+  // Only the Master Admin can delete a hike, regardless of provenance or
+  // organiser. Frontend controls only visibility; this is the real gate.
+  if (!isMasterAdmin(c.env, c.get('user'))) {
+    return c.json({ error: 'Only the Master Admin can delete hikes.' }, 403)
   }
   // The roster goes with the trip row, so collect who to tell before deleting.
   // A hike that already happened is history, not a cancellation to announce.
