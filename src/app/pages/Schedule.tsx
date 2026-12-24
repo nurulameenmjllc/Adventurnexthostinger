@@ -255,7 +255,13 @@ export function Schedule() {
   }
 
   const remove = useApiMutation((tripId: string) => api(`/trips/${encodeURIComponent(tripId)}`, { method: 'DELETE' }), ['trips', 'trip', 'home', 'trail', 'hiker', 'hikers'], {
-    onSuccess: () => toast('Hike deleted'),
+    onSuccess: () => {
+      toast('Hike deleted')
+      // The Schedule list query key is ['trips', { scope, category, year, q, page }],
+      // so the generic ['trips'] invalidation above never matches it. Invalidate
+      // the exact key so the deleted hike leaves the Past list immediately.
+      queryClient.invalidateQueries({ queryKey: ['trips', { scope, category, year, q, page }] })
+    },
   })
 
   // Every signed-in member can confirm their own place on any past hike from
