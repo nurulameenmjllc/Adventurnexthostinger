@@ -658,13 +658,13 @@ export function TripDetail() {
                   </Button>
                 )
               )}
-              {(isMine || isAdmin) && trip.status === 'open' && (
+              {(isMine || isAdmin) && (
                 <Menu
                   trigger={<Button variant="secondary" size="icon" aria-label="Hike actions"><Pencil /></Button>}
                   items={[
-                    { label: 'Edit hike', icon: <Pencil />, onSelect: () => setEditOpen(true) },
+                    ...(trip.status === 'open' ? [{ label: 'Edit hike', icon: <Pencil />, onSelect: () => setEditOpen(true) }] : []),
                     { label: 'Duplicate hike', icon: <Copy />, onSelect: () => setDuplicateOpen(true) },
-                    ...(isMine ? [{ label: 'Cancel hike', icon: <Trash2 />, danger: true, onSelect: () => setConfirmCancel(true) }] : []),
+                    ...(isMine && trip.status === 'open' ? [{ label: 'Cancel hike', icon: <Trash2 />, danger: true, onSelect: () => setConfirmCancel(true) }] : []),
                   ]}
                 />
               )}
