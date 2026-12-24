@@ -130,6 +130,7 @@ export function TripDetail() {
   const rideData = useRideOffers(id ?? "")
   const toast = useToast()
   const [editOpen, setEditOpen] = useState(false)
+  const [duplicateOpen, setDuplicateOpen] = useState(false)
   const [gearJoinOpen, setGearJoinOpen] = useState(false)
   const [myGearOpen, setMyGearOpen] = useState(false)
   const [heatJoin, setHeatJoin] = useState<{
@@ -662,6 +663,7 @@ export function TripDetail() {
                   trigger={<Button variant="secondary" size="icon" aria-label="Hike actions"><Pencil /></Button>}
                   items={[
                     { label: 'Edit hike', icon: <Pencil />, onSelect: () => setEditOpen(true) },
+                    { label: 'Duplicate hike', icon: <Copy />, onSelect: () => setDuplicateOpen(true) },
                     ...(isMine ? [{ label: 'Cancel hike', icon: <Trash2 />, danger: true, onSelect: () => setConfirmCancel(true) }] : []),
                   ]}
                 />
@@ -1760,6 +1762,7 @@ export function TripDetail() {
       </section>
 
       <TripForm open={editOpen} onClose={() => setEditOpen(false)} initial={trip} />
+      <TripForm open={duplicateOpen} onClose={() => setDuplicateOpen(false)} initial={trip} duplicate />
       <GearConfirmDialog
         open={gearJoinOpen}
         gear={trip.requiredGear}

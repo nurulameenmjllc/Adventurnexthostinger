@@ -734,6 +734,7 @@ export function TripForm({
   defaultTrailId,
   defaultCategory,
   onSaved,
+  duplicate = false,
 }: {
   open: boolean
   onClose: () => void
@@ -742,6 +743,8 @@ export function TripForm({
   /** The list the reader was on when they asked to plan one, so the form opens on it. */
   defaultCategory?: TripCategory
   onSaved?: (trip: Trip) => void
+  /** When true, treat `initial` as a template and create a brand-new hike. */
+  duplicate?: boolean
 }) {
   const toast = useToast()
   const { data: me } = useMe()
@@ -762,7 +765,16 @@ export function TripForm({
   const posterInputRef = useRef<HTMLInputElement | null>(null)
   useEffect(() => {
     if (open) {
-      setForm(blankTrip(initial, defaultTrailId, defaultCategory))
+      const next = blankTrip(initial, defaultTrailId, defaultCategory)
+      // A duplicate starts from a copy of the source hike, but the old date
+      // must never be carried over silently: the organiser picks a new one.
+      if (duplicate) {
+        next.when = ''
+        next.ends = ''
+        next.repeat = 'none'
+        next.repeatUntil = ''
+      }
+      setForm(next)
       setNewTrail(blankNewTrail())
       setErrors({})
       setTitleTouched(false)
@@ -770,7 +782,7 @@ export function TripForm({
       setPosterError(null)
       if (posterInputRef.current) posterInputRef.current.value = ''
     }
-  }, [open, initial, defaultTrailId, defaultCategory])
+  }, [open, initial, defaultTrailId, defaultCategory, duplicate])
   // A new hike shows its trail's name in the title until the organiser types
   // their own. The title is derived, never copied into the form, so nothing can
   // overwrite what they typed. An edited hike keeps its stored title.
@@ -859,14 +871,15 @@ export function TripForm({
         isSunriseHike: input.isSunriseHike === true && input.category === 'hike',
         requiredGear: input.requiredGear,
         details: input.details || null,
-        recurrence: initial ? undefined : input.repeat,
-        repeatUntil: initial || input.repeat === 'none' ? undefined : input.repeatUntil,
+        recurrence: duplicate || !initial ? input.repeat : undefined,
+        repeatUntil: (duplicate || !initial) && input.repeat !== 'none' ? input.repeatUntil : undefined,
       }
-      const saved = initial
-        ? await api<{ trip: Trip; count?: number }>(`/trips/${initial.id}`, { method: 'PATCH', json: payload })
-        : await api<{ trip: Trip; count?: number }>('/trips', { method: 'POST', json: payload })
+      const isCreate = duplicate || !initial
+      const saved = isCreate
+        ? await api<{ trip: Trip; count?: number }>('/trips', { method: 'POST', json: payload })
+        : await api<{ trip: Trip; count?: number }>(`/trips/${initial!.id}`, { method: 'PATCH', json: payload })
       let posterUploadError: string | null = null
-      if (!initial && poster) {
+      if (isCreate && poster) {
         try {
           await uploadTripPoster(saved.trip.id, poster)
         } catch (e) {
@@ -881,9 +894,11 @@ export function TripForm({
       onSuccess: (result) => {
         const count = 'count' in result ? (result.count ?? 1) : 1
         const noun = result.trip.category === 'social' ? 'event' : 'hike'
-        const savedMessage = initial
-          ? `${result.trip.category === 'social' ? 'Event' : 'Hike'} updated`
-          : count > 1
+        const savedMessage = duplicate || !initial
+          ? (count > 1
+            ? `${count} events are on the calendar`
+            : `Your ${noun} is on the calendar`)
+          : `${result.trip.category === 'social' ? 'Event' : 'Hike'} updated`
             ? `${count} events are on the calendar`
             : `Your ${noun} is on the calendar`
         toast(
@@ -927,8 +942,8 @@ export function TripForm({
     <Dialog
       open={open}
       onClose={onClose}
-      title={initial ? (form.category === 'social' ? 'Edit social event' : 'Edit scheduled hike') : form.category === 'social' ? 'Plan a social event' : 'Plan a group hike'}
-      description="Everyone in the community can see it and ask to come along."
+      title={duplicate ? (form.category === 'social' ? 'Duplicate social event' : 'Duplicate hike') : initial ? (form.category === 'social' ? 'Edit social event' : 'Edit scheduled hike') : form.category === 'social' ? 'Plan a social event' : 'Plan a group hike'}
+      description={duplicate ? 'Review the copied details, change the date and time, then publish as a new hike.' : 'Everyone in the community can see it and ask to come along.'}
       width={560}
       footer={
         <>
