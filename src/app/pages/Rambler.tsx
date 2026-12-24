@@ -2,10 +2,9 @@ import { Award, CalendarDays, Clock, Compass, Flag, MapPin, Mountain, Route, Shi
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
-import { useMe, useRambler, useRamblerEdition, type RamblerEdition } from '../lib/api'
+import { useRambler, useRamblerEdition, type RamblerEdition } from '../lib/api'
 import { formatDateDMY } from '../lib/format'
 import { Avatar, Badge, Button, Card, EmptyState, Skeleton } from '../components/ui'
-import { AdminRamblerPanel } from '../components/AdminRamblerPanel'
 
 export const REGISTRATION_LABELS: Record<string, string> = {
   not_announced: 'Not yet announced',
@@ -164,12 +163,10 @@ function EditionCard({ edition }: { edition: RamblerEdition }) {
 
 function Landing() {
   const { data, isPending, isError } = useRambler()
-  const { data: me } = useMe()
   if (isPending) return <div className="space-y-3"><Skeleton className="h-64" /><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3].map((n) => <Skeleton key={n} className="h-44" />)}</div></div>
   const editions = data?.editions ?? []
   const upcoming = data?.upcoming ?? null
   const fame = data?.hallOfFame ?? []
-  const canManage = Boolean(data?.canManage || me?.user.isMasterAdmin)
   return (
     <div>
       <Hero upcoming={upcoming} editionCount={editions.length} />
@@ -241,8 +238,6 @@ function Landing() {
         </Card>
       </section>
 
-      {canManage && <div className="mt-10"><AdminRamblerPanel /></div>}
-
       <p className="mt-10 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">RAMBLER – Train for it. Prepare for it. Earn it. · ADVENTUR NEXT – LIVE • LOVE • HIKE</p>
     </div>
   )
@@ -259,8 +254,6 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 
 function EditionPage({ editionId }: { editionId: string }) {
   const { data, isPending } = useRamblerEdition(editionId)
-  const { data: me } = useMe()
-  const canManage = Boolean(data?.canManage || me?.user.isMasterAdmin)
   if (isPending) return <div className="space-y-3"><Skeleton className="h-52" /><Skeleton className="h-64" /></div>
   const edition = data?.edition
   if (!edition) return <EmptyState icon={<Flag className="size-5" />} title="Edition not found" description="This RAMBLER edition has not been published yet." action={<Link to="/rambler"><Button>Back to RAMBLER</Button></Link>} />
@@ -409,7 +402,6 @@ function EditionPage({ editionId }: { editionId: string }) {
         </aside>
       </div>
 
-      {canManage && <div className="mt-8"><AdminRamblerPanel edition={edition} /></div>}
       <p className="mt-8 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">RAMBLER – Train for it. Prepare for it. Earn it. · ADVENTUR NEXT – LIVE • LOVE • HIKE</p>
     </div>
   )

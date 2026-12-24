@@ -6,7 +6,6 @@ import { Link } from 'react-router'
 import { AdminNewsPanel } from '../components/AdminNewsPanel'
 import { AdminReviewsPanel } from '../components/AdminReviewsPanel'
 import { AdminCommunityPanel } from '../components/AdminCommunityPanel'
-import { AdminRamblerPanel } from '../components/AdminRamblerPanel'
 import { DateTimeInput } from '../components/date-field'
 import { Button, ConfirmDialog, Field, Input, PageHeader, Textarea, useToast } from '../components/ui'
 import { formatDateDMY } from '../lib/format'
@@ -316,7 +315,6 @@ function HiddenFeaturesEditor({ value, onChange }: { value: string; onChange: (n
 
 export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
   const { data: me } = useMe()
-  const isMasterAdmin = Boolean(me?.user.isMasterAdmin)
   const { data: site } = useSiteContent()
   const [draft, setDraft] = useState<SiteContent | null>(null)
   const [group, setGroup] = useState<SiteGroupKey>('identity')
@@ -493,7 +491,6 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
           <AdminNewsPanel />
           <AdminReviewsPanel />
           <AdminCommunityPanel />
-          {isMasterAdmin && <AdminRamblerPanel />}
         </div>
       )}
 

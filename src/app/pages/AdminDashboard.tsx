@@ -8,7 +8,6 @@ import { AdminBackupPanel } from '../components/AdminBackupPanel'
 import { AdminStoragePanel } from '../components/AdminStoragePanel'
 import { AdminLogRepairPanel, type RepairSelection } from '../components/AdminLogRepairPanel'
 import { AdminMasterPanel } from '../components/AdminMasterPanel'
-import { AdminRamblerPanel } from '../components/AdminRamblerPanel'
 import { Button, Card, ConfirmDialog, ConsentLinkBox, Field, Input, PageHeader, Skeleton, useToast } from '../components/ui'
 import {
   mergeDuplicateTrip,
@@ -234,7 +233,7 @@ function JuniorManagementPanel({ master }: { master: boolean }) {
 
 export type AdminDashboardPart =
   | 'overview' | 'safety' | 'gender' | 'duplicates' | 'juniors' | 'backup'
-  | 'storage' | 'master' | 'rambler' | 'reconciliation' | 'logrepair'
+  | 'storage' | 'master' | 'reconciliation' | 'logrepair'
   | 'hidden' | 'audit' | 'quick'
 
 export function AdminDashboard({ only, embedded = false }: { only?: AdminDashboardPart[]; embedded?: boolean } = {}) {
@@ -540,8 +539,6 @@ export function AdminDashboard({ only, embedded = false }: { only?: AdminDashboa
       {show('storage') && <AdminStoragePanel />}
 
       {show('master') && <AdminMasterPanel master={master} ownEmail={me?.user.email ?? ''} hikerList={hikers.data?.items ?? []} />}
-
-      {show('rambler') && master && <AdminRamblerPanel />}
 
       {show('reconciliation') && master && (
       <section className="mt-7">
