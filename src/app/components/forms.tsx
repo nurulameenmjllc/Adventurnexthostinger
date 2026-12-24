@@ -1,7 +1,7 @@
 import { ImagePlus } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type FormEvent } from 'react'
 
-import { api, removeTrailPhoto, uploadTrailPhoto, uploadTripPoster, useApiMutation, useMe, useTrails } from '../lib/api'
+import { api, removeTrailPhoto, uploadTrailPhoto, uploadTripPoster, useApiMutation, useDeleteTrip, useMe, useTrails } from '../lib/api'
 import { cx } from '../lib/cx'
 import { deviceTimeZone, toZonedDateTimeInput, zoneLabel, zonedDateTimeInput } from '../lib/format'
 import {
@@ -896,6 +896,15 @@ export function TripForm({
     },
   )
 
+  const deleteTrip = useDeleteTrip({
+    onSuccess: () => {
+      toast('Hike deleted')
+      onClose()
+      window.location.assign('/schedule')
+    },
+    onError: (error) => toast(error.message || 'The hike could not be deleted.', 'danger'),
+  })
+
   function submit(e: FormEvent) {
     e.preventDefault()
     const state = { ...form, title }
@@ -922,6 +931,18 @@ export function TripForm({
       width={560}
       footer={
         <>
+          {initial && (isAdmin || initial.isOrganizer) && (
+            <Button
+              variant="danger"
+              type="button"
+              loading={deleteTrip.isPending}
+              onClick={() => {
+                if (window.confirm(`Delete “${initial.title}”? This cannot be undone.`)) deleteTrip.mutate(initial.id)
+              }}
+            >
+              Delete hike
+            </Button>
+          )}
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" type="submit" form="trip-form" loading={save.isPending}>
             {initial ? 'Save changes' : 'Put it on the calendar'}

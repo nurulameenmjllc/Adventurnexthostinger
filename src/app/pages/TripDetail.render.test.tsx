@@ -75,10 +75,6 @@ vi.mock('../components/smart-carpool', () => ({
   SmartCarpool: () => null,
 }))
 
-vi.mock('../components/env-trip-panel', () => ({
-  EnvTripPanel: () => null,
-}))
-
 vi.mock('../components/trip-forecast', () => ({
   TripForecast: () => null,
 }))

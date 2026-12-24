@@ -33,7 +33,6 @@ const loaders = {
   gallery: () => import('./pages/PhotoGallery').then((m) => ({ default: m.PhotoGallery })),
   rambler: () => import('./pages/Rambler').then((m) => ({ default: m.Rambler })),
   hallOfFame: () => import('./pages/HallOfFame').then((m) => ({ default: m.HallOfFame })),
-  leaveNoTrace: () => import('./pages/LeaveNoTrace').then((m) => ({ default: m.LeaveNoTrace })),
   ramblerEdition: () => import('./pages/Rambler').then((m) => ({ default: m.RamblerEditionPage })),
   social: () => import('./pages/Social').then((m) => ({ default: m.Social })),
   levels: () => import('./pages/HikingLevels').then((m) => ({ default: m.HikingLevels })),
@@ -73,7 +72,6 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/gallery': loaders.gallery,
   '/rambler': loaders.rambler,
   '/hall-of-fame': loaders.hallOfFame,
-  '/leave-no-trace': loaders.leaveNoTrace,
   '/social': loaders.social,
   '/levels': loaders.levels,
   '/leadership': loaders.leadership,
@@ -128,7 +126,6 @@ const Badges = page(loaders.badges)
 const PhotoGallery = page(loaders.gallery)
 const Rambler = page(loaders.rambler)
 const HallOfFamePage = page(loaders.hallOfFame)
-const LeaveNoTracePage = page(loaders.leaveNoTrace)
 const RamblerEditionPage = page(loaders.ramblerEdition)
 const Social = page(loaders.social)
 const HikingLevels = page(loaders.levels)
@@ -381,7 +378,6 @@ function Gate() {
         <Route path="gallery" element={<PhotoGallery />} />
         <Route path="rambler" element={<Rambler />} />
         <Route path="hall-of-fame" element={<HallOfFamePage />} />
-        <Route path="leave-no-trace" element={<LeaveNoTracePage />} />
         <Route path="rambler/:editionId" element={<RamblerEditionPage />} />
         <Route path="social" element={<Social />} />
         <Route path="reviews" element={<Reviews />} />

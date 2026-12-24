@@ -993,6 +993,42 @@ export function useApiMutation<TInput, TResult>(
   })
 }
 
+/**
+ * Delete a hike through the established backend route and refresh every cache
+ * that lists or describes it. Both the Schedule list button and the Edit Hike
+ * form use this so the deletion logic lives in one place.
+ */
+export function useDeleteTrip(options?: {
+  onSuccess?: (tripId: string) => void
+  onError?: (error: Error, tripId: string) => void
+}) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (tripId: string) => api(`/trips/${encodeURIComponent(tripId)}`, { method: 'DELETE' }),
+    onSuccess: (_result, tripId) => {
+      queryClient.setQueriesData({ queryKey: ['trips'] }, (old: any) => {
+        if (!old || !Array.isArray(old.items)) return old
+        const items = old.items.filter((trip: any) => trip.id !== tripId)
+        const order = Array.isArray(old.order) ? old.order.filter((entry: any) => entry?.key !== tripId) : old.order
+        return {
+          ...old,
+          items,
+          order,
+          total: Math.max(0, Number(old.total ?? items.length) - (items.length < old.items.length ? 1 : 0)),
+        }
+      })
+      void queryClient.invalidateQueries({ queryKey: ['trips'] })
+      void queryClient.invalidateQueries({ queryKey: ['trip', tripId] })
+      void queryClient.invalidateQueries({ queryKey: ['home'] })
+      void queryClient.invalidateQueries({ queryKey: ['trail'] })
+      void queryClient.invalidateQueries({ queryKey: ['hiker'] })
+      void queryClient.invalidateQueries({ queryKey: ['hikers'] })
+      options?.onSuccess?.(tripId)
+    },
+    onError: (error, tripId) => options?.onError?.(error, tripId),
+  })
+}
+
 /** Carpool offers and needs on a trip; the viewer's own row is in the list. */
 export function useRideOffers(tripId: string) {
   const { data, isLoading, isError } = useQuery({
@@ -1051,51 +1087,6 @@ export const publishHallAward = (awardId: string, body: { publish: boolean; stor
 export const nominateForHall = (body: { nomineeSub: string; category: string; reason: string; evidence?: string }) =>
   api<{ ok: boolean; id: string }>('/hall/nominations', { method: 'POST', json: body })
 
-export const useLeaveNoTrace = () =>
-  useQuery({ queryKey: ['leave-no-trace'], queryFn: () => api<import('../../shared/leave-no-trace').EnvBoard>('/leave-no-trace'), staleTime: 30_000 })
-export const useEnvActivity = (tripId: string | undefined, enabled = true) =>
-  useQuery({
-    queryKey: ['leave-no-trace-activity', tripId],
-    queryFn: () =>
-      api<{
-        activity: import('../../shared/leave-no-trace').EnvActivity
-        roster: { sub: string; name: string }[]
-        volunteers: { name: string; role: string }[]
-        canManage: boolean
-      }>(`/leave-no-trace/activities/${encodeURIComponent(tripId ?? '')}`),
-    enabled: Boolean(tripId) && enabled,
-    retry: false,
-    staleTime: 30_000,
-  })
-export const markEnvActivity = (tripId: string, input: Record<string, unknown>) =>
-  api<{ ok: boolean; activity: import('../../shared/leave-no-trace').EnvActivity | null }>(`/leave-no-trace/activities/${encodeURIComponent(tripId)}/mark`, { method: 'POST', json: input })
-export const verifyEnvContribution = (tripId: string, input: Record<string, unknown>) =>
-  api<{ ok: boolean }>(`/leave-no-trace/activities/${encodeURIComponent(tripId)}/verify`, { method: 'POST', json: input })
-export const submitEnvReport = (tripId: string, input: Record<string, unknown>) =>
-  api<{ ok: boolean }>(`/leave-no-trace/activities/${encodeURIComponent(tripId)}/report`, { method: 'POST', json: input })
-export const reviewEnvReport = (tripId: string, approve: boolean) =>
-  api<{ ok: boolean }>(`/leave-no-trace/activities/${encodeURIComponent(tripId)}/report-review`, { method: 'POST', json: { approve } })
-export const createEnvCampaign = (input: Record<string, unknown>) =>
-  api<{ ok: boolean; board: import('../../shared/leave-no-trace').EnvBoard }>('/leave-no-trace/campaigns', { method: 'POST', json: input })
-export const joinEnvCampaign = (id: string) =>
-  api<{ ok: boolean; board: import('../../shared/leave-no-trace').EnvBoard }>(`/leave-no-trace/campaigns/${encodeURIComponent(id)}/join`, { method: 'POST', json: {} })
-export const updateEnvCampaign = (id: string, input: Record<string, unknown>) =>
-  api<{ ok: boolean; board: import('../../shared/leave-no-trace').EnvBoard }>(`/leave-no-trace/campaigns/${encodeURIComponent(id)}`, { method: 'PATCH', json: input })
-export const saveEnvArticle = (input: Record<string, unknown>, id?: string) =>
-  api<{ ok: boolean; board: import('../../shared/leave-no-trace').EnvBoard }>(id ? `/leave-no-trace/admin/articles/${encodeURIComponent(id)}` : '/leave-no-trace/admin/articles', { method: id ? 'PATCH' : 'POST', json: input })
-
-/** Download the admin environmental impact CSV (Excel opens it directly). */
-export async function downloadEnvExport(): Promise<void> {
-  const res = await fetch('/api/leave-no-trace/admin/export', { credentials: 'same-origin' })
-  if (!res.ok) throw new Error('Only an administrator can export impact data.')
-  const blob = await res.blob()
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'adventur-next-environmental-impact.csv'
-  a.click()
-  URL.revokeObjectURL(url)
-}
 
 export const recalculateHall = () => api<{ members: number; created: number; revoked: number }>('/hall/admin/recalculate', { method: 'POST' })
 

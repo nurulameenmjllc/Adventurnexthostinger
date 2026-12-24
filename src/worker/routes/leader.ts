@@ -797,10 +797,6 @@ async function recordAttendance(
       .run()
   } else {
     await db.prepare(`DELETE FROM hike_attendance WHERE trip_id = ? AND hiker_sub = ?`).bind(trip.id, input.hikerSub).run()
-    // Leave No Trace: a verified contribution needs the attendance mark. If
-    // the mark is removed (not arrived / withdrawn), the contribution goes
-    // with it, so a badge can never be earned from a day the member missed.
-    await db.prepare(`DELETE FROM env_contributions WHERE trip_id = ? AND hiker_sub = ?`).bind(trip.id, input.hikerSub).run().catch(() => undefined)
   }
   await db
     .prepare(

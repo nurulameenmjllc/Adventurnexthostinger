@@ -22,7 +22,6 @@ const sidebarOrder = [
   'Photo Gallery',
   'RAMBLER',
   'Hall of Fame',
-  'Leave No Trace',
   'News & Updates',
   'Hiking Levels',
   'Leadership',

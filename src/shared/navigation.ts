@@ -72,7 +72,6 @@ export const NAV_LINKS: NavEntry[] = [
   { to: '/gallery', label: 'Photo Gallery', key: 'showGallery' },
   { to: '/rambler', label: 'RAMBLER', key: 'showRambler', featured: true },
   { to: '/hall-of-fame', label: 'Hall of Fame', key: 'showHallOfFame', featured: true },
-  { to: '/leave-no-trace', label: 'Leave No Trace', key: 'showLeaveNoTrace', featured: true },
   {
     label: 'All About Hiking',
     submenu: [

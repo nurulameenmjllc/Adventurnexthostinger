@@ -8,7 +8,7 @@ import { DateBlock, DifficultyChip, Under18Chip } from '../components/trail'
 import { GearConfirmDialog } from '../components/gear'
 import { TripForecast } from '../components/trip-forecast'
 import { Avatar, Button, Card, EmptyState, PageHeader, Skeleton, useToast } from '../components/ui'
-import { api, markAttendance, useApiMutation, useMe, useSiteContent, useTrips } from '../lib/api'
+import { api, markAttendance, useApiMutation, useDeleteTrip, useMe, useSiteContent, useTrips } from '../lib/api'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { connectRealtime } from '../lib/freebuff-realtime-browser'
@@ -254,14 +254,8 @@ export function Schedule() {
     else join.mutate({ tripId: trip.id })
   }
 
-  const remove = useApiMutation((tripId: string) => api(`/trips/${encodeURIComponent(tripId)}`, { method: 'DELETE' }), ['trips', 'trip', 'home', 'trail', 'hiker', 'hikers'], {
-    onSuccess: () => {
-      toast('Hike deleted')
-      // The Schedule list query key is ['trips', { scope, category, year, q, page }],
-      // so the generic ['trips'] invalidation above never matches it. Invalidate
-      // the exact key so the deleted hike leaves the Past list immediately.
-      queryClient.invalidateQueries({ queryKey: ['trips', { scope, category, year, q, page }] })
-    },
+  const remove = useDeleteTrip({
+    onSuccess: () => toast('Hike deleted'),
   })
 
   // Every signed-in member can confirm their own place on any past hike from

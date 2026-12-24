@@ -12,7 +12,6 @@ import { ArrowRight,
   TrendingUp,
   Users,
   MessageCircle,
-  Leaf,
 } from 'lucide-react'
 import { BrandLockup } from '../components/Brand'
 import { Link } from 'react-router'
@@ -23,7 +22,7 @@ import { DateBlock, DifficultyChip, MountainScene, TrailCard, Under18Chip } from
 import { Card, EmptyState, Skeleton } from '../components/ui'
 import { KitChecklist } from '../components/WeatherWidget'
 import { HomeNewsSidebar } from '../components/HomeNewsSidebar'
-import { useHallHome, useBrand, useHome, useMe, useGallery, usePhotoMonthHome, useSiteContent, useLeaveNoTrace } from '../lib/api'
+import { useHallHome, useBrand, useHome, useMe, useGallery, usePhotoMonthHome, useSiteContent } from '../lib/api'
 import { cx } from '../lib/cx'
 import { count, formatDateDMY, fullDateIn, km, timeOfDayIn, untilLabel } from '../lib/format'
 import { gallerySrcset, galleryThumb } from '../lib/images'
@@ -156,51 +155,6 @@ function HallOfFameCard({ hidden }: { hidden: boolean }) {
         <Link to="/hall-of-fame" className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-[#d8b45a]/40 px-3 py-2 text-[12.5px] font-semibold text-[#d8b45a]">
           Open the Hall of Fame <ArrowRight className="size-3.5" />
         </Link>
-      </div>
-    </section>
-  )
-}
-
-/** The homepage environmental impact highlight. Numbers come only from the Leave No Trace board; unrecorded figures read "Not recorded". */
-function EnvImpactCard({ hidden }: { hidden: boolean }) {
-  const { data } = useLeaveNoTrace()
-  if (hidden || !data) return null
-  const impact = data.impact
-  const fmt = (n: number | null, unit = '') => (n === null ? 'Not recorded' : `${n.toLocaleString('en-GB')}${unit}`)
-  const stats: [string, string][] = [
-    ['Environmental activities', fmt(impact.activitiesCompleted)],
-    ['Clean-up activities', fmt(impact.cleanupActivities)],
-    ['Verified volunteers', fmt(impact.verifiedVolunteers)],
-    ['Volunteer hours', fmt(impact.recordedHours)],
-    ['Waste collected', impact.bagsCollected !== null ? `${impact.bagsCollected} bags` : impact.measuredWeightKg !== null ? `${impact.measuredWeightKg} kg measured` : 'Not recorded'],
-    ['UAE locations protected', fmt(impact.locationsCovered)],
-  ]
-  return (
-    <section className="mt-12 overflow-hidden rounded-card border border-[#2f6b4f]/40 bg-[#0d2419] text-[#f4efe2] shadow-card" aria-label="Environmental impact">
-      <div className="p-5 sm:p-6">
-        <p className="flex items-center gap-1.5 text-[10.5px] font-semibold tracking-[0.3em] text-[#9fc9ae]">
-          <Leaf className="size-4" /> OUR IMPACT. OUR RESPONSIBILITY.
-        </p>
-        <h2 className="mt-1.5 font-serif text-[20px] leading-tight sm:text-[22px]">Explore Responsibly. Protect Nature. Leave No Trace.</h2>
-        <p className="mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-[#cfc8b8]">
-          Verified environmental contributions by the ADVENTUR NEXT community — clean-ups, conservation and responsible-hiking activities across the UAE.
-        </p>
-        <dl className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {stats.map(([label, value]) => (
-            <div key={label} className="rounded-[10px] border border-[#9fc9ae]/20 bg-black/25 px-3 py-2.5">
-              <dt className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#9fc9ae]">{label}</dt>
-              <dd className="mt-0.5 text-[15px] font-semibold text-[#f4efe2]">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Link to="/leave-no-trace" className="inline-flex items-center gap-1.5 rounded-control border border-[#9fc9ae]/50 px-3 py-2 text-[12.5px] font-semibold text-[#cfe8d8]">
-            Open the Environmental Impact Dashboard <ArrowRight className="size-3.5" />
-          </Link>
-          <Link to="/hall-of-fame" className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#d8b45a]">
-            Meet our Nature Guardians <ArrowRight className="size-3.5" />
-          </Link>
-        </div>
       </div>
     </section>
   )
@@ -583,7 +537,6 @@ export function Home() {
         <PhotoMonthCard hidden={isFeatureHidden('showPhotoOfMonth', site ?? DEFAULT_SITE_CONTENT)} />
 
         <HallOfFameCard hidden={isFeatureHidden('showHallHome', site ?? DEFAULT_SITE_CONTENT)} />
-        <EnvImpactCard hidden={isFeatureHidden('showEnvImpactHome', site ?? DEFAULT_SITE_CONTENT)} />
 
         {/* Calendar + logbook */}
         <div className="mt-12 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">

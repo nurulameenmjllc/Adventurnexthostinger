@@ -27,7 +27,6 @@ import { logRepairRoutes } from './log-repair'
 import { carpoolRoutes } from './routes/carpool'
 import { leaderRoutes } from './routes/leader'
 import { hallRoutes } from './routes/hall'
-import { envRoutes } from './routes/leave-no-trace'
 import { photoMonth } from './routes/photo-month'
 import { describeError, environmentFor, logServerError, reportError } from './monitoring'
 import { BUILD_SHA, BUILD_TIME } from '../shared/build-info'
@@ -86,7 +85,6 @@ for (const path of [
   '/passport',
   '/badges',
   '/hall-of-fame',
-  '/leave-no-trace',
   '/settings',
   '/admin',
   '/admin/site',
@@ -426,7 +424,6 @@ api.route('/trails', trails)
 api.route('/trips', trips)
 api.route('/carpool', carpoolRoutes)
 api.route('/hall', hallRoutes)
-api.route('/leave-no-trace', envRoutes)
 api.route('/leader', leaderRoutes)
 api.route('/photo-month', photoMonth)
 api.route('/rss-feeds', rssFeeds)

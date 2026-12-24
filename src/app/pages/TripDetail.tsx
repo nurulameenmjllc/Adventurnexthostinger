@@ -6,7 +6,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { TripForm } from '../components/forms'
 import { SmartCarpool } from '../components/smart-carpool'
 import { JuniorSupervisionPanel } from '../components/junior-supervision-panel'
-import { EnvTripPanel } from '../components/env-trip-panel'
 import { AddToCalendarLink } from '../components/add-to-calendar'
 import { TripForecast } from '../components/trip-forecast'
 import { DifficultyChip, ElevationProfile, MountainScene, Under18Chip } from '../components/trail'
@@ -1669,10 +1668,7 @@ export function TripDetail() {
       <section className="rounded-card bg-surface p-5">
         <SmartCarpool tripId={id ?? ""} juniorsOnHike={roster.some((person) => isUnder18(person.dateOfBirth))} />
       </section>
-      <section className="rounded-card bg-surface p-5 mt-4">
-        <EnvTripPanel tripId={id ?? ""} canManage={canManageAttendance} attendees={roster} photos={photos} />
-      </section>
-
+        
         {canManageAttendance && (rideDrivers.length > 0 || rideRiders.length > 0) && (
           <div className="rounded-tile border border-line bg-surface-2/50 p-3.5">
             <div className="flex items-baseline justify-between gap-2">
