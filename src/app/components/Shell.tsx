@@ -318,6 +318,10 @@ export function Shell() {
         </div>
       )}
 
+      {/* Main content and footer share the right-hand column, so the footer
+          sits below the page on every screen size instead of beside it and
+          taking width from the mobile content. */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <main className="flex min-h-0 min-w-0 flex-1 flex-col pt-12 lg:p-2 lg:pl-0 lg:pt-2">
         <div className="scrollbar-thin min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface lg:rounded-card lg:border lg:border-line">
           {needsRegistration && (
@@ -348,8 +352,7 @@ export function Shell() {
           </Suspense>
         </div>
       </main>
-      <NotificationPopup />
-      <footer className="border-t border-line bg-surface px-4 py-3 text-center text-[11.5px] text-muted sm:px-6">
+      <footer className="shrink-0 border-t border-line bg-surface px-4 py-3 text-center text-[11.5px] text-muted sm:px-6">
         <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <Link to="/about" className="hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">About</Link>
           <Link to="/contact" className="hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">Contact</Link>
@@ -357,6 +360,8 @@ export function Shell() {
           <Link to="/terms" className="hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">Terms</Link>
         </nav>
       </footer>
+      </div>
+      <NotificationPopup />
     </div>
   )
 }

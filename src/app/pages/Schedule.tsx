@@ -28,6 +28,9 @@ import {
 } from '../../shared/types'
 import { mapsLabel } from '../../shared/maps'
 
+/** Same window the overdue sweep alerts within: a past hike is only overdue for 7 days. */
+const OVERDUE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
+
 const tabs: { key: TripScope; label: string }[] = [
   { key: 'upcoming', label: 'Upcoming' },
   { key: 'going', label: "I'm going" },
@@ -328,7 +331,7 @@ export function Schedule() {
     return (
       <li key={entry.key}>
         <details className="group/series">
-          <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3.5 py-3 sm:gap-3 sm:px-4 sm:py-3.5 [&::-webkit-details-marker]:hidden">
             <DateBlock ts={first.meetAt} past={isPast} timeZone={first.timezone} />
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-medium">
@@ -351,7 +354,7 @@ export function Schedule() {
               const canJoin = !trip.isGoing && trip.myRsvpStatus !== 'pending' && !trip.isOrganizer && trip.status === 'open' && !full
               const past = trip.meetAt < Date.now()
               return (
-                <li key={trip.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:flex-nowrap">
+                <li key={trip.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-2.5 sm:flex-nowrap sm:gap-x-3 sm:px-4">
                   <DateBlock ts={trip.meetAt} past={past} timeZone={trip.timezone} />
                   <Link to={`/schedule/${trip.id}`} className="group min-w-0 flex-1">
                     <p className="text-[13px] font-medium group-hover:underline">{timeLabel(trip)}</p>
@@ -360,7 +363,7 @@ export function Schedule() {
                       {trip.capacity ? `/${trip.capacity}` : ''} going · {past ? 'past' : untilLabel(trip.meetAt)}
                     </p>
                   </Link>
-                  <div className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto">
+                  <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:basis-auto">
                   {!past &&
                     (trip.under18 === 'allowed' || trip.under18 === 'not_allowed' || trip.under18 === 'parent_accompanying' || trip.under18 === 'supervised' ? (
                       <Under18Chip policy={trip.under18} className="h-5 px-2 text-[10px]" />
@@ -393,9 +396,9 @@ export function Schedule() {
                     ))}
                   {past && me &&
                     (trip.myAttendance ? (
-                      <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                        <Check className="size-3.5 shrink-0" />
-                        <span className="min-w-0 text-left">Already confirmed your participation</span>
+                      <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                        <Check className="mt-0.5 size-3.5 shrink-0" />
+                        <span className="min-w-0 break-words text-left">Already confirmed your participation</span>
                       </span>
                     ) : (
                       <Button
@@ -418,13 +421,13 @@ export function Schedule() {
   }
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="mx-auto max-w-[1120px] px-4 py-5 sm:px-8 sm:py-8">
       <PageHeader
         title={c.schedulePageTitle}
         subtitle={c.schedulePageSubtitle}
         actions={
           canPlan ? (
-            <>
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="primary" onClick={() => setPlanCategory('hike')}>
                 <Plus /> Plan a hike
               </Button>
@@ -434,7 +437,7 @@ export function Schedule() {
               <Button variant="secondary" onClick={() => setPlanCategory('social')}>
                 <Plus /> Plan a social event
               </Button>
-            </>
+            </div>
           ) : undefined
         }
       />
@@ -549,16 +552,21 @@ export function Schedule() {
                       const trip = entry.trip
                       const full = trip.spotsLeft !== null && trip.spotsLeft === 0
                       const canJoin = !trip.isGoing && trip.myRsvpStatus !== 'pending' && !trip.isOrganizer && trip.status === 'open' && !full
-                      const isPast = trip.meetAt < Date.now()
+                      const nowMs = Date.now()
+                      const isPast = trip.meetAt < nowMs
+                      // The overdue sweep uses the finish time, or the trail duration
+                      // when the plan has none, and only alerts for the last 7 days.
+                      const tripEnd =
+                        trip.endsAt ?? trip.meetAt + (trip.trail.durationMin > 0 ? trip.trail.durationMin : 120) * 60_000
                       // Imported past hikes are titled after their trail, so only
                       // show the trail when it adds something.
                       const repeatsTrailName = trip.trail.name.trim().toLowerCase() === trip.title.trim().toLowerCase()
                       return (
-                        <li key={trip.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 sm:flex-nowrap">
+                        <li key={trip.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-3 sm:flex-nowrap sm:gap-x-3 sm:px-4 sm:py-3.5">
                           <DateBlock ts={trip.meetAt} past={isPast} timeZone={trip.timezone} className="self-start sm:self-center" />
                           <Link to={`/schedule/${trip.id}`} className="group min-w-0 flex-1">
-                            <p className="flex items-center gap-2 text-[14px] font-medium group-hover:underline">
-                              <span className="line-clamp-2">{trip.title}</span>
+                            <p className="flex min-w-0 items-start gap-2 text-[14px] font-medium group-hover:underline">
+                              <span className="min-w-0 line-clamp-2">{trip.title}</span>
                               {trip.category !== 'hike' && (
                                 <span className="hidden shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold text-accent sm:inline-flex">{TRIP_CATEGORY_LABEL[trip.category]}</span>
                               )}
@@ -621,7 +629,7 @@ export function Schedule() {
                               {!isPast && <span>· {untilLabel(trip.meetAt)}</span>}
                             </p>
                           </Link>
-                          <div className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto">
+                          <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:basis-auto">
                           <div className="hidden shrink-0 items-center gap-2 sm:flex">
                             <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={24} />
                             {trip.category !== 'social' && <DifficultyChip difficulty={trip.trail.difficulty} />}
@@ -649,18 +657,27 @@ export function Schedule() {
                               <Trash2 className="size-3.5" />
                             </Button>
                           )}
-                          {isPast && !trip.safeAt && (me?.user.isAdmin || trip.isOrganizer) && (
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] bg-warning-soft text-warning text-warning-ink">
-                              Overdue
+                          {isPast &&
+                            trip.status === 'open' &&
+                            !trip.safeAt &&
+                            (me?.user.isAdmin || trip.isOrganizer) &&
+                            tripEnd < nowMs &&
+                            tripEnd >= nowMs - OVERDUE_WINDOW_MS && (
+                            <span
+                              title="The hike end time has passed and the group is not marked safe. Open this hike to mark the group safe and stop the overdue alert."
+                              className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-warning-soft px-2.5 py-1.5 text-[11.5px] font-medium text-warning"
+                            >
+                              <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                              <span className="min-w-0 break-words text-left">Safety check overdue — group not marked safe</span>
                             </span>
                           )}
                           {isPast ? (
                             <>
                               {me &&
                                 (trip.myAttendance ? (
-                                  <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                                    <Check className="size-3.5 shrink-0" />
-                                    <span className="min-w-0 text-left">Already confirmed your participation</span>
+                                  <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                    <Check className="mt-0.5 size-3.5 shrink-0" />
+                                    <span className="min-w-0 break-words text-left">Already confirmed your participation</span>
                                   </span>
                                 ) : (
                                   <Button

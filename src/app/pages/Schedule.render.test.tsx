@@ -204,3 +204,40 @@ describe('Past Hikes list I Was on This Hike flow', () => {
     expect(html).not.toContain('Already confirmed your participation')
   })
 })
+
+describe('Past Hikes overdue safety status', () => {
+  function organiserMe(): Me {
+    return {
+      ...unregisteredMemberMe(),
+      hiker: { ...unregisteredMemberMe().hiker, sub: 'organiser-1', name: 'Test Organiser' },
+    }
+  }
+
+  it('shows a clear safety status to the organiser when the hike ended unmarked within 7 days', () => {
+    const trip = pastTrip({ meetAt: Date.now() - DAY_MS })
+    trip.isOrganizer = true
+    const html = renderSchedule(trip, organiserMe())
+    expect(html).toContain('Safety check overdue — group not marked safe')
+  })
+
+  it('hides the status from a regular member on the same hike', () => {
+    const trip = pastTrip({ meetAt: Date.now() - DAY_MS })
+    const html = renderSchedule(trip, unregisteredMemberMe())
+    expect(html).not.toContain('Safety check overdue')
+  })
+
+  it('hides the status once the group is marked safe', () => {
+    const trip = pastTrip({ meetAt: Date.now() - DAY_MS })
+    trip.isOrganizer = true
+    trip.safeAt = Date.now() - 60_000
+    const html = renderSchedule(trip, organiserMe())
+    expect(html).not.toContain('Safety check overdue')
+  })
+
+  it('hides the status on an old archived hike beyond the alert window', () => {
+    const trip = pastTrip({ meetAt: Date.now() - 30 * DAY_MS })
+    trip.isOrganizer = true
+    const html = renderSchedule(trip, organiserMe())
+    expect(html).not.toContain('Safety check overdue')
+  })
+})
