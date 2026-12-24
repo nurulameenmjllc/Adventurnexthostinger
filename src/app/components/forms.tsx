@@ -931,7 +931,7 @@ export function TripForm({
       width={560}
       footer={
         <>
-          {initial && (isAdmin || initial.isOrganizer) && (
+          {initial && isAdmin && (
             <Button
               variant="danger"
               type="button"
