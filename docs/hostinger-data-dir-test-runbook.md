@@ -112,8 +112,9 @@ Notes:
 - Do not set `PORT`. Hostinger assigns it.
 - `APP_ORIGIN` must be the temporary address during the test.
   Change it to the real domain only at real cutover.
-- `BUILD_SHA` is the commit being deployed, so
-  `/api/health` reports the right version.
+- `BUILD_SHA` is a fallback for builds without Git history. Git builds use the
+  checked-out commit, so `/api/health` reports the deployed commit even when
+  this value is stale.
 - Optional keys (`RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_EMAILS`,
   `SENT_*`, `SENTRY_DSN`, Google/social keys) are not needed for
   this test. Add them only for the real site.

@@ -211,10 +211,11 @@ Build/start for the Hostinger Git deployment:
 - SSL: enable the free certificate for the domain and force HTTPS before
   cutover. The app marks the session cookie `Secure` on HTTPS automatically.
 
-One build-stamp caveat: `scripts/postbuild.mjs` stamps the git SHA from
-`BUILD_SHA` or `git rev-parse HEAD`. If the Hostinger build environment has
-no git history, set `BUILD_SHA` to the commit being deployed so `/api/health`
-reports the right version.
+Build stamp: `scripts/postbuild.mjs` and `scripts/build-server.mjs` stamp the
+SHA of the checked-out Git commit (`git rev-parse HEAD`) first, so each Git
+deployment reports the commit it actually built. `BUILD_SHA` is used only as a
+fallback when the build has no Git history (for example a source archive). A
+stale `BUILD_SHA` value from an older deployment does not override the checkout.
 
 ## 9. Deployment instructions (for the approved cutover day)
 

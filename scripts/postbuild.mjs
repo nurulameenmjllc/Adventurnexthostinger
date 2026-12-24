@@ -11,7 +11,7 @@
 // so `GET /api/health` can say which commit is live, the client can compare its
 // own stamp against it, and `npm run check:build` can
 // refuse to deploy a dist/ that was built from a different one.
-import { execFileSync } from 'node:child_process'
+import { resolveCommit } from './build-commit.mjs'
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, posix, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -45,16 +45,6 @@ if (existsSync(gallery)) {
   }
 }
 
-function commit() {
-  const fromEnv = process.env.BUILD_SHA?.trim()
-  if (fromEnv) return fromEnv
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
-  } catch {
-    return ''
-  }
-}
-
 function stampFile(path) {
   if (!existsSync(path)) return false
   const source = readFileSync(path, 'utf8')
@@ -74,7 +64,7 @@ function jsFiles(dir) {
   return found
 }
 
-const sha = commit()
+const sha = resolveCommit(root)
 const builtAt = new Date().toISOString()
 const wrangler = readFileSync(join(root, 'wrangler.jsonc'), 'utf8')
 // The Vite plugin writes the Worker to dist/<name from wrangler.jsonc>; an

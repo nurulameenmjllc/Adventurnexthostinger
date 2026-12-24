@@ -171,7 +171,7 @@ Without them, forgot-password answers cleanly but sends nothing.
 | `MASTER_ADMIN_EMAIL` | Your master admin email |
 | `ADMIN_EMAILS` | Admin emails, comma separated |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Needed for password reset email |
-| `BUILD_SHA` | The commit being deployed (so `/api/health` reports the right version) |
+| `BUILD_SHA` | Optional fallback commit for builds with no Git history. Git builds use the checked-out commit, so `/api/health` matches the deployed commit even if this value is stale. |
 | Optional | `SENT_*`, `SENTRY_DSN`, Google/social keys — same names as live |
 
 ### Owner-controlled administrator settings

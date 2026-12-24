@@ -7,6 +7,7 @@
 // lists exactly the modules on disk. `--strict` additionally fails on uncommitted
 // source, which is what CI uses; locally a dirty tree is expected while editing.
 import { execFileSync } from 'node:child_process'
+import { resolveCommit } from './build-commit.mjs'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,14 +20,7 @@ function git(args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
 }
 
-let head = process.env.BUILD_SHA?.trim() || ''
-if (!head) {
-  try {
-    head = git(['rev-parse', 'HEAD'])
-  } catch {
-    head = ''
-  }
-}
+const head = resolveCommit(root)
 if (!head) problems.push('Cannot determine HEAD; the dist cannot be tied to a commit.')
 
 // The Vite plugin writes the Worker to dist/<name from wrangler.jsonc>; an older

@@ -10,10 +10,10 @@
 // script stamps server.mjs the same way, so /api/health reports the real
 // commit instead of the __BUILD_SHA__ / __BUILD_TIME__ placeholders.
 import { build } from 'esbuild'
-import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { resolveCommit } from './build-commit.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const outdir = join(root, 'dist-server')
@@ -55,17 +55,7 @@ if (!existsSync(join(outdir, 'server.mjs'))) {
 // Only server.mjs needs it: it is the bundle that answers /api/health.
 // restore.mjs and copy-backup.mjs never report a commit.
 
-function commitSha() {
-  const fromEnv = process.env.BUILD_SHA?.trim()
-  if (fromEnv) return fromEnv
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
-  } catch {
-    return ''
-  }
-}
-
-const sha = commitSha()
+const sha = resolveCommit(root)
 if (!sha) {
   // Same rule as postbuild.mjs: keep the placeholders rather than guess.
   // A host with no git history sets BUILD_SHA at build time (docs/hostinger.md).
