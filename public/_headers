@@ -8,16 +8,26 @@
 /*.html
   Cache-Control: no-cache, must-revalidate
 
-# JS assets - long-term immutable (hashed filenames)
+# JS assets - versioned, immutable (hashed filenames)
 /assets/*.js
   Cache-Control: public, max-age=31536000, immutable
 
-# CSS assets - long-term immutable (hashed filenames)
+# CSS assets - versioned, immutable (hashed filenames)
 /assets/*.css
   Cache-Control: public, max-age=31536000, immutable
 
-# Fonts - long-term immutable
+# WebP/AVIF images - versioned, immutable
+/assets/*.webp
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.avif
+  Cache-Control: public, max-age=31536000, immutable
+
+# Fonts - versioned, immutable
 /assets/*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.woff
   Cache-Control: public, max-age=31536000, immutable
 
 # SVG assets
@@ -25,7 +35,7 @@
   Cache-Control: public, max-age=31536000, immutable
 
 # Brand images in public/: the share card, logos and hero photos. The file name
-# stays the same across deploys, so one day, not a year.
+# stays the same across deploys, so one day, not a year, and not immutable.
 /brand/*.jpg
   Cache-Control: public, max-age=86400
 
@@ -34,3 +44,12 @@
 
 /brand/*.webp
   Cache-Control: public, max-age=86400
+
+# Gallery thumbnails (optimized). Filenames are not content-hashed
+# (original-key + size suffix), so use a short cache, not immutable.
+/optimized/*
+  Cache-Control: public, max-age=86400
+
+# All other assets - production only
+# (Cache-Control overridden by deploy script at build time)
+*

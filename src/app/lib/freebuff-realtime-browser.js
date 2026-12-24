@@ -41,10 +41,10 @@ export function connectRealtime({ ticketUrl = '/api/realtime/ticket', room, onMe
   async function pollLoop(pollUrl, seq, room) {
     const url = new URL(pollUrl, window.location.href);
     onStatus('connected');
-    activePolls.set(room, new AbortController());
     while (!stopped) {
       const controller = new AbortController();
       pollController = controller;
+      activePolls.set(room, controller);
       try {
         const query = new URLSearchParams({ room, since: String(seq), wait: '25000' });
         const response = await fetch(`${url.pathname}?${query}`, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
@@ -67,10 +67,10 @@ export function connectRealtime({ ticketUrl = '/api/realtime/ticket', room, onMe
         await new Promise((resolve) => setTimeout(resolve, Math.min(30_000, 500 * 2 ** Math.min(retry++, 6)) * (0.5 + Math.random())));
       } finally {
         if (pollController === controller) pollController = undefined;
-        // Remove from active tracking when poll loop ends
-        activePolls.delete(room);
       }
     }
+    // Clean up tracking when loop exits
+    activePolls.delete(room);
   }
 
   async function open(roomArg) {

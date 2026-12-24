@@ -93,6 +93,9 @@ if (!sha) {
       if (stampFile(file)) stamped += 1
     }
   }
+  // Stamp the service worker so its cache name carries the build SHA.
+  const swFile = join(dist, 'client', 'sw.js')
+  if (existsSync(swFile) && stampFile(swFile)) stamped += 1
   console.log(`[postbuild] stamped ${sha.slice(0, 12)} (${builtAt}) in ${stamped} file(s)`)
 }
 

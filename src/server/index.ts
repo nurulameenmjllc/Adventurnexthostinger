@@ -117,8 +117,12 @@ function fileResponse(path: string): Response {
     headers: {
       'Content-Type': type,
       // The HTML shell must revalidate so a new deploy is picked up; hashed
-      // assets carry their name in the file name and may be cached.
-      'Cache-Control': path.endsWith('index.html') ? 'no-cache' : 'public, max-age=3600',
+      // assets carry their name in the file name and may be cached forever.
+      'Cache-Control': path.endsWith('index.html')
+        ? 'no-cache, must-revalidate'
+        : /-[A-Za-z0-9_-]{8,}\.\w+$/i.test(path)
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=3600',
     },
   })
 }
