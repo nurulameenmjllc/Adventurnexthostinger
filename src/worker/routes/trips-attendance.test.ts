@@ -370,22 +370,43 @@ describe('POST /api/trips/:id/attendance', () => {
     expect(markCount('upcoming-attendance', REQUESTER)).toBe(0)
   })
 
-  it('refuses attendance on a cancelled hike', async () => {
+  it('lets a member confirm on a past hike whose status is not open', async () => {
     hike('cancelled-attendance', 5, Date.now() - DAY_MS)
     run(db, `UPDATE trips SET status = 'cancelled' WHERE id = ?`, 'cancelled-attendance')
-    finishRegistration(REQUESTER)
 
     const response = await markPast(REQUESTER, 'cancelled-attendance')
-    expect(response.status).toBe(409)
-    expect(markCount('cancelled-attendance', REQUESTER)).toBe(0)
+    expect(response.status).toBe(200)
+    expect(markCount('cancelled-attendance', REQUESTER)).toBe(1)
   })
 
-  it('refuses a member who has not finished registration', async () => {
+  it('lets a signed-in member without finished registration confirm on a past hike', async () => {
     hike('no-registration', 5, Date.now() - DAY_MS)
 
     const response = await markPast(REQUESTER, 'no-registration')
-    expect(response.status).toBe(403)
-    expect(markCount('no-registration', REQUESTER)).toBe(0)
+    expect(response.status).toBe(200)
+    expect(markCount('no-registration', REQUESTER)).toBe(1)
+  })
+
+  it('shows the confirmation on the Past Hikes list for a member who never joined the hike', async () => {
+    hike('past-list', 5, Date.now() - DAY_MS)
+
+    const marked = await markPast(REQUESTER, 'past-list')
+    expect(marked.status).toBe(200)
+
+    const list = await tripsApp(db, { sub: REQUESTER, email: REQUESTER_EMAIL }).request(
+      '/api/trips?scope=past',
+      {},
+      ENV,
+      background().executionCtx,
+    )
+    expect(list.status).toBe(200)
+    const body = (await list.json()) as {
+      items: { id: string; myAttendance?: boolean; myRsvpStatus?: string | null }[]
+    }
+    const row = body.items.find((item) => item.id === 'past-list')
+    expect(row?.myAttendance).toBe(true)
+    expect(row?.myRsvpStatus ?? null).toBeNull()
+    expect(statusOf('past-list', REQUESTER)).toBeUndefined()
   })
 
   it('keeps the leader attendance endpoint closed to regular members', async () => {

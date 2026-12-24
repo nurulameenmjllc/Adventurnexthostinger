@@ -347,6 +347,14 @@ describe('TripDetail I Was on This Hike attendance flow', () => {
     expect(apiSpies.markAttendance).toHaveBeenCalledWith('trip-test')
   })
 
+  it('shows the button on a past hike whose status is not open', () => {
+    hooks.attendanceClick = undefined
+    const payload = organiserPayload({ meetAt: Date.now() - DAY_MS, isOrganizer: false, myAttendance: false })
+    payload.trip.status = 'cancelled'
+    const html = renderDetail(payload, regularMemberMe())
+    expect(html).toContain('I Was on This Hike')
+  })
+
   it('keeps the confirmation after refresh and hides the button', () => {
     hooks.attendanceClick = undefined
     const html = renderDetail(

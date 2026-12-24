@@ -1572,7 +1572,7 @@ export function TripDetail() {
             </Card>
           )}
 
-          {past && trip.status === 'open' && (
+          {past && (
             <Card className="p-5">
               <h2 className="text-[14px] font-semibold">Your attendance</h2>
               {myAttendance ? (

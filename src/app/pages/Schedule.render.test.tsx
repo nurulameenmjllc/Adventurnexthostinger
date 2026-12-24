@@ -1,0 +1,206 @@
+// Render test for the member-facing Past Hikes list (the Schedule "Past" tab).
+// Every signed-in member must see "I Was on This Hike" on a past hike, even
+// when they never joined it and their registration is unfinished.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderToString } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { Me, Trip } from '../../shared/types'
+
+const hooks = vi.hoisted(() => ({
+  tripsResult: null as unknown,
+  meResult: null as unknown,
+  attendanceClick: undefined as (() => void) | undefined,
+}))
+
+const apiSpies = vi.hoisted(() => ({
+  markAttendance: vi.fn(async () => ({ ok: true, myAttendance: true, createdAt: 1 })),
+}))
+
+vi.mock('../lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/api')>()
+  return {
+    ...actual,
+    useTrips: () => hooks.tripsResult,
+    useMe: () => hooks.meResult,
+    useSiteContent: () => ({ data: undefined }),
+    markAttendance: apiSpies.markAttendance,
+    useApiMutation: (fn: (vars?: unknown) => unknown) => ({
+      mutate: (vars?: unknown) => fn(vars),
+      isPending: false,
+      variables: undefined,
+      error: null,
+      data: undefined,
+    }),
+  }
+})
+
+vi.mock('../components/ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../components/ui')>()
+  const React = await import('react')
+  return {
+    ...actual,
+    Button: (props: { children?: unknown; onClick?: () => void }) => {
+      if (typeof props.children === 'string' && props.children.includes('I Was on This Hike')) {
+        hooks.attendanceClick = props.onClick
+      }
+      return React.createElement(actual.Button, props as never)
+    },
+  }
+})
+
+vi.mock('../lib/freebuff-realtime-browser', () => ({
+  connectRealtime: () => ({ close: () => {}, broadcast: () => true, presence: () => true }),
+}))
+
+vi.mock('../components/forms', () => ({
+  TripForm: () => null,
+}))
+
+vi.mock('../components/trip-forecast', () => ({
+  TripForecast: () => null,
+}))
+
+import { Schedule } from './Schedule'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function pastTrip(options: { meetAt?: number; myAttendance?: boolean } = {}): Trip {
+  const meetAt = options.meetAt ?? Date.now() - DAY_MS
+  return {
+    id: 'past-trip',
+    trailId: 'trail-test',
+    title: 'Past test hike',
+    category: 'hike',
+    meetAt,
+    endsAt: meetAt + 3 * 60 * 60 * 1000,
+    safeAt: null,
+    completedAt: null,
+    whatsappUrl: null,
+    meetingPoint: 'Car park',
+    pace: 'steady',
+    capacity: 10,
+    under18: 'allowed',
+    supervision: null,
+    minAge: null,
+    maxAge: null,
+    requiredGear: [],
+    approvalRequired: false,
+    details: 'A past test hike.',
+    status: 'open',
+    timezone: 'Asia/Dubai',
+    seriesId: null,
+    recurrence: 'none',
+    provenance: 'member',
+    createdAt: meetAt,
+    updatedAt: meetAt,
+    going: 0,
+    spotsLeft: 10,
+    isGoing: false,
+    isOrganizer: false,
+    myRsvpStatus: null,
+    myAttendance: options.myAttendance ?? false,
+    trail: {
+      id: 'trail-test',
+      name: 'Test trail',
+      region: 'Dubai',
+      difficulty: 'easy',
+      distanceKm: 5,
+      elevationM: 100,
+      durationMin: 120,
+    },
+    organizer: {
+      sub: 'organiser-1',
+      name: 'Test Organiser',
+      hue: 120,
+      avatarKey: null,
+      picture: null,
+    },
+  } as unknown as Trip
+}
+
+/** A signed-in member who never joined the hike and has not finished registration. */
+function unregisteredMemberMe(): Me {
+  return {
+    user: { sub: 'member-1', name: 'Regular Member', email: 'member@example.com', isAdmin: false },
+    hiker: {
+      sub: 'member-1',
+      name: 'Regular Member',
+      hue: 120,
+      avatarKey: null,
+      picture: null,
+      dateOfBirth: '1990-01-01',
+      juniorStatus: 'adult',
+      email: 'member@example.com',
+      gear: [],
+      registrationComplete: false,
+      registeredAt: null,
+      stats: {},
+    },
+    capabilities: { database: true, files: false, auth: 'local' },
+    diagnostics: { adminEmailsConfigured: false, adminEmailsCount: 0, masterAdminConfigured: false, masterAdminsCount: 0 },
+  } as unknown as Me
+}
+
+function renderSchedule(trip: Trip, me: Me | undefined) {
+  hooks.tripsResult = {
+    data: {
+      items: [trip],
+      records: [],
+      order: [{ kind: 'trip', key: trip.id }],
+      counts: { upcoming: 0, going: 0, past: 1 },
+      total: 1,
+      page: 1,
+      pageSize: 50,
+      hasMore: false,
+      years: [new Date(trip.meetAt).getUTCFullYear()],
+    },
+    isLoading: false,
+  }
+  hooks.meResult = { data: me }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return renderToString(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/schedule?scope=past']}>
+        <Schedule />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('Past Hikes list I Was on This Hike flow', () => {
+  it('shows the button on a past hike to a signed-in member who never joined it', () => {
+    hooks.attendanceClick = undefined
+    apiSpies.markAttendance.mockClear()
+    const html = renderSchedule(pastTrip({ meetAt: Date.now() - DAY_MS }), unregisteredMemberMe())
+    expect(html).toContain('I Was on This Hike')
+    expect(html).not.toContain('Already confirmed your participation')
+    const click = hooks.attendanceClick as (() => void) | undefined
+    expect(typeof click).toBe('function')
+    click?.()
+    expect(apiSpies.markAttendance).toHaveBeenCalledWith('past-trip')
+  })
+
+  it('shows the confirmed status instead of the button after confirmation', () => {
+    hooks.attendanceClick = undefined
+    const html = renderSchedule(pastTrip({ meetAt: Date.now() - DAY_MS, myAttendance: true }), unregisteredMemberMe())
+    expect(html).toContain('Already confirmed your participation')
+    expect(html).not.toContain('I Was on This Hike')
+    expect(hooks.attendanceClick).toBeUndefined()
+  })
+
+  it('hides the button on an upcoming hike', () => {
+    hooks.attendanceClick = undefined
+    const html = renderSchedule(pastTrip({ meetAt: Date.now() + DAY_MS }), unregisteredMemberMe())
+    expect(html).not.toContain('I Was on This Hike')
+    expect(html).not.toContain('Already confirmed your participation')
+  })
+
+  it('hides the button from a visitor who is not signed in', () => {
+    hooks.attendanceClick = undefined
+    const html = renderSchedule(pastTrip({ meetAt: Date.now() - DAY_MS }), undefined)
+    expect(html).not.toContain('I Was on This Hike')
+    expect(html).not.toContain('Already confirmed your participation')
+  })
+})

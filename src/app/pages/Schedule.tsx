@@ -8,7 +8,7 @@ import { DateBlock, DifficultyChip, Under18Chip } from '../components/trail'
 import { GearConfirmDialog } from '../components/gear'
 import { TripForecast } from '../components/trip-forecast'
 import { Avatar, Button, Card, EmptyState, PageHeader, Skeleton, useToast } from '../components/ui'
-import { api, useApiMutation, useMe, useSiteContent, useTrips } from '../lib/api'
+import { api, markAttendance, useApiMutation, useMe, useSiteContent, useTrips } from '../lib/api'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { connectRealtime } from '../lib/freebuff-realtime-browser'
@@ -255,6 +255,14 @@ export function Schedule() {
     onSuccess: () => toast('Hike deleted'),
   })
 
+  // Every signed-in member can confirm their own place on any past hike from
+  // the Past list. One mark per member and hike; the server keeps the first.
+  const markOnHike = useApiMutation(
+    (tripId: string) => markAttendance(tripId),
+    ['trips', 'trip', 'home', 'hiker'],
+    { onSuccess: () => toast('You confirmed you were on this hike') },
+  )
+
   // A repeating plan puts one row on the calendar per date. Collect those dates
   // into a single collapsed entry so a weekly plan cannot flood the month list;
   // each date keeps its own join button once the entry is opened.
@@ -381,6 +389,21 @@ export function Schedule() {
                         onClick={() => startJoin(trip)}
                       >
                         {full ? 'Full' : trip.approvalRequired ? 'Request' : 'Join'}
+                      </Button>
+                    ))}
+                  {past && me &&
+                    (trip.myAttendance ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                        <Check className="size-3.5" /> Already confirmed your participation
+                      </span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        loading={markOnHike.isPending && markOnHike.variables === trip.id}
+                        onClick={() => markOnHike.mutate(trip.id)}
+                      >
+                        I Was on This Hike
                       </Button>
                     ))}
                   </div>
@@ -631,13 +654,30 @@ export function Schedule() {
                             </span>
                           )}
                           {isPast ? (
-                            trip.isOrganizer ? (
-                              <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
-                            ) : trip.isGoing ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                                <Check className="size-3.5" /> Going
-                              </span>
-                            ) : null
+                            <>
+                              {me &&
+                                (trip.myAttendance ? (
+                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                    <Check className="size-3.5" /> Already confirmed your participation
+                                  </span>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    loading={markOnHike.isPending && markOnHike.variables === trip.id}
+                                    onClick={() => markOnHike.mutate(trip.id)}
+                                  >
+                                    I Was on This Hike
+                                  </Button>
+                                ))}
+                              {trip.isOrganizer ? (
+                                <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
+                              ) : trip.isGoing ? (
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                  <Check className="size-3.5" /> Going
+                                </span>
+                              ) : null}
+                            </>
                           ) : (
                             trip.isOrganizer ? (
                               <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
