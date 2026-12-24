@@ -393,8 +393,9 @@ export function Schedule() {
                     ))}
                   {past && me &&
                     (trip.myAttendance ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                        <Check className="size-3.5" /> Already confirmed your participation
+                      <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                        <Check className="size-3.5 shrink-0" />
+                        <span className="min-w-0 text-left">Already confirmed your participation</span>
                       </span>
                     ) : (
                       <Button
@@ -657,8 +658,9 @@ export function Schedule() {
                             <>
                               {me &&
                                 (trip.myAttendance ? (
-                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                                    <Check className="size-3.5" /> Already confirmed your participation
+                                  <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                    <Check className="size-3.5 shrink-0" />
+                                    <span className="min-w-0 text-left">Already confirmed your participation</span>
                                   </span>
                                 ) : (
                                   <Button
