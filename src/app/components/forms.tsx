@@ -932,28 +932,17 @@ export function TripForm({
       width={560}
       footer={
         <>
-          {initial && (
-            <div className="flex flex-col items-start gap-1">
-              <Button
-                variant="danger"
-                type="button"
-                disabled={!isMasterAdmin}
-                title={!isMasterAdmin ? 'Only the Master Admin can delete hikes.' : undefined}
-                loading={deleteTrip.isPending}
-                onClick={() => {
-                  if (!isMasterAdmin) {
-                    window.alert('Only the Master Admin can delete hikes.')
-                    return
-                  }
-                  if (window.confirm(`Delete “${initial.title}”? This cannot be undone.`)) deleteTrip.mutate(initial.id)
-                }}
-              >
-                Delete hike
-              </Button>
-              {!isMasterAdmin && (
-                <span className="text-[11.5px] text-muted">Only the Master Admin can delete hikes.</span>
-              )}
-            </div>
+          {initial && isMasterAdmin && (
+            <Button
+              variant="danger"
+              type="button"
+              loading={deleteTrip.isPending}
+              onClick={() => {
+                if (window.confirm(`Delete “${initial.title}”? This cannot be undone.`)) deleteTrip.mutate(initial.id)
+              }}
+            >
+              Delete hike
+            </Button>
           )}
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" type="submit" form="trip-form" loading={save.isPending}>

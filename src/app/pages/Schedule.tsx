@@ -645,18 +645,12 @@ export function Schedule() {
                                 </a>
                               )}
                           </div>
-                          {(me?.user.isAdmin || trip.isOrganizer) && (
+                          {isMasterAdminUser && (
                             <Button
                               size="sm"
                               variant="ghost"
-                              disabled={!isMasterAdminUser}
-                              title={!isMasterAdminUser ? 'Only the Master Admin can delete hikes.' : undefined}
                               loading={remove.isPending && remove.variables === trip.id}
                               onClick={() => {
-                                if (!isMasterAdminUser) {
-                                  window.alert('Only the Master Admin can delete hikes.')
-                                  return
-                                }
                                 if (window.confirm('Delete this hike? This cannot be undone.')) remove.mutate(trip.id)
                               }}
                               aria-label="Delete hike"
