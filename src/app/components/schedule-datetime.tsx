@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { dmyInputToIso, isoDateToDmyInput, timeInputToHm } from '../../shared/date'
-import { Clock } from 'lucide-react'
+import { CalendarDays, Clock } from 'lucide-react'
 import { cx } from '../lib/cx'
 import { inputClass, useFieldId } from './ui'
 import { DateInput } from './date-field'
@@ -30,6 +30,7 @@ export function ScheduleDateTimeInput({
   'aria-label': ariaLabel,
 }: ScheduleDateTimeInputProps) {
   const fieldId = useFieldId()
+  const hiddenDateRef = useRef<HTMLInputElement>(null)
   const [dateText, setDateText] = useState(() => {
     const [dp] = String(value ?? '').split('T')
     return isoDateToDmyInput(dp)
@@ -61,6 +62,31 @@ export function ScheduleDateTimeInput({
     lastEmitted.current = next
     onChange(next)
   }
+
+  // Open the native calendar when the user clicks the calendar icon.
+  const openCalendar = () => {
+    if (disabled) return
+    const hidden = hiddenDateRef.current
+    if (hidden) {
+      hidden.value = dmyInputToIso(dateText) || ''
+      hidden.showPicker?.()
+    }
+  }
+
+  // Sync a date picked in the native calendar back to the text box and form.
+  useEffect(() => {
+    const hiddenDate = hiddenDateRef.current
+    if (!hiddenDate) return
+    const onDateChange = () => {
+      if (hiddenDate.value) {
+        const dmy = isoDateToDmyInput(hiddenDate.value)
+        setDateText(dmy)
+        emit(dmy, timeText)
+      }
+    }
+    hiddenDate.addEventListener('change', onDateChange)
+    return () => hiddenDate.removeEventListener('change', onDateChange)
+  }, [dateText, timeText])
 
   const openPicker = () => {
     if (disabled) return
@@ -122,16 +148,34 @@ export function ScheduleDateTimeInput({
     <span className={cx('inline-flex items-center gap-2', wrapperClassName)}>
       <div className="relative flex-1 min-w-0">
         <DateInput
-          value={dateText}
-          onChange={(next) => {
-            setDateText(next)
-            emit(next, timeText)
+          value={dmyInputToIso(dateText) ?? ''}
+          onChange={(nextIso) => {
+            const nextDmy = isoDateToDmyInput(nextIso)
+            setDateText(nextDmy)
+            emit(nextDmy, timeText)
           }}
           disabled={disabled}
           required={required}
           id={id ?? fieldId}
           aria-label={ariaLabel ? `${ariaLabel} — date` : 'Date'}
-          className={className}
+          className={cx('pr-9', className)}
+        />
+        <button
+          type="button"
+          onClick={openCalendar}
+          disabled={disabled}
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+          aria-label="Open calendar"
+          tabIndex={-1}
+        >
+          <CalendarDays className="size-4" />
+        </button>
+        <input
+          ref={hiddenDateRef}
+          type="date"
+          className="absolute opacity-0 pointer-events-none w-0 h-0"
+          tabIndex={-1}
+          aria-hidden="true"
         />
       </div>
       <div className="relative w-[6.5rem] shrink-0">
