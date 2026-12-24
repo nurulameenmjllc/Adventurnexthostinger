@@ -207,7 +207,6 @@ export function PublicPassport() {
     { label: 'Places explored', value: String(stats.places), icon: <MapPin className="size-4" /> },
     { label: 'Distinct trails', value: String(stats.trails), icon: <TrendingUp className="size-4" /> },
     { label: 'Regions', value: String(stats.regions), icon: <Leaf className="size-4" /> },
-    ...(stats.ramblerCompletions && stats.ramblerCompletions > 0 ? [{ label: 'RAMBLER completions', value: String(stats.ramblerCompletions), icon: <Award className="size-4" /> }] : []),
     ...(stats.envTotal && stats.envTotal > 0 ? [{ label: 'Environmental contributions', value: String(stats.envTotal), icon: <Leaf className="size-4" /> }] : []),
   ]
 
@@ -272,22 +271,6 @@ export function PublicPassport() {
           Distance, elevation and hike counts come from verified completed hikes. A number the club never recorded shows as “Not recorded”.
         </p>
       </section>
-
-      {passport.ramblerEditions && passport.ramblerEditions.length > 0 && (
-        <Card className="p-4 sm:p-5">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-            <Mountain className="size-4 text-pine" /> RAMBLER completions
-          </h2>
-          <ul className="mt-3 space-y-2">
-            {passport.ramblerEditions.map((edition) => (
-              <li key={`${edition.year}-${edition.completedOn}`} className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
-                <span className="font-medium">{edition.name}</span>
-                <span className="text-muted">Verified completion · {DATE(edition.completedOn)}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
 
       <Card className="p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

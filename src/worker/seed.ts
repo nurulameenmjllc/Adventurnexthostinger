@@ -2045,7 +2045,6 @@ export async function reconcileGeneratedPastHikes(_db: D1Database): Promise<void
 
 export async function ensureAlleventsPastHikes(db: D1Database): Promise<void> {
   await ensureGroupProfile(db)
-  await ensureRamblerEditions(db)
   const claim = await db
     .prepare(`INSERT OR IGNORE INTO community_meta (key, value) VALUES ('ae_past_hikes_v106', ?)`)
     .bind(String(Date.now()))
@@ -2334,91 +2333,3 @@ export async function restoreSampleData(db: D1Database): Promise<void> {
   await seedCommunity(db)
 }
 
-/**
- * RAMBLER starter editions, from records already in this file only:
- * 2027 uses the Rambler Route trail + the 24 Jan 2027 seed trip/listing
- * (25 km, 1,000 m, 660 min, hard — organiser-entered there, not assumed for
- * other years). 2025 uses the imported Hatta Rambler hike (16 Feb 2025) and
- * its Wikiloc track; its seed-estimated figures are left blank because they
- * were estimates, not verified official results. 2026 has no reliable record
- * here, so it is an editable shell with details unfilled. No finishers are
- * seeded: attendance is never completion.
- */
-export async function ensureRamblerEditions(db: D1Database): Promise<void> {
-  const claim = await db
-    .prepare(`INSERT OR IGNORE INTO community_meta (key, value) VALUES ('rambler_editions_v1', ?)`)
-    .bind(String(Date.now()))
-    .run()
-  if (Number(claim.meta.changes ?? 0) === 0) return
-  try {
-    const t = now()
-    const ins = (row: Record<string, unknown>) =>
-      db
-        .prepare(
-          `INSERT OR IGNORE INTO rambler_editions
-             (id, year, name, edition_at, timezone, location, meeting_point, description, route_name, route_url,
-              trail_id, trip_id, distance_km, elevation_m, duration_min, expected_duration_text, difficulty,
-              required_equipment, eligibility, safety_instructions, registration_status, registration_url,
-              report_text, published, archived, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .bind(
-          row.id, row.year, row.name, row.edition_at ?? null, row.timezone ?? 'Asia/Dubai',
-          row.location ?? null, row.meeting_point ?? null, row.description ?? null,
-          row.route_name ?? null, row.route_url ?? null, row.trail_id ?? null, row.trip_id ?? null,
-          row.distance_km ?? null, row.elevation_m ?? null, row.duration_min ?? null,
-          row.expected_duration_text ?? null, row.difficulty ?? null, row.required_equipment ?? null,
-          row.eligibility ?? null, row.safety_instructions ?? null, row.registration_status ?? 'not_announced',
-          row.registration_url ?? null, row.report_text ?? null, row.published ?? 1, row.archived ?? 0, t, t,
-        )
-        .run()
-    await ins({
-      id: 'rambler-2027',
-      year: 2027,
-      name: 'RAMBLER 2027',
-      edition_at: Date.parse('2027-01-24T05:00:00+04:00'),
-      location: 'Hatta, Dubai',
-      meeting_point: 'Hatta Region or RAK — confirmed closer to the date',
-      description:
-        'The big one: about 25 km and 1,000 m of gain in a single day, 5:00 AM to roughly 5:00 PM. Completing RAMBLER is the progression step towards our harder mountain routes.',
-      route_name: 'Rambler Route, Hatta',
-      trail_id: 'seed-trail-2',
-      trip_id: 'seed-trip-2',
-      distance_km: 25,
-      elevation_m: 1000,
-      duration_min: 660,
-      expected_duration_text: '10–12 hours including breaks',
-      difficulty: 'hard',
-      required_equipment:
-        '4 litres of water, breakfast and snacks, ankle-supporting hiking shoes, two poles, electrolytes, personal medication and a 25-litre pack.',
-      eligibility: 'Open to regular walkers, fit beginners and experienced hikers.',
-      registration_status: 'not_announced',
-      published: 1,
-    })
-    await ins({
-      id: 'rambler-2025',
-      year: 2025,
-      name: 'RAMBLER 2025',
-      edition_at: Date.parse('2025-02-16T06:00:00+04:00'),
-      location: 'Hatta, Dubai',
-      meeting_point: 'Hatta, Dubai, United Arab Emirates',
-      route_name: 'Rambler Hatt - Hatta - Dubai',
-      route_url: 'https://www.wikiloc.com/hiking-trails/adventur-next-rambler-hatta-hike-243833967',
-      trip_id: 'ae-trip-80002529749473',
-      difficulty: 'moderate',
-      registration_status: 'completed',
-      published: 1,
-      archived: 1,
-    })
-    await ins({
-      id: 'rambler-2026',
-      year: 2026,
-      name: 'RAMBLER 2026',
-      registration_status: 'not_announced',
-      published: 1,
-    })
-  } catch (error) {
-    await db.prepare(`DELETE FROM community_meta WHERE key = 'rambler_editions_v1'`).run()
-    throw error
-  }
-}

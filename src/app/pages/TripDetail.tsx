@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { TripForm } from '../components/forms'
-import { SmartCarpool } from '../components/smart-carpool'
 import { JuniorSupervisionPanel } from '../components/junior-supervision-panel'
 import { AddToCalendarLink } from '../components/add-to-calendar'
 import { TripForecast } from '../components/trip-forecast'
@@ -155,7 +154,7 @@ export function TripDetail() {
   useEffect(() => {
     if (!id) return
     const refreshTrip = () => {
-      for (const key of ['trip', 'trips', 'ride-offers', 'carpool', 'trip-manifest']) {
+      for (const key of ['trip', 'trips', 'ride-offers', 'trip-manifest']) {
         void queryClient.invalidateQueries({ queryKey: [key] })
       }
     }
@@ -595,11 +594,6 @@ export function TripDetail() {
                 {trip.timezone ? ` ${zoneLabel(trip.timezone, trip.meetAt)}` : ''}
               </p>
               <h1 className="display mt-1 text-[23px] font-semibold leading-[1.14] tracking-[-0.02em] sm:text-[27px]">{trip.title}</h1>
-              {trip.ramblerEditionId && (
-                <Link to={`/rambler/${trip.ramblerEditionId}`} className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200 dark:bg-amber-900/40 dark:text-amber-200">
-                  RAMBLER edition{trip.ramblerArchived ? ' · Archived' : ''}
-                </Link>
-              )}
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
                 <Link to={`/hikes/${trip.trail.id}`} className="font-medium text-fg hover:underline">
                   {trip.trail.name}
@@ -1666,12 +1660,7 @@ export function TripDetail() {
         </aside>
       </div>
 
-      <section className="rounded-card bg-surface p-5 space-y-4">
-      <section className="rounded-card bg-surface p-5">
-        <SmartCarpool tripId={id ?? ""} juniorsOnHike={roster.some((person) => isUnder18(person.dateOfBirth))} />
-      </section>
-        
-        {canManageAttendance && (rideDrivers.length > 0 || rideRiders.length > 0) && (
+      {canManageAttendance && (rideDrivers.length > 0 || rideRiders.length > 0) && (
           <div className="rounded-tile border border-line bg-surface-2/50 p-3.5">
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="text-[13px] font-semibold">Who is driving whom</h3>
@@ -1758,8 +1747,6 @@ export function TripDetail() {
             {assignRide.error && <p className="mt-2 text-[12px] text-danger">{assignRide.error.message}</p>}
           </div>
         )}
-
-      </section>
 
       <TripForm open={editOpen} onClose={() => setEditOpen(false)} initial={trip} />
       <TripForm open={duplicateOpen} onClose={() => setDuplicateOpen(false)} initial={trip} duplicate />

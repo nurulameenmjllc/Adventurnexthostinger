@@ -5,7 +5,6 @@ import { maybeSendWeeklyDigest } from './digest'
 import type { AppContext } from './env'
 import { maybeSendDueRosterSummaries } from './roster'
 import { maybeSendDueSafetyNudges } from './safety-nudge'
-import { maybeSendCarpoolDepartureReminders } from './carpool-reminders'
 import { maybeSweepWaitlistOffers } from './waitlist'
 import { maybeSweepHeatAlerts } from './heat'
 import { maybeSweepOverdueTrips } from './overdue'
@@ -51,7 +50,6 @@ export function scheduleTrafficWork(c: Context<AppContext>): void {
   offer('digest', maybeSendWeeklyDigest(env, db))
   offer('roster', maybeSendDueRosterSummaries(env, db))
   offer('safety-nudge', maybeSendDueSafetyNudges(env, db))
-  offer('carpool-departure', maybeSendCarpoolDepartureReminders(db))
   offer(
     'waitlist',
     maybeSweepWaitlistOffers(env, db, (promise) => offer('waitlist-offer', promise)),

@@ -7,7 +7,7 @@ import { now } from '../db'
 import type { AppContext } from '../env'
 import { readImageUpload } from '../image-metadata'
 import { DEFAULT_PASSPORT_RULES, loadPassport, loadRuleStates, publicPassport } from '../passport'
-import { isJuniorForDisplay, isUnder18 } from '../../shared/junior'
+import { isUnder18 } from '../../shared/junior'
 
 export const passport = new Hono<AppContext>()
 
@@ -338,11 +338,6 @@ passport.post('/admin/badges/:key/award', async (c) => {
   if (!memberSub || !reason) return c.json({ error: 'bad_request', message: 'Choose a member and give a reason for the audit log.' }, 400)
   const member = await hikerRow(db, memberSub)
   if (!member) return c.json({ error: 'not_found', message: 'Member not found.' }, 404)
-  // Junior Hikers earn no RAMBLER badge, by hand or by rule. Revoking an old
-  // award is still allowed.
-  if (award && rule.category === 'rambler' && isJuniorForDisplay(member.date_of_birth, member.junior_status)) {
-    return c.json({ error: 'junior_rambler_badge_not_allowed', message: 'Junior Hikers do not earn RAMBLER badges.' }, 400)
-  }
   const at = now()
   const before = await db.prepare(`SELECT earned_on, revoked_at FROM passport_achievements WHERE hiker_sub = ? AND key = ?`).bind(memberSub, key).first<{ earned_on: string; revoked_at: number | null }>()
   if (award) {
@@ -385,10 +380,6 @@ export async function publicPassportShare(c: import('hono').Context<AppContext>)
   if (!row) return c.json({ error: 'not_found', message: 'This passport link is not active.' }, 404)
   const data = await loadPassport(db, row.sub)
   c.header('Cache-Control', 'no-store')
-  // An under-18 member's RAMBLER record never reaches the public share link,
-  // even with sharing on. The private Passport and the organiser audit
-  // list still keep it. RAMBLER badges are already never earned by juniors.
-  const hideRamblerPublic = isJuniorForDisplay(row.date_of_birth, row.junior_status)
   return c.json({
     passport: publicPassport({
       name: row.name,
@@ -399,7 +390,6 @@ export async function publicPassportShare(c: import('hono').Context<AppContext>)
       showPhoto: Number(share.show_photo) === 1,
       showMembershipNumber: Number(share.show_membership_number) === 1,
       showHistory: Number(share.show_history) === 1,
-      hideRambler: hideRamblerPublic,
     }),
   })
 }

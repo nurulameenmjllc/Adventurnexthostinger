@@ -3,7 +3,6 @@ import {
   CalendarDays,
   Crown,
   Download,
-  Medal,
   Mountain,
   Search,
   ShieldCheck,
@@ -56,7 +55,6 @@ const CATEGORY_ICON: Record<HallCategoryKey, typeof Trophy> = {
   volunteers: Sparkles,
   leaders: ShieldCheck,
   explorers: Star,
-  rambler: Medal,
   community: Users,
   annual: Crown,
   environment: Leaf,
@@ -197,7 +195,6 @@ function MemberDialog({ sub, onClose }: { sub: string | null; onClose: () => voi
               <div className="rounded-tile bg-surface-2 p-2.5"><dt className="text-[10.5px] text-muted">Verified hikes</dt><dd className="text-[16px] font-semibold">{profile.verifiedHikes}</dd></div>
               <div className="rounded-tile bg-surface-2 p-2.5"><dt className="text-[10.5px] text-muted">Trails</dt><dd className="text-[16px] font-semibold">{profile.distinctTrails}</dd></div>
               <div className="rounded-tile bg-surface-2 p-2.5"><dt className="text-[10.5px] text-muted">Hikes led</dt><dd className="text-[16px] font-semibold">{profile.ledHikes}</dd></div>
-              <div className="rounded-tile bg-surface-2 p-2.5"><dt className="text-[10.5px] text-muted">RAMBLER</dt><dd className="text-[16px] font-semibold">{profile.ramblerEditions}</dd></div>
             </dl>
             <div>
               <h3 className="text-[12px] font-semibold">Recognitions</h3>
@@ -479,7 +476,7 @@ export function HallOfFame() {
   }
 
   const century = board.hikers.filter((hiker) => hiker.hikeCount >= 100)
-  const activeCategories = board.categories.filter((category) => category.active && category.key !== 'rambler')
+  const activeCategories = board.categories.filter((category) => category.active)
   const awardsByCategory = (key: HallCategoryKey) => board.awards.filter((award) => award.category === key)
 
   return (
@@ -512,7 +509,6 @@ export function HallOfFame() {
               ['Members with verified hikes', board.stats.members],
               ['Century Hikers', board.stats.centuryHikers],
               ['Published awards', board.stats.awards],
-              ['RAMBLER finishers', board.stats.ramblerFinishers],
             ].map(([label, value]) => (
               <div key={String(label)} className="rounded-tile border border-white/10 bg-white/5 px-3 py-2.5">
                 <dt className="text-[10.5px] uppercase tracking-wide text-[#b9b2a2]">{label}</dt>
@@ -630,35 +626,6 @@ export function HallOfFame() {
           </section>
         )
       })}
-
-      <section className="mt-8">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold"><Medal className="size-4" /> RAMBLER Achievers</h2>
-        <p className="mt-1 text-[12px] text-muted">{HALL_CATEGORY_HINTS.rambler}</p>
-        {board.rambler.length === 0
-          ? <p className="mt-2 rounded-tile bg-surface-2 px-3 py-2 text-[12px] text-muted">No verified finisher yet.</p>
-          : (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {board.rambler.map((entry) => (
-                <button
-                  key={entry.memberSub}
-                  type="button"
-                  onClick={() => setMemberSub(entry.memberSub)}
-                  className="rounded-card border border-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:shadow-card"
-                >
-                  <div className="flex items-center gap-3">
-                    <Avatar name={entry.memberName} hue={entry.hue} src={entry.picture ?? undefined} size={40} />
-                    <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-semibold">{entry.memberName}</p>
-                      <p className="text-[11.5px] text-muted">
-                        {entry.editions === 1 ? 'RAMBLER Finisher' : `${entry.editions}-time RAMBLER`} · {entry.years.join(', ')}
-                      </p>
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-      </section>
 
       <section className="mt-8">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold"><CalendarDays className="size-4" /> Recognition timeline</h2>

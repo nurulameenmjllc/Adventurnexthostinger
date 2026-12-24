@@ -31,9 +31,7 @@ const loaders = {
   publicPassport: () => import('./pages/PublicPassport').then((m) => ({ default: m.PublicPassport })),
   badges: () => import('./pages/Badges').then((m) => ({ default: m.Badges })),
   gallery: () => import('./pages/PhotoGallery').then((m) => ({ default: m.PhotoGallery })),
-  rambler: () => import('./pages/Rambler').then((m) => ({ default: m.Rambler })),
   hallOfFame: () => import('./pages/HallOfFame').then((m) => ({ default: m.HallOfFame })),
-  ramblerEdition: () => import('./pages/Rambler').then((m) => ({ default: m.RamblerEditionPage })),
   social: () => import('./pages/Social').then((m) => ({ default: m.Social })),
   levels: () => import('./pages/HikingLevels').then((m) => ({ default: m.HikingLevels })),
   leadership: () => import('./pages/Leadership').then((m) => ({ default: m.Leadership })),
@@ -51,8 +49,6 @@ const loaders = {
   adminPanel: () => import('./pages/AdminPanel').then((m) => ({ default: m.AdminPanel })),
   adminSite: () => import('./pages/AdminSite').then((m) => ({ default: m.AdminSite })),
   adminDashboard: () => import('./pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })),
-  carpoolUtilization: () => import('./pages/CarpoolUtilization').then((m) => ({ default: m.CarpoolUtilization })),
-  carpool: () => import('./pages/Carpool').then((m) => ({ default: m.Carpool })),
   adminRequests: () => import('./pages/AdminRequests').then((m) => ({ default: m.AdminRequests })),
   safetyReview: () => import('./pages/SafetyReview').then((m) => ({ default: m.SafetyReview })),
   adminRegistrationForm: () => import('./pages/AdminRegistrationForm').then((m) => ({ default: m.AdminRegistrationFormPage })),
@@ -70,7 +66,6 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/passport': loaders.passport,
   '/badges': loaders.badges,
   '/gallery': loaders.gallery,
-  '/rambler': loaders.rambler,
   '/hall-of-fame': loaders.hallOfFame,
   '/social': loaders.social,
   '/levels': loaders.levels,
@@ -91,8 +86,6 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/admin/safety-review': loaders.safetyReview,
   '/admin/import-export': loaders.adminImportExport,
   '/admin/analytics': loaders.analyticsDashboard,
-  '/carpool/utilization': loaders.carpoolUtilization,
-  '/carpool': loaders.carpool,
   '/admin/registration-form': loaders.adminRegistrationForm,
 }
 const PREFIX_LOADERS: [string, PageLoader][] = [
@@ -100,7 +93,6 @@ const PREFIX_LOADERS: [string, PageLoader][] = [
   ['/schedule/', loaders.tripDetail],
   ['/hikers/', loaders.hikerProfile],
   ['/discover/trails/', loaders.discoverTrailLink],
-  ['/rambler/', loaders.ramblerEdition],
   ['/passport/shared/', loaders.publicPassport],
 ]
 
@@ -124,9 +116,7 @@ const Passport = page(loaders.passport)
 const PublicPassport = page(loaders.publicPassport)
 const Badges = page(loaders.badges)
 const PhotoGallery = page(loaders.gallery)
-const Rambler = page(loaders.rambler)
 const HallOfFamePage = page(loaders.hallOfFame)
-const RamblerEditionPage = page(loaders.ramblerEdition)
 const Social = page(loaders.social)
 const HikingLevels = page(loaders.levels)
 const Leadership = page(loaders.leadership)
@@ -149,8 +139,6 @@ const SafetyReview = page(loaders.safetyReview)
 const AdminRegistrationForm = page(loaders.adminRegistrationForm)
 const ImportExportAdmin = page(loaders.adminImportExport)
 const AnalyticsDashboard = page(loaders.analyticsDashboard)
-const CarpoolUtilization = page(loaders.carpoolUtilization)
-const Carpool = page(loaders.carpool)
 
 /**
  * Warms the chunk behind a link the moment the pointer, the keyboard focus or a
@@ -351,10 +339,6 @@ function Gate() {
   if (masterOnlyAdminPaths.includes(location.pathname) && !me.data?.user?.isMasterAdmin) {
     return <Navigate to="/admin" replace />
   }
-  // Hide carpool utilization from non-admins: redirect to home instead of rendering.
-  if (location.pathname === '/carpool/utilization' && !me.data?.user?.isAdmin) {
-    return <Navigate to="/" replace />
-  }
   return (
     <Routes>
       <Route element={<Shell />} path="/">
@@ -376,9 +360,7 @@ function Gate() {
         <Route path="terms" element={<Terms />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="gallery" element={<PhotoGallery />} />
-        <Route path="rambler" element={<Rambler />} />
         <Route path="hall-of-fame" element={<HallOfFamePage />} />
-        <Route path="rambler/:editionId" element={<RamblerEditionPage />} />
         <Route path="social" element={<Social />} />
         <Route path="reviews" element={<Reviews />} />
         <Route path="safety" element={<SafetyCenter />} />
@@ -393,8 +375,6 @@ function Gate() {
         <Route path="admin/registration-form" element={<AdminRegistrationForm />} />
         <Route path="admin/import-export" element={<ImportExportAdmin />} />
         <Route path="admin/analytics" element={<AnalyticsDashboard />} />
-        <Route path="carpool/utilization" element={<CarpoolUtilization />} />
-        <Route path="carpool" element={<Carpool />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<NotFound />} />
       </Route>

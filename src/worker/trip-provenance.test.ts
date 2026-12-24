@@ -180,7 +180,8 @@ describe('trip provenance', () => {
     run(db, `INSERT INTO hikers (sub, name, hue, created_at, updated_at) VALUES ('organizer', 'Organizer', 140, ?, ?)`, t, t)
     insertTrip(db, 'historical-past-2025-01-10', t, 'generated')
 
-    // Deleting the trail would cascade the archive rows away with it.
+    // Deleting the trail no longer cascades the archive rows; the linked hike
+    // is preserved with a missing trail reference.
     let viewer = { sub: 'admin-1', email: 'admin@example.com' }
     const app = new Hono<AppContext>()
     app.use('*', async (c, next) => {
@@ -207,7 +208,7 @@ describe('trip provenance', () => {
     viewer = { sub: 'master-1', email: 'master@example.com' }
     expect((await del()).status).toBe(200)
     expect(db.prepare(`SELECT id FROM trails`).all()).toHaveLength(0)
-    expect(db.prepare(`SELECT id FROM trips`).all()).toHaveLength(0)
+    expect(db.prepare(`SELECT id FROM trips`).all()).toHaveLength(1)
   })
 
   it('realigns a generated placeholder title to its trail name', async () => {

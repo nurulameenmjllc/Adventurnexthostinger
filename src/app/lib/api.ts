@@ -43,7 +43,6 @@ import type {
   TripDetail,
   TripScope,
 } from '../../shared/types'
-import type { CarpoolBoard } from '../../shared/carpool'
 import type { HallAward, HallBoard, HallMemberProfile } from '../../shared/hall-of-fame'
 import type { SafetyReviewData } from '../../shared/safety-review'
 import type { AdminRequestCentreData } from '../../shared/admin-requests'
@@ -1029,7 +1028,6 @@ export function useDeleteTrip(options?: {
   })
 }
 
-/** Carpool offers and needs on a trip; the viewer's own row is in the list. */
 export function useRideOffers(tripId: string) {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['ride-offers', tripId],
@@ -1102,93 +1100,6 @@ export const reviewHallNomination = (nominationId: string, body: Record<string, 
 export const updateHallMilestone = (key: string, body: Record<string, unknown>) =>
   api(`/hall/admin/milestones/${key}`, { method: 'PATCH', json: body })
 
-
-/** SMART CARPOOLING: one board for a hike, with offers, requests and totals. */
-export function useCarpool(tripId: string) {
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['carpool', tripId],
-    queryFn: () => api<CarpoolBoard>(`/carpool/hikes/${tripId}`),
-    enabled: Boolean(tripId),
-  })
-  return { board: data ?? null, isLoading, isError }
-}
-
-export interface CarpoolUtilizationHike {
-  tripId: string
-  tripTitle: string
-  meetAt: number
-  drivers: number
-  seatsOffered: number
-  seatsConfirmed: number
-  seatsNeeded: number
-  passengers: number
-}
-export interface CarpoolUtilizationPickup {
-  place: string
-  requests: number
-  drivers: number
-}
-export interface CarpoolUtilizationUncoveredHike {
-  tripId: string
-  tripTitle: string
-  seatsNeeded: number
-  seatsOffered: number
-}
-export interface CarpoolUtilization {
-  hikes: CarpoolUtilizationHike[]
-  totals: { seatsOffered: number; seatsConfirmed: number; seatsNeeded: number; drivers: number; passengers: number; driverToPassengerRatio: number }
-  pickups: CarpoolUtilizationPickup[]
-  uncoveredHikes: CarpoolUtilizationUncoveredHike[]
-}
-export function useCarpoolUtilization() {
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['carpool', 'utilization'],
-    queryFn: () => api<CarpoolUtilization>('/carpool/utilization'),
-  })
-  return { data: data ?? null, isLoading, isError }
-}
-
-export interface CarryForwardInfo {
-  available: boolean
-  previousTrip?: { id: string; title: string; meetAt: number } | null
-}
-export function useCarryForwardInfo(tripId: string) {
-  const { data, isLoading } = useQuery({
-    queryKey: ['carpool', 'carry-forward-info', tripId],
-    queryFn: () => api<CarryForwardInfo>(`/carpool/hikes/${tripId}/carry-forward-info`),
-    enabled: Boolean(tripId),
-  })
-  return { info: data ?? null, isLoading }
-}
-export async function carryForwardCarpool(tripId: string): Promise<{ ok: boolean; carriedOffers: number; carriedAssignments: number }> {
-  return api<{ ok: boolean; carriedOffers: number; carriedAssignments: number }>(`/carpool/hikes/${tripId}/carry-forward`, { method: 'POST' })
-}
-
-export async function flagCarpoolRide(tripId: string, message: string, subjectSub?: string): Promise<{ ok: boolean }> {
-  return api<{ ok: boolean }>(`/carpool/hikes/${tripId}/flag`, { method: 'POST', json: { message, subjectSub } })
-}
-
-export interface DriverCarpoolPrefs {
-  vehicleMake: string | null
-  vehicleModel: string | null
-  vehicleColour: string | null
-  seats: number | null
-  startLocation: string | null
-  meetingPoint: string | null
-  direction: string | null
-  stops: string[]
-  note: string | null
-}
-export function useDriverCarpoolPrefs() {
-  const { data, isLoading } = useQuery({
-    queryKey: ['carpool', 'preferences'],
-    queryFn: () => api<{ preferences: DriverCarpoolPrefs | null }>('/carpool/preferences'),
-  })
-  return { preferences: data?.preferences ?? null, isLoading }
-}
-export async function saveDriverCarpoolPrefs(input: Partial<DriverCarpoolPrefs>): Promise<void> {
-  await api('/carpool/preferences', { method: 'PUT', json: input })
-}
 
 /**
  * `limit` bounds the uploaded photos the server reads. Pages that show a photo
@@ -1880,101 +1791,6 @@ export const saveStoryPrefs = (prefs: Record<string, boolean>) =>
 
 export const searchStoryMembers = (q: string) =>
   api<{ members: { sub: string; name: string }[] }>(`/achievements/members/search?q=${encodeURIComponent(q)}`)
-
-// ---------------------------------------------------------------------------
-// RAMBLER – the annual mountain expedition
-// ---------------------------------------------------------------------------
-
-export type RamblerEdition = {
-  id: string
-  year: number
-  name: string
-  editionAt: number | null
-  timezone: string | null
-  location: string | null
-  meetingPoint: string | null
-  description: string | null
-  routeName: string | null
-  routeUrl: string | null
-  trailId: string | null
-  tripId: string | null
-  distanceKm: number | null
-  elevationM: number | null
-  durationMin: number | null
-  expectedDurationText: string | null
-  difficulty: string | null
-  requiredEquipment: string | null
-  eligibility: string | null
-  safetyInstructions: string | null
-  registrationStatus: string
-  registrationUrl: string | null
-  reportText: string | null
-  published: boolean
-  archived: boolean
-  bannerUrl: string | null
-  photos: { id: string; src: string; caption: string | null; isBanner: boolean }[]
-  organisers: { id: string; hikerSub: string | null; displayName: string; role: string }[]
-  announcements: { id: string; title: string; body: string; publishedAt: number }[]
-  finisherCount: number
-  updatedAt: number
-}
-
-export type RamblerFinisher = { sub: string; name: string; completedOn: string }
-
-export const useRambler = () =>
-  useQuery({
-    queryKey: ['rambler'],
-    queryFn: () => api<{ upcoming: RamblerEdition | null; editions: RamblerEdition[]; hallOfFame: (RamblerFinisher & { editionId: string; year: number; editionName: string })[]; canManage: boolean; isMasterAdmin: boolean }>(`/rambler`),
-  })
-
-export const useRamblerEdition = (editionId: string | undefined) =>
-  useQuery({
-    queryKey: ['rambler-edition', editionId],
-    enabled: Boolean(editionId),
-    queryFn: () => api<{ edition: RamblerEdition; finishers: RamblerFinisher[]; canManage: boolean; isMasterAdmin: boolean }>(`/rambler/${encodeURIComponent(editionId!)}`),
-  })
-
-export const useRamblerFinishersAdmin = (editionId: string | undefined, enabled: boolean) =>
-  useQuery({
-    queryKey: ['rambler-finishers-admin', editionId],
-    enabled: enabled && Boolean(editionId),
-    queryFn: () => api<{ finishers: (RamblerFinisher & { verifiedBy: string; verifiedAt: number; revokedAt: number | null; revokeReason: string | null })[] }>(`/rambler/${encodeURIComponent(editionId!)}/finishers`),
-  })
-
-export const useMemberRambler = (sub: string | undefined) =>
-  useQuery({
-    queryKey: ['rambler-member', sub],
-    enabled: Boolean(sub),
-    queryFn: () => api<{ completions: { editionId: string; year: number; name: string; completedOn: string }[]; private: boolean }>(`/rambler/members/${encodeURIComponent(sub!)}`),
-  })
-
-export const createRamblerEdition = (input: Record<string, unknown>) => api<{ edition: RamblerEdition }>(`/rambler`, { method: 'POST', json: input })
-export const updateRamblerEdition = (editionId: string, input: Record<string, unknown>) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}`, { method: 'PATCH', json: input })
-export const publishRamblerEdition = (editionId: string) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}/publish`, { method: 'POST', json: {} })
-export const unpublishRamblerEdition = (editionId: string) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}/unpublish`, { method: 'POST', json: {} })
-export const archiveRamblerEdition = (editionId: string) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}/archive`, { method: 'POST', json: {} })
-export const restoreRamblerEdition = (editionId: string) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}/restore`, { method: 'POST', json: {} })
-export const completeRamblerEdition = (editionId: string) => api<{ edition: RamblerEdition }>(`/rambler/${encodeURIComponent(editionId)}/complete`, { method: 'POST', json: {} })
-export const addRamblerAnnouncement = (editionId: string, input: { title: string; body: string }) => api<{ ok: boolean; id: string }>(`/rambler/${encodeURIComponent(editionId)}/announcements`, { method: 'POST', json: input })
-export const addRamblerOrganiser = (editionId: string, input: { displayName: string; role: string; hikerSub?: string | null }) => api<{ ok: boolean; id: string }>(`/rambler/${encodeURIComponent(editionId)}/organisers`, { method: 'POST', json: input })
-export const removeRamblerOrganiser = (editionId: string, id: string) => api<{ ok: boolean }>(`/rambler/${encodeURIComponent(editionId)}/organisers/${encodeURIComponent(id)}`, { method: 'DELETE' })
-export const verifyRamblerFinisher = (editionId: string, input: { hikerSub: string; completedOn: string; note?: string | null }) => api<{ ok: boolean }>(`/rambler/${encodeURIComponent(editionId)}/finishers`, { method: 'POST', json: input })
-export const revokeRamblerFinisher = (editionId: string, input: { hikerSub: string; reason: string }) => api<{ ok: boolean }>(`/rambler/${encodeURIComponent(editionId)}/finishers/revoke`, { method: 'POST', json: input })
-export const uploadRamblerPhoto = (editionId: string, file: File, opts?: { caption?: string; isBanner?: boolean }) => {
-  const form = new FormData()
-  form.append('file', file)
-  if (opts?.caption) form.append('caption', opts.caption)
-  if (opts?.isBanner) form.append('isBanner', '1')
-  return api<{ ok: boolean; photo: { id: string; src: string; isBanner: boolean } }>(`/rambler/${encodeURIComponent(editionId)}/photos`, { method: 'POST', body: form })
-}
-export const deleteRamblerPhoto = (editionId: string, id: string) => api<{ ok: boolean }>(`/rambler/${encodeURIComponent(editionId)}/photos/${encodeURIComponent(id)}`, { method: 'DELETE' })
-export const reorderRamblerPhotos = (editionId: string, photoIds: string[]) => api<{ ok: boolean }>(`/rambler/${encodeURIComponent(editionId)}/photos/reorder`, { method: 'PATCH', json: { photoIds } })
-export const updateRamblerAnnouncement = (editionId: string, annId: string, input: { title: string; body: string }) => api<{ ok: boolean; id: string }>(`/rambler/${encodeURIComponent(editionId)}/announcements/${encodeURIComponent(annId)}`, { method: 'PATCH', json: input })
-export const deleteRamblerAnnouncement = (editionId: string, annId: string) => api<{ ok: boolean }>(`/rambler/${encodeURIComponent(editionId)}/announcements/${encodeURIComponent(annId)}`, { method: 'DELETE' })
-export const duplicateRamblerEdition = (editionId: string) => api<{ ok: boolean; duplicateId: string; duplicateName: string }>(`/rambler/${encodeURIComponent(editionId)}/duplicate`, { method: 'POST', json: {} })
-
-export const previewRamblerImport = (csv: string) => api<{ header: string[]; rows: Array<{ rowIndex: number; data: Record<string, string>; errors: string[]; warnings: string[]; duplicate: { id: string; name: string; year: number; exact: boolean } | null; valid: boolean }>; total: number; valid: number; parseErrors?: string[] }>(`/rambler/import/preview`, { method: 'POST', body: csv, headers: { 'Content-Type': 'text/plain' } })
-export const executeRamblerImport = (rows: Array<{ data: Record<string, string>; skip?: boolean; replaceId?: string; confirmReplace?: boolean }>) => api<{ results: Array<{ rowIndex: number; status: string; editionId?: string; message?: string }>; summary: { total: number; created: number; replaced: number; skipped: number; errors: number }; rolledBack?: boolean; rejected?: boolean }>(`/rambler/import/execute`, { method: 'POST', json: { rows } })
 
 export const useMyCompletedHikes = () =>
   useQuery({

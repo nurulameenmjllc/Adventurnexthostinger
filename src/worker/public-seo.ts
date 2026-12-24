@@ -25,7 +25,6 @@ export const PUBLIC_PAGE_PATHS = [
   '/hikers',
   '/gallery',
   '/achievements',
-  '/rambler',
   '/social',
   '/news',
   '/levels',
@@ -60,10 +59,6 @@ const PAGE_COPY: Record<string, { title: string; description: string; noIndex?: 
   '/achievements': {
     title: "Hikers' achievements · Adventur Next",
     description: 'Milestones, summits and personal bests shared by the Adventur Next community.',
-  },
-  '/rambler': {
-    title: 'RAMBLER · The Annual Mountain Expedition · Adventur Next',
-    description: 'RAMBLER is the flagship ADVENTUR NEXT annual mountain expedition. Train for it. Prepare for it. Earn it.',
   },
   '/news': { title: 'News & updates · Adventur Next', description: 'Hiking news, weather alerts and club updates.' },
   '/social': {
@@ -480,7 +475,7 @@ export function serveRobots() {
  */
 export async function serveSitemap(c: Context<AppContext>) {
   const origin = c.env.APP_ORIGIN?.trim() ?? 'https://adventurnext.com'
-  const pages = ['/', '/schedule', '/hikes', '/hikers', '/gallery', '/achievements', '/rambler', '/news', '/levels', '/leadership', '/safety', '/entertainment', '/gear', '/reviews', '/about', '/contact', '/terms', '/privacy']
+  const pages = ['/', '/schedule', '/hikes', '/hikers', '/gallery', '/achievements', '/news', '/levels', '/leadership', '/safety', '/entertainment', '/gear', '/reviews', '/about', '/contact', '/terms', '/privacy']
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

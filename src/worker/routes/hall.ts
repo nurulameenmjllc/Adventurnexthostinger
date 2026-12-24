@@ -7,7 +7,6 @@ import { badgesFor } from '../badges'
 import { hikerStats, id, now } from '../db'
 import type { AppContext } from '../env'
 import { hallCounts, isJuniorMember, syncAllHall } from '../hall'
-import { isJuniorForDisplay } from '../../shared/junior'
 import { createNotification } from '../notifications-helper'
 import {
   DEFAULT_HIKE_MILESTONES,
@@ -19,7 +18,6 @@ import {
   type HallCategoryKey,
   type HallMilestone,
   type HallNomination,
-  type HallRambleEntry,
   type HallTimelineEntry,
 } from '../../shared/hall-of-fame'
 
@@ -128,44 +126,6 @@ function nextStep(ladder: HallMilestone[], count: number) {
   return step ? { label: step.label, threshold: step.threshold } : null
 }
 
-async function ramblerList(db: D1Database): Promise<HallRambleEntry[]> {
-  const rows =
-    (
-      await db
-        .prepare(
-          `SELECT f.hiker_sub, h.name, h.membership_number, h.picture, h.hue, h.date_of_birth, h.junior_status,
-                  e.year, COUNT(*) AS n
-           FROM rambler_finishers f
-           JOIN rambler_editions e ON e.id = f.edition_id
-           JOIN hikers h ON h.sub = f.hiker_sub
-           WHERE f.revoked_at IS NULL
-           GROUP BY f.hiker_sub, e.year
-           ORDER BY f.hiker_sub ASC, e.year DESC`,
-        )
-        .all<Record<string, unknown>>()
-    ).results ?? []
-  const people = new Map<string, HallRambleEntry>()
-  for (const row of rows) {
-    if (isJuniorForDisplay((row.date_of_birth as string | null) ?? null, (row.junior_status as string | null) ?? null)) continue
-    const sub = String(row.hiker_sub)
-    const entry = people.get(sub) ?? {
-      memberSub: sub,
-      memberName: String(row.name),
-      membershipNumber: (row.membership_number as string | null) ?? null,
-      picture: (row.picture as string | null) ?? null,
-      hue: Number(row.hue ?? 140),
-      editions: 0,
-      years: [],
-      latestYear: 0,
-    }
-    entry.editions += 1
-    entry.years.push(Number(row.year))
-    entry.latestYear = Math.max(entry.latestYear, Number(row.year))
-    people.set(sub, entry)
-  }
-  return [...people.values()].sort((a, b) => b.editions - a.editions || b.latestYear - a.latestYear)
-}
-
 async function boardFor(db: D1Database, viewer: string | null, canManage: boolean): Promise<HallBoard> {
   const [categoryRows, milestoneRows, ladderHikes] = await Promise.all([categories(db), milestones(db), hikerStatsLadder(db)])
   const published =
@@ -188,7 +148,6 @@ async function boardFor(db: D1Database, viewer: string | null, canManage: boolea
           ).results ?? []
         ).map(toAward)
 
-  const rambler = await ramblerList(db)
   const timeline: HallTimelineEntry[] = awards.slice(0, 40).map((award) => ({
     id: award.id,
     memberSub: award.memberSub,
@@ -205,7 +164,6 @@ async function boardFor(db: D1Database, viewer: string | null, canManage: boolea
     milestones: milestoneRows,
     awards,
     timeline,
-    rambler,
     hikers: ladderHikes.map((entry) => ({
       sub: entry.sub,
       name: entry.name,
@@ -218,7 +176,6 @@ async function boardFor(db: D1Database, viewer: string | null, canManage: boolea
       awards: awards.length,
       centuryHikers: ladderHikes.filter((entry) => entry.hikes >= 100).length,
       leaders: milestoneRows.filter((entry) => entry.category === 'leaders' && entry.active).length,
-      ramblerFinishers: rambler.length,
     },
     myAwards: mine,
     canManage,
@@ -289,7 +246,7 @@ hallRoutes.get('/members/:sub', async (c) => {
   const junior = isJunior((hiker.date_of_birth as string | null) ?? null)
   if (junior && !self && !admin) return c.json({ error: 'forbidden', message: 'This profile is private.' }, 403)
 
-  const counts = await hallCounts(db, sub, false)
+  const counts = await hallCounts(db, sub)
   const stats = await hikerStats(db, sub)
   const trailsCreated = await db.prepare(`SELECT COUNT(*) AS n FROM trails WHERE created_by = ?`).bind(sub).first<{ n: number }>()
   const awards = (
@@ -312,7 +269,6 @@ hallRoutes.get('/members/:sub', async (c) => {
     firstHikeAt: counts.firstHikeAt,
     distinctTrails: counts.trails,
     ledHikes: counts.ledHikes,
-    ramblerEditions: (junior || (!self && !admin)) ? 0 : counts.ramblerEditions,
     badges: badgesFor(stats, Number(trailsCreated?.n ?? 0)).map((badge) => ({
       key: badge.key,
       label: badge.label,

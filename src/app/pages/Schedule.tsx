@@ -582,14 +582,6 @@ export function Schedule() {
                                   Generated
                                 </span>
                               )}
-                              {trip.ramblerEditionId && (
-                                <Link
-                                  to={`/rambler/${trip.ramblerEditionId}`}
-                                  className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 hover:bg-amber-200 dark:bg-amber-900/40 dark:text-amber-200"
-                                >
-                                  RAMBLER{trip.ramblerArchived ? ' · Archived' : ''}
-                                </Link>
-                              )}
                             </p>
                             <p className="mt-0.5 line-clamp-2 text-[12.5px] text-muted">
                               {trip.trail.name && !repeatsTrailName ? `${trip.trail.name} · ` : null}

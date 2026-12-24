@@ -170,7 +170,6 @@ export function About() {
             <li>Free weekend hikes across the UAE mountains.</li>
             <li>Guides who look after beginners and experienced hikers alike.</li>
             <li>Clear meeting points shared before each hike.</li>
-            <li>Carpool coordination between confirmed hikers.</li>
             <li>A family-friendly atmosphere on every trail.</li>
           </ul>
         </div>

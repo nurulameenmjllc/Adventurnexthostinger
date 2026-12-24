@@ -71,9 +71,6 @@ vi.mock('../components/forms', () => ({
   TripForm: () => null,
 }))
 
-vi.mock('../components/smart-carpool', () => ({
-  SmartCarpool: () => null,
-}))
 
 vi.mock('../components/trip-forecast', () => ({
   TripForecast: () => null,

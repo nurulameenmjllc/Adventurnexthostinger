@@ -692,10 +692,6 @@ export interface Trip {
   timezone: string | null
   /** Set when the event is one of several generated from a repeating plan. */
   seriesId: string | null
-  /** RAMBLER edition ID when this hike is linked to a RAMBLER edition. */
-  ramblerEditionId?: string | null
-  /** Whether the linked RAMBLER edition is archived. */
-  ramblerArchived?: boolean
   recurrence: TripRecurrence
   /** How this row entered the calendar; `generated` rows are archive placeholders. */
   provenance: TripProvenance
@@ -1157,7 +1153,6 @@ export interface PassportStats {
   lastHike: string | null
   longestHike: { title: string; date: string; distanceKm: number } | null
   highestClimb: { title: string; date: string; elevationM: number } | null
-  ramblerCompletions?: number
   /** Verified environmental contributions (env_contributions) only. */
   envTotal?: number
   envCleanup?: number
@@ -1170,12 +1165,6 @@ export interface PassportStats {
   photoApproved?: number
   /** Votes on the member's best winning photograph. */
   photoBestVotes?: number
-}
-
-export interface RamblerCompletion {
-  year: number
-  name: string
-  completedOn: string
 }
 
 export interface PassportBadge {
@@ -1241,7 +1230,6 @@ export interface PassportData {
   stats: PassportStats
   hikes: PassportHike[]
   places: PassportPlace[]
-  ramblerCompletions?: RamblerCompletion[]
   badges: PassportBadge[]
   collection?: PassportBadge[]
   notifyBadges?: boolean
@@ -1256,12 +1244,10 @@ export interface PassportSharedView {
   picture: string | null
   membershipNumber: string | null
   joinedAt: number
-  stats: Pick<PassportStats, 'hikes' | 'distanceKm' | 'elevationM' | 'trails' | 'places' | 'regions' | 'ramblerCompletions' | 'envTotal'>
-  ramblerEditions?: RamblerCompletion[]
+  stats: Pick<PassportStats, 'hikes' | 'distanceKm' | 'elevationM' | 'trails' | 'places' | 'regions' | 'envTotal'>
   badges: { key: string; label: string; earnedOn: string | null }[]
   hikes: { title: string; date: string; distanceKm: number | null; elevationM: number | null }[]
 }
-
 export interface PassportAdminMember {
   sub: string
   name: string

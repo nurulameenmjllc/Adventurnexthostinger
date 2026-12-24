@@ -12,7 +12,6 @@ import {
   mapTrail,
   mapTrip,
   notGeneratedTripSql,
-  ramblerPublishedVisibilitySql,
   notSocialEventSql,
   likeContains,
   now,
@@ -149,7 +148,7 @@ const NO_VIEWER = ''
 publicRoutes.get('/trips', async (c) => {
   const db = c.get('db')
   const rows = await db
-    .prepare(`${TRIP_SELECT} WHERE p.status = 'open' AND p.meet_at >= ? AND ${notGeneratedTripSql('p')} AND ${ramblerPublishedVisibilitySql('p')} ORDER BY p.meet_at ASC LIMIT 60`)
+    .prepare(`${TRIP_SELECT} WHERE p.status = 'open' AND p.meet_at >= ? AND ${notGeneratedTripSql('p')} ORDER BY p.meet_at ASC LIMIT 60`)
     .bind(NO_VIEWER, NO_VIEWER, now())
     .all()
   return publicJson(c, { items: (rows.results as Record<string, unknown>[]).map(mapPublicTrip) })
@@ -223,7 +222,7 @@ publicRoutes.get('/schedule', async (c) => {
   const page = Number.isFinite(requestedPage) && requestedPage >= 1 ? Math.min(requestedPage, 1000) : 1
 
   const upcomingWhere = {
-    where: `p.meet_at >= ? AND p.status = 'open' AND ${notGeneratedTripSql('p')} AND ${ramblerPublishedVisibilitySql('p')} AND p.category = ?`,
+    where: `p.meet_at >= ? AND p.status = 'open' AND ${notGeneratedTripSql('p')} AND p.category = ?`,
     binds: [t, category],
   }
 
@@ -231,7 +230,7 @@ publicRoutes.get('/schedule', async (c) => {
     // One read of the whole category archive, because the year picker and the
     // series grouping both need to see every past date before slicing a page.
     const rows = await db
-      .prepare(`${ARCHIVE_SELECT} WHERE p.meet_at < ? AND p.category = ? AND ${ramblerPublishedVisibilitySql('p')}`)
+      .prepare(`${ARCHIVE_SELECT} WHERE p.meet_at < ? AND p.category = ?`)
       .bind(t, category)
       .all()
     const archive = (rows.results ?? []) as unknown as ArchiveRow[]
@@ -400,8 +399,8 @@ publicRoutes.get('/trails/:id', async (c) => {
     db.prepare(`${TRAIL_SELECT} WHERE t.id = ?`).bind(now(), trailId),
     db
       .prepare(
-        `${TRIP_SELECT} WHERE p.trail_id = ? AND p.status = 'open' AND p.meet_at >= ? AND ${notGeneratedTripSql('p')} AND ${ramblerPublishedVisibilitySql('p')}
-         ORDER BY p.meet_at ASC LIMIT 8`,
+        `${TRIP_SELECT} WHERE p.trail_id = ? AND p.status = 'open' AND p.meet_at >= ? AND ${notGeneratedTripSql('p')}
+  ORDER BY p.meet_at ASC LIMIT 8`,
       )
       .bind(NO_VIEWER, NO_VIEWER, trailId, now()),
   ])

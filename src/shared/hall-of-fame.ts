@@ -8,14 +8,13 @@
  * are read from the existing finisher records and never copied.
  */
 
-export type HallCategoryKey = 'hikes' | 'volunteers' | 'leaders' | 'explorers' | 'rambler' | 'community' | 'annual' | 'environment'
+export type HallCategoryKey = 'hikes' | 'volunteers' | 'leaders' | 'explorers' | 'community' | 'annual' | 'environment'
 
 export const HALL_CATEGORY_LABELS: Record<HallCategoryKey, string> = {
   hikes: 'The 100 Hikes Club',
   volunteers: 'Outstanding Volunteers',
   leaders: 'Outstanding Hike Leaders',
   explorers: 'Trail Explorers',
-  rambler: 'RAMBLER Achievers',
   community: 'Special Community Achievements',
   annual: 'Annual Community Recognition',
   environment: 'Nature Guardians',
@@ -26,7 +25,6 @@ export const HALL_CATEGORY_HINTS: Record<HallCategoryKey, string> = {
   volunteers: 'Members who gave their time, verified by an organiser.',
   leaders: 'Official hike organisers with completed hikes on record.',
   explorers: 'Members who reach new trails and places.',
-  rambler: 'Verified RAMBLER finishers, read from the RAMBLER records.',
   community: 'Special contributions recognised by the community.',
   annual: 'Yearly awards confirmed by the Master Admin.',
   environment: 'Nature Guardians — verified environmental contributions through Leave No Trace.',
@@ -106,17 +104,6 @@ export interface HallTimelineEntry {
   year: number
 }
 
-export interface HallRambleEntry {
-  memberSub: string
-  memberName: string
-  membershipNumber: string | null
-  picture: string | null
-  hue: number
-  editions: number
-  years: number[]
-  latestYear: number
-}
-
 export interface HallNomination {
   id: string
   nomineeSub: string
@@ -137,10 +124,9 @@ export interface HallBoard {
   milestones: HallMilestone[]
   awards: HallAward[]
   timeline: HallTimelineEntry[]
-  rambler: HallRambleEntry[]
   /** Everyone with at least one verified hike, for the ladder gallery. */
   hikers: { sub: string; name: string; hikeCount: number; firstHikeAt: number | null; nextMilestone: { label: string; threshold: number } | null }[]
-  stats: { members: number; awards: number; centuryHikers: number; leaders: number; ramblerFinishers: number }
+  stats: { members: number; awards: number; centuryHikers: number; leaders: number }
   myAwards: HallAward[]
   canManage: boolean
   years: number[]
@@ -157,7 +143,6 @@ export interface HallMemberProfile {
   firstHikeAt: number | null
   distinctTrails: number
   ledHikes: number
-  ramblerEditions: number
   badges: { key: string; label: string; description: string; earnedAt: number | null }[]
   awards: HallAward[]
 }

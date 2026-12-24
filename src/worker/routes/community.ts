@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 
 import { isAdminUser } from '../admin'
 import { privateJson } from '../auth'
-import { NOT_SOCIAL_EVENT_TRAIL, TRIP_SELECT, TRAIL_SELECT, mapLog, mapTrail, mapTrip, normalizedCategorySql, notGeneratedTripSql, now, ramblerPublishedVisibilitySql } from '../db'
+import { NOT_SOCIAL_EVENT_TRAIL, TRIP_SELECT, TRAIL_SELECT, mapLog, mapTrail, mapTrip, normalizedCategorySql, notGeneratedTripSql, now } from '../db'
 import type { LogEntry, Trail, Trip } from '../../shared/types'
 import type { AppContext } from '../env'
 import { ensureAlleventsPastHikes, ensureCommunitySeed, restoreSampleData, clearSampleData } from '../seed'
@@ -55,7 +55,7 @@ const HOME_STATS_SQL = `
 /** One grouped pass over the upcoming trips, normalised to the shared categories. */
 const TRIP_COUNTS_SQL = `
   SELECT ${normalizedCategorySql('category')} AS category, COUNT(*) AS n
-  FROM trips WHERE meet_at >= ? AND status = 'open' AND ${notGeneratedTripSql('trips')} AND ${ramblerPublishedVisibilitySql('trips')}
+  FROM trips WHERE meet_at >= ? AND status = 'open' AND ${notGeneratedTripSql('trips')}
   GROUP BY ${normalizedCategorySql('category')}
 `
 
@@ -137,12 +137,12 @@ async function buildShared(db: D1Database): Promise<SharedBuild> {
     // The trip stats sit together: one grouped count, then the trips themselves.
     db.prepare(TRIP_COUNTS_SQL).bind(t),
     // Enough for the home page to show the next hikes plus its urban and social sections.
-    db.prepare(`${TRIP_SELECT} WHERE p.meet_at >= ? AND p.status = 'open' AND ${notGeneratedTripSql('p')} AND ${ramblerPublishedVisibilitySql('p')} ORDER BY p.meet_at ASC LIMIT 12`).bind(NO_VIEWER, NO_VIEWER, t),
+    db.prepare(`${TRIP_SELECT} WHERE p.meet_at >= ? AND p.status = 'open' AND ${notGeneratedTripSql('p')} ORDER BY p.meet_at ASC LIMIT 12`).bind(NO_VIEWER, NO_VIEWER, t),
     // Each category section gets its own short list. Filtering the shared slice
     // hid a category whose trips fell outside the first 12 while its count said
     // there were some.
-    db.prepare(`${TRIP_SELECT} WHERE p.meet_at >= ? AND p.status = 'open' AND ${normalizedCategorySql('p.category')} = 'urban' AND ${notGeneratedTripSql('p')} AND ${ramblerPublishedVisibilitySql('p')} ORDER BY p.meet_at ASC LIMIT 3`).bind(NO_VIEWER, NO_VIEWER, t),
-    db.prepare(`${TRIP_SELECT} WHERE p.meet_at >= ? AND p.status = 'open' AND ${normalizedCategorySql('p.category')} = 'social' AND ${notGeneratedTripSql('p')} AND ${ramblerPublishedVisibilitySql('p')} ORDER BY p.meet_at ASC LIMIT 3`).bind(NO_VIEWER, NO_VIEWER, t),
+    db.prepare(`${TRIP_SELECT} WHERE p.meet_at >= ? AND p.status = 'open' AND ${normalizedCategorySql('p.category')} = 'urban' AND ${notGeneratedTripSql('p')} ORDER BY p.meet_at ASC LIMIT 3`).bind(NO_VIEWER, NO_VIEWER, t),
+    db.prepare(`${TRIP_SELECT} WHERE p.meet_at >= ? AND p.status = 'open' AND ${normalizedCategorySql('p.category')} = 'social' AND ${notGeneratedTripSql('p')} ORDER BY p.meet_at ASC LIMIT 3`).bind(NO_VIEWER, NO_VIEWER, t),
     db.prepare(`SELECT l.*, h.name AS hiker_name, h.hue AS hiker_hue, h.picture AS hiker_picture, t.difficulty AS trail_difficulty, t.hue AS trail_hue
       FROM logs l JOIN hikers h ON h.sub = l.hiker_sub LEFT JOIN trails t ON t.id = l.trail_id
       ORDER BY l.hiked_on DESC, l.created_at DESC LIMIT 6`).bind(),

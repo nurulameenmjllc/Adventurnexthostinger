@@ -203,7 +203,6 @@ export function Passport() {
   const activeToken = savedToken !== undefined ? savedToken : (share?.token ?? null)
   const shareUrl = shareOn && activeToken ? `${window.location.origin}/passport/shared/${activeToken}` : ''
 
-  const rambler = passport.ramblerCompletions ?? []
   const nextHikeBadge = (passport.collection ?? []).filter((b) => b.stat === 'hikes' && !b.earnedOn).sort((a, b) => a.threshold - b.threshold)[0]
 
   const summary = [
@@ -391,34 +390,6 @@ export function Passport() {
                 <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#c9b273]">
                   {badge.earnedOn ? `Earned ${DATE(badge.earnedOn)}` : ''}
                 </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-            {/* RAMBLER completions: verified editions only, with their dates. */}
-      <Card className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-            <Mountain className="size-4 text-[#8a6d2f]" /> RAMBLER – The Annual Mountain Expedition
-          </h2>
-          <span className="text-[12.5px] font-medium text-pine">RAMBLER hall of fame</span>
-        </div>
-        <p className="mt-1 text-[12.5px] text-muted">
-          {rambler.length} verified completion{rambler.length === 1 ? '' : 's'} · Train for it. Prepare for it. Earn it.
-        </p>
-        {rambler.length === 0 ? (
-          <p className="mt-3 text-[13px] text-muted">No verified RAMBLER completion yet. Attendance or registration alone does not count — an organiser-verified finish records the edition and date here and earns RAMBLER badges.</p>
-        ) : (
-          <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-            {rambler.map((c) => (
-              <li key={`${c.year}-${c.completedOn}`}>
-                <div className="block relative overflow-hidden rounded-[14px] border border-[#d9c68d]/50 bg-[linear-gradient(160deg,#14352a,#0b2118)] p-3 text-[#f6f1e4]">
-                  <Award className="size-5 text-[#c9b273]" />
-                  <p className="mt-1.5 text-[12.5px] font-semibold leading-snug">{c.name}</p>
-                  <p className="mt-0.5 text-[10.5px] leading-snug text-[#a8bdb0]">Verified completion · {DATE(c.completedOn)}</p>
-                </div>
               </li>
             ))}
           </ul>

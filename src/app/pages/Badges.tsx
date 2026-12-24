@@ -40,7 +40,6 @@ const CATEGORIES: { key: string; title: string }[] = [
   { key: 'distance', title: 'Distance' },
   { key: 'elevation', title: 'Elevation' },
   { key: 'community', title: 'Community' },
-  { key: 'rambler', title: 'RAMBLER' },
   { key: 'environment', title: 'Nature Guardians' },
   { key: 'photography', title: 'Photography' },
 ]
@@ -69,7 +68,6 @@ function BadgeIcon({ badge, size = 40 }: { badge: PassportBadge; size?: number }
     case 'hand': return <HandHeart {...props} />
     case 'leader': return <Flag {...props} />
     case 'leaf': return <Leaf {...props} />
-    case 'rambler': return <Flag {...props} />
     case 'camera': return <Camera {...props} />
     default: return <Footprints {...props} />
   }

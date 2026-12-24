@@ -670,9 +670,10 @@ trails.delete('/:id', async (c) => {
   if (existing.created_by !== owner && !isAdminUser(c.env, c.get('user'))) {
     return c.json({ error: 'Only the member who added this trail, or an admin, can remove it.' }, 403)
   }
-  // Generated historical hikes are kept until a Master Admin removes them by
-  // hand. Deleting their trail would cascade them away, so only the master admin
-  // may take that trail down.
+  // A trail that has linked hikes may still be removed, but only the Master
+  // Admin may remove a trail that carries generated historical archive hikes
+  // (those are protected content). Linked hikes are preserved; only the trail
+  // record itself is deleted.
   const generated = await db
     .prepare(`SELECT 1 AS ok FROM trips WHERE trail_id = ? AND provenance = 'generated' LIMIT 1`)
     .bind(trailId)
@@ -680,10 +681,11 @@ trails.delete('/:id', async (c) => {
   if (generated && !isMasterAdmin(c.env, c.get('user'))) {
     return c.json({ error: 'Only the master admin can remove a trail that has historical archive hikes.' }, 403)
   }
+  // Delete only the selected trail. Linked hikes, RSVPs, attendance and other
+  // hike records are preserved; their trail_id now references a missing trail,
+  // which is handled safely as a LEFT JOIN elsewhere. Log entries have their
+  // trail reference cleared so they keep the trail name they were logged with.
   await db.batch([
-    db.prepare(`DELETE FROM rsvps WHERE trip_id IN (SELECT id FROM trips WHERE trail_id = ?)`).bind(trailId),
-    db.prepare(`DELETE FROM hike_attendance WHERE trip_id IN (SELECT id FROM trips WHERE trail_id = ?)`).bind(trailId),
-    db.prepare(`DELETE FROM trips WHERE trail_id = ?`).bind(trailId),
     db.prepare(`UPDATE logs SET trail_id = NULL WHERE trail_id = ?`).bind(trailId),
     db.prepare(`DELETE FROM trails WHERE id = ?`).bind(trailId),
   ])

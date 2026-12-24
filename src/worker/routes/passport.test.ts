@@ -216,7 +216,7 @@ describe('My Adventure Passport', () => {
     expect(shared.passport.stats.hikes).toBe(1)
     // The number stays out unless the member chose to show it.
     expect(shared.passport.membershipNumber).toBeNull()
-    expect(Object.keys(shared.passport).sort()).toEqual(['badges', 'hikes', 'joinedAt', 'membershipNumber', 'name', 'picture', 'ramblerEditions', 'stats'])
+    expect(Object.keys(shared.passport).sort()).toEqual(['badges', 'hikes', 'joinedAt', 'membershipNumber', 'name', 'picture', 'stats'])
     expect(shared.passport.stats.envTotal).toBeGreaterThanOrEqual(0)
     expect('envCleanup' in shared.passport.stats).toBe(false)
 
@@ -238,42 +238,4 @@ describe('My Adventure Passport', () => {
     expect(after.status).toBe(404)
   })
 
-  it('hides an under-18 RAMBLER record from the public share but keeps the private record and organiser list', async () => {
-    const at = Date.now()
-    // A junior and an adult, each with a verified RAMBLER finish.
-    run(db, `INSERT INTO hikers (sub, name, hue, email, registration_complete, date_of_birth, junior_status, created_at, updated_at) VALUES ('juniorp', 'Junior P', 140, 'juniorp@example.com', 1, '2015-01-01', 'approved', ?, ?)`, at - 900 * DAY_MS, at)
-    run(db, `INSERT INTO rambler_editions (id, year, name, published, created_at, updated_at) VALUES ('ed2027', 2027, 'RAMBLER 2027', 1, ?, ?)`, at, at)
-    const finish = (sub: string) => run(db, `INSERT INTO rambler_finishers (id, edition_id, hiker_sub, completed_on, verified_by, verified_at, created_at, updated_at) VALUES (?, 'ed2027', ?, '2027-01-24', 'admin', ?, ?, ?)`, `f-${sub}`, sub, at, at, at)
-    finish('juniorp')
-    finish('amina')
-    // Sharing on for both.
-    for (const sub of ['juniorp', 'amina'] as const) {
-      const on = await app(sub).request('/api/passport/share', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true, showPhoto: false, showMembershipNumber: false, showHistory: true }) }, ENV, background().executionCtx)
-      expect(on.status).toBe(200)
-    }
-    const tokenOf = async (sub: string) => ((await (await app(sub).request('/api/passport/share', {}, ENV, background().executionCtx)).json()) as { token: string }).token
-    const publicApp = new Hono<AppContext>()
-    publicApp.use('*', async (c, next) => { c.set('db', sqliteD1(db)); await next() })
-    publicApp.get('/api/passport/public/:token', publicPassportShare)
-    type Shared = { passport: { name: string; stats: { ramblerCompletions: number }; ramblerEditions: { year: number }[]; badges: { key: string }[] } }
-    // Junior: badges and badge keys are hidden, but completions and editions stay visible.
-    const juniorShared = (await (await publicApp.request(`/api/passport/public/${await tokenOf('juniorp')}`, {}, ENV, background().executionCtx)).json()) as Shared
-    expect(juniorShared.passport.stats.ramblerCompletions).toBe(1)
-    expect(juniorShared.passport.ramblerEditions).toHaveLength(1)
-    // badge key must not appear for a junior.
-    expect(juniorShared.passport.badges.find((b) => b.key.startsWith('rambler-'))).toBeUndefined()
-    // Adult: unchanged.
-    const adultShared = (await (await publicApp.request(`/api/passport/public/${await tokenOf('amina')}`, {}, ENV, background().executionCtx)).json()) as Shared
-    expect(adultShared.passport.stats.ramblerCompletions).toBe(1)
-    expect(adultShared.passport.ramblerEditions).toHaveLength(1)
-    expect(adultShared.passport.badges.find((b) => b.key === 'rambler-finisher')).toBeDefined()
-    // Private record for the junior still counts, with no badge.
-    const ownJunior = await own('juniorp') as unknown as { stats: { ramblerCompletions: number }; ramblerCompletions: { year: number }[]; badges: { key: string }[] }
-    expect(ownJunior.stats.ramblerCompletions).toBe(1)
-    expect(ownJunior.ramblerCompletions).toHaveLength(1)
-    expect(ownJunior.badges.find((b) => b.key === 'rambler-finisher')).toBeUndefined()
-    // Organiser audit list still keeps the junior finisher.
-    const audit = db.prepare(`SELECT hiker_sub FROM rambler_finishers WHERE edition_id = 'ed2027' AND hiker_sub = 'juniorp' AND revoked_at IS NULL`).get() as { hiker_sub: string } | undefined
-    expect(audit?.hiker_sub).toBe('juniorp')
-  })
 })

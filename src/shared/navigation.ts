@@ -67,10 +67,8 @@ export const NAV_LINKS: NavEntry[] = [
   { to: '/hikes', label: 'Trails', key: 'showTrails' },
   { to: '/schedule', label: 'Schedule', key: 'showSchedule' },
   { to: '/hikers', label: 'Hikers', key: 'showHikers' },
-  { to: '/carpool', label: 'Carpool', key: 'showCarpool' },
   { to: '/social', label: 'Social media', key: 'showSocial' },
   { to: '/gallery', label: 'Photo Gallery', key: 'showGallery' },
-  { to: '/rambler', label: 'RAMBLER', key: 'showRambler', featured: true },
   { to: '/hall-of-fame', label: 'Hall of Fame', key: 'showHallOfFame', featured: true },
   {
     label: 'All About Hiking',

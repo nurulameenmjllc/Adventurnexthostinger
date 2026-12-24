@@ -394,7 +394,7 @@ export function TrailDetail() {
         onConfirm={() => remove.mutate(undefined)}
         loading={remove.isPending}
         title={`Remove ${trail.name}?`}
-        description="The trail and any scheduled hikes for it are deleted. Hike history entries keep their trail name."
+        description="The trail is removed. Linked hikes are preserved; their trail reference becomes unavailable."
         confirmLabel="Remove trail"
       />
 

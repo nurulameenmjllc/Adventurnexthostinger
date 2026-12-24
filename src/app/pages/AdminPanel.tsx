@@ -3,8 +3,6 @@ import {
   ArrowRight,
   BarChart3,
   Bell,
-  Car,
-  Flag,
   Globe,
   LayoutDashboard,
   Lock,
@@ -20,7 +18,6 @@ import { AdminBackupPanel } from '../components/AdminBackupPanel'
 import { AdminCommunityPanel } from '../components/AdminCommunityPanel'
 import { AdminMasterPanel } from '../components/AdminMasterPanel'
 import { AdminNewsPanel } from '../components/AdminNewsPanel'
-import { AdminRamblerPanel } from '../components/AdminRamblerPanel'
 import { AdminReviewsPanel } from '../components/AdminReviewsPanel'
 import { AdminStoragePanel } from '../components/AdminStoragePanel'
 import { Button, ConfirmDialog, PageHeader, useToast } from '../components/ui'
@@ -31,7 +28,6 @@ import { AdminRegistrationFormPage } from './AdminRegistrationForm'
 import { AdminRequests } from './AdminRequests'
 import { AdminSite } from './AdminSite'
 import { AnalyticsDashboard } from './AnalyticsDashboard'
-import { CarpoolUtilization } from './CarpoolUtilization'
 import { ImportExportAdmin } from './ImportExportAdmin'
 import { SafetyReview } from './SafetyReview'
 import { Settings } from './Settings'
@@ -41,8 +37,6 @@ type TabKey =
   | 'website'
   | 'members'
   | 'hikes'
-  | 'rambler'
-  | 'carpool'
   | 'community'
   | 'requests'
   | 'reports'
@@ -61,8 +55,6 @@ const TABS: TabDef[] = [
   { key: 'website', label: 'Website & Customisation', icon: Globe },
   { key: 'members', label: 'Members & Access', icon: Users },
   { key: 'hikes', label: 'Hikes & Activities', icon: Mountain },
-  { key: 'rambler', label: 'RAMBLER', icon: Flag, masterOnly: true },
-  { key: 'carpool', label: 'Carpool', icon: Car },
   { key: 'community', label: 'Community & Safety', icon: ShieldCheck },
   { key: 'requests', label: 'Requests & Notifications', icon: Bell },
   { key: 'reports', label: 'Reports & Data', icon: BarChart3 },
@@ -352,33 +344,6 @@ export function AdminPanel() {
                 hidden trails are done by the Master Admin.
               </MasterOnlyNote>
             )}
-          </div>
-        )
-      case 'rambler':
-        return (
-          <div className="space-y-4">
-            <TabIntro
-              title="RAMBLER"
-              description="Create and edit RAMBLER editions, publish or archive them, and manage organisers, photos, announcements and finishers."
-              master
-            />
-            <AdminRamblerPanel />
-          </div>
-        )
-      case 'carpool':
-        return (
-          <div className="space-y-6">
-            <TabIntro
-              title="Carpool"
-              description="Seats offered, confirmed and needed across the hikes you operate, with the pickup zones members use most."
-            />
-            <CarpoolUtilization embedded />
-            <LinkCard
-              to="/schedule"
-              title="Hike schedule"
-              hint="Open a scheduled hike to manage its carpool details."
-              action="Open schedule"
-            />
           </div>
         )
       case 'community':

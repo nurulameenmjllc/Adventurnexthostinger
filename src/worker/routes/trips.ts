@@ -5,7 +5,7 @@ import { leaderRoleFor } from '../leader'
 import { isAllowedOriginRequest } from '../cors'
 import { privateJson } from '../auth'
 import { ARCHIVE_SELECT, archivePage, buildArchive, yearIn, type ArchiveRow } from '../archive'
-import { TRIP_SELECT, id, isSocialCategory, mapRef, mapTrip, notGeneratedTripSql, now, ramblerPublishedVisibilitySql } from '../db'
+import { TRIP_SELECT, id, isSocialCategory, mapRef, mapTrip, notGeneratedTripSql, now } from '../db'
 import { gearLabel, normalizeGear, parseGear } from '../../shared/gear'
 import type { AppContext } from '../env'
 import { readImageUpload } from '../image-metadata'
@@ -277,7 +277,7 @@ async function markedTripIds(db: D1Database, viewer: string): Promise<Set<string
 async function attendanceEndAt(db: D1Database, tripId: string, meetAt: number, endsAt: number | null): Promise<number> {
   if (endsAt != null) return endsAt
   const row = await db
-    .prepare(`SELECT t.duration_min FROM trips p JOIN trails t ON t.id = p.trail_id WHERE p.id = ?`)
+    .prepare(`SELECT t.duration_min FROM trips p LEFT JOIN trails t ON t.id = p.trail_id WHERE p.id = ?`)
     .bind(tripId)
     .first<{ duration_min: number | null }>()
   const durationMs = row?.duration_min ? Number(row.duration_min) * 60_000 : 7_200_000
@@ -852,7 +852,7 @@ trips.get('/', async (c) => {
   }
 
   const baseFilters = () => {
-    const parts: string[] = [notGeneratedTripSql('p'), ramblerPublishedVisibilitySql('p')]
+    const parts: string[] = [notGeneratedTripSql('p')]
     const values: unknown[] = []
     if (trailId) {
       parts.push(`p.trail_id = ?`)

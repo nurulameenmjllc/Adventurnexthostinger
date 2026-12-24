@@ -2048,10 +2048,9 @@ export async function seedHallDefaults(db: D1Database, at = Date.now()): Promise
     ['volunteers', 'Outstanding Volunteers', 2],
     ['leaders', 'Outstanding Hike Leaders', 3],
     ['explorers', 'Trail Explorers', 4],
-    ['rambler', 'RAMBLER Achievers', 5],
-    ['community', 'Special Community Achievements', 6],
-    ['annual', 'Annual Community Recognition', 7],
-    ['environment', 'Nature Guardians', 8],
+    ['community', 'Special Community Achievements', 5],
+    ['annual', 'Annual Community Recognition', 6],
+    ['environment', 'Nature Guardians', 7],
   ]
   const milestones: [string, string, string, number, number][] = [
     ['hikes-100', 'hikes', 'Century Hiker', 100, 1],
@@ -2384,9 +2383,6 @@ export function mapTrip(r: Row) {
     status: ((r.status as string | null) ?? 'open') as TripStatus,
     timezone: (r.timezone as string | null) ?? null,
     seriesId: (r.series_id as string | null) ?? null,
-    ramblerEditionId: (r.rambler_edition_id as string | null) ?? null,
-    ramblerArchived: Boolean(r.rambler_archived),
-    ramblerPublished: r.rambler_published === null || r.rambler_published === undefined ? null : Boolean(r.rambler_published),
     recurrence: ((r.recurrence as string | null) ?? 'none') as TripRecurrence,
     provenance: ((r.provenance as string | null) ?? 'member') as TripProvenance,
     createdAt: Number(r.created_at),
@@ -2500,7 +2496,6 @@ export const notSocialEventSql = (alias: string) => `NOT ${isSocialEventSql(alia
 export const notGeneratedTripSql = (alias: string) => `COALESCE(${alias}.provenance, 'member') <> 'generated'`
 
 /** Hide unpublished RAMBLER trips from public listings. */
-export const ramblerPublishedVisibilitySql = (alias: string) => `(${alias}.series_id IS NULL OR ${alias}.series_id <> 'rambler' OR EXISTS (SELECT 1 FROM rambler_editions e WHERE e.trip_id = ${alias}.id AND e.published = 1))`
 
 /**
  * A generated placeholder stands in for one trail on one past date, so it is
@@ -2804,9 +2799,6 @@ export const TRAIL_SELECT = `
 
 export const TRIP_SELECT = `
   SELECT p.*,
-    (SELECT e.id FROM rambler_editions e WHERE e.trip_id = p.id LIMIT 1) AS rambler_edition_id,
-    (SELECT e.archived FROM rambler_editions e WHERE e.trip_id = p.id LIMIT 1) AS rambler_archived,
-    (SELECT e.published FROM rambler_editions e WHERE e.trip_id = p.id LIMIT 1) AS rambler_published,
     t.name AS trail_name, t.region AS trail_region, t.difficulty AS trail_difficulty,
     t.distance_km AS trail_distance, t.elevation_m AS trail_elevation, t.duration_min AS trail_duration,
     t.wikiloc_url AS trail_wikiloc, t.parking_url AS trail_parking_url,
@@ -2818,7 +2810,7 @@ export const TRIP_SELECT = `
     EXISTS(SELECT 1 FROM rsvps r WHERE r.trip_id = p.id AND r.hiker_sub = ? AND r.status IN ('accepted', 'checked_in')) AS is_going,
     (p.organizer_sub = ?) AS is_organizer
   FROM trips p
-  JOIN trails t ON t.id = p.trail_id
+  LEFT JOIN trails t ON t.id = p.trail_id
   JOIN hikers h ON h.sub = p.organizer_sub
   LEFT JOIN (
     SELECT trip_id, COUNT(*) AS going_count
@@ -2838,7 +2830,7 @@ export const HIKES_SELECT = `SELECT h.*, t.name AS trail_name, t.region AS trail
   EXISTS(SELECT 1 FROM rsvps r WHERE r.trip_id = h.id AND r.hiker_sub = ? AND r.status IN ('accepted', 'checked_in')) AS is_going,
   (h.organizer_sub = ?) AS is_organizer
   FROM hikes h
-  JOIN trails t ON t.id = h.trail_id
+  LEFT JOIN trails t ON t.id = h.trail_id
   JOIN hikers organ ON organ.sub = h.organizer_sub
   LEFT JOIN (
     SELECT trip_id, COUNT(*) AS going_count
@@ -2859,7 +2851,7 @@ export const URBAN_HIKES_SELECT = `SELECT uh.*, t.name AS trail_name, t.region A
   EXISTS(SELECT 1 FROM rsvps r WHERE r.trip_id = uh.id AND r.hiker_sub = ? AND r.status IN ('accepted', 'checked_in')) AS is_going,
   (uh.organizer_sub = ?) AS is_organizer
   FROM urban_hikes uh
-  JOIN trails t ON t.id = uh.trail_id
+  LEFT JOIN trails t ON t.id = uh.trail_id
   JOIN hikers organ ON organ.sub = uh.organizer_sub
   LEFT JOIN (
     SELECT trip_id, COUNT(*) AS going_count

@@ -24,7 +24,6 @@ import { backupRoutes, backupStatus, scheduledBackup, type BackupStatus } from '
 import { storageStatsRoutes } from './routes/storage-stats'
 import { fetchAndParseFeed, getActiveFeeds, pruneOldArticles } from './services/rss.service'
 import { logRepairRoutes } from './log-repair'
-import { carpoolRoutes } from './routes/carpool'
 import { leaderRoutes } from './routes/leader'
 import { hallRoutes } from './routes/hall'
 import { photoMonth } from './routes/photo-month'
@@ -48,7 +47,6 @@ import { adminRequests } from './routes/admin-requests'
 import { juniorAdmin, juniorApproval } from './routes/junior'
 import { localAuthRoutes } from './local-auth'
 import { passport, publicPassportShare } from './routes/passport'
-import { rambler } from './routes/rambler'
 import { securityHeaders, withSecurityHeaders } from './security-headers'
 import { apiLimiter, freebuffAuthLimiter, rateLimit, rateLimitRequest } from './rate-limit'
 import { recordAudit, requestAuditMeta } from './audit'
@@ -96,7 +94,6 @@ app.get('/schedule/:id', servePage)
 // A trail page is often opened from a shared link or a bookmark, not in-app
 // navigation, so its address must serve the shell with a 200 like a hike does.
 app.get('/hikes/:id', servePage)
-app.get('/rambler/:editionId', servePage)
 app.get('/admin/registration-form', servePage)
 // The master admin dashboard is reached by a shared link or a bookmark too,
 // so its address must serve the shell like the other admin pages.
@@ -414,7 +411,6 @@ api.use('*', async (c, next) => {
 })
 api.route('/me', me)
 api.route('/passport', passport)
-api.route('/rambler', rambler)
 api.route('/avatars', avatars)
 api.route('/community', community)
 api.route('/social', socialAdmin)
@@ -422,7 +418,6 @@ api.route('/gallery', gallery)
 api.route('/achievements', achievements)
 api.route('/trails', trails)
 api.route('/trips', trips)
-api.route('/carpool', carpoolRoutes)
 api.route('/hall', hallRoutes)
 api.route('/leader', leaderRoutes)
 api.route('/photo-month', photoMonth)

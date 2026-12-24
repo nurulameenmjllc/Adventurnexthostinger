@@ -20,7 +20,6 @@ const sidebarOrder = [
     'Hikers',
   'Social media',
   'Photo Gallery',
-  'RAMBLER',
   'Hall of Fame',
   'News & Updates',
   'Hiking Levels',

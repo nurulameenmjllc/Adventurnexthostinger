@@ -20,7 +20,6 @@ import {
   useHikers,
   useMemberAchievements,
   useAchievements,
-  useMemberRambler,
   useHallMember,
   api,
 } from '../lib/api'
@@ -39,7 +38,6 @@ export function HikerProfile() {
 
   const memberAchievements = useMemberAchievements(sub)
   const memberStories = useAchievements({ author: sub, status: 'published', limit: 6, sort: 'latest' })
-  const memberRambler = useMemberRambler(sub)
   const hallMember = useHallMember(sub ?? null)
   const allHikers = useHikers()
 
@@ -629,30 +627,6 @@ export function HikerProfile() {
         )}
       </section>
 
-      {/* RAMBLER history: verified completions only. The server returns this
-          for the member themselves, staff, or members who opted in to public
-          activity — everyone else sees only the private note below. */}
-      {(memberRambler.data?.completions.length ?? 0) > 0 || isSelf ? (
-        <section className="mt-7">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[14px] font-semibold">{isSelf ? 'My RAMBLER history' : 'RAMBLER history'}</h2>
-            <Link to="/rambler" className="text-[12px] font-medium text-accent hover:underline">RAMBLER – The Annual Mountain Expedition</Link>
-          </div>
-          {(memberRambler.data?.completions.length ?? 0) === 0 ? (
-            <p className="mt-2 text-[12.5px] text-muted">No verified RAMBLER completions yet. Registered or attended does not count — only an organiser-verified finish appears here.</p>
-          ) : (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {(memberRambler.data?.completions ?? []).map((c) => (
-                <Link key={`${c.year}-${c.completedOn}`} to={`/rambler/${c.editionId}`} className="group rounded-card border border-[#17352a] bg-[linear-gradient(150deg,#14352a,#081a13)] p-4 text-[#f6f1e4]">
-                  <span className="block text-[10px] font-semibold uppercase tracking-[0.24em] text-[#c9b273]">RAMBLER finisher</span>
-                  <span className="mt-1 block text-[15px] font-bold group-hover:underline">{c.name}</span>
-                  <span className="mt-0.5 block text-[12px] text-[#a8bdb0]">Verified completion · {fullDate(new Date(`${c.completedOn}T00:00:00Z`).getTime())}</span>
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
-      ) : null}
 
       {/* Achievements gallery */}
       {achievements.length > 0 && (

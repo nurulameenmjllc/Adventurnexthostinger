@@ -233,20 +233,6 @@ describe('hall of fame', () => {
     expect(board.awards.find((entry) => entry.memberSub === 'century')).toMatchObject({ status: 'published', story: 'A happy day' })
   })
 
-  it('lists a RAMBLER finisher only when the finisher is verified', async () => {
-    run(`INSERT INTO rambler_editions (id, year, name, created_at, updated_at) VALUES ('r-2025', 2025, 'RAMBLER 2025', ?, ?)`, baseTime, baseTime)
-    run(`INSERT INTO rambler_finishers (id, edition_id, hiker_sub, completed_on, verified_by, verified_at, created_at, updated_at) VALUES ('f-1', 'r-2025', 'century', '2025-11-01', 'boss', ?, ?, ?)`, baseTime, baseTime, baseTime)
-    run(`INSERT INTO rambler_finishers (id, edition_id, hiker_sub, completed_on, verified_by, verified_at, created_at, updated_at) VALUES ('f-2', 'r-2025', 'organiser', '2025-11-01', 'boss', ?, ?, ?)`, baseTime, baseTime, baseTime)
-
-    let board = (await (await request(null, '')).json()) as HallBoard
-    expect(board.rambler.map((entry) => entry.memberSub).sort()).toEqual(['century', 'organiser'])
-
-    run(`UPDATE rambler_finishers SET revoked_at = ?, revoked_by = 'boss', revoke_reason = 'Not completed' WHERE id = 'f-2'`, baseTime)
-    board = (await (await request(null, '')).json()) as HallBoard
-    expect(board.rambler.map((entry) => entry.memberSub)).toEqual(['century'])
-    // The RAMBLER rows themselves are untouched.
-    expect(db.prepare(`SELECT COUNT(*) AS n FROM rambler_finishers`).get()).toMatchObject({ n: 2 })
-  })
 
   it('keeps a Junior Hiker out of the public wall', async () => {
     seedHikes('junior', 100)

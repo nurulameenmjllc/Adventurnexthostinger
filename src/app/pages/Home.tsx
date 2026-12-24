@@ -775,11 +775,6 @@ export function Home() {
                     Hall of Fame
                   </Link>
                 </li>
-                <li>
-                  <Link to="/rambler" className="text-[13px] text-white/70 transition-colors hover:text-white">
-                    RAMBLER Expedition
-                  </Link>
-                </li>
               </ul>
             </div>
           </div>

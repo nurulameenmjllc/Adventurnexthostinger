@@ -26,7 +26,6 @@ export interface HallCounts {
   trailDates: number[]
   ledHikes: number
   ledDates: number[]
-  ramblerEditions: number
 }
 
 /** The hikes a member actually attended, each counted once. */
@@ -69,30 +68,8 @@ export async function ledHikes(db: D1Database, memberSub: string): Promise<numbe
   return rows.map((row) => Number(row.meet_at))
 }
 
-export async function ramblerEditions(db: D1Database, memberSub: string, publicOnly = true): Promise<number> {
-  const row = await db
-    .prepare(
-      publicOnly
-        ? `SELECT COUNT(*) AS n FROM rambler_finishers f
-       JOIN rambler_editions e ON e.id = f.edition_id
-       JOIN hikers h ON h.sub = f.hiker_sub
-       WHERE f.hiker_sub = ? AND f.revoked_at IS NULL AND e.published = 1
-         AND (h.junior_status = 'adult'
-           OR ((h.junior_status IS NULL OR h.junior_status NOT IN ('pending_parent_approval','pending_verification','approved','rejected','consent_withdrawn','suspended','admin_override'))
-               AND NOT (date(h.date_of_birth) IS NOT NULL AND date(h.date_of_birth) = h.date_of_birth AND date(h.date_of_birth, '+18 years') > date('now')))
-           OR (h.junior_status IN ('pending_parent_approval','pending_verification','approved','rejected','consent_withdrawn','suspended','admin_override')
-               AND date(h.date_of_birth) IS NOT NULL AND date(h.date_of_birth) = h.date_of_birth AND date(h.date_of_birth, '+18 years') <= date('now')))`
-        : `SELECT COUNT(*) AS n FROM rambler_finishers f
-       JOIN rambler_editions e ON e.id = f.edition_id
-       WHERE f.hiker_sub = ? AND f.revoked_at IS NULL`,
-    )
-    .bind(memberSub)
-    .first<{ n: number }>()
-  return Number(row?.n ?? 0)
-}
-
 /** Everything the Hall of Fame needs about one member, from existing records. */
-export async function hallCounts(db: D1Database, memberSub: string, publicOnly = true): Promise<HallCounts> {
+export async function hallCounts(db: D1Database, memberSub: string): Promise<HallCounts> {
   const hikes = await verifiedHikes(db, memberSub)
   const hikeDates = hikes.map((hike) => hike.meetAt)
   const trailFirst = new Map<string, number>()
@@ -110,7 +87,6 @@ export async function hallCounts(db: D1Database, memberSub: string, publicOnly =
     trailDates,
     ledHikes: ledDates.length,
     ledDates,
-    ramblerEditions: await ramblerEditions(db, memberSub, publicOnly),
   }
 }
 

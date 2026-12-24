@@ -348,7 +348,6 @@ export const SITE_FIELDS: SiteField[] = [
   { key: 'showHikers', group: 'navigation', section: 'Hikes & people', label: 'Hikers', hint: 'Show the member directory in the menu.', type: 'toggle', value: '1' },
   { key: 'showSocial', group: 'navigation', section: 'Resources', label: 'Social media', hint: 'Show Social media in the menu.', type: 'toggle', value: '1' },
   { key: 'showGallery', group: 'navigation', section: 'Resources', label: 'Photo Gallery', hint: 'Show the Photo Gallery in the menu.', type: 'toggle', value: '1' },
-  { key: 'showRambler', group: 'navigation', section: 'Resources', label: 'RAMBLER', hint: 'Show RAMBLER, the annual mountain expedition, in the menu.', type: 'toggle', value: '1' },
   { key: 'showHallOfFame', group: 'navigation', section: 'Resources', label: 'Hall of Fame', hint: 'Show the Hall of Fame recognition gallery in the menu.', type: 'toggle', value: '1' },
   { key: 'showHallHome', group: 'home', section: 'Highlights', label: 'Hall of Fame highlight', hint: 'Show the latest Hall of Fame recognition on the home page.', type: 'toggle', value: '1' },
   { key: 'showNews', group: 'navigation', section: 'Resources', label: 'News & Updates', hint: 'Show News & Updates in the menu.', type: 'toggle', value: '1' },
