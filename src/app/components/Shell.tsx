@@ -115,14 +115,19 @@ function Wordmark({ name, slot = 'main' }: { name: string; slot?: 'main' | 'mobi
   return (
     <Link to="/" className="group flex min-w-0 items-center gap-3" aria-label="Adventur Next home">
       <BrandMark size={40} slot={slot} className="shrink-0 shadow-card transition-transform group-hover:scale-[1.05]" />
-      <span className="min-w-0 flex-1 leading-none">
+      <span className="min-w-0 flex flex-col leading-none">
         <span className="display block text-[18px] font-bold tracking-[-0.02em] text-pine sm:text-[19px] dark:text-white">
           {firstWord.toUpperCase()}
-          {rest && <span className="text-cta"> {rest.toUpperCase()}</span>}
         </span>
-        <span className="hidden items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.24em] text-muted sm:flex">
-          <span className="h-px w-3.5 bg-cta" aria-hidden />
-          Live • Love • Hike
+        {rest && (
+          <span className="display block text-[18px] font-bold tracking-[-0.02em] text-cta sm:text-[19px]">
+            {rest.toUpperCase()}
+          </span>
+        )}
+        <span className="mt-1.5 hidden flex-col items-center gap-0 text-[9px] font-semibold uppercase tracking-[0.24em] text-muted sm:flex">
+          <span className="whitespace-nowrap">Live •</span>
+          <span className="whitespace-nowrap">Love •</span>
+          <span className="whitespace-nowrap">Hike</span>
         </span>
       </span>
     </Link>
