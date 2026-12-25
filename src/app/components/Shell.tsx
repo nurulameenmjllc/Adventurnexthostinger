@@ -115,19 +115,13 @@ function Wordmark({ name, slot = 'main' }: { name: string; slot?: 'main' | 'mobi
   return (
     <Link to="/" className="group flex min-w-0 items-center gap-3" aria-label="Adventur Next home">
       <BrandMark size={40} slot={slot} className="shrink-0 shadow-card transition-transform group-hover:scale-[1.05]" />
-      <span className="min-w-0 flex flex-col leading-none">
-        <span className="display block text-[18px] font-bold tracking-[-0.02em] text-pine sm:text-[19px] dark:text-white">
+      <span className="min-w-0 flex-1 leading-none">
+        <span className="display block whitespace-nowrap text-[18px] font-bold tracking-[-0.02em] text-pine sm:text-[19px] dark:text-white">
           {firstWord.toUpperCase()}
+          {rest && <span className="text-cta"> {rest.toUpperCase()}</span>}
         </span>
-        {rest && (
-          <span className="display block text-[18px] font-bold tracking-[-0.02em] text-cta sm:text-[19px]">
-            {rest.toUpperCase()}
-          </span>
-        )}
-        <span className="mt-1.5 hidden flex-col items-center gap-0 text-[9px] font-semibold uppercase tracking-[0.24em] text-muted sm:flex">
-          <span className="whitespace-nowrap">Live •</span>
-          <span className="whitespace-nowrap">Love •</span>
-          <span className="whitespace-nowrap">Hike</span>
+        <span className="mt-1.5 hidden items-center gap-1.5 whitespace-nowrap text-[9px] font-semibold uppercase tracking-[0.24em] text-muted sm:flex">
+          Live • Love • Hike
         </span>
       </span>
     </Link>
@@ -187,7 +181,7 @@ export function Shell() {
   // `drawer` reserves room for the close button that only the mobile drawer has.
   const sidebar = (drawer = false) => (
     <div className={cx('flex flex-col px-3.5', drawer ? 'min-h-full py-2.5' : 'py-4')}>
-      <div className={cx('flex items-center justify-between', drawer ? 'pl-2 pr-10' : 'px-1.5')}>
+      <div className={cx('flex items-center justify-between', drawer ? 'pl-2 pr-10' : 'pl-1.5 pr-0')}>
         <Wordmark name={siteName} />
         {!drawer && <MemberNotificationBell />}
         {(me?.user.isAdmin || me?.user.isMasterAdmin) && !drawer && <NotificationBell />}
