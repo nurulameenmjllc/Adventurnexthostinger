@@ -1,5 +1,6 @@
 import { Bell, X } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -18,6 +19,7 @@ export function MemberNotificationBell() {
   const { data: unread } = useMemberUnreadCount(true)
   const { data: list } = useMemberNotifications(open)
   const panelRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
 
   const count = unread?.count ?? 0
   const items = list?.items ?? []
@@ -25,7 +27,8 @@ export function MemberNotificationBell() {
   useEffect(() => {
     if (!open) return
     function handleClick(e: MouseEvent) {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+      const target = e.target as Node
+      if (!panelRef.current?.contains(target) && !menuRef.current?.contains(target)) {
         setOpen(false)
       }
     }
@@ -61,8 +64,8 @@ export function MemberNotificationBell() {
         )}
       </button>
 
-      {open && (
-        <div className="fixed right-0 top-4 left-1/2 -translate-x-1/2 max-h-[calc(100vh-4rem)] overflow-y-auto rounded-card border border-line bg-bg shadow-dialog z-50 w-[min(22rem,calc(100vw-1.5rem))]">
+      {open && createPortal(
+        <div ref={menuRef} className="fixed right-0 top-4 left-1/2 -translate-x-1/2 max-h-[calc(100vh-4rem)] overflow-y-auto rounded-card border border-line bg-bg shadow-dialog z-50 w-[min(22rem,calc(100vw-1.5rem))]">
           <div className="flex items-center justify-between border-b border-line px-3 py-2">
             <span className="text-[13px] font-semibold">Notifications</span>
             <button
@@ -122,7 +125,8 @@ export function MemberNotificationBell() {
               Mark all as read
             </button>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )
