@@ -183,8 +183,7 @@ export function Shell() {
     <div className={cx('flex flex-col px-3.5', drawer ? 'min-h-full py-2.5' : 'py-4')}>
       <div className={cx('flex items-center justify-between', drawer ? 'pl-2 pr-10' : 'pl-1.5 pr-0')}>
         <Wordmark name={siteName} />
-        {!drawer && <MemberNotificationBell />}
-        {(me?.user.isAdmin || me?.user.isMasterAdmin) && !drawer && <NotificationBell />}
+        {!drawer && (me?.user.isAdmin || me?.user.isMasterAdmin ? <NotificationBell /> : <MemberNotificationBell />)}
       </div>
 
       {me?.user.isAdmin && (
@@ -293,8 +292,7 @@ export function Shell() {
           <Wordmark name={siteName} slot="mobile" />
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {<MemberNotificationBell />}
-          {(me?.user.isAdmin || me?.user.isMasterAdmin) && <NotificationBell />}
+          {me?.user.isAdmin || me?.user.isMasterAdmin ? <NotificationBell /> : <MemberNotificationBell />}
           <ThemeToggle compact />
           <Link to={`/hikers/${encodeURIComponent(me?.hiker.sub ?? '')}`} aria-label="Your profile" className="grid size-8 place-items-center">
             {me ? <Avatar name={me.hiker.name} hue={me.hiker.hue} src={avatarUrl(me.hiker) ?? me.hiker.picture} size={26} /> : <span className="size-6" />}
