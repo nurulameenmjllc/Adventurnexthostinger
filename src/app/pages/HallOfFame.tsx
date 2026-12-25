@@ -1,26 +1,29 @@
 import {
+  ArrowRight,
   Award,
   CalendarDays,
+  Compass,
   Crown,
   Download,
+  Leaf,
   Mountain,
   Search,
   ShieldCheck,
-  Leaf,
   Sparkles,
   Star,
   Trophy,
   Users,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 
 import {
-  HALL_CATEGORY_HINTS,
   HALL_CATEGORY_LABELS,
   type HallAward,
   type HallBoard,
   type HallCategoryKey,
+  type HallMilestone,
 } from '../../shared/hall-of-fame'
 import {
   nominateForHall,
@@ -42,12 +45,13 @@ import { avatarUrl, formatDateDMY } from '../lib/format'
  * HALL OF FAME.
  *
  * The wall shows only awards the community verified and the member agreed to
- * publish. Hike numbers come from verified attendance; RAMBLER rows come from
- * the RAMBLER records; badges stay on the member profile. Nothing is copied.
+ * publish. Hike numbers come from verified attendance; badges stay on the
+ * member profile. Nothing is copied.
  */
 
-const FOREST = 'bg-[#0d2419]'
-const GOLD = 'text-[#d8b45a]'
+const FOREST = 'bg-[#0b2419]'
+const GOLD_TEXT = 'text-[#d8b45a]'
+const GOLD_ACCENT = 'text-[#b8903f]'
 const GOLD_BORDER = 'border-[#d8b45a]/35'
 
 const CATEGORY_ICON: Record<HallCategoryKey, typeof Trophy> = {
@@ -63,36 +67,79 @@ const CATEGORY_ICON: Record<HallCategoryKey, typeof Trophy> = {
 const date = (value: number | null | undefined) =>
   value == null ? '—' : formatDateDMY(value)
 
+const profilePath = (sub: string) => `/hikers/${encodeURIComponent(sub)}`
+
 function Emblem({ award, size = 44 }: { award: HallAward; size?: number }) {
   const Icon = CATEGORY_ICON[award.category] ?? Trophy
   return (
     <span
-      className={`grid shrink-0 place-items-center rounded-full border ${GOLD_BORDER} bg-[#122e21] ${GOLD}`}
+      className={`grid shrink-0 place-items-center rounded-full border ${GOLD_BORDER} bg-[#122e21] ${GOLD_TEXT}`}
       style={{ width: size, height: size }}
+      aria-hidden
     >
       <Icon style={{ width: size * 0.45, height: size * 0.45 }} />
     </span>
   )
 }
 
+function SectionHeading({
+  eyebrow,
+  title,
+  subtitle,
+  action,
+}: {
+  eyebrow?: string
+  title: string
+  subtitle?: string
+  action?: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        {eyebrow && <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">{eyebrow}</p>}
+        <h2 className="display mt-1 text-[24px] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[27px]">{title}</h2>
+        {subtitle && <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-muted">{subtitle}</p>}
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  )
+}
+
 function AwardCard({ award, onOpen, onCertificate }: { award: HallAward; onOpen: () => void; onCertificate: () => void }) {
   return (
-    <article className={`group rounded-card border ${GOLD_BORDER} bg-surface p-4 transition hover:-translate-y-0.5 hover:shadow-card`}>
+    <article className="group flex flex-col rounded-card border border-line bg-surface p-4 shadow-card transition hover:-translate-y-0.5 hover:border-[#d8b45a]/50 hover:shadow-pop">
       <div className="flex items-start gap-3">
-        <Emblem award={award} />
+        <Link to={profilePath(award.memberSub)} className="shrink-0 rounded-full" aria-label={`Open ${award.memberName}'s profile`}>
+          <Avatar name={award.memberName} hue={award.hue} src={award.picture ?? undefined} size={46} />
+        </Link>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-semibold">{award.memberName}</p>
-          <p className={`text-[12px] font-medium ${GOLD}`}>{award.title}</p>
-          <p className="text-[11px] text-muted">
+          <Link
+            to={profilePath(award.memberSub)}
+            className="block truncate text-[14px] font-semibold leading-snug transition-colors hover:text-accent hover:underline"
+          >
+            {award.memberName}
+          </Link>
+          <p className={`mt-0.5 text-[12px] font-semibold ${GOLD_ACCENT}`}>{award.title}</p>
+          <p className="mt-0.5 text-[11px] text-muted">
             {award.membershipNumber ? `${award.membershipNumber} · ` : ''}
             {date(award.achievedAt)}
           </p>
         </div>
-        <Avatar name={award.memberName} hue={award.hue} src={award.picture ?? undefined} size={38} />
+        <Emblem award={award} size={36} />
       </div>
-      {award.story && <p className="mt-2 line-clamp-3 text-[12px] italic text-muted">“{award.story}”</p>}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" variant="secondary" onClick={onOpen}>View profile</Button>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] font-medium text-muted">
+          {HALL_CATEGORY_LABELS[award.category]}
+        </span>
+        {award.hikeCount != null && (
+          <span className="metric rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] font-medium text-muted">
+            {award.hikeCount} verified hikes
+          </span>
+        )}
+      </div>
+      {award.story && <p className="mt-2.5 line-clamp-3 text-[12px] italic leading-relaxed text-muted">“{award.story}”</p>}
+      <div className="mt-auto flex flex-wrap gap-2 pt-3.5">
+        <Button size="sm" variant="secondary" onClick={onOpen}>Hall record</Button>
         <Button size="sm" variant="ghost" onClick={onCertificate}><Download className="size-3.5" /> Certificate</Button>
       </div>
     </article>
@@ -158,11 +205,11 @@ function CertificateDialog({ award, onClose }: { award: HallAward | null; onClos
       footer={<Button variant="primary" onClick={download}><Download className="size-4" /> Download PNG</Button>}
     >
       <div className={`rounded-card border ${GOLD_BORDER} ${FOREST} p-6 text-center text-[#f4efe2]`}>
-        <p className={`text-[11px] font-semibold tracking-[0.3em] ${GOLD}`}>ADVENTUR NEXT</p>
+        <p className={`text-[11px] font-semibold tracking-[0.3em] ${GOLD_TEXT}`}>ADVENTUR NEXT</p>
         <p className="text-[9px] tracking-[0.35em] text-[#b9b2a2]">LIVE • LOVE • HIKE</p>
         <p className="mt-4 text-[10px] tracking-[0.3em] text-[#b9b2a2]">HALL OF FAME</p>
         <p className="mt-3 text-[22px] font-semibold leading-tight">{award.memberName}</p>
-        <p className={`mt-1 text-[14px] font-medium ${GOLD}`}>{award.title}</p>
+        <p className={`mt-1 text-[14px] font-medium ${GOLD_TEXT}`}>{award.title}</p>
         <p className="mt-2 text-[11.5px] text-[#cfc8b8]">
           {date(award.achievedAt)}{award.hikeCount != null ? ` · ${award.hikeCount} verified hikes` : ''}
         </p>
@@ -176,7 +223,7 @@ function MemberDialog({ sub, onClose }: { sub: string | null; onClose: () => voi
   const { profile, isLoading } = useHallMember(sub)
   if (!sub) return null
   return (
-    <Dialog open onClose={onClose} title="Hall of Fame profile" width={560}>
+    <Dialog open onClose={onClose} title="Hall of Fame record" width={560}>
       {isLoading || !profile
         ? <Skeleton className="h-40 rounded-card" />
         : (
@@ -191,10 +238,10 @@ function MemberDialog({ sub, onClose }: { sub: string | null; onClose: () => voi
                 </p>
               </div>
             </div>
-            <dl className="grid grid-cols-2 gap-2 text-[12.5px] sm:grid-cols-4">
-              <div className="rounded-tile bg-surface-2 p-2.5"><dt className="text-[10.5px] text-muted">Verified hikes</dt><dd className="text-[16px] font-semibold">{profile.verifiedHikes}</dd></div>
-              <div className="rounded-tile bg-surface-2 p-2.5"><dt className="text-[10.5px] text-muted">Trails</dt><dd className="text-[16px] font-semibold">{profile.distinctTrails}</dd></div>
-              <div className="rounded-tile bg-surface-2 p-2.5"><dt className="text-[10.5px] text-muted">Hikes led</dt><dd className="text-[16px] font-semibold">{profile.ledHikes}</dd></div>
+            <dl className="grid grid-cols-2 gap-2 text-[12.5px] sm:grid-cols-3">
+              <div className="rounded-tile bg-surface-2 p-2.5"><dt className="text-[10.5px] text-muted">Verified hikes</dt><dd className="metric text-[16px] font-semibold">{profile.verifiedHikes}</dd></div>
+              <div className="rounded-tile bg-surface-2 p-2.5"><dt className="text-[10.5px] text-muted">Trails</dt><dd className="metric text-[16px] font-semibold">{profile.distinctTrails}</dd></div>
+              <div className="rounded-tile bg-surface-2 p-2.5"><dt className="text-[10.5px] text-muted">Hikes led</dt><dd className="metric text-[16px] font-semibold">{profile.ledHikes}</dd></div>
             </dl>
             <div>
               <h3 className="text-[12px] font-semibold">Recognitions</h3>
@@ -223,7 +270,9 @@ function MemberDialog({ sub, onClose }: { sub: string | null; onClose: () => voi
             <p className="text-[11px] text-muted">
               Hikes are counted from verified attendance only. Private contact details are never shown here.
             </p>
-            <Link to={`/hikers/${encodeURIComponent(profile.sub)}`} className="text-[12.5px] font-semibold text-accent">Open the full member profile</Link>
+            <Link to={profilePath(profile.sub)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-accent hover:underline">
+              Open the full member profile <ArrowRight className="size-3.5" />
+            </Link>
           </div>
         )}
     </Dialog>
@@ -449,10 +498,62 @@ function AdminPanel({ board }: { board: HallBoard }) {
   )
 }
 
+const LADDER_GROUPS: { category: HallCategoryKey; title: string; icon: typeof Trophy }[] = [
+  { category: 'hikes', title: 'Hiking milestones', icon: Mountain },
+  { category: 'leaders', title: 'Leader milestones', icon: ShieldCheck },
+  { category: 'explorers', title: 'Trail exploration', icon: Compass },
+]
+
+function MilestoneLadder({ milestones }: { milestones: HallMilestone[] }) {
+  const groups = LADDER_GROUPS.map((group) => ({
+    ...group,
+    steps: milestones
+      .filter((milestone) => milestone.category === group.category && milestone.active)
+      .sort((a, b) => a.threshold - b.threshold),
+  })).filter((group) => group.steps.length > 0)
+  if (groups.length === 0) return null
+
+  return (
+    <div className="mt-3 grid gap-3 sm:grid-cols-3">
+      {groups.map((group) => {
+        const Icon = group.icon
+        return (
+          <div key={group.category} className="rounded-card border border-line bg-surface p-4 shadow-card">
+            <h3 className="flex items-center gap-2 text-[12.5px] font-semibold">
+              <span className={`grid size-7 place-items-center rounded-full bg-surface-2 ${GOLD_ACCENT}`}>
+                <Icon className="size-3.5" />
+              </span>
+              {group.title}
+            </h3>
+            <ol className="mt-3 space-y-1.5">
+              {group.steps.map((step) => (
+                <li key={step.key} className="flex items-center gap-2 text-[12px]">
+                  <span className="metric w-9 shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-center text-[11px] font-semibold text-fg">
+                    {step.threshold}
+                  </span>
+                  <span className="min-w-0 truncate text-muted">{step.label}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function progressToNext(count: number, nextThreshold: number, hikeSteps: HallMilestone[]): number {
+  const reached = hikeSteps.filter((step) => step.threshold <= count).sort((a, b) => b.threshold - a.threshold)[0]?.threshold ?? 0
+  const span = nextThreshold - reached
+  if (span <= 0) return 100
+  return Math.max(0, Math.min(100, Math.round(((count - reached) / span) * 100)))
+}
+
 export function HallOfFame() {
-  const { board, isLoading } = useHall()
+  const { board, isLoading, isError } = useHall()
   const me = useMe()
   const toast = useToast()
+  const queryClient = useQueryClient()
   const [openAward, setOpenAward] = useState<HallAward | null>(null)
   const [certificate, setCertificate] = useState<HallAward | null>(null)
   const [memberSub, setMemberSub] = useState<string | null>(null)
@@ -471,48 +572,78 @@ export function HallOfFame() {
     })
   }, [board, categoryFilter, yearFilter, search])
 
-  if (isLoading || !board) {
-    return <div className="mx-auto max-w-5xl px-4 py-10"><Skeleton className="h-64 rounded-card" /></div>
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 pb-16">
+        <Skeleton className="mt-4 h-72 rounded-card" />
+        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} className="h-44 rounded-card" />)}
+        </div>
+      </div>
+    )
+  }
+
+  if (isError || !board) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16">
+        <Card className="p-2">
+          <EmptyState
+            icon={<Trophy className="size-6" />}
+            title="The Hall of Fame could not load"
+            description="Check your connection and try again."
+            action={
+              <Button variant="secondary" onClick={() => void queryClient.invalidateQueries({ queryKey: ['hall'] })}>
+                Try again
+              </Button>
+            }
+          />
+        </Card>
+      </div>
+    )
   }
 
   const century = board.hikers.filter((hiker) => hiker.hikeCount >= 100)
   const activeCategories = board.categories.filter((category) => category.active)
   const awardsByCategory = (key: HallCategoryKey) => board.awards.filter((award) => award.category === key)
+  const hikeSteps = board.milestones
+    .filter((milestone) => milestone.category === 'hikes' && milestone.active)
+    .sort((a, b) => a.threshold - b.threshold)
+  const leaderBoard = board.hikers.slice(0, 12)
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16">
-      <section className={`relative mt-4 overflow-hidden rounded-card ${FOREST} px-5 py-10 text-[#f4efe2] sm:px-10 sm:py-14`}>
-        <div className="pointer-events-none absolute inset-0 opacity-25" aria-hidden>
-          <div className="absolute -right-10 bottom-0 h-56 w-72 rounded-t-full bg-[#1d4a33]" />
-          <div className="absolute right-24 bottom-0 h-40 w-56 rounded-t-full bg-[#173d2a]" />
-          <div className="absolute -left-8 bottom-0 h-32 w-48 rounded-t-full bg-[#16382a]" />
-        </div>
+      <section className={`relative mt-4 overflow-hidden rounded-card border border-[#d8b45a]/25 ${FOREST} px-5 py-9 text-[#f4efe2] shadow-card sm:px-10 sm:py-12 lg:py-14`}>
+        <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-48 w-full opacity-80" viewBox="0 0 900 220" preserveAspectRatio="none" aria-hidden>
+          <circle cx="760" cy="42" r="58" fill="#d8b45a" opacity="0.16" />
+          <path d="M0 220 L170 96 L280 160 L420 62 L560 176 L680 104 L820 190 L900 150 L900 220Z" fill="#123326" />
+          <path d="M0 220 L130 166 L250 192 L390 128 L520 198 L660 150 L760 200 L900 168 L900 220Z" fill="#0a2017" />
+        </svg>
         <div className="relative">
-          <p className={`text-[11px] font-semibold tracking-[0.35em] ${GOLD}`}>HALL OF FAME</p>
-          <h1 className="mt-3 max-w-2xl text-[26px] font-semibold leading-tight sm:text-[34px]">
-            More than miles. More than mountains. A community of achievers.
+          <p className={`flex items-center gap-2 text-[11px] font-semibold tracking-[0.32em] ${GOLD_TEXT}`}>
+            <Trophy className="size-4" aria-hidden /> HALL OF FAME
+          </p>
+          <h1 className="display mt-3 max-w-3xl text-[34px] font-bold leading-[0.95] text-[#f8f3e6] sm:text-[50px]">
+            More than miles. More than mountains.
           </h1>
-          <p className="mt-4 max-w-xl text-[13.5px] leading-relaxed text-[#d7d0c0]">
-            Every mountain has a story. Every achievement has a person behind it.
+          <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed text-[#d7d0c0] sm:text-[14.5px]">
+            Celebrating the hikers, leaders and volunteers who make ADVENTUR NEXT more than a hiking group.
+            Hiking numbers come from verified attendance. Every other recognition is reviewed and confirmed by the community.
           </p>
-          <p className="mt-1 max-w-xl text-[13.5px] leading-relaxed text-[#d7d0c0]">
-            Celebrating the people who make ADVENTUR NEXT more than a hiking group.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-2">
+          <div className="mt-6 flex flex-wrap items-center gap-2">
             <Button variant="primary" onClick={() => setNominateOpen(true)}><Sparkles className="size-4" /> Suggest a member</Button>
-            <a href="#century" className={`inline-flex items-center gap-1.5 rounded-control border ${GOLD_BORDER} px-3 py-2 text-[12.5px] font-semibold ${GOLD}`}>
-              <Mountain className="size-4" /> Century Hikers
+            <a href="#recognitions" className={`inline-flex h-9 items-center gap-1.5 rounded-control border ${GOLD_BORDER} px-3.5 text-[13px] font-semibold ${GOLD_TEXT} transition-colors hover:bg-white/5`}>
+              Explore recognitions <ArrowRight className="size-4" />
             </a>
           </div>
-          <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <dl className="mt-8 grid max-w-2xl gap-2 sm:grid-cols-3 sm:gap-3">
             {[
-              ['Members with verified hikes', board.stats.members],
-              ['Century Hikers', board.stats.centuryHikers],
-              ['Published awards', board.stats.awards],
+              ['Hikers with verified hikes', board.stats.members],
+              ['Century hikers', board.stats.centuryHikers],
+              ['Published recognitions', board.stats.awards],
             ].map(([label, value]) => (
-              <div key={String(label)} className="rounded-tile border border-white/10 bg-white/5 px-3 py-2.5">
+              <div key={String(label)} className="flex items-center justify-between gap-3 rounded-tile border border-white/10 bg-white/5 px-3 py-2.5 sm:block">
                 <dt className="text-[10.5px] uppercase tracking-wide text-[#b9b2a2]">{label}</dt>
-                <dd className="mt-0.5 text-[20px] font-semibold">{value}</dd>
+                <dd className="metric mt-0.5 text-[24px] font-semibold leading-none text-[#f8f3e6]">{value}</dd>
               </div>
             ))}
           </dl>
@@ -521,15 +652,25 @@ export function HallOfFame() {
 
       {board.myAwards.length > 0 && (
         <Card className="mt-6 p-4 sm:p-5">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold"><Award className="size-4" /> Your recognitions</h2>
-          <p className="mt-1 text-[12px] text-muted">Publish an award when you are ready. A Junior Hiker needs a parent or guardian.</p>
-          <ul className="mt-3 space-y-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-[14px] font-semibold"><Award className={`size-4 ${GOLD_ACCENT}`} /> Your recognitions</h2>
+              <p className="mt-1 text-[12px] text-muted">Publish an award when you are ready. A Junior Hiker needs a parent or guardian.</p>
+            </div>
+          </div>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {board.myAwards.map((award) => (
-              <li key={award.id} className="flex flex-wrap items-center gap-2 rounded-tile bg-surface-2 p-2.5">
+              <li key={award.id} className="flex flex-wrap items-center gap-2 rounded-tile border border-line bg-surface-2 p-2.5">
                 <Emblem award={award} size={32} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium">{award.title}</span>
-                  <span className="block text-[11px] text-muted">{date(award.achievedAt)} · {award.status}</span>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                    {date(award.achievedAt)}
+                    <span>·</span>
+                    <Badge tone={award.status === 'published' ? 'success' : award.status === 'revoked' ? 'danger' : 'warning'}>
+                      {award.status === 'published' ? 'Published' : award.status === 'revoked' ? 'Revoked' : 'Not published'}
+                    </Badge>
+                  </span>
                 </span>
                 {award.status !== 'published' && award.status !== 'revoked' && (
                   <Button
@@ -554,131 +695,265 @@ export function HallOfFame() {
         </Card>
       )}
 
-      <section id="century" className="mt-8">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[16px] font-semibold">CENTURY HIKERS — 100 HIKES CLUB</h2>
-          <span className="text-[11.5px] text-muted">Verified attendance only</span>
+      <section id="recognitions" className="mt-10 scroll-mt-20">
+        <SectionHeading
+          eyebrow="Explore"
+          title="Recognition categories"
+          subtitle="The ways ADVENTUR NEXT celebrates its members. Open a category to see the verified recognitions."
+        />
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {activeCategories.map((category) => {
+            const Icon = CATEGORY_ICON[category.key] ?? Trophy
+            const count = awardsByCategory(category.key).length
+            return (
+              <a
+                key={category.key}
+                href={`#category-${category.key}`}
+                className="group flex items-start gap-3 rounded-card border border-line bg-surface p-3 shadow-card transition hover:-translate-y-0.5 hover:border-[#d8b45a]/50 hover:shadow-pop"
+              >
+                <span className={`grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 ${GOLD_ACCENT}`}>
+                  <Icon className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12.5px] font-semibold leading-snug transition-colors group-hover:text-accent">{category.label}</span>
+                  <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-muted">{category.hint}</span>
+                </span>
+                <span className="metric shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-muted">{count}</span>
+              </a>
+            )
+          })}
         </div>
+      </section>
+
+      <section className="mt-10">
+        <SectionHeading
+          eyebrow="Achievement ladder"
+          title="How members climb"
+          subtitle="The active milestones on record. Steps are confirmed by verified attendance or completed hikes."
+        />
+        <MilestoneLadder milestones={board.milestones} />
+      </section>
+
+      <section id="century" className="mt-10 scroll-mt-20">
+        <SectionHeading
+          eyebrow="Leading hikers"
+          title="Century Hikers"
+          subtitle="Members with 100 or more verified ADVENTUR NEXT hikes. A cancelled, postponed or unmarked hike never counts."
+          action={<span className="rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-muted">Verified attendance only</span>}
+        />
         {century.length === 0
           ? (
-            <EmptyState
-              icon={<Mountain className="size-6" />}
-              title="The first Century Hiker is on the way"
-              description="A member joins this gallery after 100 verified hikes. Every hike counts once."
-            />
+            <Card className="mt-3">
+              <EmptyState
+                icon={<Mountain className="size-6" />}
+                title="The first Century Hiker is on the way"
+                description="A member joins this gallery after 100 verified hikes. Every hike counts once."
+              />
+            </Card>
           )
           : (
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {century.map((hiker) => {
-                const top = board.milestones
-                  .filter((milestone) => milestone.category === 'hikes' && milestone.active && milestone.threshold <= hiker.hikeCount)
-                  .sort((a, b) => b.threshold - a.threshold)[0]
+              {century.map((hiker, index) => {
+                const top = hikeSteps.filter((milestone) => milestone.threshold <= hiker.hikeCount).sort((a, b) => b.threshold - a.threshold)[0]
+                const progress = hiker.nextMilestone ? progressToNext(hiker.hikeCount, hiker.nextMilestone.threshold, hikeSteps) : null
                 return (
-                  <button
-                    key={hiker.sub}
-                    type="button"
-                    onClick={() => setMemberSub(hiker.sub)}
-                    className={`rounded-card border ${GOLD_BORDER} bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:shadow-card`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className={`grid size-12 place-items-center rounded-full border ${GOLD_BORDER} bg-[#122e21] ${GOLD}`}>
-                        <Crown className="size-6" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-[14px] font-semibold">{hiker.name}</p>
-                        <p className={`text-[12px] font-medium ${GOLD}`}>{top?.label ?? 'Century Hiker'}</p>
+                  <article key={hiker.sub} className={`relative flex flex-col overflow-hidden rounded-card border ${GOLD_BORDER} bg-surface p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-pop`}>
+                    <span className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#d8b45a]/10 to-transparent" aria-hidden />
+                    <div className="relative flex items-start gap-3">
+                      <Link to={profilePath(hiker.sub)} className="shrink-0 rounded-full" aria-label={`Open ${hiker.name}'s profile`}>
+                        <Avatar name={hiker.name} hue={hiker.hue} src={hiker.picture ?? undefined} size={50} />
+                      </Link>
+                      <div className="min-w-0 flex-1">
+                        <Link to={profilePath(hiker.sub)} className="block truncate text-[14.5px] font-semibold leading-snug transition-colors hover:text-accent hover:underline">
+                          {hiker.name}
+                        </Link>
+                        <p className={`mt-0.5 text-[12px] font-semibold ${GOLD_ACCENT}`}>{top?.label ?? 'Century Hiker'}</p>
+                        <p className="mt-0.5 text-[11px] text-muted">First hike {date(hiker.firstHikeAt)}</p>
                       </div>
+                      <span
+                        className={`metric shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${index === 0 ? 'bg-[#d8b45a] text-[#0b2419]' : 'bg-surface-2 text-muted'}`}
+                        title={`Rank ${index + 1}`}
+                      >
+                        #{index + 1}
+                      </span>
                     </div>
-                    <p className="mt-3 text-[12px] text-muted">
-                      {hiker.hikeCount} verified hikes · first on {date(hiker.firstHikeAt)}
-                    </p>
-                    {hiker.nextMilestone && (
-                      <p className="mt-1 text-[11.5px] text-muted">Next: {hiker.nextMilestone.label} at {hiker.nextMilestone.threshold}</p>
+                    <div className="relative mt-4 flex items-baseline gap-1.5">
+                      <span className="metric text-[30px] font-bold leading-none">{hiker.hikeCount}</span>
+                      <span className="text-[11.5px] font-medium uppercase tracking-wide text-muted">verified hikes</span>
+                    </div>
+                    {hiker.nextMilestone ? (
+                      <div className="relative mt-3">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-muted">
+                          <span>Next: {hiker.nextMilestone.label}</span>
+                          <span className="metric">{hiker.hikeCount}/{hiker.nextMilestone.threshold}</span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
+                          <div className="h-full rounded-full bg-[#d8b45a]" style={{ width: `${progress ?? 0}%` }} />
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="relative mt-3 text-[11px] font-medium text-success">Top milestone reached</p>
                     )}
-                  </button>
+                    <div className="relative mt-4">
+                      <Button size="sm" variant="secondary" onClick={() => setMemberSub(hiker.sub)}>Hall record</Button>
+                    </div>
+                  </article>
                 )
               })}
             </div>
           )}
       </section>
 
-      {activeCategories.map((category) => {
-        const awards = awardsByCategory(category.key)
-        const Icon = CATEGORY_ICON[category.key] ?? Trophy
-        return (
-          <section key={category.key} className="mt-8">
-            <h2 className="flex items-center gap-2 text-[15px] font-semibold"><Icon className="size-4" /> {category.label}</h2>
-            <p className="mt-1 text-[12px] text-muted">{HALL_CATEGORY_HINTS[category.key]}</p>
-            {awards.length === 0
-              ? <p className="mt-2 rounded-tile bg-surface-2 px-3 py-2 text-[12px] text-muted">No verified recognition yet.</p>
-              : (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {awards.map((award) => (
-                    <AwardCard
-                      key={award.id}
-                      award={award}
-                      onOpen={() => setMemberSub(award.memberSub)}
-                      onCertificate={() => setCertificate(award)}
-                    />
-                  ))}
-                </div>
-              )}
-          </section>
-        )
-      })}
-
-      <section className="mt-8">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold"><CalendarDays className="size-4" /> Recognition timeline</h2>
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          <Select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value as 'all' | HallCategoryKey)}>
-            <option value="all">All categories</option>
-            {board.categories.map((category) => <option key={category.key} value={category.key}>{category.label}</option>)}
-          </Select>
-          <Select value={yearFilter} onChange={(event) => setYearFilter(event.target.value)}>
-            <option value="all">All years</option>
-            {board.years.map((year) => <option key={year} value={String(year)}>{year}</option>)}
-          </Select>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-faint" />
-            <Input className="pl-8" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Member or award" />
-          </div>
-        </div>
-        {timeline.length === 0
-          ? <p className="mt-3 rounded-tile bg-surface-2 px-3 py-2 text-[12px] text-muted">No recognition matches these filters.</p>
+      <section className="mt-10">
+        <SectionHeading
+          eyebrow="Leaderboard"
+          title="The climb to the next milestone"
+          subtitle="Hikers ordered by verified hikes. Each row shows the next active milestone on the ladder."
+        />
+        {leaderBoard.length === 0
+          ? (
+            <p className="mt-3 rounded-tile border border-dashed border-line px-4 py-3 text-[12px] text-muted">
+              No verified hikes are on record yet. Hikers appear here after their first verified hike.
+            </p>
+          )
           : (
-            <ol className="mt-3 space-y-2">
-              {timeline.map((entry) => (
-                <li key={entry.id} className="flex items-center gap-3 rounded-tile bg-surface-2 px-3 py-2">
-                  <span className={`text-[11px] font-semibold ${GOLD}`}>{entry.year}</span>
-                  <button type="button" className="min-w-0 flex-1 truncate text-left text-[12.5px]" onClick={() => setMemberSub(entry.memberSub)}>
-                    {entry.memberName} · {entry.title}
-                  </button>
-                  <span className="shrink-0 text-[11px] text-muted">{date(entry.achievedAt)}</span>
-                </li>
-              ))}
+            <ol className="mt-3 overflow-hidden rounded-card border border-line bg-surface shadow-card">
+              {leaderBoard.map((hiker, index) => {
+                const progress = hiker.nextMilestone ? progressToNext(hiker.hikeCount, hiker.nextMilestone.threshold, hikeSteps) : null
+                return (
+                  <li key={hiker.sub} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/70 px-3 py-2.5 last:border-b-0 sm:px-4">
+                    <span className="metric w-5 shrink-0 text-center text-[11px] font-semibold text-faint">{index + 1}</span>
+                    <Avatar name={hiker.name} hue={hiker.hue} src={hiker.picture ?? undefined} size={30} />
+                    <Link to={profilePath(hiker.sub)} className="min-w-0 flex-1 truncate text-[13px] font-medium transition-colors hover:text-accent hover:underline">
+                      {hiker.name}
+                    </Link>
+                    <span className="metric shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11.5px] font-semibold">{hiker.hikeCount}</span>
+                    <span className="w-full pl-8 text-[11px] text-muted sm:w-44 sm:pl-0 sm:text-right">
+                      {hiker.nextMilestone ? (
+                        <>
+                          Next: {hiker.nextMilestone.label} <span className="metric">({hiker.nextMilestone.threshold})</span>
+                          <span className="ml-2 inline-block h-1 w-12 overflow-hidden rounded-full bg-surface-2 align-middle">
+                            <span className="block h-full rounded-full bg-[#d8b45a]" style={{ width: `${progress ?? 0}%` }} />
+                          </span>
+                        </>
+                      ) : (
+                        'All milestones reached'
+                      )}
+                    </span>
+                  </li>
+                )
+              })}
             </ol>
           )}
       </section>
 
-      <section className="mt-8">
-        <h2 className="text-[15px] font-semibold">The climb to the next milestone</h2>
-        <p className="mt-1 text-[12px] text-muted">Verified hikes only. A cancelled, postponed or unmarked hike never counts.</p>
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-          {board.hikers.slice(0, 12).map((hiker) => (
-            <li key={hiker.sub} className="flex items-center gap-3 rounded-tile bg-surface-2 px-3 py-2">
-              <span className="min-w-0 flex-1 truncate text-[12.5px]">{hiker.name}</span>
-              <span className="shrink-0 text-[12px] font-semibold">{hiker.hikeCount}</span>
-              {hiker.nextMilestone && <span className="shrink-0 text-[11px] text-muted">→ {hiker.nextMilestone.threshold}</span>}
-            </li>
-          ))}
-        </ul>
+      <section className="mt-10">
+        <SectionHeading
+          eyebrow="Recognition wall"
+          title="Verified recognitions"
+          subtitle="Each recognition is verified and published by the member. Select a member's name to open their public profile."
+        />
+        <div className="mt-4 space-y-8">
+          {activeCategories.map((category) => {
+            const awards = awardsByCategory(category.key)
+            const Icon = CATEGORY_ICON[category.key] ?? Trophy
+            return (
+              <div key={category.key} id={`category-${category.key}`} className="scroll-mt-20">
+                <div className="flex flex-wrap items-end justify-between gap-2 border-b border-line pb-2">
+                  <div className="min-w-0">
+                    <h3 className="flex items-center gap-2 text-[15px] font-semibold">
+                      <span className={`grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 ${GOLD_ACCENT}`}>
+                        <Icon className="size-3.5" />
+                      </span>
+                      {category.label}
+                    </h3>
+                    <p className="mt-1 text-[12px] text-muted">{category.hint}</p>
+                  </div>
+                  <span className="metric shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-muted">
+                    {awards.length} {awards.length === 1 ? 'recognition' : 'recognitions'}
+                  </span>
+                </div>
+                {awards.length === 0
+                  ? (
+                    <p className="mt-3 rounded-tile border border-dashed border-line px-3 py-2.5 text-[12px] text-muted">
+                      No verified recognition has been published in this category yet.
+                    </p>
+                  )
+                  : (
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {awards.map((award) => (
+                        <AwardCard
+                          key={award.id}
+                          award={award}
+                          onOpen={() => setMemberSub(award.memberSub)}
+                          onCertificate={() => setCertificate(award)}
+                        />
+                      ))}
+                    </div>
+                  )}
+              </div>
+            )
+          })}
+        </div>
       </section>
 
-      {me.data?.user?.isAdmin && <div className="mt-8"><AdminPanel board={board} /></div>}
+      <section className="mt-10">
+        <SectionHeading
+          eyebrow="History"
+          title="Recognition timeline"
+          subtitle="The latest published recognitions, newest first."
+          action={<CalendarDays className="hidden size-5 text-muted sm:block" aria-hidden />}
+        />
+        {board.awards.length === 0
+          ? (
+            <p className="mt-3 rounded-tile border border-dashed border-line px-4 py-3 text-[12px] text-muted">
+              No recognitions have been published yet. Published awards appear here in date order.
+            </p>
+          )
+          : (
+            <>
+              <div className="mt-3 grid gap-2 rounded-card border border-line bg-surface p-3 shadow-card sm:grid-cols-3">
+                <Select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value as 'all' | HallCategoryKey)} aria-label="Filter by category">
+                  <option value="all">All categories</option>
+                  {activeCategories.map((category) => <option key={category.key} value={category.key}>{category.label}</option>)}
+                </Select>
+                <Select value={yearFilter} onChange={(event) => setYearFilter(event.target.value)} aria-label="Filter by year">
+                  <option value="all">All years</option>
+                  {board.years.map((year) => <option key={year} value={String(year)}>{year}</option>)}
+                </Select>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-faint" />
+                  <Input className="pl-8" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Member or award" aria-label="Search recognitions" />
+                </div>
+              </div>
+              {timeline.length === 0
+                ? <p className="mt-3 rounded-tile bg-surface-2 px-3 py-2 text-[12px] text-muted">No recognition matches these filters.</p>
+                : (
+                  <ol className="mt-3 overflow-hidden rounded-card border border-line bg-surface shadow-card">
+                    {timeline.map((entry) => (
+                      <li key={entry.id} className="flex items-center gap-3 border-b border-line/70 px-3 py-2.5 last:border-b-0 sm:px-4">
+                        <span className={`metric w-10 shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-center text-[10.5px] font-semibold ${GOLD_ACCENT}`}>{entry.year}</span>
+                        <div className="min-w-0 flex-1">
+                          <Link to={profilePath(entry.memberSub)} className="block truncate text-[12.5px] font-medium transition-colors hover:text-accent hover:underline">
+                            {entry.memberName}
+                          </Link>
+                          <span className="block truncate text-[11.5px] text-muted">{entry.title}</span>
+                        </div>
+                        <span className="shrink-0 text-[11px] text-muted">{date(entry.achievedAt)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+            </>
+          )}
+      </section>
 
-      <p className="mt-8 text-center text-[11px] tracking-[0.2em] text-muted">
-        CELEBRATING OUR PEOPLE. RECOGNISING OUR ACHIEVEMENTS. PRESERVING OUR HISTORY.
-      </p>
+      {me.data?.user?.isAdmin && <div className="mt-10"><AdminPanel board={board} /></div>}
+
+      <div className="mt-10 flex items-center justify-center gap-2 text-center text-[10.5px] uppercase tracking-[0.22em] text-muted">
+        <Mountain className="size-3.5 shrink-0" aria-hidden />
+        <span>Celebrating our people. Recognising our achievements. Preserving our history.</span>
+      </div>
 
       <NominationDialog open={nominateOpen} onClose={() => setNominateOpen(false)} board={board} />
       <MemberDialog sub={memberSub} onClose={() => setMemberSub(null)} />

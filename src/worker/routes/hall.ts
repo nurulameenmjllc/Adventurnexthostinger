@@ -11,8 +11,10 @@ import { createNotification } from '../notifications-helper'
 import {
   DEFAULT_HIKE_MILESTONES,
   HALL_CATEGORY_HINTS,
+  HALL_CATEGORY_KEYS,
   HALL_CATEGORY_LABELS,
   hallReference,
+  isHallCategoryKey,
   type HallAward,
   type HallBoard,
   type HallCategoryKey,
@@ -26,7 +28,8 @@ import {
  *
  * The public wall shows only verified, published awards. A Junior Hiker is
  * never listed in public. Every award is linked to the existing member record;
- * no attendance, badge or RAMBLER row is copied.
+ * no attendance or badge row is copied. Categories the current site no longer
+ * supports are left out of every response.
  */
 export const hallRoutes = new Hono<AppContext>()
 
@@ -91,16 +94,18 @@ async function categories(db: D1Database): Promise<HallBoard['categories']> {
     (
       await db.prepare(`SELECT key, label, sort, active FROM hall_categories ORDER BY sort ASC`).all<Record<string, unknown>>()
     ).results ?? []
-  return rows.map((row) => {
-    const key = String(row.key) as HallCategoryKey
-    return {
-      key,
-      label: String(row.label || HALL_CATEGORY_LABELS[key] || key),
-      hint: HALL_CATEGORY_HINTS[key] ?? '',
-      active: Number(row.active ?? 1) === 1,
-      sort: Number(row.sort ?? 0),
-    }
-  })
+  return rows
+    .filter((row) => isHallCategoryKey(String(row.key)))
+    .map((row) => {
+      const key = String(row.key) as HallCategoryKey
+      return {
+        key,
+        label: String(row.label || HALL_CATEGORY_LABELS[key]),
+        hint: HALL_CATEGORY_HINTS[key] ?? '',
+        active: Number(row.active ?? 1) === 1,
+        sort: Number(row.sort ?? 0),
+      }
+    })
 }
 
 async function milestones(db: D1Database): Promise<HallMilestone[]> {
@@ -134,7 +139,9 @@ async function boardFor(db: D1Database, viewer: string | null, canManage: boolea
         .prepare(`${awardSelect} WHERE r.status = 'published' ORDER BY r.achieved_at DESC LIMIT 400`)
         .all<AwardRow>()
     ).results ?? []
-  const awards = published.map(toAward).filter((award) => !award.isJunior)
+  const awards = published
+    .map(toAward)
+    .filter((award) => !award.isJunior && isHallCategoryKey(award.category))
 
   const mine =
     viewer == null
@@ -146,7 +153,9 @@ async function boardFor(db: D1Database, viewer: string | null, canManage: boolea
               .bind(viewer)
               .all<AwardRow>()
           ).results ?? []
-        ).map(toAward)
+        )
+          .map(toAward)
+          .filter((award) => isHallCategoryKey(award.category))
 
   const timeline: HallTimelineEntry[] = awards.slice(0, 40).map((award) => ({
     id: award.id,
@@ -167,6 +176,8 @@ async function boardFor(db: D1Database, viewer: string | null, canManage: boolea
     hikers: ladderHikes.map((entry) => ({
       sub: entry.sub,
       name: entry.name,
+      picture: entry.picture,
+      hue: entry.hue,
       hikeCount: entry.hikes,
       firstHikeAt: entry.firstHikeAt,
       nextMilestone: nextStep(milestoneRows, entry.hikes),
@@ -184,12 +195,12 @@ async function boardFor(db: D1Database, viewer: string | null, canManage: boolea
 }
 
 /** Verified attendance per member, in one grouped read. */
-async function hikerStatsLadder(db: D1Database): Promise<{ sub: string; name: string; hikes: number; firstHikeAt: number | null }[]> {
+async function hikerStatsLadder(db: D1Database): Promise<{ sub: string; name: string; picture: string | null; hue: number; hikes: number; firstHikeAt: number | null }[]> {
   const rows =
     (
       await db
         .prepare(
-          `SELECT s.hiker_sub AS sub, h.name, h.date_of_birth, COUNT(DISTINCT tr.id) AS hikes, MIN(tr.meet_at) AS first_hike
+          `SELECT s.hiker_sub AS sub, h.name, h.picture, h.hue, h.date_of_birth, COUNT(DISTINCT tr.id) AS hikes, MIN(tr.meet_at) AS first_hike
            FROM trip_attendance_status s
            JOIN trips tr ON tr.id = s.trip_id
            JOIN hikers h ON h.sub = s.hiker_sub
@@ -198,11 +209,18 @@ async function hikerStatsLadder(db: D1Database): Promise<{ sub: string; name: st
            ORDER BY hikes DESC, h.name ASC
            LIMIT 500`,
         )
-        .all<{ sub: string; name: string; date_of_birth: string | null; hikes: number; first_hike: number }>()
+        .all<{ sub: string; name: string; picture: string | null; hue: number | null; date_of_birth: string | null; hikes: number; first_hike: number }>()
     ).results ?? []
   return rows
     .filter((row) => !isJunior(row.date_of_birth))
-    .map((row) => ({ sub: String(row.sub), name: String(row.name), hikes: Number(row.hikes), firstHikeAt: row.first_hike == null ? null : Number(row.first_hike) }))
+    .map((row) => ({
+      sub: String(row.sub),
+      name: String(row.name),
+      picture: row.picture ?? null,
+      hue: Number(row.hue ?? 140),
+      hikes: Number(row.hikes),
+      firstHikeAt: row.first_hike == null ? null : Number(row.first_hike),
+    }))
 }
 
 hallRoutes.get('/', async (c) => {
@@ -215,8 +233,12 @@ hallRoutes.get('/', async (c) => {
 /** The homepage card: the latest published award and the Century Hiker count. */
 hallRoutes.get('/home', async (c) => {
   const db = c.get('db')
+  const categoryMarks = HALL_CATEGORY_KEYS.map(() => '?').join(', ')
   const latest =
-    (await db.prepare(`${awardSelect} WHERE r.status = 'published' ORDER BY r.created_at DESC LIMIT 1`).first<AwardRow>()) ?? null
+    (await db
+      .prepare(`${awardSelect} WHERE r.status = 'published' AND r.category IN (${categoryMarks}) ORDER BY r.created_at DESC LIMIT 1`)
+      .bind(...HALL_CATEGORY_KEYS)
+      .first<AwardRow>()) ?? null
   const century = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM (
@@ -256,7 +278,9 @@ hallRoutes.get('/members/:sub', async (c) => {
         .bind(sub, self || admin ? 1 : 0)
         .all<AwardRow>()
     ).results ?? []
-  ).map(toAward)
+  )
+    .map(toAward)
+    .filter((award) => isHallCategoryKey(award.category))
 
   return privateJson(c, {
     sub,
@@ -366,7 +390,9 @@ hallRoutes.get('/admin', async (c) => {
   if (!requireAdmin(c)) return c.json({ error: 'forbidden', message: 'Only an administrator can manage the Hall of Fame.' }, 403)
   const awards = (
     (await db.prepare(`${awardSelect} ORDER BY r.achieved_at DESC LIMIT 500`).all<AwardRow>()).results ?? []
-  ).map(toAward)
+  )
+    .map(toAward)
+    .filter((award) => isHallCategoryKey(award.category))
   const nominations =
     (
       await db
@@ -381,20 +407,22 @@ hallRoutes.get('/admin', async (c) => {
     ).results ?? []
   return privateJson(c, {
     awards,
-    nominations: nominations.map((row) => ({
-      id: String(row.id),
-      nomineeSub: String(row.nominee_sub),
-      nomineeName: String(row.nominee_name ?? 'Member'),
-      nominatedBy: String(row.nominated_by),
-      nominatorName: String(row.nominator_name ?? 'A member'),
-      category: String(row.category) as HallCategoryKey,
-      reason: String(row.reason),
-      evidence: (row.evidence as string | null) ?? null,
-      status: String(row.status) as HallNomination['status'],
-      reviewNote: (row.review_note as string | null) ?? null,
-      reviewedAt: row.reviewed_at == null ? null : Number(row.reviewed_at),
-      createdAt: Number(row.created_at),
-    })),
+    nominations: nominations
+      .filter((row) => isHallCategoryKey(String(row.category ?? '')))
+      .map((row) => ({
+        id: String(row.id),
+        nomineeSub: String(row.nominee_sub),
+        nomineeName: String(row.nominee_name ?? 'Member'),
+        nominatedBy: String(row.nominated_by),
+        nominatorName: String(row.nominator_name ?? 'A member'),
+        category: String(row.category) as HallCategoryKey,
+        reason: String(row.reason),
+        evidence: (row.evidence as string | null) ?? null,
+        status: String(row.status) as HallNomination['status'],
+        reviewNote: (row.review_note as string | null) ?? null,
+        reviewedAt: row.reviewed_at == null ? null : Number(row.reviewed_at),
+        createdAt: Number(row.created_at),
+      })),
     categories: await categories(db),
     milestones: await milestones(db),
     events: (

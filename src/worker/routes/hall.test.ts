@@ -7,7 +7,7 @@ import { DAY_MS, sqliteD1 } from '../test-d1'
 import { background } from './trips-test-helpers'
 import { hallRoutes } from './hall'
 import type { AppContext } from '../env'
-import type { HallBoard, HallMemberProfile } from '../../shared/hall-of-fame'
+import type { HallAward, HallBoard, HallCategoryKey, HallMemberProfile } from '../../shared/hall-of-fame'
 
 vi.mock('../seed', () => ({
   ensureAlleventsPastHikes: vi.fn(async () => {}),
@@ -259,5 +259,33 @@ describe('hall of fame', () => {
   it('refuses a ladder change from an ordinary member', async () => {
     expect((await request('century', '/admin/milestones/hikes-100', 'PATCH', { label: 'Mine now' })).status).toBe(403)
     expect((await request('century', '/admin')).status).toBe(403)
+  })
+
+  it('hides legacy categories and awards the current site no longer supports', async () => {
+    // A database from an older release can still hold the removed category.
+    run(`INSERT OR IGNORE INTO hall_categories (key, label, sort, active) VALUES ('rambler', 'RAMBLER Achievers', 5, 1)`)
+    run(
+      `INSERT INTO hall_recognitions (id, member_sub, category, award_key, title, achieved_at, status, reference, created_at, updated_at)
+       VALUES ('legacy-1', 'century', 'rambler', 'rambler-2026', 'RAMBLER Finisher', ?, 'published', 'AN-HOF-RAMBLER-2026-LEGACY', ?, ?)`,
+      baseTime,
+      baseTime,
+      baseTime,
+    )
+
+    const board = (await (await request(null, '')).json()) as HallBoard
+    expect(board.categories.some((category) => category.key === ('rambler' as HallCategoryKey))).toBe(false)
+    expect(board.awards.some((award) => award.category === ('rambler' as HallCategoryKey))).toBe(false)
+    expect(board.timeline.some((entry) => entry.category === ('rambler' as HallCategoryKey))).toBe(false)
+    expect(board.stats.awards).toBe(0)
+
+    const admin = (await (await request('boss', '/admin')).json()) as { awards: HallAward[]; categories: HallBoard['categories'] }
+    expect(admin.awards.some((award) => award.category === ('rambler' as HallCategoryKey))).toBe(false)
+    expect(admin.categories.some((category) => category.key === ('rambler' as HallCategoryKey))).toBe(false)
+
+    const profile = (await (await request('century', '/members/century')).json()) as HallMemberProfile
+    expect(profile.awards.some((award) => award.category === ('rambler' as HallCategoryKey))).toBe(false)
+
+    const home = (await (await request(null, '/home')).json()) as { card: HallAward | null }
+    expect(home.card).toBeNull()
   })
 })

@@ -4,8 +4,7 @@
  * A recognition is a record of something the community verified. Hike and
  * leader milestones are calculated from verified attendance and the official
  * organiser of a completed hike. Volunteer, exploration and community awards
- * are recorded only after an authorised person verifies them. RAMBLER awards
- * are read from the existing finisher records and never copied.
+ * are recorded only after an authorised person verifies them.
  */
 
 export type HallCategoryKey = 'hikes' | 'volunteers' | 'leaders' | 'explorers' | 'community' | 'annual' | 'environment'
@@ -18,6 +17,13 @@ export const HALL_CATEGORY_LABELS: Record<HallCategoryKey, string> = {
   community: 'Special Community Achievements',
   annual: 'Annual Community Recognition',
   environment: 'Nature Guardians',
+}
+
+/** Every category the current site recognises. Legacy rows are ignored. */
+export const HALL_CATEGORY_KEYS = Object.keys(HALL_CATEGORY_LABELS) as HallCategoryKey[]
+
+export function isHallCategoryKey(value: string): value is HallCategoryKey {
+  return value in HALL_CATEGORY_LABELS
 }
 
 export const HALL_CATEGORY_HINTS: Record<HallCategoryKey, string> = {
@@ -125,7 +131,15 @@ export interface HallBoard {
   awards: HallAward[]
   timeline: HallTimelineEntry[]
   /** Everyone with at least one verified hike, for the ladder gallery. */
-  hikers: { sub: string; name: string; hikeCount: number; firstHikeAt: number | null; nextMilestone: { label: string; threshold: number } | null }[]
+  hikers: {
+    sub: string
+    name: string
+    picture: string | null
+    hue: number
+    hikeCount: number
+    firstHikeAt: number | null
+    nextMilestone: { label: string; threshold: number } | null
+  }[]
   stats: { members: number; awards: number; centuryHikers: number; leaders: number }
   myAwards: HallAward[]
   canManage: boolean
