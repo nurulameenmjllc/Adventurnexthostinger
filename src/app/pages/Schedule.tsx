@@ -12,6 +12,7 @@ import { api, markAttendance, useApiMutation, useDeleteTrip, useMe, useSiteConte
 import { useQueryClient } from '@tanstack/react-query'
 
 import { connectRealtime } from '../lib/freebuff-realtime-browser'
+import { LiveStatus, useLiveNotice } from '../components/LiveConnectionStatus'
 
 import { DEFAULT_SITE_CONTENT } from '../../shared/site-content'
 import { cx } from '../lib/cx'
@@ -209,31 +210,26 @@ export function Schedule() {
     setSearchParams(next, { replace: true })
   }
 
-  // Real-time RSVP updates for trips on this schedule page
+  // Live RSVP updates for the schedule: one shared room, so an open schedule
+  // holds one long poll instead of one per hike row. The server publishes the
+  // same rsvp_update event here and to the hike's own room.
+  const [liveStatus, setLiveStatus] = useState('connecting')
+  const liveNotice = useLiveNotice(liveStatus)
   useEffect(() => {
-    const tripIds = (data?.items ?? []).map((trip) => trip.id)
-    const connections = new Map<string, ReturnType<typeof connectRealtime>>()
-
-    for (const tripId of tripIds) {
-      const room = `trip:${tripId}`
-      const connection = connectRealtime({
-        room,
-        onMessage(message) {
-          if (message.type === 'rsvp_update') {
-            // Refresh the trips query cache so the Schedule page picks up the new going_count / is_going
-            queryClient.invalidateQueries({ queryKey: ['trips'] })
-          }
+    const connection = connectRealtime({
+      room: 'schedule',
+      onMessage(message) {
+        if (message.type === 'rsvp_update') {
+          // Refresh the trips query cache so the Schedule page picks up the new going_count / is_going
+          queryClient.invalidateQueries({ queryKey: ['trips'] })
         }
-      })
-      connections.set(tripId, connection)
-    }
-
-    return () => {
-      for (const connection of connections.values()) {
-        connection.close()
-      }
-    }
-  }, [data?.items, queryClient])
+      },
+      onStatus(status) {
+        setLiveStatus(status)
+      },
+    })
+    return () => connection.close()
+  }, [queryClient])
 
   const [gearTrip, setGearTrip] = useState<Trip | null>(null)
 
@@ -333,7 +329,7 @@ export function Schedule() {
       <li key={entry.key}>
         <details className="group/series">
           <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3.5 py-3 sm:gap-3 sm:px-4 sm:py-3.5 [&::-webkit-details-marker]:hidden">
-            <DateBlock ts={first.meetAt} past={isPast} timeZone={first.timezone} />
+            <DateBlock ts={first.meetAt} past={isPast} timeZone={first.timezone} weekday />
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-medium">
                 <span className="line-clamp-2">{first.title}</span>
@@ -356,7 +352,7 @@ export function Schedule() {
               const past = trip.meetAt < Date.now()
               return (
                 <li key={trip.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-2.5 sm:flex-nowrap sm:gap-x-3 sm:px-4">
-                  <DateBlock ts={trip.meetAt} past={past} timeZone={trip.timezone} />
+                  <DateBlock ts={trip.meetAt} past={past} timeZone={trip.timezone} weekday />
                   <Link to={`/schedule/${trip.id}`} className="group min-w-0 flex-1">
                     <p className="text-[13px] font-medium group-hover:underline">{timeLabel(trip)}</p>
                     <p className="mt-0.5 text-[11.5px] text-faint">
@@ -392,7 +388,7 @@ export function Schedule() {
                         loading={join.isPending && join.variables?.tripId === trip.id}
                         onClick={() => startJoin(trip)}
                       >
-                        {full ? 'Full' : trip.approvalRequired ? 'Request' : 'Join'}
+                        {full ? 'Full' : trip.approvalRequired ? 'Request' : 'Join this Hike'}
                       </Button>
                     ))}
                   {past && me &&
@@ -442,6 +438,8 @@ export function Schedule() {
           ) : undefined
         }
       />
+
+      <LiveStatus notice={liveNotice} className="mt-2" />
 
       {safetyWarning}
 
@@ -564,7 +562,7 @@ export function Schedule() {
                       const repeatsTrailName = trip.trail.name.trim().toLowerCase() === trip.title.trim().toLowerCase()
                       return (
                         <li key={trip.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-3 sm:flex-nowrap sm:gap-x-3 sm:px-4 sm:py-3.5">
-                          <DateBlock ts={trip.meetAt} past={isPast} timeZone={trip.timezone} className="self-start sm:self-center" />
+                          <DateBlock ts={trip.meetAt} past={isPast} timeZone={trip.timezone} weekday className="self-start sm:self-center" />
                           <Link to={`/schedule/${trip.id}`} className="group min-w-0 flex-1">
                             <p className="flex min-w-0 items-start gap-2 text-[14px] font-medium group-hover:underline">
                               <span className="min-w-0 line-clamp-2">{trip.title}</span>
@@ -715,7 +713,7 @@ export function Schedule() {
                                 loading={join.isPending && join.variables?.tripId === trip.id}
                                 onClick={() => startJoin(trip)}
                               >
-                                {full ? 'Full' : trip.approvalRequired ? 'Request' : 'Join'}
+                                {full ? 'Full' : trip.approvalRequired ? 'Request' : 'Join this Hike'}
                               </Button>
                             )
                           )}

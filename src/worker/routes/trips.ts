@@ -103,11 +103,23 @@ async function announceRsvp(env: Env, db: D1Database, tripId: string, userId: st
     .prepare(`SELECT COUNT(*) AS n FROM rsvps r WHERE r.trip_id = ? AND ${ACTIVE_RSVP}`)
     .bind(tripId)
     .first<{ n: number }>()
+  const going = Number(goingCount?.n ?? 0)
   await publishRealtime(env, {
     room: `trip:${tripId}`,
     event: 'rsvp_update',
-    data: { tripId, userId, status, goingCount: Number(goingCount?.n ?? 0) },
+    data: { tripId, userId, status, goingCount: going },
   })
+  // The schedule page watches one shared room for every hike row, so it holds
+  // one poll instead of one per trip. It gets the count only, never the member.
+  try {
+    await publishRealtime(env, {
+      room: 'schedule',
+      event: 'rsvp_update',
+      data: { tripId, goingCount: going },
+    })
+  } catch (error) {
+    console.error('[trips] schedule realtime notice failed', error)
+  }
 }
 
 /**

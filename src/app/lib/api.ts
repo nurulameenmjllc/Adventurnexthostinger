@@ -89,7 +89,7 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
 
 // A session check that never answers would leave the gate on its spinner for
 // ever, so give up after this long and let the app fall through to sign-in.
-export const SESSION_TIMEOUT_MS = 180_000
+export const SESSION_TIMEOUT_MS = 30_000
 
 function sessionSignal(signal: AbortSignal | undefined) {
   const controller = new AbortController()

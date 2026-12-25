@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { ensureSchema } from './db'
 import type { AppContext, Env } from './env'
 import { app } from './index'
+import { LANDING_DESCRIPTION, LANDING_TITLE } from '../shared/landing'
 import { PUBLIC_PAGE_PATHS, servePage, serveRobots, serveShellNotFound, serveSitemap } from './public-seo'
 import { DAY_MS, sqliteD1 } from './test-d1'
 
@@ -262,7 +263,21 @@ describe('the sign-in page', () => {
 })
 
 describe('a signed-out request', () => {
-  it('is redirected to sign-in, with the page it asked for kept', async () => {
+  it('gets the public welcome page at the root, named and indexable', async () => {
+    const db = await seeded()
+    const response = await publicApp().request(`${PUBLIC_ORIGIN}/`, {}, env(db))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('text/html')
+    const html = await response.text()
+    expect(html).toContain(`<title>${LANDING_TITLE}</title>`)
+    expect(html).toContain(`<meta name="description" content="${LANDING_DESCRIPTION}" />`)
+    expect(html).not.toContain('<meta name="robots" content="noindex">')
+    expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/" />`)
+    expect(html).toContain('<div id="root"></div>')
+  })
+
+  it('is redirected to sign-in from a member page, with the page it asked for kept', async () => {
     const db = await seeded()
     const response = await publicApp().request(`${PUBLIC_ORIGIN}/schedule/trip-next`, {}, env(db))
     expect(response.status).toBe(302)
@@ -361,7 +376,7 @@ describe('every client page route on the real worker', () => {
 })
 
 describe('the sitemap', () => {
-  it('lists only the public pages and no hike titles, trail names or archive years', async () => {
+  it('lists only the public welcome page and no member page, hike title, trail name or archive year', async () => {
     const db = await seeded()
     const response = await publicApp().request('/sitemap.xml', {}, env(db))
 
@@ -371,12 +386,10 @@ describe('the sitemap', () => {
     const xml = await response.text()
     expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
     expect(xml).toContain(`<loc>${ORIGIN}/</loc>`)
-    expect(xml).toContain(`<loc>${ORIGIN}/about</loc>`)
-    expect(xml).toContain(`<loc>${ORIGIN}/contact</loc>`)
-    expect(xml).toContain(`<loc>${ORIGIN}/terms</loc>`)
-    expect(xml).toContain(`<loc>${ORIGIN}/privacy</loc>`)
-    expect(xml).not.toContain('/schedule/')
-    expect(xml).not.toContain('/hikes/')
+    expect(xml.match(/<loc>/g)).toHaveLength(1)
+    for (const memberPath of ['/schedule', '/hikes', '/hikers', '/gallery', '/admin', '/register', '/about', '/contact', '/terms', '/privacy']) {
+      expect(xml).not.toContain(`<loc>${ORIGIN}${memberPath}`)
+    }
     expect(xml).not.toContain('Wadi Shawka')
   })
 
@@ -405,13 +418,13 @@ describe('an unknown path', () => {
 })
 
 describe('robots.txt', () => {
-  it('closes the whole site and points crawlers to the sitemap', async () => {
+  it('opens only the welcome page at the root, closes every member page and points to the sitemap', async () => {
     const db = await seeded()
     const body = await (await publicApp().request('/robots.txt', {}, env(db))).text()
 
     expect(body).toContain('User-agent: *')
+    expect(body).toContain('Allow: /$')
     expect(body).toContain('Disallow: /')
-    expect(body).not.toContain('Allow:')
     expect(body).toContain('Sitemap: https://adventurnext.com/sitemap.xml')
     expect(body).toContain('Content-Signal: search=yes, ai-train=no')
   })

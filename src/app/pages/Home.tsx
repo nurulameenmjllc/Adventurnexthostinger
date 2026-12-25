@@ -108,7 +108,7 @@ function PhotoMonthCard({ hidden }: { hidden: boolean }) {
           <section className="mt-12 overflow-hidden rounded-card border border-line bg-surface shadow-card" aria-label="Photo gallery">
       <div className="grid gap-0 sm:grid-cols-[1.1fr_1fr]">
         {card.winner?.src ? (
-          <img src={card.winner.src} alt={card.winner.title} className="h-48 w-full object-cover sm:h-full" loading="lazy" />
+          <img src={card.winner.src} alt={card.winner.title} width={960} height={640} className="h-48 w-full object-cover sm:h-full" loading="lazy" decoding="async" />
         ) : (
           <div className="grid min-h-40 place-items-center bg-surface-2 text-muted">
             <Camera className="size-7" />
@@ -370,8 +370,12 @@ export function Home() {
                 className="group relative isolate flex min-h-[190px] flex-col justify-end overflow-hidden rounded-card p-5 text-white shadow-card sm:min-h-[220px] sm:p-6"
               >
                 <img
-                  src={tilePhoto(item.key)}
+                  src={galleryThumb(tilePhoto(item.key))}
+                  srcSet={gallerySrcset(tilePhoto(item.key))}
+                  sizes="(max-width: 640px) 100vw, 560px"
                   alt=""
+                  width={960}
+                  height={640}
                   className="absolute inset-0 -z-10 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
                   loading="lazy"
                   decoding="async"
@@ -411,8 +415,12 @@ export function Home() {
             >
               <div className="relative h-48 sm:h-auto sm:min-h-[320px]">
                 <img
-                  src={brand?.featuredPhoto ?? photo(CATEGORY_PHOTO[featured.category] ?? 7)}
+                  src={galleryThumb(brand?.featuredPhoto ?? photo(CATEGORY_PHOTO[featured.category] ?? 7))}
+                  srcSet={gallerySrcset(brand?.featuredPhoto ?? photo(CATEGORY_PHOTO[featured.category] ?? 7))}
+                  sizes="(max-width: 640px) 100vw, 560px"
                   alt=""
+                  width={960}
+                  height={640}
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                   loading="lazy"
                   decoding="async"
@@ -692,6 +700,8 @@ export function Home() {
               srcSet={gallerySrcset(src)}
               sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 16vw"
               alt=""
+              width={480}
+              height={320}
               className="h-24 w-full object-cover sm:h-28 lg:h-32"
               loading="lazy"
               decoding="async"

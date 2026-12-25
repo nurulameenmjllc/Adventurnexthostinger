@@ -40,6 +40,7 @@ import { manifestText, type ManifestPerson } from '../../shared/manifest'
 import { readCachedManifest, writeCachedManifest } from '../lib/manifest-cache'
 import { connectRealtime } from '../lib/freebuff-realtime-browser'
 import { startTripFallbackRefresh } from '../lib/trip-live-refresh'
+import { LiveStatus, useLiveNotice } from '../components/LiveConnectionStatus'
 import { mapsHref, mapsLabel } from '../../shared/maps'
 import { avatarUrl, dayNumberIn, duration, fullDateIn, formatDateTimeDMY, km, metres, monthDayIn, monthShortIn, timeOfDayIn, untilLabel, zoneLabel } from '../lib/format'
 import { formatDmyDate } from '../../shared/date'
@@ -128,6 +129,8 @@ export function TripDetail() {
   const autoClaimStarted = useRef(false)
   const rideData = useRideOffers(id ?? "")
   const toast = useToast()
+  const [liveStatus, setLiveStatus] = useState('connecting')
+  const liveNotice = useLiveNotice(liveStatus)
   const [editOpen, setEditOpen] = useState(false)
   const [duplicateOpen, setDuplicateOpen] = useState(false)
   const [gearJoinOpen, setGearJoinOpen] = useState(false)
@@ -170,6 +173,7 @@ export function TripDetail() {
       },
       onStatus(status) {
         fallback.onStatus(status)
+        setLiveStatus(status)
       },
     })
     return () => {
@@ -527,9 +531,12 @@ export function TripDetail() {
 
   return (
     <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
-      <Link to="/schedule" className="inline-flex items-center gap-1.5 text-[12.5px] text-muted transition-colors hover:text-fg">
-        <ArrowLeft className="size-3.5" /> Back to schedule
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link to="/schedule" className="inline-flex items-center gap-1.5 text-[12.5px] text-muted transition-colors hover:text-fg">
+          <ArrowLeft className="size-3.5" /> Back to schedule
+        </Link>
+        <LiveStatus notice={liveNotice} />
+      </div>
 
       {/* No overflow clipping here: the actions menu opens below the header and
           was cut off by it. Only the mountain banner needs its corners rounded. */}
@@ -648,7 +655,7 @@ export function TripDetail() {
                         : join.mutate({ waitlist: full })
                     }
                   >
-                    {trip.approvalRequired ? 'Request to join' : full ? 'Join the waitlist' : 'Join this hike'}
+                    {trip.approvalRequired ? 'Request to join' : full ? 'Join the waitlist' : 'Join this Hike'}
                   </Button>
                 )
               )}

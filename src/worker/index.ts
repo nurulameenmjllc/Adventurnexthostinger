@@ -52,6 +52,7 @@ import { apiLimiter, freebuffAuthLimiter, rateLimit, rateLimitRequest } from './
 import { recordAudit, requestAuditMeta } from './audit'
 import { auditApiRequests } from './audit-middleware'
 import { cors, corsPreflightResponse, withCors } from './cors'
+import { serviceWorkerScript } from './sw-script'
 export const app = new Hono<AppContext>()
 
 // Security headers: CSP, HSTS and the browser hardening headers apply to every
@@ -66,11 +67,31 @@ app.use('/api/*', auditApiRequests())
 // Per-caller volume cap for every API route. Login and registration routes add
 // their own tighter limits inside local-auth.ts and the Freebuff handler below.
 app.use('/api/*', rateLimit(apiLimiter))
+// Private member data must never be stored by a shared cache. Any API answer
+// that does not set its own policy defaults to private, no-store. Routes that
+// already chose a policy (health no-store, the public window private max-age)
+// keep it.
+app.use('/api/*', async (c, next) => {
+  await next()
+  if (c.res && !c.res.headers.has('cache-control')) c.res.headers.set('Cache-Control', 'private, no-store')
+})
 
 // A link is shared far more often than a page is typed, and the shell carries a
 // single title, so each public page answers with its own name, summary, canonical
 // address and share card. The sitemap lists the same projection, and robots.txt
 // keeps the signed-in shell out of an index.
+// The service worker is served by the app with the current build in its cache
+// name and no-cache headers, so a deploy retires the previous cache at once.
+app.get('/sw.js', () => {
+  return new Response(serviceWorkerScript(), {
+    status: 200,
+    headers: {
+      'content-type': 'text/javascript; charset=utf-8',
+      'cache-control': 'no-cache, must-revalidate',
+      'service-worker-allowed': '/',
+    },
+  })
+})
 app.get('/robots.txt', serveRobots)
 app.get('/sitemap.xml', serveSitemap)
 app.get('/llms.txt', serveLlmsTxt)

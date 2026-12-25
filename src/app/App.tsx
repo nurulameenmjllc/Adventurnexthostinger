@@ -8,6 +8,7 @@ import { ApiError, useBrand, useMe, useSiteContent } from './lib/api'
 import { reportClientError } from './lib/monitoring'
 import { applyTheme } from './lib/theme'
 import { watchForNewBuild } from './lib/version-check'
+import { Landing } from './pages/Landing'
 import { ResetPassword, SetupNeeded, SignIn } from './pages/SignIn'
 import { JuniorApprove } from './pages/JuniorApprove'
 import { JuniorAlternativeApprove } from './pages/JuniorAlternativeApprove'
@@ -292,6 +293,7 @@ function Gate() {
   // without a sign-in, even before the session check answers.
   if (location.pathname.startsWith('/passport/shared/')) return <PublicPassport />
   const onSigninPage = location.pathname === '/signin'
+  const onLandingPage = location.pathname === '/'
   const onResetPage = location.pathname === '/reset-password'
   const onJuniorApprove = location.pathname === '/junior-approve' || location.pathname === '/junior-alternative-approve'
   // Members only: a signed-in member whose registration is still open has one
@@ -317,6 +319,9 @@ function Gate() {
   if (me.error instanceof ApiError) {
     if (me.error.status === 401) {
       if (onResetPage) return <ResetPassword />
+      // The root is the public welcome page for visitors; a signed-in member
+      // still gets the member Home below.
+      if (onLandingPage) return <Landing />
       if (onSigninPage) return <SignIn />
       // A stranger on a path nobody answers should be told the page is missing,
       // not shown a sign-in form for a page that does not exist.
@@ -326,8 +331,10 @@ function Gate() {
     if (me.error.status === 503) return <SetupNeeded message={me.error.message} />
   }
   // Anything else — a timed-out or failed session check — leaves us unable to
-  // say who is signed in, so offer the sign-in screen.
+  // say who is signed in. At the root a visitor still gets the welcome page;
+  // everywhere else we offer the sign-in screen.
   if (me.error) {
+    if (onLandingPage) return <Landing />
     return <SignIn notice="We could not confirm your session. Please sign in again." />
   }
   // Hide admin pages from non-admins: redirect to home instead of rendering.

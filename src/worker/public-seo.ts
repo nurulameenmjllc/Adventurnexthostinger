@@ -1,6 +1,7 @@
 import type { Context } from 'hono'
 
 import { GROUP } from '../shared/community'
+import { LANDING_DESCRIPTION, LANDING_TITLE } from '../shared/landing'
 import { pageAccess } from './access'
 import type { AppContext } from './env'
 
@@ -10,11 +11,11 @@ import type { AppContext } from './env'
  * answer with the same shell the browser gets, but with the page's own name,
  * summary, canonical address and share card already in the head.
  *
- * Members only (2026-12-12): a signed-out request never gets a named page.
- * `servePage` answers with a redirect to sign-in, and the only public answer
- * left is the sign-in page itself, which keeps its noindex head. `robots.txt`
- * closes the whole site and the sitemap is empty: there is nothing for a
- * crawler to index.
+ * Public welcome page: the root `/` answers a signed-out visitor with the
+ * public welcome page, which is the one page meant for search engines.
+ * Every other page stays members only: `servePage` answers a signed-out
+ * request with a redirect to sign-in (which keeps its noindex head), and
+ * robots.txt allows the root only and closes everything else.
  */
 
 /** The pages the shell serves directly and that deserve their own name. */
@@ -45,7 +46,7 @@ const SITE_DESCRIPTION =
 
 /** What a stable page says about itself when it is not a hike or a trail. */
 const PAGE_COPY: Record<string, { title: string; description: string; noIndex?: boolean }> = {
-  '/': { title: SITE_TITLE, description: SITE_DESCRIPTION },
+  '/': { title: LANDING_TITLE, description: LANDING_DESCRIPTION },
   '/schedule': {
     title: 'Hike schedule · Adventur Next',
     description: "The club's upcoming hikes, and the archive of every season before them.",
@@ -423,7 +424,10 @@ export async function servePage(c: Context<AppContext>) {
   if (accept.includes('text/markdown')) {
     return serveLlmsTxt(c)
   }
-  const open = pathname === '/signin' || pathname === '/reset-password' || pathname === '/junior-approve' || pathname === '/junior-alternative-approve' || pathname.startsWith('/passport/shared/')
+  // The root is the public welcome page; a signed-in member gets the member
+  // Home there from the same shell. The other paths are the sign-in and reset
+  // pages, parental approval, and shared passports.
+  const open = pathname === '/' || pathname === '/signin' || pathname === '/reset-password' || pathname === '/junior-approve' || pathname === '/junior-alternative-approve' || pathname.startsWith('/passport/shared/')
   if (!open) {
     const { status } = await pageAccess(c.env, c.req.raw, pathname)
     if (status === 'sign_in') {
@@ -461,9 +465,12 @@ export async function serveShellNotFound(c: Context<AppContext>) {
   })
 }
 
-/** Closes the whole site to crawlers: it is for members only now. */
+/**
+ * Opens only the public welcome page at the root. Every other page is for
+ * members, and the member shell is never offered to a crawler.
+ */
 export function serveRobots() {
-  const body = ['User-agent: *', 'Disallow: /', '', 'Sitemap: https://adventurnext.com/sitemap.xml', 'Content-Signal: search=yes, ai-train=no', ''].join('\n')
+  const body = ['User-agent: *', 'Allow: /$', 'Disallow: /', '', 'Sitemap: https://adventurnext.com/sitemap.xml', 'Content-Signal: search=yes, ai-train=no', ''].join('\n')
   return new Response(body, {
     status: 200,
     headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'private, max-age=3600' },
@@ -471,11 +478,13 @@ export function serveRobots() {
 }
 
 /**
- * Lists all public pages for search engines to discover.
+ * Lists the only public page, the welcome page at the root. Member pages are
+ * left out on purpose: they redirect to sign-in for visitors and must not be
+ * offered to a search engine.
  */
 export async function serveSitemap(c: Context<AppContext>) {
   const origin = c.env.APP_ORIGIN?.trim() ?? 'https://adventurnext.com'
-  const pages = ['/', '/schedule', '/hikes', '/hikers', '/gallery', '/achievements', '/news', '/levels', '/leadership', '/safety', '/entertainment', '/gear', '/reviews', '/about', '/contact', '/terms', '/privacy']
+  const pages = ['/']
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

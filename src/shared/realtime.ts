@@ -110,8 +110,9 @@ export class RealtimeHub {
       return { seq: this.seq(room), messages: [] }
     }
 
-    // Enforce hard server-side timeout of no more than 25 seconds
-    const waitMs = Math.max(0, Math.min(timeoutMs || DEFAULT_WAIT_MS, MAX_WAIT_MS))
+    // Enforce hard server-side timeout of no more than 25 seconds. A wait of 0
+    // (an immediate check) stays 0 instead of falling back to the default.
+    const waitMs = Math.max(0, Math.min(Number.isFinite(timeoutMs) ? timeoutMs : DEFAULT_WAIT_MS, MAX_WAIT_MS))
 
     let resolved = false
     let waiter: Waiter | null = null

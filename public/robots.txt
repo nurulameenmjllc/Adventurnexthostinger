@@ -1,25 +1,9 @@
 User-agent: *
-Allow: /
-Disallow: /admin/
-Disallow: /settings/
-Disallow: /schedule?plan=*
-Disallow: /hikers/
-Disallow: /passport/
-Disallow: /hiker-profile/
-Disallow: /settings/
-Disallow: /account/
-Disallow: /api/
+Allow: /$
+Disallow: /
 
 # Content-Signal: declare how site content may be used
 Content-Signal: search=yes, ai-train=no
 
 # Sitemap
 Sitemap: https://adventurnext.com/sitemap.xml
-
-# Google-specific
-Googlebot: *
-Allow: /
-
-# Bing
-Bingbot: *
-Allow: /

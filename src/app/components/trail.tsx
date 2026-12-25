@@ -3,7 +3,7 @@ import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { cx } from '../lib/cx'
-import { count, dayNumberIn, duration, km, metres, monthShortIn, timeOfDay } from '../lib/format'
+import { count, dayNumberIn, duration, km, metres, monthShortIn, timeOfDay, weekdayShortIn } from '../lib/format'
 import { DIFFICULTY_LABEL, FOUR_BY_FOUR_LABEL, TRAIL_MARKING_LABEL, TRAIL_TYPE_LABEL, type Difficulty, type Trail, type Under18Policy } from '../../shared/types'
 
 // Imported trails often have a name and region but no measured distance or
@@ -188,13 +188,28 @@ export function ElevationProfile({
   )
 }
 
-export function DateBlock({ ts, past, className, timeZone }: { ts: number; past?: boolean; className?: string; timeZone?: string | null }) {
+export function DateBlock({ ts, past, className, timeZone, weekday }: { ts: number; past?: boolean; className?: string; timeZone?: string | null; weekday?: boolean }) {
+  // The original two-row tag (month over day). Unchanged for every caller that
+  // does not ask for the weekday row.
+  if (!weekday) {
+    return (
+      <div className={cx('flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-[12px] border border-line bg-surface', className)}>
+        <span className={cx('metric w-full py-[3px] text-center text-[9px] font-bold tracking-[0.12em] text-white', past ? 'bg-faint' : 'bg-pine')}>
+          {monthShortIn(ts, timeZone)}
+        </span>
+        <span className="metric py-1 text-[18px] font-semibold leading-none">{dayNumberIn(ts, timeZone)}</span>
+      </div>
+    )
+  }
+  // Same 48 × 47.5 box, border, colours and fonts; the weekday sits above the
+  // month inside the existing coloured header strip.
   return (
-    <div className={cx('flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-[12px] border border-line bg-surface', className)}>
-      <span className={cx('metric w-full py-[3px] text-center text-[9px] font-bold tracking-[0.12em] text-white', past ? 'bg-faint' : 'bg-pine')}>
-        {monthShortIn(ts, timeZone)}
+    <div className={cx('flex h-[47.5px] w-12 shrink-0 flex-col items-center overflow-hidden rounded-[12px] border border-line bg-surface', className)}>
+      <span className={cx('flex h-[23px] w-full flex-col items-center justify-center text-white', past ? 'bg-faint' : 'bg-pine')}>
+        <span className="metric text-[9px] font-bold leading-[10px] tracking-[0.12em]">{weekdayShortIn(ts, timeZone)}</span>
+        <span className="metric text-[9px] font-bold leading-[10px] tracking-[0.12em]">{monthShortIn(ts, timeZone)}</span>
       </span>
-      <span className="metric py-1 text-[18px] font-semibold leading-none">{dayNumberIn(ts, timeZone)}</span>
+      <span className="metric flex h-[22.5px] items-center bg-surface text-[18px] font-semibold leading-none">{dayNumberIn(ts, timeZone)}</span>
     </div>
   )
 }

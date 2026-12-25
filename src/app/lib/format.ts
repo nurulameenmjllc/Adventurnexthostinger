@@ -174,6 +174,15 @@ export const timeOfDayIn = (ts: number, zone?: string | null) =>
 export const monthShortIn = (ts: number, zone?: string | null) =>
   new Date(ts).toLocaleDateString('en-US', { month: 'short', ...(zone ? { timeZone: zone } : {}) }).toUpperCase()
 
+/** Weekday abbreviation (SUN, MON, …) in the hike's own time zone. */
+export const weekdayShortIn = (ts: number, zone?: string | null) => {
+  try {
+    return new Date(ts).toLocaleDateString('en-US', { weekday: 'short', ...(zone ? { timeZone: zone } : {}) }).toUpperCase()
+  } catch {
+    return new Date(ts).toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()
+  }
+}
+
 /** Short day/month in DD/MM style (no year); used where space is tight. */
 export const monthDayIn = (ts: number, zone?: string | null) => {
   try {

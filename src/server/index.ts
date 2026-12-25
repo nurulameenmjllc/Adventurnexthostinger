@@ -111,20 +111,59 @@ function clientFile(pathname: string): string | null {
   return path
 }
 
-function fileResponse(path: string): Response {
+// Built files do not change while the server runs, so each one is read from
+// disk once and answered from memory. A stat() per request notices a replaced
+// file (a new build copied in place) and reloads it. Bounded so a large
+// gallery cannot use all the memory.
+const FILE_CACHE_MAX_ENTRIES = 256
+const FILE_CACHE_MAX_BYTES = 2 * 1024 * 1024
+type CachedBody = Uint8Array<ArrayBuffer>
+const fileCache = new Map<string, { mtimeMs: number; size: number; body: CachedBody }>()
+
+function cachedFile(path: string, mtimeMs: number, size: number): CachedBody {
+  const hit = fileCache.get(path)
+  if (hit && hit.mtimeMs === mtimeMs && hit.size === size) return hit.body
+  const body: CachedBody = new Uint8Array(readFileSync(path))
+  if (body.byteLength <= FILE_CACHE_MAX_BYTES) {
+    fileCache.delete(path)
+    fileCache.set(path, { mtimeMs, size, body })
+    if (fileCache.size > FILE_CACHE_MAX_ENTRIES) {
+      const oldest = fileCache.keys().next().value
+      if (oldest) fileCache.delete(oldest)
+    }
+  }
+  return body
+}
+
+function fileResponse(path: string, mtimeMs?: number, size?: number, request?: Request): Response {
   const type = MIME[extname(path).toLowerCase()] ?? 'application/octet-stream'
-  return new Response(new Uint8Array(readFileSync(path)), {
-    headers: {
-      'Content-Type': type,
-      // The HTML shell must revalidate so a new deploy is picked up; hashed
-      // assets carry their name in the file name and may be cached forever.
-      'Cache-Control': path.endsWith('index.html')
-        ? 'no-cache, must-revalidate'
-        : /-[A-Za-z0-9_-]{8,}\.\w+$/i.test(path)
-          ? 'public, max-age=31536000, immutable'
-          : 'public, max-age=3600',
-    },
-  })
+  const stats: { mtimeMs: number; size: number } =
+    mtimeMs !== undefined && size !== undefined
+      ? { mtimeMs, size }
+      : (() => {
+          const s = statSync(path)
+          return { mtimeMs: s.mtime.getTime(), size: s.size }
+        })()
+  // The HTML shell must revalidate so a new deploy is picked up; hashed
+  // assets carry their name in the file name and may be cached forever.
+  const cacheControl = path.endsWith('index.html')
+    ? 'no-cache, must-revalidate'
+    : /-[A-Za-z0-9_-]{8,}\.\w+$/i.test(path)
+      ? 'public, max-age=31536000, immutable'
+      : 'public, max-age=3600'
+  const etag = `W/"${stats.size.toString(16)}-${Math.round(stats.mtimeMs).toString(16)}"`
+  const headers = {
+    'Content-Type': type,
+    'Cache-Control': cacheControl,
+    ETag: etag,
+    'Last-Modified': new Date(stats.mtimeMs).toUTCString(),
+  }
+  // A browser that already has this exact file asks again with If-None-Match;
+  // answer 304 with no body instead of sending the bytes a second time.
+  if (request?.headers.get('if-none-match') === etag) {
+    return new Response(null, { status: 304, headers })
+  }
+  return new Response(cachedFile(path, stats.mtimeMs, stats.size), { headers })
 }
 
 const assets: Fetcher = {
@@ -134,9 +173,10 @@ const assets: Fetcher = {
     // Cloudflare's assets binding accepts both, so accept both here too.
     const urlText = typeof request === 'string' ? request : request instanceof URL ? request.href : request?.url
     const url = new URL(urlText, APP_ORIGIN)
+    const req = typeof request === 'object' && request !== null && 'headers' in request ? (request as Request) : undefined
     const file = clientFile(url.pathname)
-    if (file) return fileResponse(file)
-    if (existsSync(shellPath)) return fileResponse(shellPath)
+    if (file) return fileResponse(file, undefined, undefined, req)
+    if (existsSync(shellPath)) return fileResponse(shellPath, undefined, undefined, req)
     return new Response('Not found', { status: 404 })
   },
 } as unknown as Fetcher

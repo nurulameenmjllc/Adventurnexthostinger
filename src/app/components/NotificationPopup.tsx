@@ -11,7 +11,9 @@ const POPUP_STORAGE_KEY = 'trailhead:notification-popup-dismissed'
 export function NotificationPopup() {
   const queryClient = useQueryClient()
   const { data: unread } = useMemberUnreadCount(true)
-  const { data: list } = useMemberNotifications(true)
+  // Only ask for the list when there is something unread to show. A member
+  // with nothing new pays for one small count call, not the whole list.
+  const { data: list } = useMemberNotifications((unread?.count ?? 0) > 0)
   const [visible, setVisible] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const hasShownRef = useRef(false)

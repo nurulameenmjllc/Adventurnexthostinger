@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 
 import { BrandMark } from '../components/Brand'
 import { MountainScene } from '../components/trail'
+import { GROUP } from '../../shared/community'
 import { localForgotPassword, localRegister, localResetPassword, localSignIn, useAuthMode } from '../lib/local-auth'
 
 // Shown when /api/me returns 401, or when the session check times out.
@@ -23,7 +24,11 @@ export function SignIn({ notice }: { notice?: string } = {}) {
   const returnTo = encodeURIComponent(returnPath)
   const registerTo = encodeURIComponent('/register')
 
-  const [tab, setTab] = useState<'login' | 'register'>('login')
+  // The welcome page's Register button opens this page with ?tab=register, so
+  // the register tab is already selected.
+  const [tab, setTab] = useState<'login' | 'register'>(() =>
+    new URLSearchParams(window.location.search).get('tab') === 'register' ? 'register' : 'login',
+  )
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -70,7 +75,7 @@ export function SignIn({ notice }: { notice?: string } = {}) {
   }
 
   const localForm = (
-    <div className="mt-8">
+    <div className="mt-5 sm:mt-8">
       <div className="flex gap-2" role="tablist" aria-label="Sign in or register">
         <button
           type="button"
@@ -179,20 +184,18 @@ export function SignIn({ notice }: { notice?: string } = {}) {
 
   return (
     <div className="grid h-full lg:grid-cols-[1fr_1fr]">
-      <div className="flex flex-col justify-between p-8 sm:p-12">
+      <div className="flex flex-col justify-between p-5 sm:p-12">
         <div className="flex items-center gap-2.5">
           <BrandMark size={34} slot="login" />
           <span className="display text-[17px] font-semibold">Adventur Next</span>
         </div>
 
         <div className="animate-rise max-w-md">
-          <h1 className="display text-balance text-[36px] leading-[1.05] tracking-[-0.025em]">
+          <h1 className="display text-balance text-[30px] leading-[1.05] tracking-[-0.025em] sm:text-[36px]">
             Join the hike. Log in or register as a member.
           </h1>
-          <p className="mt-3 text-[14.5px] leading-relaxed text-muted">
-            {local
-              ? 'Sign in with your email and password. New members then complete a short hiking registration (emergency contact, fitness details and an optional photo) so hike leaders can keep everyone safe.'
-              : 'Sign in with your Freebuff account. New members then complete a short hiking registration (emergency contact, fitness details and an optional photo) so hike leaders can keep everyone safe.'}
+          <p className="mt-2 text-[14px] leading-relaxed text-muted sm:mt-3 sm:text-[14.5px]">
+            ADVENTUR NEXT is a free hiking community in the UAE. Sign in to see upcoming hikes and join the next one.
           </p>
 
           {notice && (
@@ -247,7 +250,12 @@ export function SignIn({ notice }: { notice?: string } = {}) {
 
         </div>
 
-        <p className="text-[12.5px] text-faint">© {new Date().getFullYear()} Adventur Next</p>
+        <p className="text-[12.5px] text-faint">
+          © {new Date().getFullYear()} Adventur Next ·{' '}
+          <a href={`mailto:${GROUP.contact.email}`} className="font-medium text-accent hover:underline">
+            {GROUP.contact.email}
+          </a>
+        </p>
       </div>
 
       <div className="relative hidden overflow-hidden bg-bg lg:block">
