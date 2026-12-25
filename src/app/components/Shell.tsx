@@ -120,7 +120,7 @@ function Wordmark({ name, slot = 'main' }: { name: string; slot?: 'main' | 'mobi
           {firstWord.toUpperCase()}
           {rest && <span className="text-cta"> {rest.toUpperCase()}</span>}
         </span>
-        <span className="mt-1.5 hidden items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.24em] text-muted sm:flex">
+        <span className="hidden items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.24em] text-muted sm:flex">
           <span className="h-px w-3.5 bg-cta" aria-hidden />
           Live • Love • Hike
         </span>
