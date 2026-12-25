@@ -345,6 +345,7 @@ export const SITE_FIELDS: SiteField[] = [
   { key: 'showHome', group: 'navigation', section: 'Home', label: 'Home', hint: 'Show Home in the menu. The logo still links home.', type: 'toggle', value: '1' },
   { key: 'showTrails', group: 'navigation', section: 'Hikes & people', label: 'Trails', hint: 'Show the trail guide in the menu.', type: 'toggle', value: '1' },
   { key: 'showSchedule', group: 'navigation', section: 'Hikes & people', label: 'Schedule', hint: 'Show the hike calendar in the menu.', type: 'toggle', value: '1' },
+  { key: 'showCarpool', group: 'navigation', section: 'Hikes & people', label: 'Carpooling', hint: 'Show the Carpooling page in the menu.', type: 'toggle', value: '0' },
   { key: 'showHikers', group: 'navigation', section: 'Hikes & people', label: 'Hikers', hint: 'Show the member directory in the menu.', type: 'toggle', value: '1' },
   { key: 'showSocial', group: 'navigation', section: 'Resources', label: 'Social media', hint: 'Show Social media in the menu.', type: 'toggle', value: '1' },
   { key: 'showGallery', group: 'navigation', section: 'Resources', label: 'Photo Gallery', hint: 'Show the Photo Gallery in the menu.', type: 'toggle', value: '1' },

@@ -40,6 +40,7 @@ const loaders = {
   safety: () => import('./pages/SafetyCenter').then((m) => ({ default: m.SafetyCenter })),
   gear: () => import('./pages/GearGuide').then((m) => ({ default: m.GearGuide })),
   about: () => import('./pages/About').then((m) => ({ default: m.About })),
+  carpool: () => import('./pages/Carpool').then((m) => ({ default: m.Carpool })),
   contact: () => import('./pages/Contact').then((m) => ({ default: m.Contact })),
   terms: () => import('./pages/Terms').then((m) => ({ default: m.Terms })),
   privacy: () => import('./pages/Privacy').then((m) => ({ default: m.Privacy })),
@@ -75,6 +76,7 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/safety': loaders.safety,
   '/gear': loaders.gear,
   '/about': loaders.about,
+  '/carpool': loaders.carpool,
   '/contact': loaders.contact,
   '/terms': loaders.terms,
   '/privacy': loaders.privacy,
@@ -125,6 +127,7 @@ const Reviews = page(loaders.reviews)
 const SafetyCenter = page(loaders.safety)
 const GearGuide = page(loaders.gear)
 const About = page(loaders.about)
+const Carpool = page(loaders.carpool)
 const Contact = page(loaders.contact)
 const Terms = page(loaders.terms)
 const Privacy = page(loaders.privacy)
@@ -363,6 +366,7 @@ function Gate() {
         <Route path="levels" element={<HikingLevels />} />
         <Route path="leadership" element={<Leadership />} />
         <Route path="about" element={<About />} />
+        <Route path="carpool" element={<Carpool />} />
         <Route path="contact" element={<Contact />} />
         <Route path="terms" element={<Terms />} />
         <Route path="privacy" element={<Privacy />} />

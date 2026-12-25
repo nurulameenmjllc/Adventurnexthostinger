@@ -34,6 +34,7 @@ import { publicRoutes } from './routes/public'
 import { search } from './routes/search'
 import { trails } from './routes/trails'
 import { trips } from './routes/trips'
+import { carpool } from './routes/carpool'
 import { rssFeeds } from './routes/rss-feeds'
 import { scheduleTrafficWork } from './traffic'
 import { sweepWaitlistOffers } from './waitlist'
@@ -439,6 +440,7 @@ api.route('/gallery', gallery)
 api.route('/achievements', achievements)
 api.route('/trails', trails)
 api.route('/trips', trips)
+api.route('/carpool', carpool)
 api.route('/hall', hallRoutes)
 api.route('/leader', leaderRoutes)
 api.route('/photo-month', photoMonth)

@@ -488,6 +488,7 @@ const SCHEMA = [
     vehicle_model TEXT,
     vehicle_colour TEXT,
     seats INTEGER NOT NULL,
+    reserved_seats INTEGER NOT NULL DEFAULT 0,
     note TEXT,
     status TEXT NOT NULL DEFAULT 'active',
     cancel_reason TEXT,
@@ -510,7 +511,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS trip_ride_requests (
     id TEXT PRIMARY KEY,
     trip_id TEXT NOT NULL,
-    offer_id TEXT NOT NULL,
+    offer_id TEXT,
     passenger_sub TEXT NOT NULL,
     seats INTEGER NOT NULL DEFAULT 1,
     pickup TEXT,
@@ -1494,6 +1495,14 @@ const ENV_ALTERS = [
 const CARPOOL_ALTERS = [
   `ALTER TABLE trip_ride_offers ADD COLUMN direction TEXT NOT NULL DEFAULT 'both'`,
   `ALTER TABLE trip_ride_requests ADD COLUMN direction TEXT NOT NULL DEFAULT 'both'`,
+  `ALTER TABLE trip_ride_offers ADD COLUMN pickup_location TEXT`,
+  `ALTER TABLE trip_ride_offers ADD COLUMN fuel_contribution INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE trip_ride_offers ADD COLUMN suggested_fuel_amount REAL`,
+  `ALTER TABLE trip_ride_offers ADD COLUMN reserved_seats INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE trip_ride_requests ADD COLUMN start_location TEXT`,
+  `ALTER TABLE trip_ride_requests ADD COLUMN meeting_point TEXT`,
+  `ALTER TABLE trip_ride_requests ADD COLUMN fuel_contribution INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE trip_ride_requests ADD COLUMN proposed_fuel_amount REAL`,
 ]
 
 const LEADER_ALTERS = [
@@ -1704,6 +1713,25 @@ async function runSchema(db: D1Database): Promise<void> {
     await db.prepare(`UPDATE trails SET terrain_types = json_array(terrain) WHERE terrain_types IS NULL AND terrain IS NOT NULL AND trim(terrain) <> ''`).run()
   } catch {
     // Ignore: json1 may be unavailable on some hosts; mapTrail falls back to terrain.
+  }
+  // Capacity guard trigger: prevents reserved_seats from exceeding seats on an
+  // offer. Aborts the transaction if a reservation would overbook, so the
+  // caller's batch rolls back atomically.
+  try {
+    await db
+      .prepare(
+        `CREATE TRIGGER IF NOT EXISTS trip_ride_offers_capacity_guard
+         BEFORE UPDATE OF reserved_seats ON trip_ride_offers
+         FOR EACH ROW
+         WHEN NEW.reserved_seats > NEW.seats
+         BEGIN
+           SELECT RAISE(ABORT, 'insufficient seats');
+         END`,
+      )
+      .run()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!/already exists|duplicate/i.test(message)) throw error
   }
   // The request columns exist after the ALTER pass above, including on older
   // databases. The index is created here, not in SCHEMA, so an existing
