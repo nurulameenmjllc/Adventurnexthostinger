@@ -740,7 +740,14 @@ export function Schedule() {
                                   </Button>
                                 ))}
                               {trip.isOrganizer ? (
-                                <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
+                                <>
+                                  <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
+                                  {trip.isGoing && (
+                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                      <Check className="size-3.5" /> Going
+                                    </span>
+                                  )}
+                                </>
                               ) : trip.isGoing ? (
                                 <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
                                   <Check className="size-3.5" /> Going
@@ -749,7 +756,14 @@ export function Schedule() {
                             </>
                           ) : (
                             trip.isOrganizer ? (
-                              <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
+                              <>
+                                <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
+                                {trip.isGoing && (
+                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                    <Check className="size-3.5" /> Going
+                                  </span>
+                                )}
+                              </>
                             ) : trip.isGoing ? (
                               <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
                                 <Check className="size-3.5" /> Going

@@ -1137,6 +1137,8 @@ trips.get('/:id', async (c) => {
     notifyLater(c, alertLeaderOfMissingEmergency(c.env, db, { tripId, hikerSub: viewer }))
   }
   const going = attendeeRows
+  const organizerRsvpRow = going.find((r) => r.sub === trip.organizer.sub)
+  const organizerHasRsvpRow = Boolean(organizerRsvpRow)
   const organizer = await db.prepare(`SELECT * FROM hikers WHERE sub = ?`).bind(trip.organizer.sub).first<Record<string, unknown>>()
   const admin = isAdminUser(c.env, c.get('user'))
   const canAddPhoto = admin || trip.isOrganizer || trip.isGoing
@@ -1210,9 +1212,9 @@ trips.get('/:id', async (c) => {
   const viewerJoined = myChecklistStatus === 'accepted' || myChecklistStatus === 'checked_in'
 
   // The organiser's pre-hike check: everyone going needs an emergency contact
-  // and medical notes before the group sets off. The organiser is on the hike
-  // whether or not they RSVP'd, so count them here too — otherwise a solo hike
-  // has no badge at all. A duplicate RSVP row for the organiser is ignored.
+  // and medical notes before the group sets off. A stored organiser RSVP is
+  // authoritative (including an explicit No or cancelled row); only a legacy
+  // hike with no organiser RSVP row keeps the old attending assumption.
   // The pre-hike checklist an organiser works through before the group sets off.
   // It reuses the rows already loaded, and carries names and missing items only.
   // One build serves both readers: the organiser and master admin see it whole,
@@ -1228,8 +1230,8 @@ trips.get('/:id', async (c) => {
     supervisionForChecklist = juniorParticipants ?? await buildJuniorParticipants(db, tripId, tripRow as Record<string, unknown>)
   }
   const checklistRows = [
-    ...(organizer ? [{ ...organizer, rsvp_status: 'accepted' }] : []),
-    ...visibleAttendees.filter((r) => r.sub !== trip.organizer.sub),
+    ...(!organizerHasRsvpRow && organizer ? [{ ...organizer, rsvp_status: 'accepted' }] : []),
+    ...visibleAttendees,
   ] as unknown as ChecklistRow[]
   const fullChecklist = needsChecklist
     ? tripChecklist(checklistRows, { requiredGear: trip.requiredGear, supervision: supervisionForChecklist })
@@ -1248,18 +1250,16 @@ trips.get('/:id', async (c) => {
     trip,
     readiness,
     attendees: [
-      ...(organizer
+      ...(!organizerHasRsvpRow && organizer
         ? [{ ...mapRef(organizer), rsvpStatus: 'accepted' as RsvpStatus, note: null, offerExpiresAt: null }]
         : []),
-      ...visibleAttendees
-        .filter((r) => r.sub !== trip.organizer.sub)
-        .map((r) => ({
-          ...mapRef(r),
-          rsvpStatus: rsvpStatus(r.rsvp_status),
-          note: (r.rsvp_note as string | null) ?? null,
-          offerExpiresAt: r.offer_expires_at == null ? null : Number(r.offer_expires_at),
-          gateStatus: (r.gate_status as GateStatus | null | undefined) ?? null,
-        })),
+      ...visibleAttendees.map((r) => ({
+        ...mapRef(r),
+        rsvpStatus: rsvpStatus(r.rsvp_status),
+        note: (r.rsvp_note as string | null) ?? null,
+        offerExpiresAt: r.offer_expires_at == null ? null : Number(r.offer_expires_at),
+        gateStatus: (r.gate_status as GateStatus | null | undefined) ?? null,
+      })),
     ],
     myRsvpStatus: myRsvpRow ? rsvpStatus(myRsvpRow.rsvp_status) : null,
     juniorSupervision: await buildJuniorSupervision(db, tripId, tripRow as Record<string, unknown>, viewer, c.env, c.get('user')),
@@ -2527,14 +2527,42 @@ trips.post('/:id/creator-rsvp', async (c) => {
   const status = body.status ?? 'accepted'
   // If the admin wants to cancel their own RSVP
   if (status === 'cancelled') {
-    const result = await db
-      .prepare(`UPDATE rsvps SET status = 'cancelled', offer_expires_at = NULL WHERE trip_id = ? AND hiker_sub = ? AND source = 'creator_attendance'`)
+    const leaderMark = await db
+      .prepare(`SELECT status FROM trip_attendance_status WHERE trip_id = ? AND hiker_sub = ?`)
       .bind(tripId, viewer)
-      .run()
-    const changes = result.meta?.changes ?? 0
-    // Report if no RSVP was cancelled (may not exist or may have different source)
-    if (changes === 0) {
+      .first<{ status: string }>()
+    if (leaderMark && (leaderMark.status === 'present' || leaderMark.status === 'late')) {
+      return c.json(
+        {
+          error: 'leader_verified',
+          message: 'Your attendance was confirmed by the hike leader and cannot be cancelled here.',
+        },
+        409,
+      )
+    }
+    const existing = await db
+      .prepare(`SELECT source FROM rsvps WHERE trip_id = ? AND hiker_sub = ?`)
+      .bind(tripId, viewer)
+      .first<{ source: string | null }>()
+    if (existing && existing.source !== 'creator_attendance') {
       return c.json({ ok: false, message: 'No RSVP found to cancel. Attendance may have been set outside this feature.' }, 404)
+    }
+    if (existing) {
+      await db
+        .prepare(`UPDATE rsvps SET status = 'cancelled', offer_expires_at = NULL WHERE trip_id = ? AND hiker_sub = ?`)
+        .bind(tripId, viewer)
+        .run()
+    } else {
+      // A creator who chose No on a new hike has no RSVP yet. Store an explicit
+      // cancelled creator row so counts and lists do not fall back to assuming
+      // the organiser is attending.
+      await db
+        .prepare(
+          `INSERT INTO rsvps (id, trip_id, hiker_sub, note, offer_ride, need_ride, created_at, status, source)
+           VALUES (?, ?, ?, NULL, NULL, NULL, ?, 'cancelled', 'creator_attendance')`,
+        )
+        .bind(id(), tripId, viewer, now())
+        .run()
     }
     await announceRsvp(c.env, db, tripId, viewer, 'cancelled')
     await purgeHomeCache(c.req.raw)
@@ -3027,6 +3055,19 @@ trips.delete('/:id/join', async (c) => {
   const db = c.get('db')
   const viewer = c.get('user').sub
   const tripId = c.req.param('id')
+  const leaderMark = await db
+    .prepare(`SELECT status FROM trip_attendance_status WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, viewer)
+    .first<{ status: string }>()
+  if (leaderMark && (leaderMark.status === 'present' || leaderMark.status === 'late')) {
+    return c.json(
+      {
+        error: 'leader_verified',
+        message: 'Your attendance was confirmed by the hike leader and your place cannot be cancelled here.',
+      },
+      409,
+    )
+  }
   await cancelDependentJuniors(db, tripId, viewer)
   const trip = await db.prepare(`SELECT meet_at FROM trips WHERE id = ?`).bind(tripId).first<{ meet_at: number }>()
   const removed = await db

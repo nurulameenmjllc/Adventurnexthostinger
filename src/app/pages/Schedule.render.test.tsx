@@ -266,6 +266,22 @@ describe('Past Hikes overdue safety status', () => {
     }
   }
 
+  it('shows both Organising and Going when the organiser chose to attend, and only Organising when not', () => {
+    const attending = pastTrip({ meetAt: Date.now() - DAY_MS })
+    attending.isOrganizer = true
+    attending.isGoing = true
+    const attendingHtml = renderSchedule(attending, organiserMe())
+    expect(attendingHtml).toContain('Organising')
+    expect(attendingHtml).toContain('Going')
+
+    const notAttending = pastTrip({ meetAt: Date.now() - DAY_MS })
+    notAttending.isOrganizer = true
+    notAttending.isGoing = false
+    const notAttendingHtml = renderSchedule(notAttending, organiserMe())
+    expect(notAttendingHtml).toContain('Organising')
+    expect(notAttendingHtml).not.toContain('Going')
+  })
+
   it('shows a clear safety status to the organiser when the hike ended unmarked within 7 days', () => {
     const trip = pastTrip({ meetAt: Date.now() - DAY_MS })
     trip.isOrganizer = true

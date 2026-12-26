@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 
-import { isMasterAdmin } from '../admin'
+import { isAdminUser, isMasterAdmin } from '../admin'
 import { recordAudit } from '../audit'
 import { privateJson } from '../auth'
 import { id, now } from '../db'
@@ -106,9 +106,9 @@ function hikeBase(trip: TripRow, role: LeaderRole) {
 leaderRoutes.get('/hikes', async (c) => {
   const db = c.get('db')
   const user = c.get('user')
-  const master = isMasterAdmin(c.env, user)
+  const admin = isAdminUser(c.env, user)
   const rows = (
-    master
+    admin
       ? await db
           .prepare(`SELECT ${TRIP_COLUMNS} ${TRIP_FROM} ORDER BY p.meet_at DESC LIMIT 120`)
           .all<TripRow>()

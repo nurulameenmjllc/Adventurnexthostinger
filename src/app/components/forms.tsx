@@ -952,7 +952,8 @@ export function TripForm({
           posterUploadError = e instanceof Error ? e.message : 'The poster could not be uploaded.'
         }
       }
-      // Admin attendance: Yes creates an RSVP, No does not
+      // Admin attendance: Yes records an accepted row; No records a cancelled
+      // creator row so the creator is not counted as attending.
       // Use the trip ID (saved after create, or initial for edit)
       const tripIdForRsvp = isCreate ? saved.trip.id : initial!.id
       if (input.adminAttending === 'yes') {
@@ -966,8 +967,9 @@ export function TripForm({
           const msg = e instanceof Error ? e.message : 'Failed to record your attendance. You can join the hike manually.'
           throw new Error(msg)
         }
-      } else if (input.adminAttending === 'no' && !isCreate) {
-        // On edit: attempt to cancel the creator's RSVP only if it was created by this feature.
+      } else if (input.adminAttending === 'no') {
+        // Record No on create and edit. The server keeps a different source
+        // (for example a self RSVP) and a leader-verified attendance mark.
         try {
           const result = await api<{ ok: boolean; message?: string }>('/trips/' + tripIdForRsvp + '/creator-rsvp', {
             method: 'POST',

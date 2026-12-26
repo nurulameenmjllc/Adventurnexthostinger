@@ -13,7 +13,7 @@ import { run } from './trips-test-helpers'
  * refuses everyone else, and no screen can grant what the backend withholds.
  */
 
-const ENV = { APP_ORIGIN: 'http://localhost', MASTER_ADMIN_EMAIL: 'master@example.com' } as never
+const ENV = { APP_ORIGIN: 'http://localhost', MASTER_ADMIN_EMAIL: 'master@example.com', ADMIN_EMAILS: 'admin@example.com' } as never
 const TRAIL = 'trail-leader'
 
 let db: DatabaseSync
@@ -27,6 +27,7 @@ beforeEach(async () => {
     ['leader', 'Omar Leader', 'omar@example.com'],
     ['other-leader', 'Sara Other', 'sara@example.com'],
     ['member', 'Amina Member', 'amina@example.com'],
+    ['admin', 'Ordinary Admin', 'admin@example.com'],
     ['master', 'Master Admin', 'master@example.com'],
   ] as const
   for (const [sub, name, email] of masters) {
@@ -77,6 +78,17 @@ describe('leader dashboard access', () => {
     expect((await request('other-leader', '/hikes/hike-a')).status).toBe(403)
     const list = await (await request('member', '/hikes')).json() as { hikes: unknown[] }
     expect(list.hikes).toEqual([])
+  })
+
+  it('lists every hike for an ordinary admin and opens it with the admin role', async () => {
+    const response = await request('admin', '/hikes')
+    expect(response.status).toBe(200)
+    const list = await response.json() as { hikes: { id: string; role: string }[] }
+    expect(list.hikes.map((hike) => hike.id).sort()).toEqual(['hike-a', 'hike-b'])
+    expect(list.hikes.every((hike) => hike.role === 'admin')).toBe(true)
+    expect((await request('admin', '/hikes/hike-b')).status).toBe(200)
+    // Master-only leader controls stay closed to an ordinary admin.
+    expect((await request('admin', '/admin/leaders?tripId=hike-a')).status).toBe(403)
   })
 
   it('opens the organiser hike for the leader the master admin assigns, and closes it on revoke', async () => {

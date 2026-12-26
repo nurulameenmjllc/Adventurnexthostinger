@@ -710,3 +710,35 @@ describe('waitlist offers', () => {
     expect(body.myWaitlistPosition).toBe(2)
   })
 })
+
+describe('DELETE /api/trips/:id/join with leader verification', () => {
+  it('keeps the RSVP when a leader verified the member as present or late', async () => {
+    for (const status of ['present', 'late']) {
+      const tripId = `leave-${status}`
+      hike(tripId, 5, Date.now() - DAY_MS)
+      RSVP(tripId, REQUESTER, 'checked_in')
+      run(
+        db,
+        `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at)
+         VALUES (?, ?, ?, NULL, 'leader', ?, ?)`,
+        tripId,
+        REQUESTER,
+        status,
+        Date.now(),
+        Date.now(),
+      )
+
+      const bg = background()
+      const response = await tripsApp(db, { sub: REQUESTER, email: REQUESTER_EMAIL }).request(
+        `/api/trips/${tripId}/join`,
+        { method: 'DELETE' },
+        ENV,
+        bg.executionCtx,
+      )
+      await Promise.all(bg.pending)
+      expect(response.status).toBe(409)
+      expect(await response.json()).toMatchObject({ error: 'leader_verified' })
+      expect(statusOf(tripId, REQUESTER)).toBe('checked_in')
+    }
+  })
+})
