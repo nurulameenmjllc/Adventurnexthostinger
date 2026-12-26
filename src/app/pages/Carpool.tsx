@@ -5,7 +5,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSiteContent, useMe, api } from '../lib/api'
 import { DEFAULT_SITE_CONTENT } from '../../shared/site-content'
 import { useTrips } from '../lib/api'
-import { AdminCarpoolPanel } from './AdminCarpoolPanel'
 
 interface CarpoolOffer {
   id: string
@@ -87,12 +86,7 @@ export function Carpool() {
     return <Navigate to="/schedule" replace />
   }
 
-  // Admin / Master Admin management interface
-  if (isAdmin || isMasterAdmin) {
-    return <AdminCarpoolPanel />
-  }
-
-  // Member-facing interface
+  // Member-facing interface (admin management is now in the Admin Panel)
   return <MemberCarpool />
 }
 

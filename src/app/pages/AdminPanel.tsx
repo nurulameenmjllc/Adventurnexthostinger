@@ -15,6 +15,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { AdminBackupPanel } from '../components/AdminBackupPanel'
+import { AdminCarpoolPanel } from './AdminCarpoolPanel'
 import { AdminCommunityPanel } from '../components/AdminCommunityPanel'
 import { AdminMasterPanel } from '../components/AdminMasterPanel'
 import { AdminNewsPanel } from '../components/AdminNewsPanel'
@@ -328,6 +329,13 @@ export function AdminPanel() {
                 hint="Add a trail, or edit route details, distance, difficulty and maps."
                 action="Open trails"
               />
+            </div>
+            <div>
+              <SectionTitle
+                title="Carpooling management"
+                description="Manage ride offers, ride requests, search, filters and status for all hikes."
+              />
+              <AdminCarpoolPanel />
             </div>
             {isMaster ? (
               <div>
