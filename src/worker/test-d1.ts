@@ -106,9 +106,16 @@ export function sqliteD1(db: DatabaseSync, cost?: QueryCost): D1Database {
       },
       async all<T = Record<string, unknown>>() {
         checkArity()
-        const results = (db.prepare(sql) as unknown as Statement).all(...binds) as T[]
-        if (cost) cost.rows += results.length
-        return { results, meta: { rows_read: results.length, rows_written: 0, changes: 0 } }
+        const trimmed = sql.trim().toUpperCase()
+        const isRead = trimmed.startsWith('SELECT') || trimmed.startsWith('WITH') || trimmed.startsWith('PRAGMA') || trimmed.startsWith('EXPLAIN')
+        if (isRead) {
+          const results = (db.prepare(sql) as unknown as Statement).all(...binds) as T[]
+          if (cost) cost.rows += results.length
+          return { results, meta: { rows_read: results.length, rows_written: 0, changes: 0 } }
+        }
+        const info = (db.prepare(sql) as unknown as Statement).run(...binds)
+        const changes = Number(info.changes ?? 0)
+        return { results: [] as T[], meta: { rows_read: 0, rows_written: changes, changes } }
       },
       async run() {
         checkArity()

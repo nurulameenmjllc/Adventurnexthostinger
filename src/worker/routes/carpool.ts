@@ -123,6 +123,7 @@ carpool.post('/requests', async (c) => {
 
   const body = await c.req.json<{
     tripId?: string
+    offerId?: string
     startLocation?: string
     pickupLocation?: string
     meetingPoint?: string
@@ -133,6 +134,7 @@ carpool.post('/requests', async (c) => {
     note?: string
   }>().catch(() => ({}) as {
     tripId?: string
+    offerId?: string
     startLocation?: string
     pickupLocation?: string
     meetingPoint?: string
@@ -153,6 +155,28 @@ carpool.post('/requests', async (c) => {
     ? Math.min(8, Math.floor(Number(body.seats)))
     : 0
   if (seats < 1) return c.json({ error: 'bad_request', message: 'At least one seat is required.' }, 400)
+
+  const offerId = body.offerId?.trim() || null
+  if (offerId) {
+    const offer = await db
+      .prepare(`SELECT id, driver_sub, trip_id, seats, reserved_seats, status FROM trip_ride_offers WHERE id = ?`)
+      .bind(offerId)
+      .first<{ id: string; driver_sub: string; trip_id: string; seats: number; reserved_seats: number; status: string }>()
+    if (!offer) return c.json({ error: 'not_found', message: 'Ride offer not found.' }, 404)
+    if (offer.trip_id !== tripId) return c.json({ error: 'bad_request', message: 'Offer does not belong to this hike.' }, 400)
+    if (offer.status !== 'active') return c.json({ error: 'unavailable', message: 'This ride offer is no longer available.' }, 409)
+    if (offer.driver_sub === user.sub) return c.json({ error: 'forbidden', message: 'You cannot request a seat on your own offer.' }, 403)
+    const available = offer.seats - offer.reserved_seats
+    if (available < seats) return c.json({ error: 'capacity', message: 'Only ' + available + ' seat(s) available on this offer.' }, 409)
+
+    const existingOfferReq = await db
+      .prepare(`SELECT id, status FROM trip_ride_requests WHERE offer_id = ? AND passenger_sub = ?`)
+      .bind(offerId, user.sub)
+      .first<{ id: string; status: string }>()
+    if (existingOfferReq && (existingOfferReq.status === 'pending' || existingOfferReq.status === 'accepted')) {
+      return c.json({ error: 'duplicate', message: 'You already have a pending or accepted request for this offer.' }, 409)
+    }
+  }
 
   const direction = ['going', 'return', 'both'].includes(body.direction ?? '')
     ? body.direction!
@@ -176,7 +200,7 @@ carpool.post('/requests', async (c) => {
       .bind(
         id,
         tripId,
-        '',
+        offerId || '',
         user.sub,
         seats,
         body.pickupLocation?.trim().slice(0, 200) || null,
@@ -205,7 +229,7 @@ carpool.post('/requests', async (c) => {
             `UPDATE trip_ride_requests
              SET status = 'pending', seats = ?, pickup = ?, note = ?, direction = ?,
                  start_location = ?, meeting_point = ?, fuel_contribution = ?,
-                 proposed_fuel_amount = ?, offer_id = NULL, decided_by = NULL,
+                 proposed_fuel_amount = ?, offer_id = ?, decided_by = NULL,
                  decided_at = NULL, updated_at = ?
              WHERE id = ?`,
           )
@@ -218,6 +242,7 @@ carpool.post('/requests', async (c) => {
             body.meetingPoint?.trim().slice(0, 200) || null,
             fuelContribution,
             proposedFuelAmount,
+            offerId || null,
             now,
             reopenId,
           )
@@ -237,16 +262,26 @@ carpool.post('/requests', async (c) => {
     throw error
   }
 
-  // Notify drivers with active offers on this trip (best-effort, dedup by request id).
+  // Notify the driver (best-effort, dedup by request id).
   try {
-    const drivers = await db
-      .prepare(`SELECT DISTINCT driver_sub FROM trip_ride_offers WHERE trip_id = ? AND status = 'active'`)
-      .bind(tripId)
-      .all<{ driver_sub: string }>()
     const tripRow = await db.prepare(`SELECT title FROM trips WHERE id = ?`).bind(tripId).first<{ title: string }>()
     const tripTitle = tripRow?.title ?? 'a hike'
-    for (const d of drivers.results ?? []) {
-      if (d.driver_sub === user.sub) continue
+
+    let driversToNotify: { driver_sub: string }[] = []
+    if (offerId) {
+      const offer = await db.prepare(`SELECT driver_sub FROM trip_ride_offers WHERE id = ?`).bind(offerId).first<{ driver_sub: string }>()
+      if (offer && offer.driver_sub !== user.sub) {
+        driversToNotify = [{ driver_sub: offer.driver_sub }]
+      }
+    } else {
+      const drivers = await db
+        .prepare(`SELECT DISTINCT driver_sub FROM trip_ride_offers WHERE trip_id = ? AND status = 'active'`)
+        .bind(tripId)
+        .all<{ driver_sub: string }>()
+      driversToNotify = (drivers.results ?? []).filter((d) => d.driver_sub !== user.sub)
+    }
+
+    for (const d of driversToNotify) {
       const existingNotif = await db
         .prepare(`SELECT 1 FROM notifications WHERE recipient_sub = ? AND type = ? AND request_id = ?`)
         .bind(d.driver_sub, 'carpool_request_new', id)
@@ -271,6 +306,42 @@ carpool.post('/requests', async (c) => {
   }
 
   return c.json({ ok: true, id })
+})
+
+// ------------------------------------------------------------------
+// GET /api/carpool/offers - List available ride offers (active, with seats)
+// ------------------------------------------------------------------
+carpool.get('/offers', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  if (!user) return c.json({ error: 'unauthorized', message: 'Sign in required.' }, 401)
+
+  const tripIdFilter = c.req.query('tripId')?.toString()
+  const locationFilter = c.req.query('location')?.toString()
+
+  let query = `SELECT o.id, o.trip_id, t.title, t.meet_at, o.driver_sub,
+    h.name as driver_name, h.avatar_key as driver_avatar_key, h.picture as driver_picture,
+    o.start_location, o.pickup_location, o.meeting_point, o.seats, o.reserved_seats,
+    o.direction, o.fuel_contribution, o.suggested_fuel_amount, o.status, o.created_at
+  FROM trip_ride_offers o
+  JOIN trips t ON o.trip_id = t.id
+  LEFT JOIN hikers h ON o.driver_sub = h.sub
+  WHERE o.status = 'active' AND o.seats > o.reserved_seats AND o.driver_sub != ?`
+  const params = [user.sub]
+
+  if (tripIdFilter) {
+    query += ' AND o.trip_id = ?'
+    params.push(tripIdFilter)
+  }
+  if (locationFilter) {
+    query += ' AND (o.start_location LIKE ? OR o.pickup_location LIKE ? OR t.title LIKE ?)'
+    params.push('%' + locationFilter + '%', '%' + locationFilter + '%', '%' + locationFilter + '%')
+  }
+
+  query += ' ORDER BY t.meet_at ASC, o.created_at DESC'
+
+  const offers = await db.prepare(query).bind(...params).all()
+  return c.json({ ok: true, offers: offers.results ?? [] })
 })
 
 // ------------------------------------------------------------------
@@ -453,8 +524,9 @@ carpool.patch('/requests/:id/accept', async (c) => {
 
   // Atomic transaction: request becomes accepted and reserved_seats increases together.
   // The capacity guard trigger aborts the batch if reserved_seats would exceed seats.
+    let batchResults: Array<{ meta?: { changes?: number } }> = []
   try {
-    await db.batch([
+    batchResults = (await db.batch([
       db.prepare(
         `UPDATE trip_ride_requests SET status = 'accepted', offer_id = ?, decided_by = ?, decided_at = ?, updated_at = ?
          WHERE id = ? AND status = 'pending'`,
@@ -463,13 +535,22 @@ carpool.patch('/requests/:id/accept', async (c) => {
         `UPDATE trip_ride_offers SET reserved_seats = reserved_seats + ?, updated_at = ?
          WHERE id = ? AND status = 'active'`,
       ).bind(requestSeats, now, offerId),
-    ])
+    ])) as Array<{ meta?: { changes?: number } }>
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (/insufficient seats/i.test(message)) {
       return c.json({ error: 'insufficient_seats', message: 'Not enough available seats on this offer.' }, 409)
     }
     throw error
+  }
+
+    // Guard against races where the request was already decided by a concurrent
+  // accept: the request UPDATE above affects 0 rows in that case, but the offer
+  // UPDATE may still have incremented reserved_seats, so roll it back.
+  const reqChanges = Number(batchResults?.[0]?.meta?.changes ?? 0)
+  if (reqChanges === 0) {
+    await db.prepare(`UPDATE trip_ride_offers SET reserved_seats = reserved_seats - ? WHERE id = ? AND reserved_seats >= ?`).bind(requestSeats, offerId, requestSeats).run()
+    return c.json({ error: 'already_decided', message: 'This request has already been decided.' }, 409)
   }
 
   // Verify both actually changed (guards against races where status was already decided).

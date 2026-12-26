@@ -91,7 +91,7 @@ export function Carpool() {
 }
 
 function MemberCarpool() {
-  const [activeTab, setActiveTab] = useState<'offer' | 'request' | 'activities' | 'incoming'>('offer')
+  const [activeTab, setActiveTab] = useState<'offer' | 'find' | 'request' | 'activities' | 'incoming'>('find')
 
   return (
     <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
@@ -106,6 +106,17 @@ function MemberCarpool() {
 
       {/* Tab navigation */}
       <div className="mt-6 flex gap-2 border-b border-line">
+        <button
+          type="button"
+          onClick={() => setActiveTab('find')}
+          className={`px-4 py-2 text-[13px] font-medium border-b-2 transition-colors ${
+            activeTab === 'find'
+              ? 'border-pine text-pine'
+              : 'border-transparent text-muted hover:text-fg'
+          }`}
+        >
+          Find a Ride
+        </button>
         <button
           type="button"
           onClick={() => setActiveTab('offer')}
@@ -153,6 +164,7 @@ function MemberCarpool() {
       </div>
 
       <div className="mt-6">
+        {activeTab === 'find' && <FindRide />}
         {activeTab === 'offer' && <OfferRideForm />}
         {activeTab === 'request' && <RequestRideForm />}
         {activeTab === 'activities' && <MyActivities />}
@@ -178,6 +190,277 @@ function MemberCarpool() {
     </div>
   )
 }
+
+function FindRide() {
+  const queryClient = useQueryClient()
+  const { data: tripsData } = useTrips({ scope: 'upcoming' } as any)
+  const trips = (tripsData as any)?.items ?? []
+
+  const [tripFilter, setTripFilter] = useState('')
+  const [locationFilter, setLocationFilter] = useState('')
+  const [requestingOffer, setRequestingOffer] = useState<any>(null)
+  const [seats, setSeats] = useState(1)
+  const [note, setNote] = useState('')
+  const [fuelContribution, setFuelContribution] = useState(false)
+  const [proposedAmount, setProposedAmount] = useState('')
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  const params = new URLSearchParams()
+  if (tripFilter) params.set('tripId', tripFilter)
+  if (locationFilter) params.set('location', locationFilter)
+
+  const { data: offersData, isLoading } = useQuery({
+    queryKey: ['carpool', 'offers', tripFilter, locationFilter],
+    queryFn: () => api<{ offers: any[] }>('/carpool/offers?' + params.toString()),
+  })
+
+  const offers = offersData?.offers ?? []
+
+  const requestMutation = useMutation({
+    mutationFn: (data: Record<string, unknown>) =>
+      api<{ ok: boolean; id: string }>('/carpool/requests', { method: 'POST', json: data }),
+    onSuccess: () => {
+      setSuccess('Your seat request has been submitted successfully.')
+      setError('')
+      setRequestingOffer(null)
+      setSeats(1)
+      setNote('')
+      setFuelContribution(false)
+      setProposedAmount('')
+      queryClient.invalidateQueries({ queryKey: ['carpool', 'requests', 'mine'] })
+      queryClient.invalidateQueries({ queryKey: ['carpool', 'offers'] })
+      setTimeout(() => setSuccess(''), 4000)
+    },
+    onError: (err: Error) => {
+      setError(err.message)
+      setSuccess('')
+    },
+  })
+
+  const handleRequest = (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    if (!requestingOffer) return
+    if (seats < 1) { setError('At least one seat is required.'); return }
+
+    requestMutation.mutate({
+      tripId: requestingOffer.trip_id,
+      offerId: requestingOffer.id,
+      seats,
+      direction: requestingOffer.direction ?? 'both',
+      fuelContribution,
+      proposedFuelAmount: fuelContribution && proposedAmount ? Number(proposedAmount) : undefined,
+      note: note.trim() || undefined,
+    })
+  }
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-card border bg-surface p-5 sm:p-6">
+        <h2 className="text-[15px] font-semibold text-fg">Find a Ride</h2>
+        <p className="mt-1 text-[12px] text-muted">
+          Browse available ride offers from other hikers for upcoming hikes.
+        </p>
+
+        {error && (
+          <div className="mt-3 rounded-control border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-400">
+            {error}
+          </div>
+        )}
+        {success && (
+          <div className="mt-3 rounded-control border border-green-500/30 bg-green-500/10 px-3 py-2 text-[12px] text-green-400">
+            {success}
+          </div>
+        )}
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <select
+            value={tripFilter}
+            onChange={(e) => setTripFilter(e.target.value)}
+            className="rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+          >
+            <option value="">All hikes</option>
+            {trips.map((t: any) => (
+              <option key={t.id} value={t.id}>
+                {t.title} - {formatDateTime(t.meetAt)}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            value={locationFilter}
+            onChange={(e) => setLocationFilter(e.target.value)}
+            placeholder="Filter by location..."
+            className="rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+          />
+        </div>
+      </section>
+
+      <section className="rounded-card border bg-surface p-5 sm:p-6">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted mb-3">
+          Available Offers
+        </h2>
+
+        {isLoading ? (
+          <p className="text-[12px] text-muted">Loading offers...</p>
+        ) : offers.length === 0 ? (
+          <p className="text-[12px] text-muted">No available ride offers found. Try adjusting your filters.</p>
+        ) : (
+          <div className="space-y-3">
+            {offers.map((offer: any) => {
+              const available = (offer.seats ?? 0) - (offer.reserved_seats ?? 0)
+              return (
+                <div key={offer.id} className="rounded-control border border-line bg-surface-2/60 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1">
+                      <p className="text-[13px] font-medium text-fg">
+                        {offer.title ?? 'Hike'} - {formatDateTime(offer.meet_at)}
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted">
+                        Driver: {offer.driver_name ?? 'Unknown'}
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted">
+                        From: {offer.start_location ?? 'N/A'}
+                        {offer.pickup_location ? ' / Pickup: ' + offer.pickup_location : ''}
+                        {offer.meeting_point ? ' / Meeting: ' + offer.meeting_point : ''}
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted">
+                        Available seats: {available} of {offer.seats}
+                        {' / Direction: ' + (DIRECTION_LABELS[offer.direction] ?? offer.direction)}
+                      </p>
+                      {offer.fuel_contribution === 1 && (
+                        <p className="mt-1 text-[11px] text-muted">
+                          Fuel contribution offered
+                          {offer.suggested_fuel_amount ? ' (suggested AED ' + offer.suggested_fuel_amount + ')' : ''}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRequestingOffer(offer)
+                        setSeats(1)
+                        setError('')
+                      }}
+                      disabled={available < 1}
+                      className="shrink-0 rounded-control bg-pine px-3 py-1.5 text-[11px] font-medium text-white disabled:opacity-50"
+                    >
+                      Request a Seat
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
+
+      {requestingOffer && (
+        <section className="rounded-card border bg-surface p-5 sm:p-6 space-y-4">
+          <h2 className="text-[15px] font-semibold text-fg">Request a Seat</h2>
+          <p className="text-[12px] text-muted">
+            {requestingOffer.title} - Driver: {requestingOffer.driver_name ?? 'Unknown'}
+          </p>
+          <p className="text-[11px] text-muted">
+            From: {requestingOffer.start_location}
+            {requestingOffer.pickup_location ? ' / Pickup: ' + requestingOffer.pickup_location : ''}
+            {requestingOffer.meeting_point ? ' / Meeting: ' + requestingOffer.meeting_point : ''}
+          </p>
+          <p className="text-[11px] text-muted">
+            Available seats: {(requestingOffer.seats ?? 0) - (requestingOffer.reserved_seats ?? 0)}
+            {' / Direction: ' + (DIRECTION_LABELS[requestingOffer.direction] ?? requestingOffer.direction)}
+          </p>
+          {requestingOffer.fuel_contribution === 1 && (
+            <p className="text-[11px] text-muted">
+              Fuel contribution offered
+              {requestingOffer.suggested_fuel_amount ? ' (suggested AED ' + requestingOffer.suggested_fuel_amount + ')' : ''}
+            </p>
+          )}
+
+          {error && (
+            <div className="rounded-control border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-400">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleRequest} className="space-y-4">
+            <div>
+              <label className="block text-[12px] font-medium text-fg mb-1">Seats required</label>
+              <input
+                type="number"
+                min={1}
+                max={Math.max(1, (requestingOffer.seats ?? 1) - (requestingOffer.reserved_seats ?? 0))}
+                value={seats}
+                onChange={(e) => setSeats(Number(e.target.value))}
+                className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="flex items-center gap-2 text-[12px] font-medium text-fg mb-1">
+                <input
+                  type="checkbox"
+                  checked={fuelContribution}
+                  onChange={(e) => setFuelContribution(e.target.checked)}
+                  className="rounded"
+                />
+                Willing to contribute fuel
+              </label>
+              {fuelContribution && (
+                <div className="mt-2">
+                  <label className="block text-[11px] text-muted mb-1">
+                    Proposed amount (AED) - voluntary, not mandatory
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={0.01}
+                    value={proposedAmount}
+                    onChange={(e) => setProposedAmount(e.target.value)}
+                    placeholder="e.g. 20"
+                    className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-[12px] font-medium text-fg mb-1">Note (optional)</label>
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Any additional details..."
+                rows={3}
+                className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={requestMutation.isPending}
+                className="inline-flex h-9 items-center rounded-control bg-pine px-4 text-[13px] font-medium text-white disabled:opacity-50"
+              >
+                {requestMutation.isPending ? 'Submitting...' : 'Request Seat'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRequestingOffer(null)}
+                className="inline-flex h-9 items-center rounded-control border border-line px-4 text-[13px] font-medium text-muted hover:text-fg"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+    </div>
+  )
+}
+
 
 function OfferRideForm() {
   const queryClient = useQueryClient()
