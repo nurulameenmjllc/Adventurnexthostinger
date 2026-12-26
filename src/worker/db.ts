@@ -200,6 +200,8 @@ const SCHEMA = [
     id TEXT PRIMARY KEY,
     trail_id TEXT NOT NULL,
     organizer_sub TEXT NOT NULL,
+    host_sub TEXT,
+    lead_sub TEXT,
     title TEXT NOT NULL,
     category TEXT NOT NULL DEFAULT 'hike',
     meet_at INTEGER NOT NULL,
@@ -249,7 +251,8 @@ const SCHEMA = [
     ride_pickup TEXT,
     ride_driver_sub TEXT,
     offer_expires_at INTEGER,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    source TEXT DEFAULT 'self'
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS rsvps_unique ON rsvps(trip_id, hiker_sub)`,
   // The leader's closing checklist, one row per hike. It is written after the
@@ -1323,6 +1326,7 @@ const RSVP_ALTERS = [`ALTER TABLE rsvps ADD COLUMN status TEXT NOT NULL DEFAULT 
   // The leader's meeting-point result: 'cleared', 'equipment_issue' or 'refused'.
   // NULL means not checked yet; 'no_show' is the RSVP status for not present.
   `ALTER TABLE rsvps ADD COLUMN gate_status TEXT`,
+  `ALTER TABLE rsvps ADD COLUMN source TEXT DEFAULT 'self'`,
 ]
 
 // A report's expiry is measured from the last confirmation, so databases that
@@ -1352,6 +1356,10 @@ const TRIP_ALTERS = [
   `ALTER TABLE trips ADD COLUMN approval_required INTEGER NOT NULL DEFAULT 0`,
   // End-of-hike check-in: when the organiser marked the whole group back safe.
   `ALTER TABLE trips ADD COLUMN safe_at INTEGER`,
+  // Host of the hike (may differ from the person who posted it).
+  `ALTER TABLE trips ADD COLUMN host_sub TEXT`,
+  // Hike Lead (may differ from host and creator).
+  `ALTER TABLE trips ADD COLUMN lead_sub TEXT`,
   // One-time overdue escalation, so cron and traffic cannot both alert.
   `ALTER TABLE trips ADD COLUMN overdue_alerted_at INTEGER`,
   // Optional hike age limits in years. NULL means no extra limit beyond the
@@ -2443,6 +2451,20 @@ export function mapTrip(r: Row) {
       avatarKey: (r.organizer_avatar as string | null) ?? null,
       picture: (r.organizer_picture as string | null) ?? null,
     },
+    host: {
+      sub: (r.host_sub ?? r.organizer_sub) as string,
+      name: r.host_name != null ? displayNameWithJr(formatHikerName(r.host_name as string), null, null) : 'Organiser',
+      hue: Number(r.host_hue ?? 140),
+      avatarKey: (r.host_avatar as string | null) ?? null,
+      picture: (r.host_picture as string | null) ?? null,
+    },
+    lead: {
+      sub: (r.lead_sub ?? r.organizer_sub) as string,
+      name: r.lead_name != null ? displayNameWithJr(formatHikerName(r.lead_name as string), null, null) : 'Hiker',
+      hue: Number(r.lead_hue ?? 140),
+      avatarKey: (r.lead_avatar as string | null) ?? null,
+      picture: (r.lead_picture as string | null) ?? null,
+    },
   }
 }
 
@@ -2834,12 +2856,16 @@ export const TRIP_SELECT = `
     t.four_by_four AS trail_four_by_four, t.family_friendly AS trail_family_friendly,
     t.hue AS trail_hue, t.is_summit AS trail_is_summit, t.summit_name AS trail_summit_name,
     h.name AS organizer_name, h.date_of_birth AS organizer_date_of_birth, h.junior_status AS organizer_junior_status, h.hue AS organizer_hue, h.avatar_key AS organizer_avatar, h.picture AS organizer_picture,
+    COALESCE(ho.name, 'Organiser') AS host_name, COALESCE(ho.hue, 140) AS host_hue, COALESCE(ho.avatar_key, '') AS host_avatar, COALESCE(ho.picture, '') AS host_picture,
+    COALESCE(lo.name, 'Hiker') AS lead_name, COALESCE(lo.hue, 140) AS lead_hue, COALESCE(lo.avatar_key, '') AS lead_avatar, COALESCE(lo.picture, '') AS lead_picture,
     COALESCE(gc.going_count, 0) AS going_count,
     EXISTS(SELECT 1 FROM rsvps r WHERE r.trip_id = p.id AND r.hiker_sub = ? AND r.status IN ('accepted', 'checked_in')) AS is_going,
     (p.organizer_sub = ?) AS is_organizer
   FROM trips p
   LEFT JOIN trails t ON t.id = p.trail_id
   JOIN hikers h ON h.sub = p.organizer_sub
+  LEFT JOIN hikers ho ON ho.sub = COALESCE(p.host_sub, p.organizer_sub)
+  LEFT JOIN hikers lo ON lo.sub = COALESCE(p.lead_sub, p.organizer_sub)
   LEFT JOIN (
     SELECT trip_id, COUNT(*) AS going_count
     FROM rsvps

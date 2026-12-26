@@ -37,7 +37,7 @@ function fixture() {
       hue INTEGER, library_override INTEGER DEFAULT 0, is_summit INTEGER DEFAULT 0, summit_name TEXT
     );
     CREATE TABLE trips (
-      id TEXT PRIMARY KEY, trail_id TEXT NOT NULL, organizer_sub TEXT NOT NULL, title TEXT NOT NULL,
+      id TEXT PRIMARY KEY, trail_id TEXT NOT NULL, organizer_sub TEXT NOT NULL, host_sub TEXT, lead_sub TEXT, title TEXT NOT NULL,
       category TEXT NOT NULL DEFAULT 'hike', meet_at INTEGER NOT NULL, meeting_point TEXT,
       pace TEXT NOT NULL DEFAULT 'steady', capacity INTEGER, details TEXT,
       status TEXT NOT NULL DEFAULT 'open', timezone TEXT, series_id TEXT,

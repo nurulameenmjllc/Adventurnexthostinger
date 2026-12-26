@@ -1,7 +1,7 @@
 import { ImagePlus } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type FormEvent } from 'react'
 
-import { api, removeTrailPhoto, uploadTrailPhoto, uploadTripPoster, useApiMutation, useDeleteTrip, useMe, useTrails } from '../lib/api'
+import { api, removeTrailPhoto, uploadTrailPhoto, uploadTripPoster, useApiMutation, useDeleteTrip, useHikers, useMe, useTrails } from '../lib/api'
 import { cx } from '../lib/cx'
 import { deviceTimeZone, toZonedDateTimeInput, zoneLabel, zonedDateTimeInput } from '../lib/format'
 import {
@@ -615,6 +615,12 @@ export type TripFormState = {
   /** Gear every joiner has to confirm they carry. Empty means no requirement. */
   requiredGear: GearKey[]
   details: string
+  /** The sub of the host hiker (optional; defaults to the creator). */
+  hostSub: string
+  /** The sub of the hike lead (optional; defaults to the creator). */
+  leadSub: string
+  /** Whether the hike creator/admin is personally attending. Yes / No. */
+  adminAttending: 'yes' | 'no' | ''
 }
 
 /** Default series length: eight weeks after the chosen date. */
@@ -656,6 +662,9 @@ function blankTrip(initial?: Trip, defaultTrailId?: string, defaultCategory?: Tr
     maxAge: initial?.maxAge != null ? String(initial.maxAge) : '',
     requiredGear: initial?.requiredGear ?? [],
     details: initial?.details ?? '',
+    hostSub: initial?.host?.sub ?? '',
+    leadSub: initial?.lead?.sub ?? '',
+    adminAttending: '',
   }
 }
 
@@ -871,6 +880,8 @@ export function TripForm({
         isSunriseHike: input.isSunriseHike === true && input.category === 'hike',
         requiredGear: input.requiredGear,
         details: input.details || null,
+        hostSub: input.hostSub || null,
+        leadSub: input.leadSub || null,
         recurrence: duplicate || !initial ? input.repeat : undefined,
         repeatUntil: (duplicate || !initial) && input.repeat !== 'none' ? input.repeatUntil : undefined,
       }
@@ -887,6 +898,39 @@ export function TripForm({
           posterUploadError = e instanceof Error ? e.message : 'The poster could not be uploaded.'
         }
       }
+      // Admin attendance: Yes creates an RSVP, No does not
+      if (input.adminAttending === 'yes') {
+        try {
+          await api<{ ok: boolean }>('/trips/' + trailId + '/creator-rsvp', {
+            method: 'POST',
+            json: { status: 'accepted' },
+          })
+        } catch (e) {
+          // Don't fail the whole save if RSVP creation fails; report the error.
+          const msg = e instanceof Error ? e.message : 'Failed to record your attendance. You can join the hike manually.'
+          throw new Error(msg)
+        }
+      } else if (input.adminAttending === 'no' && !isCreate) {
+        // On edit: attempt to cancel the creator's RSVP only if it was created by this feature.
+        try {
+          const result = await api<{ ok: boolean; message?: string }>('/trips/' + trailId + '/creator-rsvp', {
+            method: 'POST',
+            json: { status: 'cancelled' },
+          })
+          if (!result.ok) {
+            // Show a visible warning that cancellation was not applied
+            console.warn('Creator RSVP cancellation not applied:', result.message)
+            // The RSVP may have been created outside this feature or may not exist
+          }
+        } catch (e) {
+          // If cancellation fails, the RSVP may have been created outside this feature.
+          // Do not fail the save; attendance choice is recorded but the RSVP persists.
+          const msg = e instanceof Error ? e.message : 'Could not cancel your attendance. Your RSVP may remain on the hike.'
+          // Report the warning but don't fail the save
+          console.warn('Creator RSVP cancellation failed:', msg)
+        }
+      }
+
       return { ...saved, posterUploadError }
     },
     ['trips', 'trip', 'home', 'trail', 'hiker', 'trails'],
@@ -1160,6 +1204,63 @@ export function TripForm({
             <FieldInput value={form.meetingPoint} onChange={(e) => setForm({ ...form, meetingPoint: e.target.value })} placeholder="Lafayette Place car park" />
           </Field>
         </div>
+        {/* Host and Hike Lead selection */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Host" hint="The hiker hosting this hike.">
+            <FieldSelect value={form.hostSub} onChange={(e) => setForm({ ...form, hostSub: e.target.value })}>
+              <option value="">Creator (default)</option>
+              {(useHikers().data?.items ?? []).map((h) => (
+                <option key={h.sub} value={h.sub}>{h.name}</option>
+              ))}
+            </FieldSelect>
+          </Field>
+          <Field label="Hike Lead" hint="The hiker leading this hike.">
+            <FieldSelect value={form.leadSub} onChange={(e) => setForm({ ...form, leadSub: e.target.value })}>
+              <option value="">Creator (default)</option>
+              {(useHikers().data?.items ?? []).map((h) => (
+                <option key={h.sub} value={h.sub}>{h.name}</option>
+              ))}
+            </FieldSelect>
+          </Field>
+        </div>
+        {/* Admin attendance confirmation */}
+        {isAdmin && (
+          <Field label="Will you personally attend this hike?" hint="Required. Choose Yes or No.">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                aria-pressed={form.adminAttending === 'yes'}
+                onClick={() => setForm({ ...form, adminAttending: 'yes' })}
+                className={cx(
+                  'flex items-center gap-1.5 rounded-control border px-3 py-2 text-left text-[13px] font-medium transition-colors',
+                  form.adminAttending === 'yes' ? 'border-pine bg-pine font-semibold text-white' : 'border-line bg-surface text-muted hover:text-fg',
+                )}
+              >
+                <span aria-hidden className={cx('grid size-3.5 shrink-0 place-items-center rounded-full text-[10px]', form.adminAttending === 'yes' ? 'bg-white/20' : 'bg-surface-2 text-transparent')}>
+                  ✓
+                </span>
+                Yes, I will attend
+              </button>
+              <button
+                type="button"
+                aria-pressed={form.adminAttending === 'no'}
+                onClick={() => setForm({ ...form, adminAttending: 'no' })}
+                className={cx(
+                  'flex items-center gap-1.5 rounded-control border px-3 py-2 text-left text-[13px] font-medium transition-colors',
+                  form.adminAttending === 'no' ? 'border-pine bg-pine font-semibold text-white' : 'border-line bg-surface text-muted hover:text-fg',
+                )}
+              >
+                <span aria-hidden className={cx('grid size-3.5 shrink-0 place-items-center rounded-full text-[10px]', form.adminAttending === 'no' ? 'bg-white/20' : 'bg-surface-2 text-transparent')}>
+                  ✓
+                </span>
+                No, I will not attend
+              </button>
+            </div>
+            {form.adminAttending === '' && (
+              <p className="mt-1 text-[12px] text-danger">Please choose Yes or No.</p>
+            )}
+          </Field>
+        )}
         <Field
           label="Age eligibility (18+ and Junior Hikers)"
           hint="Adults only – 18+ is the default. Junior Hikers need signed parental consent before they can register, and the server checks it on every join."

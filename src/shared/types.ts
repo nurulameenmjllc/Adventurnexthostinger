@@ -709,6 +709,10 @@ export interface Trip {
   myAttendance?: boolean
   trail: TrailRef
   organizer: HikerRef
+  host?: HikerRef
+  lead?: HikerRef
+  /** The sub of the person who posted this hike, when it differs from the host. */
+  creatorSub?: string
 }
 
 export interface LogEntry {

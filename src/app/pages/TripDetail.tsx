@@ -1663,6 +1663,16 @@ export function TripDetail() {
                 <span className="block text-[11.5px] text-faint">Hosting this hike</span>
               </span>
             </Link>
+            {trip.host?.sub && trip.host.sub !== trip.organizer.sub && (
+              <div className="mt-3 text-sm">
+                <span className="font-medium">Host:</span> <Link to={`/hikers/${encodeURIComponent(trip.host.sub)}`} className="hover:underline">{trip.host.name}</Link>
+              </div>
+            )}
+            {trip.lead?.sub && trip.lead.sub !== trip.organizer.sub && trip.lead.sub !== trip.host?.sub && (
+              <div className="mt-3 text-sm">
+                <span className="font-medium">Lead:</span> <Link to={`/hikers/${encodeURIComponent(trip.lead.sub)}`} className="hover:underline">{trip.lead.name}</Link>
+              </div>
+            )}
           </Card>
         </aside>
       </div>
