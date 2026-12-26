@@ -452,8 +452,8 @@ export function Home() {
                     <p className="mt-1 flex items-center gap-1 text-[12.5px] text-muted">
                       <MapPin className="size-3.5 shrink-0" />
                       <span className="truncate">
-                        {mapsLabel(featured.meetingPoint ?? '') || featured.trail.name}
-                        {featured.trail.region ? ` · ${featured.trail.region}` : ''}
+                        {mapsLabel(featured.meetingPoint ?? '') || featured.trail?.name || featured.title}
+                        {featured.trail?.region ? ` · ${featured.trail.region}` : ''}
                       </span>
                     </p>
                     <p className="mt-0.5 hidden text-[12px] text-faint sm:block">
@@ -463,7 +463,7 @@ export function Home() {
                 </div>
 
                 <KitChecklist
-                  region={featured.trail.region}
+                  region={featured.trail?.region}
                   meetAt={featured.meetAt}
                   category={featured.category}
                   className="mt-3"
@@ -471,7 +471,7 @@ export function Home() {
 
                 <div className={`mt-4 grid ${featured.category === 'social' ? 'grid-cols-1' : 'grid-cols-3'} gap-1.5 border-y border-line py-2.5 text-center`}>
                   {[
-                    ...(featured.category !== 'social'
+                    ...(featured.category !== 'social' && featured.trail
                       ? [
                           { icon: <Route />, label: 'Distance', value: km(featured.trail.distanceKm) },
                           { icon: <TrendingUp />, label: 'Ascent', value: `${count(featured.trail.elevationM)} m` },
@@ -494,7 +494,7 @@ export function Home() {
                     </span>
                   ) : (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <DifficultyChip difficulty={featured.trail.difficulty} />
+                      {featured.trail && <DifficultyChip difficulty={featured.trail.difficulty} />}
                       <Under18Chip policy={featured.under18} />
                     </div>
                   )}
@@ -569,7 +569,7 @@ export function Home() {
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-fg group-hover:text-accent">{trip.title}</p>
                         <p className="mt-0.5 truncate text-[12px] text-muted">
-                          {trip.trail.name.trim().toLowerCase() !== trip.title.trim().toLowerCase() && trip.trail.name
+                          {trip.trail && trip.trail.name.trim().toLowerCase() !== trip.title.trim().toLowerCase() && trip.trail.name
                             ? `${trip.trail.name} · `
                             : null}
                           {timeOfDayIn(trip.meetAt, trip.timezone)}
@@ -580,14 +580,14 @@ export function Home() {
                           <Under18Chip policy={trip.under18} className="h-5 px-2 text-[9px]" />
                         </p>
                       </div>
-                      {trip.category !== 'social' && (
+                      {trip.category !== 'social' && trip.trail && (
                         <span className="hidden shrink-0 sm:block">
                           <DifficultyChip difficulty={trip.trail.difficulty} />
                         </span>
                       )}
                     </Link>
                     <KitChecklist
-                      region={trip.trail.region}
+                      region={trip.trail?.region}
                       meetAt={trip.meetAt}
                       category={trip.category}
                       className="mb-2 ml-1"

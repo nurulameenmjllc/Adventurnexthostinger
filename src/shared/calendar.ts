@@ -14,7 +14,7 @@ export type CalendarTrip = {
   meetAt: number
   endsAt: number | null
   meetingPoint: string | null
-  trail: { name: string; region: string | null; durationMin: number }
+  trail: { name: string; region: string | null; durationMin: number } | null
 }
 
 /** A hike with no end time gets two hours, or the trail's own duration. */
@@ -63,14 +63,15 @@ function fold(line: string): string {
 
 export function tripCalendar(trip: CalendarTrip, options: { origin?: string | null; now?: number } = {}): string {
   const start = trip.meetAt
-  const minutes = trip.trail.durationMin > 0 ? trip.trail.durationMin : DEFAULT_MINUTES
+  const minutes = trip.trail && trip.trail.durationMin > 0 ? trip.trail.durationMin : DEFAULT_MINUTES
   const end = trip.endsAt && trip.endsAt > start ? trip.endsAt : start + minutes * 60_000
-  const trailPlace = [trip.trail.name, trip.trail.region].filter(Boolean).join(', ')
+  const trailPlace = trip.trail ? [trip.trail.name, trip.trail.region].filter(Boolean).join(', ') : ''
   const place = [trip.meetingPoint, trailPlace]
     .filter((part): part is string => Boolean(part && part.trim()))
     .join(' — ')
   const link = options.origin ? `${options.origin.replace(/\/$/, '')}/schedule/${trip.id}` : null
-  const description = `Hike with Adventur Next: ${trip.trail.name}.${link ? ` Details: ${link}` : ''}`
+  const summary = trip.trail?.name ? `Hike with Adventur Next: ${trip.trail.name}.` : `Hike with Adventur Next: ${trip.title}.`
+  const description = `${summary}${link ? ` Details: ${link}` : ''}`
 
   const lines = [
     'BEGIN:VCALENDAR',

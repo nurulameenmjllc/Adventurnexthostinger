@@ -657,7 +657,8 @@ export interface TripAlternativeSupervision {
 
 export interface Trip {
   id: string
-  trailId: string
+  /** The linked trail, or null when the hike was posted without one. */
+  trailId: string | null
   title: string
   category: TripCategory
   meetAt: number
@@ -707,7 +708,8 @@ export interface Trip {
   myClaim?: AscentClaimStatus | null
   /** The viewer marked that they were on this hike, when the list sends it. */
   myAttendance?: boolean
-  trail: TrailRef
+  /** The linked trail, or null when the hike was posted without one. */
+  trail: TrailRef | null
   organizer: HikerRef
   host?: HikerRef
   lead?: HikerRef

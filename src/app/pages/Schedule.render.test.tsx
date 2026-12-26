@@ -12,10 +12,12 @@ const hooks = vi.hoisted(() => ({
   tripsResult: null as unknown,
   meResult: null as unknown,
   attendanceClick: undefined as (() => void) | undefined,
+  cancelClick: undefined as (() => void) | undefined,
 }))
 
 const apiSpies = vi.hoisted(() => ({
   markAttendance: vi.fn(async () => ({ ok: true, myAttendance: true, createdAt: 1 })),
+  cancelAttendance: vi.fn(async () => ({ ok: true, myAttendance: false })),
 }))
 
 vi.mock('../lib/api', async (importOriginal) => {
@@ -26,6 +28,7 @@ vi.mock('../lib/api', async (importOriginal) => {
     useMe: () => hooks.meResult,
     useSiteContent: () => ({ data: undefined }),
     markAttendance: apiSpies.markAttendance,
+    cancelAttendance: apiSpies.cancelAttendance,
     useApiMutation: (fn: (vars?: unknown) => unknown) => ({
       mutate: (vars?: unknown) => fn(vars),
       isPending: false,
@@ -44,6 +47,9 @@ vi.mock('../components/ui', async (importOriginal) => {
     Button: (props: { children?: unknown; onClick?: () => void }) => {
       if (typeof props.children === 'string' && props.children.includes('I Was on This Hike')) {
         hooks.attendanceClick = props.onClick
+      }
+      if (typeof props.children === 'string' && props.children.includes('Cancel Confirmation')) {
+        hooks.cancelClick = props.onClick
       }
       return React.createElement(actual.Button, props as never)
     },
@@ -182,12 +188,45 @@ describe('Past Hikes list I Was on This Hike flow', () => {
     expect(apiSpies.markAttendance).toHaveBeenCalledWith('past-trip')
   })
 
-  it('shows the confirmed status instead of the button after confirmation', () => {
+  it('shows the confirmed status and Cancel Confirmation instead of the button after confirmation', () => {
     hooks.attendanceClick = undefined
+    hooks.cancelClick = undefined
     const html = renderSchedule(pastTrip({ meetAt: Date.now() - DAY_MS, myAttendance: true }), unregisteredMemberMe())
     expect(html).toContain('Already confirmed your participation')
+    expect(html).toContain('Cancel Confirmation')
     expect(html).not.toContain('I Was on This Hike')
     expect(hooks.attendanceClick).toBeUndefined()
+  })
+
+  it('asks first, cancels only after yes, and restores the button afterwards', () => {
+    hooks.attendanceClick = undefined
+    hooks.cancelClick = undefined
+    apiSpies.cancelAttendance.mockClear()
+    const html = renderSchedule(pastTrip({ meetAt: Date.now() - DAY_MS, myAttendance: true }), unregisteredMemberMe())
+    expect(html).toContain('Cancel Confirmation')
+    const cancel = hooks.cancelClick as (() => void) | undefined
+    expect(typeof cancel).toBe('function')
+
+    vi.stubGlobal('window', { confirm: vi.fn(() => true) })
+    cancel?.()
+    vi.unstubAllGlobals()
+    expect(apiSpies.cancelAttendance).toHaveBeenCalledWith('past-trip')
+
+    const restored = renderSchedule(pastTrip({ meetAt: Date.now() - DAY_MS, myAttendance: false }), unregisteredMemberMe())
+    expect(restored).toContain('I Was on This Hike')
+    expect(restored).not.toContain('Cancel Confirmation')
+  })
+
+  it('keeps the confirmation when the member declines the prompt', () => {
+    hooks.cancelClick = undefined
+    apiSpies.cancelAttendance.mockClear()
+    renderSchedule(pastTrip({ meetAt: Date.now() - DAY_MS, myAttendance: true }), unregisteredMemberMe())
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('window', { confirm })
+    ;(hooks.cancelClick as (() => void) | undefined)?.()
+    vi.unstubAllGlobals()
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Cancel your attendance confirmation'))
+    expect(apiSpies.cancelAttendance).not.toHaveBeenCalled()
   })
 
   it('hides the button on an upcoming hike', () => {
@@ -202,6 +241,20 @@ describe('Past Hikes list I Was on This Hike flow', () => {
     const html = renderSchedule(pastTrip({ meetAt: Date.now() - DAY_MS }), undefined)
     expect(html).not.toContain('I Was on This Hike')
     expect(html).not.toContain('Already confirmed your participation')
+  })
+})
+
+describe('Schedule hike card without a linked trail', () => {
+  it('renders the card with no trail details or broken trail link', () => {
+    const trip = pastTrip({ meetAt: Date.now() - DAY_MS })
+    trip.trailId = null
+    trip.trail = null
+
+    const html = renderSchedule(trip, unregisteredMemberMe())
+
+    expect(html).toContain('Past test hike')
+    expect(html).not.toContain('/hikes/')
+    expect(html).not.toContain('undefined')
   })
 })
 

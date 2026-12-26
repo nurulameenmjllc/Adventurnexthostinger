@@ -1251,13 +1251,15 @@ trips.get('/:id', async (c) => {
       ...(organizer
         ? [{ ...mapRef(organizer), rsvpStatus: 'accepted' as RsvpStatus, note: null, offerExpiresAt: null }]
         : []),
-      ...visibleAttendees.map((r) => ({
-        ...mapRef(r),
-        rsvpStatus: rsvpStatus(r.rsvp_status),
-        note: (r.rsvp_note as string | null) ?? null,
-        offerExpiresAt: r.offer_expires_at == null ? null : Number(r.offer_expires_at),
-        gateStatus: (r.gate_status as GateStatus | null | undefined) ?? null,
-      })),
+      ...visibleAttendees
+        .filter((r) => r.sub !== trip.organizer.sub)
+        .map((r) => ({
+          ...mapRef(r),
+          rsvpStatus: rsvpStatus(r.rsvp_status),
+          note: (r.rsvp_note as string | null) ?? null,
+          offerExpiresAt: r.offer_expires_at == null ? null : Number(r.offer_expires_at),
+          gateStatus: (r.gate_status as GateStatus | null | undefined) ?? null,
+        })),
     ],
     myRsvpStatus: myRsvpRow ? rsvpStatus(myRsvpRow.rsvp_status) : null,
     juniorSupervision: await buildJuniorSupervision(db, tripId, tripRow as Record<string, unknown>, viewer, c.env, c.get('user')),
@@ -1523,7 +1525,7 @@ trips.delete('/:id/poster', async (c) => {
 })
 
 export type TripInput = {
-  trailId?: string
+  trailId?: string | null
   category?: string
   title?: string
   meetAt?: number | string
@@ -1634,7 +1636,7 @@ export function cleanTrip(input: TripInput, { allowUnset = false }: { allowUnset
     recurrence,
     repeatUntil: endOfDay(input.repeatUntil),
     timezone: zoneValue(input.timezone),
-    trailId: input.trailId ?? '',
+    trailId: input.trailId?.trim() || null,
     title: input.title?.trim().slice(0, 120) ?? '',
     meetAt: Math.round(clampNum(input.meetAt, 4_102_444_800_000)),
     endsAt: Math.round(Number(input.endsAt)),
@@ -1711,12 +1713,13 @@ trips.post('/', async (c) => {
     return c.json({ error: 'Choose one supervision rule only: parent/guardian mandatory, or alternative supervision with approval.', message: 'The under-18 policy and the supervision setting disagree.' }, 400)
   }
   if (!body.title) return c.json({ error: 'Give your hike a title.' }, 400)
-  if (!body.trailId) return c.json({ error: 'Choose the trail you are hiking.' }, 400)
   if (!body.meetAt) return c.json({ error: 'Choose a date and time.' }, 400)
   if (!body.endsAt) return c.json({ error: 'Choose when the hike ends.' }, 400)
   if (body.endsAt && body.endsAt <= body.meetAt) return c.json({ error: 'The hike should end after it starts.' }, 400)
-  const trail = await db.prepare(`SELECT id FROM trails WHERE id = ?`).bind(body.trailId).first()
-  if (!trail) return c.json({ error: 'That trail no longer exists.' }, 400)
+  if (body.trailId) {
+    const trail = await db.prepare(`SELECT id FROM trails WHERE id = ?`).bind(body.trailId).first()
+    if (!trail) return c.json({ error: 'That trail no longer exists.' }, 400)
+  }
   if (body.recurrence !== 'none') {
     if (!body.repeatUntil) return c.json({ error: 'Choose the date of the last event in the series.' }, 400)
     if (body.repeatUntil <= body.meetAt) return c.json({ error: 'The series should end after the first event.' }, 400)
@@ -1732,11 +1735,11 @@ trips.post('/', async (c) => {
       db
         .prepare(
           `INSERT INTO trips (id, trail_id, organizer_sub, host_sub, lead_sub, title, category, meet_at, ends_at, whatsapp_url, meeting_point, pace, capacity, under_18, supervision, supervision_version, min_age, max_age, approval_required, is_sunrise_hike, required_gear, details, status, timezone, series_id, recurrence, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)`,
         )
         .bind(
           trip.id,
-          body.trailId,
+          body.trailId ?? '',
           owner,
           body.hostSub || owner,
         body.leadSub || owner,
@@ -1789,11 +1792,11 @@ const generateHistoricalPastHikes: Handler<AppContext> = async (c) => {
     return c.json({ error: 'not_found', message: 'The Wadi Shawkha Dam Hike - RAK source hike is missing.' }, 404)
   }
 
-  const trailId = String(source.trail_id)
+  const trailId = String(source.trail_id ?? '').trim()
   // The placeholder stands in for the trail on each of its dates, so it is named
   // after the trail — never after the source hike, whose own title can differ
   // from the trail it was filed under (and would then drift with every run).
-  const trail = await db.prepare(`SELECT name FROM trails WHERE id = ?`).bind(trailId).first<{ name: string }>()
+  const trail = trailId ? await db.prepare(`SELECT name FROM trails WHERE id = ?`).bind(trailId).first<{ name: string }>() : null
   const title = trail?.name?.trim() || String(source.title)
   // Past hikes belong to the group profile that organised them, not to the
   // admin who happened to click the generator.
@@ -1911,8 +1914,9 @@ trips.patch('/:id', async (c) => {
     return c.json({ error: 'Only the organiser can edit this hike.' }, 403)
   }
   const input = await c.req.json<TripInput>()
+  const existingTrailId = String(existing.trail_id ?? '').trim() || null
   const merged = cleanTrip({
-    trailId: input.trailId ?? (existing.trail_id as string),
+    trailId: input.trailId === undefined ? existingTrailId : input.trailId,
     category: input.category === undefined ? ((existing.category as string | null) ?? undefined) : input.category,
     title: input.title ?? (existing.title as string),
     meetAt: input.meetAt ?? Number(existing.meet_at),
@@ -1948,7 +1952,7 @@ trips.patch('/:id', async (c) => {
   const scheduleChanged =
     merged.meetAt !== Number(existing.meet_at) || merged.endsAt !== Number(existing.ends_at ?? 0)
   const materialChanged =
-    supervisionChanged || scheduleChanged || merged.trailId !== (existing.trail_id as string)
+    supervisionChanged || scheduleChanged || merged.trailId !== existingTrailId
   if (materialChanged) {
     // A new date, trail or supervision rule must not inherit consents signed
     // for the old arrangement: the approved record is revoked and specific
@@ -1967,10 +1971,10 @@ trips.patch('/:id', async (c) => {
   }
   if (!merged.title || !merged.meetAt || !merged.endsAt) return c.json({ error: 'Title, date, and end time are required.' }, 400)
   if (merged.endsAt && merged.endsAt <= merged.meetAt) return c.json({ error: 'The hike should end after it starts.' }, 400)
-  if (!merged.trailId) return c.json({ error: 'Choose the trail you are hiking.' }, 400)
-  // Only check the trail exists when the organiser changed it. If the old
-  // trail was deleted, that must not block edits to the other hike details.
-  if (merged.trailId !== (existing.trail_id as string)) {
+  // Only check the trail exists when the organiser linked one and changed it.
+  // Removing the trail, or editing another field on a hike whose old trail was
+  // deleted, must not block the save.
+  if (merged.trailId && merged.trailId !== existingTrailId) {
     const trailExists = await db.prepare(`SELECT id FROM trails WHERE id = ?`).bind(merged.trailId).first()
     if (!trailExists) return c.json({ error: 'That trail no longer exists.' }, 400)
   }
@@ -1980,7 +1984,7 @@ trips.patch('/:id', async (c) => {
   // Moving a hike starts a fresh safety cycle (scheduleChanged above): an old safe check-in, overdue alert or completed marker must not cover the new date.
   await db
     .prepare(`UPDATE trips SET trail_id = ?, title = ?, category = ?, meet_at = ?, ends_at = ?, whatsapp_url = ?, meeting_point = ?, pace = ?, capacity = ?, under_18 = ?, supervision = ?, supervision_version = ?, min_age = ?, max_age = ?, approval_required = ?, is_sunrise_hike = ?, required_gear = ?, details = ?, timezone = ?, host_sub = ?, lead_sub = ?, safe_at = ?, overdue_alerted_at = ?, completed_at = ?, updated_at = ? WHERE id = ?`)
-    .bind(merged.trailId, merged.title, merged.category, merged.meetAt, merged.endsAt, merged.whatsappUrl, merged.meetingPoint, merged.pace, merged.capacity, merged.under18, merged.supervision, nextSupervisionVersion, merged.minAge, merged.maxAge, merged.approvalRequired, merged.isSunriseHike, merged.requiredGear, merged.details, merged.timezone, merged.hostSub, merged.leadSub, scheduleChanged ? null : (existing.safe_at ?? null), scheduleChanged ? null : (existing.overdue_alerted_at ?? null), scheduleChanged ? null : (existing.completed_at ?? null), now(), tripId)
+    .bind(merged.trailId ?? '', merged.title, merged.category, merged.meetAt, merged.endsAt, merged.whatsappUrl, merged.meetingPoint, merged.pace, merged.capacity, merged.under18, merged.supervision, nextSupervisionVersion, merged.minAge, merged.maxAge, merged.approvalRequired, merged.isSunriseHike, merged.requiredGear, merged.details, merged.timezone, merged.hostSub, merged.leadSub, scheduleChanged ? null : (existing.safe_at ?? null), scheduleChanged ? null : (existing.overdue_alerted_at ?? null), scheduleChanged ? null : (existing.completed_at ?? null), now(), tripId)
     .run()
   // Turning approval off must not strand the people who already asked: answer
   // each of them now, and tell them, so no request waits on a prompt that will
@@ -2005,8 +2009,8 @@ trips.patch('/:id', async (c) => {
   if (merged.title !== existing.title) {
     changes.push({ label: 'New title', value: merged.title })
   }
-  if (merged.trailId !== (existing.trail_id as string)) {
-    changes.push({ label: 'New trail', value: 'the organiser changed the trail — open the hike to see it' })
+  if (merged.trailId !== existingTrailId) {
+    changes.push({ label: 'New trail', value: merged.trailId ? 'the organiser changed the trail — open the hike to see it' : 'the organiser removed the trail link' })
   }
   if ((merged.details ?? '') !== ((existing.details as string | null) ?? '')) {
     changes.push({ label: 'Hike details updated', value: 'the organiser edited the notes — open the hike to read them' })
@@ -2015,7 +2019,7 @@ trips.patch('/:id', async (c) => {
   // list hikers are notified about; capacity, gear and policy edits still
   // belong in the audit trail even though they do not change the plan.
   const editedFields: string[] = []
-  if (merged.trailId !== (existing.trail_id as string)) editedFields.push('trailId')
+  if (merged.trailId !== existingTrailId) editedFields.push('trailId')
   if (merged.title !== existing.title) editedFields.push('title')
   if (merged.category !== existing.category) editedFields.push('category')
   if (merged.meetAt !== Number(existing.meet_at)) editedFields.push('meetAt')
@@ -2145,6 +2149,47 @@ trips.post('/:id/attendance', async (c) => {
 })
 
 /**
+ * Cancel your own "I Was on This Hike" confirmation. The hiker is always the
+ * signed-in viewer, so no request can remove another member's mark. Only the
+ * viewer's hike_attendance row is deleted; RSVPs, the hike and every other
+ * attendance record stay untouched. The same past-hike rule as confirming
+ * applies, and cancelling again is harmless.
+ *
+ * A hike leader's verified present or late mark is kept. That verified record
+ * is the source of truth for the leader dashboard, Passport and attendance
+ * counts, so the hiker cannot remove it from this self-service button.
+ */
+trips.delete('/:id/attendance', async (c) => {
+  const db = c.get('db')
+  const viewer = c.get('user').sub
+  const tripId = c.req.param('id')
+  const trip = await db
+    .prepare(`SELECT id, meet_at FROM trips WHERE id = ?`)
+    .bind(tripId)
+    .first<{ id: string; meet_at: number }>()
+  if (!trip) return c.json({ error: 'Not found.' }, 404)
+  if (Number(trip.meet_at) >= now()) return c.json({ error: 'This hike has not happened yet.' }, 409)
+  const leaderMark = await db
+    .prepare(`SELECT status FROM trip_attendance_status WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, viewer)
+    .first<{ status: string }>()
+  if (leaderMark && (leaderMark.status === 'present' || leaderMark.status === 'late')) {
+    return c.json(
+      {
+        error: 'leader_verified',
+        message: 'Your attendance was confirmed by the hike leader and cannot be cancelled here.',
+      },
+      409,
+    )
+  }
+  await db
+    .prepare(`DELETE FROM hike_attendance WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, viewer)
+    .run()
+  return privateJson(c, { ok: true, myAttendance: false })
+})
+
+/**
  * One decision path for past-hike participation requests, shared by the hike
  * page and the central Admin Requests & Notifications Centre. Only a pending
  * request can be decided, so two Admins cannot process the same request twice.
@@ -2219,7 +2264,7 @@ export async function decidePastHikeClaim(
         .bind(
           id(),
           targetSub,
-          trip.trail_id ?? null,
+          trip.trail_id || null,
           trail?.name ?? trip.title,
           hikedOn,
           isSocial ? 0 : Number(trail?.distance_km ?? 0),
@@ -2466,11 +2511,17 @@ trips.post('/:id/join', async (c) => {
 // Accepts status: 'accepted' (create) or 'cancelled' (cancel own RSVP if source = creator_attendance)
 trips.post('/:id/creator-rsvp', async (c) => {
   const db = c.get('db')
-  const viewer = c.get('user').sub
+  const user = c.get('user')
+  const viewer = user.sub
   const tripId = c.req.param('id')
   const trip = await db.prepare(`SELECT * FROM trips WHERE id = ?`).bind(tripId).first<Record<string, unknown>>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
-  if (trip.organizer_sub !== viewer) return c.json({ error: 'Only the organiser can use this endpoint.' }, 403)
+  // The hike organiser and any Admin or Master Admin may record their own
+  // attendance while creating or editing a hike. The write always uses the
+  // signed-in viewer, never another hiker's sub.
+  if (trip.organizer_sub !== viewer && !isAdminUser(c.env, user)) {
+    return c.json({ error: 'Only the organiser or an admin can use this endpoint.' }, 403)
+  }
   if (trip.status !== 'open') return c.json({ error: 'This hike has been cancelled.' }, 409)
   const body = (await c.req.json<{ status?: string }>().catch(() => ({}))) as { status?: string }
   const status = body.status ?? 'accepted'
@@ -2485,21 +2536,26 @@ trips.post('/:id/creator-rsvp', async (c) => {
     if (changes === 0) {
       return c.json({ ok: false, message: 'No RSVP found to cancel. Attendance may have been set outside this feature.' }, 404)
     }
+    await announceRsvp(c.env, db, tripId, viewer, 'cancelled')
+    await purgeHomeCache(c.req.raw)
     return c.json({ ok: true })
   }
-  // Create or update the RSVP with source tracking
-  // Only update existing RSVP if its source is already creator_attendance
-  // Otherwise, the conflict is a no-op to preserve other sources
+  // Create or update the RSVP with source tracking. An existing creator
+  // attendance row is updated, and the viewer's own cancelled or waiting row
+  // becomes accepted again. Another accepted RSVP, and every other member's
+  // RSVP, stays exactly as it is.
   await db
     .prepare(
       `INSERT INTO rsvps (id, trip_id, hiker_sub, note, offer_ride, need_ride, created_at, status, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(trip_id, hiker_sub) DO UPDATE SET
-         status = excluded.status,
-         source = excluded.source
-       WHERE rsvps.source = 'creator_attendance'`,
+         status = 'accepted',
+         source = CASE WHEN rsvps.source = 'creator_attendance' THEN 'creator_attendance' ELSE rsvps.source END
+       WHERE rsvps.source = 'creator_attendance' OR rsvps.status NOT IN ('accepted', 'checked_in')`,
     )
     .bind(id(), tripId, viewer, null, null, null, now(), 'accepted', 'creator_attendance')
     .run()
+  await announceRsvp(c.env, db, tripId, viewer, 'accepted')
+  await purgeHomeCache(c.req.raw)
   return c.json({ ok: true })
 })
 trips.get('/:id/ride-offers', async (c) => {

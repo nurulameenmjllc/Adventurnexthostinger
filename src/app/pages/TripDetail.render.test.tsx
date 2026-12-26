@@ -16,10 +16,15 @@ const hooks = vi.hoisted(() => ({
   tripResult: null as unknown,
   meResult: null as unknown,
   attendanceClick: undefined as (() => void) | undefined,
+  cancelClick: undefined as (() => void) | undefined,
+  tripFormInitial: undefined as { myRsvpStatus?: string | null } | undefined,
+  buttons: new Map<string, () => void>(),
 }))
 
 const apiSpies = vi.hoisted(() => ({
   markAttendance: vi.fn(async () => ({ ok: true, myAttendance: true, createdAt: 1 })),
+  cancelAttendance: vi.fn(async () => ({ ok: true, myAttendance: false })),
+  api: vi.fn(async (_url: string, _init?: unknown) => ({ ok: true })),
 }))
 
 vi.mock('../lib/api', async (importOriginal) => {
@@ -31,8 +36,16 @@ vi.mock('../lib/api', async (importOriginal) => {
     useRideOffers: () => ({ offers: [], isLoading: false, isError: false }),
     useTripManifest: () => ({ data: undefined, isLoading: false, isError: false }),
     markAttendance: apiSpies.markAttendance,
-    useApiMutation: (fn: (vars?: unknown) => unknown) => ({
-      mutate: (vars?: unknown) => fn(vars),
+    cancelAttendance: apiSpies.cancelAttendance,
+    api: apiSpies.api,
+    useApiMutation: (
+      fn: (vars?: unknown) => unknown,
+      _invalidates: string[],
+      options?: { onSuccess?: (result: unknown, vars?: unknown) => void },
+    ) => ({
+      mutate: (vars?: unknown) => {
+        void Promise.resolve(fn(vars)).then((result) => options?.onSuccess?.(result, vars))
+      },
       isPending: false,
       error: null,
       data: undefined,
@@ -46,8 +59,10 @@ vi.mock('../components/ui', async (importOriginal) => {
   return {
     ...actual,
     Button: (props: { children?: unknown; onClick?: () => void }) => {
-      if (typeof props.children === 'string' && props.children.includes('I Was on This Hike')) {
-        hooks.attendanceClick = props.onClick
+      if (typeof props.children === 'string') {
+        if (props.children.includes('I Was on This Hike')) hooks.attendanceClick = props.onClick
+        if (props.children.includes('Cancel Confirmation')) hooks.cancelClick = props.onClick
+        if (props.onClick) hooks.buttons.set(props.children, props.onClick)
       }
       return React.createElement(actual.Button, props as never)
     },
@@ -68,7 +83,10 @@ vi.mock('react-router', async (importOriginal) => {
 
 vi.mock('../components/forms', () => ({
   LogForm: () => null,
-  TripForm: () => null,
+  TripForm: (props: { initial?: { myRsvpStatus?: string | null }; duplicate?: boolean }) => {
+    if (!props.duplicate) hooks.tripFormInitial = props.initial
+    return null
+  },
 }))
 
 
@@ -88,6 +106,7 @@ vi.mock('../components/trail', async (importOriginal) => {
   }
 })
 
+import { WhatsAppGroupDialog } from '../components/whatsapp-group'
 import { TripDetail } from './TripDetail'
 
 const ORGANISER_SUB = 'organiser-1'
@@ -266,6 +285,21 @@ function organiserPayload(options: {
   return payload as unknown as TripDetailPayload
 }
 
+describe('TripDetail without a linked trail', () => {
+  it('renders the hike with no trail link or trail-only sections', () => {
+    const payload = organiserPayload()
+    payload.trip.trailId = null
+    payload.trip.trail = null
+
+    const html = renderDetail(payload, organiserMe())
+
+    expect(html).toContain('Test hike')
+    expect(html).not.toContain('href="/hikes/')
+    expect(html).not.toContain('Trail details')
+    expect(html).not.toContain('Hiking level')
+  })
+})
+
 describe('TripDetail junior supervision panel', () => {
   it('renders the panel for the organiser from top-level juniorSupervision', () => {
     const payload = organiserPayload()
@@ -334,6 +368,7 @@ describe('TripDetail I Was on This Hike attendance flow', () => {
     )
     expect(html).toContain('I Was on This Hike')
     expect(html).not.toContain('Already confirmed your participation')
+    expect(html).not.toContain('Cancel Confirmation')
     const click = hooks.attendanceClick as (() => void) | undefined
     expect(typeof click).toBe('function')
     click?.()
@@ -348,14 +383,105 @@ describe('TripDetail I Was on This Hike attendance flow', () => {
     expect(html).toContain('I Was on This Hike')
   })
 
-  it('keeps the confirmation after refresh and hides the button', () => {
+  it('keeps the confirmation after refresh and shows Cancel Confirmation', () => {
     hooks.attendanceClick = undefined
+    hooks.cancelClick = undefined
     const html = renderDetail(
       organiserPayload({ meetAt: Date.now() - DAY_MS, isOrganizer: false, myAttendance: true }),
       regularMemberMe(),
     )
     expect(html).toContain('Already confirmed your participation')
+    expect(html).toContain('Cancel Confirmation')
     expect(html).not.toContain('I Was on This Hike')
     expect(hooks.attendanceClick).toBeUndefined()
+  })
+
+  it('asks first, cancels own attendance after yes, and restores the confirm button', () => {
+    hooks.cancelClick = undefined
+    apiSpies.cancelAttendance.mockClear()
+    renderDetail(
+      organiserPayload({ meetAt: Date.now() - DAY_MS, isOrganizer: false, myAttendance: true }),
+      regularMemberMe(),
+    )
+    const cancel = hooks.cancelClick as (() => void) | undefined
+    expect(typeof cancel).toBe('function')
+
+    vi.stubGlobal('window', { confirm: vi.fn(() => true) })
+    cancel?.()
+    vi.unstubAllGlobals()
+    expect(apiSpies.cancelAttendance).toHaveBeenCalledWith('trip-test')
+
+    const restored = renderDetail(
+      organiserPayload({ meetAt: Date.now() - DAY_MS, isOrganizer: false, myAttendance: false }),
+      regularMemberMe(),
+    )
+    expect(restored).toContain('I Was on This Hike')
+    expect(restored).not.toContain('Cancel Confirmation')
+  })
+
+  it('keeps the confirmation when the member declines the prompt', () => {
+    hooks.cancelClick = undefined
+    apiSpies.cancelAttendance.mockClear()
+    renderDetail(
+      organiserPayload({ meetAt: Date.now() - DAY_MS, isOrganizer: false, myAttendance: true }),
+      regularMemberMe(),
+    )
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('window', { confirm })
+    ;(hooks.cancelClick as (() => void) | undefined)?.()
+    vi.unstubAllGlobals()
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Cancel your attendance confirmation'))
+    expect(apiSpies.cancelAttendance).not.toHaveBeenCalled()
+  })
+})
+
+describe('TripDetail edit form attendance state', () => {
+  it('passes the saved RSVP status to the edit form so Yes or No shows after reopen', () => {
+    hooks.tripFormInitial = undefined
+    const payload = organiserPayload({ meetAt: Date.now() - 24 * 60 * 60 * 1000, isOrganizer: true })
+    payload.myRsvpStatus = 'accepted'
+    renderDetail(payload, organiserMe())
+    expect(hooks.tripFormInitial).toMatchObject({ myRsvpStatus: 'accepted' })
+
+    payload.myRsvpStatus = 'cancelled'
+    renderDetail(payload, organiserMe())
+    expect(hooks.tripFormInitial).toMatchObject({ myRsvpStatus: 'cancelled' })
+  })
+})
+
+describe('TripDetail WhatsApp group link from the dialog', () => {
+  it('shows Join WhatsApp Group after saving a valid invite link, and hides it after removal', async () => {
+    const payload = organiserPayload()
+    payload.trip.whatsappUrl = null
+    const me = organiserMe()
+    const typedLink = 'chat.whatsapp.com/AbCdEf123456'
+    const savedLink = 'https://chat.whatsapp.com/AbCdEf123456'
+
+    apiSpies.api.mockReset()
+    apiSpies.api.mockImplementation(async (url, init) => {
+      const body = (init as { json?: { whatsappUrl?: string | null } } | undefined)?.json
+      if (url === '/trips/trip-test' && body && 'whatsappUrl' in body) {
+        payload.trip.whatsappUrl = body.whatsappUrl ?? null
+      }
+      return { ok: true }
+    })
+
+    expect(renderDetail(payload, me)).not.toContain('Join WhatsApp Group')
+
+    hooks.buttons.clear()
+    renderToString(<WhatsAppGroupDialog trip={payload.trip} currentUrl={typedLink} onClose={() => {}} />)
+    hooks.buttons.get('Save link')?.()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(payload.trip.whatsappUrl).toBe(savedLink)
+    expect(renderDetail(payload, me)).toContain('Join WhatsApp Group')
+
+    hooks.buttons.clear()
+    renderToString(<WhatsAppGroupDialog trip={payload.trip} currentUrl={savedLink} onClose={() => {}} />)
+    hooks.buttons.get('Remove invitation link')?.()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(payload.trip.whatsappUrl).toBeNull()
+    expect(renderDetail(payload, me)).not.toContain('Join WhatsApp Group')
   })
 })

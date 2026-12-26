@@ -34,7 +34,7 @@ export async function search(c: Context<AppContext>) {
 
   const tripRows = await db.prepare
          (`SELECT p.id, p.title, 'trip' AS type,
-        p.trail_id AS trail_id,
+        NULLIF(p.trail_id, '') AS trail_id,
         0 AS score
      FROM trips p
      WHERE (p.title LIKE ? ESCAPE '\\' OR p.details LIKE ? ESCAPE '\\') AND ${notGeneratedTripSql('p')}

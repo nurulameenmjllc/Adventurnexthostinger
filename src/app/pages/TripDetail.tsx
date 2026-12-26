@@ -17,6 +17,7 @@ import {
   ApiError,
   api,
   claimWaitlistPlace,
+  cancelAttendance,
   markAttendance,
   markTripSafe,
   setTripCompleted,
@@ -286,9 +287,21 @@ export function TripDetail() {
   )
   const markOnHike = useApiMutation(
     () => markAttendance(id ?? ''),
-    ['trip', 'trips', 'home', 'hiker'],
+    ['trip', 'trips', 'home', 'hiker', 'passport'],
     { onSuccess: () => toast('You confirmed you were on this hike') },
   )
+  const cancelOnHike = useApiMutation(
+    () => cancelAttendance(id ?? ''),
+    ['trip', 'trips', 'home', 'hiker', 'passport'],
+    {
+      onSuccess: () => toast('Your attendance confirmation was cancelled'),
+      onError: (error) => toast(error.message || 'Could not cancel your attendance confirmation.', 'danger'),
+    },
+  )
+  const cancelAttendanceOnHike = () => {
+    if (!window.confirm('Cancel your attendance confirmation for this hike? You can confirm again later.')) return
+    cancelOnHike.mutate(undefined)
+  }
   const setAttendance = useApiMutation(
     ({ sub, status }: { sub: string; status: RsvpStatus }) =>
       api<{ ok: boolean; status: RsvpStatus }>(`/trips/${id}/attendees/${encodeURIComponent(sub)}`, { method: 'PATCH', json: { status } }),
@@ -520,8 +533,9 @@ export function TripDetail() {
 
   // The DB can have no explicit end time on older plans; the list already falls
   // back to the trail's duration, and the overdue card uses the same end.
+  const trailDuration = trip.trail?.durationMin ?? 0
   const effectiveEndsAt =
-    trip.endsAt ?? trip.meetAt + (trip.trail.durationMin > 0 ? trip.trail.durationMin : 120) * 60_000
+    trip.endsAt ?? trip.meetAt + (trailDuration > 0 ? trailDuration : 120) * 60_000
   // The sweep only escalates the last seven days, so an archived hike beyond
   // that must not open on an "Overdue" card that will never alert anyone.
   const recentEnoughForOverdue = effectiveEndsAt >= now - 7 * 24 * 60 * 60 * 1000
@@ -546,14 +560,14 @@ export function TripDetail() {
           was cut off by it. Only the mountain banner needs its corners rounded. */}
       <section className="mt-3 rounded-card bg-surface shadow-card">
         <div className="relative h-[120px] overflow-hidden rounded-t-card bg-pine">
-          {trip.trail.photoUrl ? (
+          {trip.trail?.photoUrl ? (
             <img src={trip.trail.photoUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
           ) : (
-            <MountainScene hue={trip.trail.hue} seed={trip.trail.name} muted className="opacity-70" />
+            <MountainScene hue={trip.trail?.hue ?? 140} seed={trip.trail?.name ?? trip.title} muted className="opacity-70" />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-pine/80 to-transparent" />
           <div className="absolute left-5 top-4 flex items-center gap-2">
-            {trip.category === 'hike' ? (
+            {trip.category === 'hike' && trip.trail ? (
               <DifficultyChip difficulty={trip.trail.difficulty} className="bg-white/90" />
             ) : (
               <span className="inline-flex h-6 items-center rounded-[8px] bg-white/90 px-2 text-[11.5px] font-semibold text-pine">{TRIP_CATEGORY_LABEL[trip.category]}</span>
@@ -605,15 +619,22 @@ export function TripDetail() {
                 {trip.timezone ? ` ${zoneLabel(trip.timezone, trip.meetAt)}` : ''}
               </p>
               <h1 className="display mt-1 text-[23px] font-semibold leading-[1.14] tracking-[-0.02em] sm:text-[27px]">{trip.title}</h1>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-                <Link to={`/hikes/${trip.trail.id}`} className="font-medium text-fg hover:underline">
-                  {trip.trail.name}
-                </Link>
-                {trip.trail.region ? ` · ${trip.trail.region}` : ''}
-                {trip.category !== 'social' && (
-                  <> · <span className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-fg">{PACES.find((p) => p.key === trip.pace)?.label ?? 'Steady'} pace</span></>
-                )}
-              </p>
+              {(trip.trail || trip.category !== 'social') && (
+                <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                  {trip.trail && (
+                    <>
+                      <Link to={`/hikes/${trip.trail.id}`} className="font-medium text-fg hover:underline">
+                        {trip.trail.name}
+                      </Link>
+                      {trip.trail.region ? ` · ${trip.trail.region}` : ''}
+                    </>
+                  )}
+                  {trip.trail && trip.category !== 'social' ? ' · ' : null}
+                  {trip.category !== 'social' && (
+                    <span className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-fg">{PACES.find((p) => p.key === trip.pace)?.label ?? 'Steady'} pace</span>
+                  )}
+                </p>
+              )}
             </div>
 
             <div className="col-span-2 flex flex-wrap items-center gap-2 pb-1 sm:col-span-1">
@@ -721,7 +742,7 @@ export function TripDetail() {
       <TripForecast
         variant="warning"
         meetingPoint={trip.meetingPoint}
-        region={trip.trail.region}
+        region={trip.trail?.region}
         meetAt={trip.meetAt}
         timezone={trip.timezone}
       />
@@ -793,7 +814,7 @@ export function TripDetail() {
                     </span>
                     <TripForecast
                       meetingPoint={trip.meetingPoint}
-                      region={trip.trail.region}
+                      region={trip.trail?.region}
                       meetAt={trip.meetAt}
                       timezone={trip.timezone}
                     />
@@ -824,7 +845,7 @@ export function TripDetail() {
                   </div>
                 </div>
               )}
-              {trip.category !== 'social' && (
+              {trip.category !== 'social' && trip.trail && (
                 <div className="flex items-start gap-2.5">
                   <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-muted"><Mountain className="size-4" /></span>
                   <div>
@@ -886,7 +907,7 @@ export function TripDetail() {
 
           {/* The trail's shared recording, so hikers can study the route and the
               climb before they turn up on the day. */}
-          {trip.trail.wikilocUrl && (
+          {trip.trail?.wikilocUrl && (
             <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
               <div className="min-w-0">
                 <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
@@ -897,7 +918,7 @@ export function TripDetail() {
                 </p>
               </div>
               <a
-                href={trip.trail.wikilocUrl}
+                href={trip.trail?.wikilocUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-control bg-pine px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-pine-2"
@@ -946,59 +967,61 @@ export function TripDetail() {
             </Card>
           )}
 
-          <Card className="p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[14px] font-semibold">{trip.category === 'social' ? 'The area' : 'The trail'}</h2>
-              <Link to={`/hikes/${trip.trail.id}`} className="text-[12.5px] text-muted hover:text-fg">
-                Trail details
-              </Link>
-            </div>
-            <p className="display mt-2 text-[18px] font-semibold">{trip.trail.name}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted">
-              <Mountain className="size-3.5" /> {trip.trail.region}
-            </p>
-            {trip.category !== 'social' && (
-              <>
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] text-muted">
-                  <span className="inline-flex items-center gap-1.5"><Route className="size-4" /> {km(trip.trail.distanceKm)}</span>
-                  <span className="inline-flex items-center gap-1.5"><TrendingUp className="size-4" /> {metres(trip.trail.elevationM)}</span>
-                  <span className="inline-flex items-center gap-1.5"><Clock className="size-4" /> {duration(trip.trail.durationMin)}</span>
-                  {trip.endsAt && (
-                    <span className="inline-flex items-center gap-1.5 text-[11.5px] text-faint">
-                      <Clock className="size-3.5" /> {untilLabel(trip.endsAt)}
-                    </span>
-                  )}
-                </div>
-                {(trip.trail.familyFriendly || trip.trail.fourByFour || trip.trail.parkingUrl) && (
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                    {trip.trail.familyFriendly && (
-                      <span className="inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft px-2.5 text-[11px] font-medium text-accent">
-                        <Users className="size-3" /> Family friendly
+          {trip.trail && (
+            <Card className="p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[14px] font-semibold">{trip.category === 'social' ? 'The area' : 'The trail'}</h2>
+                <Link to={`/hikes/${trip.trail.id}`} className="text-[12.5px] text-muted hover:text-fg">
+                  Trail details
+                </Link>
+              </div>
+              <p className="display mt-2 text-[18px] font-semibold">{trip.trail.name}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted">
+                <Mountain className="size-3.5" /> {trip.trail.region}
+              </p>
+              {trip.category !== 'social' && (
+                <>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] text-muted">
+                    <span className="inline-flex items-center gap-1.5"><Route className="size-4" /> {km(trip.trail.distanceKm)}</span>
+                    <span className="inline-flex items-center gap-1.5"><TrendingUp className="size-4" /> {metres(trip.trail.elevationM)}</span>
+                    <span className="inline-flex items-center gap-1.5"><Clock className="size-4" /> {duration(trip.trail.durationMin)}</span>
+                    {trip.endsAt && (
+                      <span className="inline-flex items-center gap-1.5 text-[11.5px] text-faint">
+                        <Clock className="size-3.5" /> {untilLabel(trip.endsAt)}
                       </span>
-                    )}
-                    {trip.trail.fourByFour && (
-                      <span className="inline-flex h-6 items-center rounded-full bg-surface-2 px-2.5 text-[11px] font-medium text-muted">
-                        {FOUR_BY_FOUR_LABEL[trip.trail.fourByFour]}
-                      </span>
-                    )}
-                    {trip.trail.parkingUrl && (
-                      <a
-                        href={trip.trail.parkingUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex h-6 items-center gap-1 rounded-full bg-surface-2 px-2.5 text-[11px] font-medium text-muted transition-colors hover:text-fg"
-                      >
-                        <MapPin className="size-3" /> Parking location <span aria-hidden>↗</span>
-                      </a>
                     )}
                   </div>
-                )}
-                <div className="mt-3">
-                  <ElevationProfile name={trip.trail.name} height={92} />
-                </div>
-              </>
-            )}
-          </Card>
+                  {(trip.trail.familyFriendly || trip.trail.fourByFour || trip.trail.parkingUrl) && (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      {trip.trail.familyFriendly && (
+                        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft px-2.5 text-[11px] font-medium text-accent">
+                          <Users className="size-3" /> Family friendly
+                        </span>
+                      )}
+                      {trip.trail.fourByFour && (
+                        <span className="inline-flex h-6 items-center rounded-full bg-surface-2 px-2.5 text-[11px] font-medium text-muted">
+                          {FOUR_BY_FOUR_LABEL[trip.trail.fourByFour]}
+                        </span>
+                      )}
+                      {trip.trail.parkingUrl && (
+                        <a
+                          href={trip.trail.parkingUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex h-6 items-center gap-1 rounded-full bg-surface-2 px-2.5 text-[11px] font-medium text-muted transition-colors hover:text-fg"
+                        >
+                          <MapPin className="size-3" /> Parking location <span aria-hidden>↗</span>
+                        </a>
+                      )}
+                    </div>
+                  )}
+                  <div className="mt-3">
+                    <ElevationProfile name={trip.trail.name} height={92} />
+                  </div>
+                </>
+              )}
+            </Card>
+          )}
 
           {trip.requiredGear.length > 0 && (
             <Card className="p-5">
@@ -1595,9 +1618,19 @@ export function TripDetail() {
             <Card className="p-5">
               <h2 className="text-[14px] font-semibold">Your attendance</h2>
               {myAttendance ? (
-                <p className="mt-2 text-[12px] text-muted">
-                  Already confirmed your participation
-                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className="text-[12px] text-muted">
+                    Already confirmed your participation
+                  </p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={cancelAttendanceOnHike}
+                    loading={cancelOnHike.isPending}
+                  >
+                    Cancel Confirmation
+                  </Button>
+                </div>
               ) : (
                 <Button
                   variant="primary"
@@ -1784,7 +1817,7 @@ export function TripDetail() {
           </div>
         )}
 
-      <TripForm open={editOpen} onClose={() => setEditOpen(false)} initial={trip} />
+      <TripForm open={editOpen} onClose={() => setEditOpen(false)} initial={{ ...trip, myRsvpStatus }} />
       <TripForm open={duplicateOpen} onClose={() => setDuplicateOpen(false)} initial={trip} duplicate />
       {whatsappOpen && (
         <WhatsAppGroupDialog trip={trip} currentUrl={trip.whatsappUrl} onClose={() => setWhatsappOpen(false)} />

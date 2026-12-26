@@ -45,7 +45,7 @@ hikeReviews.post('/', async (c) => {
   if (!body.tripId) return c.json({ error: 'tripId is required.' }, 400)
 
   // Verify the trip exists
-  const trip = await db.prepare(`SELECT id, trail_id FROM trips WHERE id = ?`).bind(body.tripId).first<{ id: string; trail_id: string }>()
+  const trip = await db.prepare(`SELECT id, trail_id FROM trips WHERE id = ?`).bind(body.tripId).first<{ id: string; trail_id: string | null }>()
   if (!trip) return c.json({ error: 'Trip not found.' }, 404)
 
   // Verify the user RSVP'd to this trip with accepted or checked_in status (or is admin)
@@ -57,7 +57,7 @@ hikeReviews.post('/', async (c) => {
   const difficultyRating = clampRating(body.difficultyRating)
   const conditionRating = clampRating(body.conditionRating)
   const reviewText = body.reviewText?.trim().slice(0, 2000) || null
-  const trailId = body.trailId || trip.trail_id
+  const trailId = body.trailId || trip.trail_id || null
   const reviewId = id()
 
   await db.prepare(

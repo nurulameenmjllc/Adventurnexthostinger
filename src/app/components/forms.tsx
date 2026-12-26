@@ -635,7 +635,26 @@ function seriesEnd(when: string, timezone: string): string {
   return `${base.getFullYear()}-${month}-${day}`
 }
 
-function blankTrip(initial?: Trip, defaultTrailId?: string, defaultCategory?: TripCategory): TripFormState {
+/** The attendance answer shown when an existing hike is opened for editing. */
+export function adminAttendanceForTrip(initial: Trip | undefined, duplicate = false): 'yes' | 'no' | '' {
+  if (!initial || duplicate) return ''
+  if (initial.myRsvpStatus === 'accepted' || initial.myRsvpStatus === 'checked_in') return 'yes'
+  if (initial.myRsvpStatus === 'cancelled') return 'no'
+  return ''
+}
+
+/** Admins, Master Admins and the hike's original organiser may choose their own attendance. */
+export function canChooseAdminAttendance(
+  isAdmin: boolean,
+  initial: Trip | undefined,
+  duplicate: boolean,
+  userSub: string | undefined,
+): boolean {
+  if (isAdmin) return true
+  return Boolean(initial && !duplicate && userSub && initial.organizer.sub === userSub)
+}
+
+function blankTrip(initial?: Trip, defaultTrailId?: string, defaultCategory?: TripCategory, duplicate = false): TripFormState {
   const timezone = initial?.timezone ?? deviceTimeZone()
   return {
     trailId: initial?.trailId ?? initial?.trail?.id ?? defaultTrailId ?? '',
@@ -666,7 +685,7 @@ function blankTrip(initial?: Trip, defaultTrailId?: string, defaultCategory?: Tr
     details: initial?.details ?? '',
     hostSub: initial?.host?.sub ?? '',
     leadSub: initial?.lead?.sub ?? '',
-    adminAttending: '',
+    adminAttending: adminAttendanceForTrip(initial, duplicate),
   }
 }
 
@@ -705,7 +724,7 @@ export function validateTrip(state: TripFormState, newTrail: NewTrailDraft): Tri
   const event = state.category === 'social'
   const addingTrail = state.trailId === NEW_TRAIL
 
-  if (!state.trailId) errors.trailId = event ? 'Choose the area this event is at.' : 'Choose the trail you are hiking.'
+  if (!state.trailId && event) errors.trailId = 'Choose the area this event is at.'
   if (addingTrail) {
     if (!newTrail.name.trim()) errors.newTrailName = event ? 'Add the name of the new area.' : 'Add the name of the new trail.'
     if (!newTrail.region.trim()) errors.newTrailRegion = event ? 'Add the region the new area is in.' : 'Add the region the new trail is in.'
@@ -766,8 +785,9 @@ export function TripForm({
   // must not offer "+ Add a new trail…" to anyone else, or the save will fail.
      const isAdmin = Boolean(me?.user?.isAdmin || me?.user?.isMasterAdmin)
    const isMasterAdmin = Boolean(me?.user?.isMasterAdmin)
-   const canCreateTrail = isAdmin
-  const [form, setForm] = useState(blankTrip(initial, defaultTrailId, defaultCategory))
+  const canChooseAttendance = canChooseAdminAttendance(isAdmin, initial, duplicate, me?.user?.sub)
+  const canCreateTrail = isAdmin
+  const [form, setForm] = useState(blankTrip(initial, defaultTrailId, defaultCategory, duplicate))
   const { data: trails } = useTrails({ sort: 'name' })
   const [newTrail, setNewTrail] = useState<NewTrailDraft>(blankNewTrail())
   const [errors, setErrors] = useState<TripErrors>({})
@@ -780,7 +800,7 @@ export function TripForm({
   const posterInputRef = useRef<HTMLInputElement | null>(null)
   useEffect(() => {
     if (open) {
-      const next = blankTrip(initial, defaultTrailId, defaultCategory)
+      const next = blankTrip(initial, defaultTrailId, defaultCategory, duplicate)
       // A duplicate starts from a copy of the source hike, but the old date
       // must never be carried over silently: the organiser picks a new one.
       if (duplicate) {
@@ -806,7 +826,7 @@ export function TripForm({
     form.trailId === NEW_TRAIL
       ? newTrail.name
       : (form.trailId ? trails?.items.find((trail) => trail.id === form.trailId)?.name : '') ?? ''
-  const title = titleTouched || initial || form.category !== 'hike' ? form.title : trailName
+  const title = titleTouched || initial || form.category !== 'hike' || !trailName ? form.title : trailName
   const trailForWhatsapp =
     form.trailId === NEW_TRAIL
       ? {
@@ -893,7 +913,7 @@ export function TripForm({
         trailId = created.trail.id
       }
       const payload = {
-        trailId,
+        trailId: trailId || null,
         category: input.category,
         title: input.title,
         meetAt: zonedDateTimeInput(input.when, input.timezone),
@@ -1008,8 +1028,8 @@ export function TripForm({
     e.preventDefault()
     const state = { ...form, title }
     const found = validateTrip(state, newTrail)
-    // Admins must answer the attendance question before saving a hike.
-    if (isAdmin && (state.adminAttending === '' || state.adminAttending === undefined)) {
+    // The organiser and admins must answer the attendance question before saving a hike.
+    if (canChooseAttendance && (state.adminAttending === '' || state.adminAttending === undefined)) {
       found.adminAttending = 'Please choose Yes or No.'
     }
     setErrors(found)
@@ -1081,14 +1101,14 @@ export function TripForm({
         {form.category !== 'urban' && (
         <TrailPicker
           label={form.category === 'social' ? 'Trail or area' : 'Trail'}
-            hint={form.category === 'social' ? 'Anchors the event on the map and in the calendar.' : undefined}
+            hint={form.category === 'social' ? 'Anchors the event on the map and in the calendar.' : 'Optional. Leave blank to post the hike without a trail.'}
             error={errors.trailId}
             value={form.trailId}
             onChange={(trailId) => setForm({ ...form, trailId })}
             
             allowCreate={canCreateTrail}
             area={form.category === 'social'}
-            required
+            required={form.category === 'social'}
             searchLabel=""
             findHint=""
           />
@@ -1266,8 +1286,8 @@ export function TripForm({
             </FieldSelect>
           </Field>
         </div>
-        {/* Admin attendance confirmation */}
-        {isAdmin && (
+        {/* Admin and organiser attendance confirmation */}
+        {canChooseAttendance && (
           <Field label="Will you personally attend this hike?" hint="Required. Choose Yes or No." error={errors.adminAttending}>
             <div className="grid gap-2 sm:grid-cols-2">
               <button

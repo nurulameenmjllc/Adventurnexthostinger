@@ -428,6 +428,160 @@ describe('POST /api/trips/:id/attendance', () => {
   })
 })
 
+describe('DELETE /api/trips/:id/attendance', () => {
+  const mark = async (sub: string, tripId: string) => {
+    const bg = background()
+    const response = await tripsApp(db, { sub, email: `${sub}@example.com` }).request(
+      `/api/trips/${tripId}/attendance`,
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+      ENV,
+      bg.executionCtx,
+    )
+    await Promise.all(bg.pending)
+    return response
+  }
+  const cancel = async (sub: string, tripId: string, options?: { path?: string; body?: Record<string, unknown> }) => {
+    const bg = background()
+    const response = await tripsApp(db, { sub, email: `${sub}@example.com` }).request(
+      `/api/trips/${tripId}/attendance${options?.path ?? ''}`,
+      {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(options?.body ?? {}),
+      },
+      ENV,
+      bg.executionCtx,
+    )
+    await Promise.all(bg.pending)
+    return response
+  }
+  const markCount = (tripId: string, sub?: string) =>
+    Number(
+      (
+        db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = ?${sub ? ' AND hiker_sub = ?' : ''}`) as unknown as {
+          get(...values: unknown[]): { n: number } | undefined
+        }
+      ).get(...(sub ? [tripId, sub] : [tripId]))?.n ?? 0,
+    )
+
+  it('cancels only the viewer mark, updates the count, and lets them confirm again', async () => {
+    hike('cancel-own', 5, Date.now() - DAY_MS)
+    expect((await mark(REQUESTER, 'cancel-own')).status).toBe(200)
+    expect((await mark(HOLDER, 'cancel-own')).status).toBe(200)
+    expect(markCount('cancel-own')).toBe(2)
+
+    const response = await cancel(REQUESTER, 'cancel-own')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ ok: true, myAttendance: false })
+    expect(markCount('cancel-own', REQUESTER)).toBe(0)
+    expect(markCount('cancel-own', HOLDER)).toBe(1)
+    expect(markCount('cancel-own')).toBe(1)
+
+    // The organiser attendance list and count drop at once, while the other
+    // member's record stays untouched.
+    const detail = await tripsApp(db, ORGANIZER).request('/api/trips/cancel-own', {}, ENV)
+    expect(detail.status).toBe(200)
+    const detailBody = (await detail.json()) as { attendance: { hiker: { sub: string } }[]; myAttendance: boolean }
+    expect(detailBody.attendance.map((mark) => mark.hiker.sub)).toEqual([HOLDER])
+    expect(detailBody.attendance).toHaveLength(1)
+    expect(detailBody.myAttendance).toBe(false)
+
+    const ownDetail = await tripsApp(db, { sub: REQUESTER, email: REQUESTER_EMAIL }).request(
+      '/api/trips/cancel-own',
+      {},
+      ENV,
+    )
+    expect(((await ownDetail.json()) as { myAttendance: boolean }).myAttendance).toBe(false)
+
+    const list = await tripsApp(db, { sub: REQUESTER, email: REQUESTER_EMAIL }).request(
+      '/api/trips?scope=past',
+      {},
+      ENV,
+    )
+    const listBody = (await list.json()) as { items: { id: string; myAttendance?: boolean }[] }
+    expect(listBody.items.find((item) => item.id === 'cancel-own')?.myAttendance).toBe(false)
+
+    const again = await mark(REQUESTER, 'cancel-own')
+    expect(again.status).toBe(200)
+    expect(await again.json()).toMatchObject({ ok: true, myAttendance: true })
+    expect(markCount('cancel-own', REQUESTER)).toBe(1)
+    expect(markCount('cancel-own')).toBe(2)
+  })
+
+  it('cannot cancel another member attendance, even when a target is supplied', async () => {
+    hike('cancel-other', 5, Date.now() - DAY_MS)
+    expect((await mark(REQUESTER, 'cancel-other')).status).toBe(200)
+    expect((await mark(HOLDER, 'cancel-other')).status).toBe(200)
+
+    const response = await cancel(REQUESTER, 'cancel-other', {
+      path: `?hikerSub=${HOLDER}`,
+      body: { hikerSub: HOLDER },
+    })
+    expect(response.status).toBe(200)
+    expect(markCount('cancel-other', REQUESTER)).toBe(0)
+    expect(markCount('cancel-other', HOLDER)).toBe(1)
+    expect(markCount('cancel-other')).toBe(1)
+  })
+
+  it('is harmless when the member has not confirmed this hike', async () => {
+    hike('cancel-none', 5, Date.now() - DAY_MS)
+    expect((await mark(HOLDER, 'cancel-none')).status).toBe(200)
+
+    const response = await cancel(REQUESTER, 'cancel-none')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ ok: true, myAttendance: false })
+    expect(markCount('cancel-none')).toBe(1)
+  })
+
+  it('refuses to cancel on an upcoming hike and keeps any stored mark', async () => {
+    hike('cancel-upcoming', 5)
+    run(
+      db,
+      `INSERT INTO hike_attendance (id, trip_id, hiker_sub, created_at) VALUES ('upcoming-mark', 'cancel-upcoming', ?, ?)`,
+      REQUESTER,
+      Date.now(),
+    )
+
+    const response = await cancel(REQUESTER, 'cancel-upcoming')
+    expect(response.status).toBe(409)
+    expect(markCount('cancel-upcoming', REQUESTER)).toBe(1)
+  })
+
+  it('keeps a hike leader verified present or late attendance and blocks cancellation', async () => {
+    for (const status of ['present', 'late']) {
+      const tripId = `leader-${status}`
+      hike(tripId, 5, Date.now() - DAY_MS)
+      expect((await mark(REQUESTER, tripId)).status).toBe(200)
+      run(
+        db,
+        `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at)
+         VALUES (?, ?, ?, NULL, 'leader', ?, ?)`,
+        tripId,
+        REQUESTER,
+        status,
+        Date.now(),
+        Date.now(),
+      )
+
+      const response = await cancel(REQUESTER, tripId)
+      expect(response.status).toBe(409)
+      const body = (await response.json()) as { error: string; message?: string }
+      expect(body.error).toBe('leader_verified')
+      expect(body.message).toContain('hike leader')
+      expect(markCount(tripId, REQUESTER)).toBe(1)
+      const leaderRow = db
+        .prepare(`SELECT status FROM trip_attendance_status WHERE trip_id = ? AND hiker_sub = ?`)
+        .get(tripId, REQUESTER) as { status: string }
+      expect(leaderRow.status).toBe(status)
+    }
+  })
+
+  it('returns not found for a hike that does not exist', async () => {
+    const response = await cancel(REQUESTER, 'missing-hike')
+    expect(response.status).toBe(404)
+  })
+})
+
 describe('GET /api/trips/:id on a past hike', () => {
   it('clears requests and waitlist places once the hike has started', async () => {
     hike('past', 5, Date.now() - DAY_MS)

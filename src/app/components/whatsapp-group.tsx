@@ -79,9 +79,8 @@ export function WhatsAppGroupPreview({ info }: { info: WhatsAppGroupInfo }) {
   )
 }
 
-type WhatsAppTrip = Pick<WhatsAppGroupInfo, 'title' | 'meetAt' | 'timezone' | 'meetingPoint' | 'details' | 'pace'> & {
+type WhatsAppTrip = Pick<WhatsAppGroupInfo, 'title' | 'meetAt' | 'timezone' | 'meetingPoint' | 'details' | 'pace' | 'trail'> & {
   id: string
-  trail: NonNullable<WhatsAppGroupInfo['trail']>
 }
 
 /**
@@ -109,8 +108,8 @@ export function WhatsAppGroupDialog({
     (value: string | null) => api(`/trips/${encodeURIComponent(trip.id)}`, { method: 'PATCH', json: { whatsappUrl: value } }),
     ['trip', 'trips', 'home'],
     {
-      onSuccess: () => {
-        toast(link.trim() ? 'WhatsApp group link saved' : 'WhatsApp group link removed')
+      onSuccess: (_result, value) => {
+        toast(value ? 'WhatsApp group link saved' : 'WhatsApp group link removed')
         onClose()
       },
       onError: (err) => toast(err.message, 'danger'),

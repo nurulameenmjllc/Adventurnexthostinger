@@ -2386,11 +2386,15 @@ function categoryValue(value: unknown): TripCategory {
 }
 
 export function mapTrip(r: Row) {
-  const going = Number(r.going_count ?? 0) + 1
+  const organizerRsvpStatus = r.organizer_rsvp_status
+  const organizerHasRsvpRow = organizerRsvpStatus !== null && organizerRsvpStatus !== undefined
+  const going = Number(r.going_count ?? 0) + (organizerHasRsvpRow ? 0 : 1)
   const capacity = r.capacity === null || r.capacity === undefined ? null : Number(r.capacity)
+  const storedTrailId = typeof r.trail_id === 'string' && r.trail_id.trim() ? r.trail_id.trim() : null
+  const hasTrail = Boolean(storedTrailId && r.trail_name)
   return {
     id: r.id as string,
-    trailId: r.trail_id as string,
+    trailId: hasTrail ? storedTrailId : null,
     title: r.title as string,
     category: categoryValue(r.category),
     meetAt: Number(r.meet_at),
@@ -2427,23 +2431,25 @@ export function mapTrip(r: Row) {
     spotsLeft: capacity ? Math.max(0, capacity - going) : null,
     isGoing: Boolean(r.is_going),
     isOrganizer: Boolean(r.is_organizer),
-    trail: {
-      id: r.trail_id as string,
-      name: (r.trail_name as string | null) ?? 'Trail',
-      region: (r.trail_region as string | null) ?? null,
-      difficulty: ((r.trail_difficulty as string | null) ?? 'moderate') as Difficulty,
-      distanceKm: Number(r.trail_distance ?? 0),
-      elevationM: Number(r.trail_elevation ?? 0),
-      durationMin: Number(r.trail_duration ?? 0),
-      parkingUrl: (r.trail_parking_url as string | null) ?? null,
-      photoUrl: r.trail_photo_key ? `/api/public/trails/${r.trail_id}/photo?v=${Number(r.trail_updated_at ?? 0)}` : null,
-      fourByFour: (r.trail_four_by_four as string | null) === 'required' || r.trail_four_by_four === 'not-required' ? (r.trail_four_by_four as FourByFour) : null,
-      familyFriendly: Boolean(r.trail_family_friendly),
-      wikilocUrl: (r.trail_wikiloc as string | null) ?? null,
-      isSummit: Boolean(r.trail_is_summit),
-      summitName: (r.trail_summit_name as string | null) ?? null,
-      hue: Number(r.trail_hue ?? 140),
-    },
+    trail: hasTrail
+      ? {
+          id: storedTrailId as string,
+          name: (r.trail_name as string | null) ?? 'Trail',
+          region: (r.trail_region as string | null) ?? null,
+          difficulty: ((r.trail_difficulty as string | null) ?? 'moderate') as Difficulty,
+          distanceKm: Number(r.trail_distance ?? 0),
+          elevationM: Number(r.trail_elevation ?? 0),
+          durationMin: Number(r.trail_duration ?? 0),
+          parkingUrl: (r.trail_parking_url as string | null) ?? null,
+          photoUrl: r.trail_photo_key ? `/api/public/trails/${storedTrailId}/photo?v=${Number(r.trail_updated_at ?? 0)}` : null,
+          fourByFour: (r.trail_four_by_four as string | null) === 'required' || r.trail_four_by_four === 'not-required' ? (r.trail_four_by_four as FourByFour) : null,
+          familyFriendly: Boolean(r.trail_family_friendly),
+          wikilocUrl: (r.trail_wikiloc as string | null) ?? null,
+          isSummit: Boolean(r.trail_is_summit),
+          summitName: (r.trail_summit_name as string | null) ?? null,
+          hue: Number(r.trail_hue ?? 140),
+        }
+      : null,
     organizer: {
       sub: r.organizer_sub as string,
       name: r.organizer_name == null ? 'Organiser' : displayNameWithJr(formatHikerName(r.organizer_name as string), (r.organizer_date_of_birth as string | null) ?? null, (r.organizer_junior_status as string | null) ?? null),
@@ -2477,7 +2483,7 @@ export function mapLog(r: Row) {
     hikerPicture: (r.hiker_picture as string | null) ?? null,
     hikerAvatarKey: (r.hiker_avatar as string | null) ?? null,
     hikedOn: r.hiked_on as string,
-    trailId: (r.trail_id as string | null) ?? null,
+    trailId: typeof r.trail_id === 'string' && r.trail_id.trim() ? r.trail_id.trim() : null,
     trailName: r.trail_name as string,
     trailDifficulty: ((r.trail_difficulty as string | null) ?? null) as Difficulty | null,
     trailHue: r.trail_hue === null || r.trail_hue === undefined ? null : Number(r.trail_hue),
@@ -2502,7 +2508,7 @@ export function mapReview(r: Row) {
   return {
     id: r.id as string,
     tripId: (r.trip_id as string | null) ?? null,
-    trailId: (r.trail_id as string | null) ?? null,
+    trailId: typeof r.trail_id === 'string' && r.trail_id.trim() ? r.trail_id.trim() : null,
     hikerSub: r.hiker_sub as string,
     hikerName: r.hiker_name == null ? 'A hiker' : displayNameWithJr(formatHikerName(r.hiker_name as string), (r.hiker_date_of_birth as string | null) ?? null, (r.hiker_junior_status as string | null) ?? null),
     hikerHue: Number(r.hiker_hue ?? 140),
@@ -2859,6 +2865,7 @@ export const TRIP_SELECT = `
     COALESCE(ho.name, 'Organiser') AS host_name, COALESCE(ho.hue, 140) AS host_hue, COALESCE(ho.avatar_key, '') AS host_avatar, COALESCE(ho.picture, '') AS host_picture,
     COALESCE(lo.name, 'Hiker') AS lead_name, COALESCE(lo.hue, 140) AS lead_hue, COALESCE(lo.avatar_key, '') AS lead_avatar, COALESCE(lo.picture, '') AS lead_picture,
     COALESCE(gc.going_count, 0) AS going_count,
+    (SELECT r.status FROM rsvps r WHERE r.trip_id = p.id AND r.hiker_sub = p.organizer_sub LIMIT 1) AS organizer_rsvp_status,
     EXISTS(SELECT 1 FROM rsvps r WHERE r.trip_id = p.id AND r.hiker_sub = ? AND r.status IN ('accepted', 'checked_in')) AS is_going,
     (p.organizer_sub = ?) AS is_organizer
   FROM trips p

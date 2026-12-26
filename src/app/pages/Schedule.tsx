@@ -8,7 +8,7 @@ import { DateBlock, DifficultyChip, Under18Chip } from '../components/trail'
 import { GearConfirmDialog } from '../components/gear'
 import { TripForecast } from '../components/trip-forecast'
 import { Avatar, Button, Card, EmptyState, PageHeader, Skeleton, useToast } from '../components/ui'
-import { api, markAttendance, useApiMutation, useDeleteTrip, useMe, useSiteContent, useTrips } from '../lib/api'
+import { api, cancelAttendance, markAttendance, useApiMutation, useDeleteTrip, useMe, useSiteContent, useTrips } from '../lib/api'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { connectRealtime } from '../lib/freebuff-realtime-browser'
@@ -260,9 +260,24 @@ export function Schedule() {
   // the Past list. One mark per member and hike; the server keeps the first.
   const markOnHike = useApiMutation(
     (tripId: string) => markAttendance(tripId),
-    ['trips', 'trip', 'home', 'hiker'],
+    ['trips', 'trip', 'home', 'hiker', 'passport'],
     { onSuccess: () => toast('You confirmed you were on this hike') },
   )
+
+  // A member can cancel only their own confirmation. Ask first so a stray tap
+  // cannot remove it; after success the button to confirm again comes back.
+  const cancelOnHike = useApiMutation(
+    (tripId: string) => cancelAttendance(tripId),
+    ['trips', 'trip', 'home', 'hiker', 'passport'],
+    {
+      onSuccess: () => toast('Your attendance confirmation was cancelled'),
+      onError: (error) => toast(error.message || 'Could not cancel your attendance confirmation.', 'danger'),
+    },
+  )
+  const cancelAttendanceOnHike = (trip: Trip) => {
+    if (!window.confirm('Cancel your attendance confirmation for this hike? You can confirm again later.')) return
+    cancelOnHike.mutate(trip.id)
+  }
 
   // A repeating plan puts one row on the calendar per date. Collect those dates
   // into a single collapsed entry so a weekly plan cannot flood the month list;
@@ -404,10 +419,20 @@ export function Schedule() {
                     ))}
                   {past && me &&
                     (trip.myAttendance ? (
-                      <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                        <Check className="mt-0.5 size-3.5 shrink-0" />
-                        <span className="min-w-0 break-words text-left">Already confirmed your participation</span>
-                      </span>
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                          <Check className="mt-0.5 size-3.5 shrink-0" />
+                          <span className="min-w-0 break-words text-left">Already confirmed your participation</span>
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          loading={cancelOnHike.isPending && cancelOnHike.variables === trip.id}
+                          onClick={() => cancelAttendanceOnHike(trip)}
+                        >
+                          Cancel Confirmation
+                        </Button>
+                      </div>
                     ) : (
                       <Button
                         size="sm"
@@ -566,11 +591,12 @@ export function Schedule() {
                       const isPast = trip.meetAt < nowMs
                       // The overdue sweep uses the finish time, or the trail duration
                       // when the plan has none, and only alerts for the last 7 days.
+                      const trailDuration = trip.trail?.durationMin ?? 0
                       const tripEnd =
-                        trip.endsAt ?? trip.meetAt + (trip.trail.durationMin > 0 ? trip.trail.durationMin : 120) * 60_000
+                        trip.endsAt ?? trip.meetAt + (trailDuration > 0 ? trailDuration : 120) * 60_000
                       // Imported past hikes are titled after their trail, so only
                       // show the trail when it adds something.
-                      const repeatsTrailName = trip.trail.name.trim().toLowerCase() === trip.title.trim().toLowerCase()
+                      const repeatsTrailName = trip.trail ? trip.trail.name.trim().toLowerCase() === trip.title.trim().toLowerCase() : false
                       return (
                         <li key={trip.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-3 sm:flex-nowrap sm:gap-x-3 sm:px-4 sm:py-3.5">
                           <DateBlock ts={trip.meetAt} past={isPast} timeZone={trip.timezone} weekday className="self-start sm:self-center" />
@@ -593,7 +619,7 @@ export function Schedule() {
                               )}
                             </p>
                             <p className="mt-0.5 line-clamp-2 text-[12.5px] text-muted">
-                              {trip.trail.name && !repeatsTrailName ? `${trip.trail.name} · ` : null}
+                              {trip.trail?.name && !repeatsTrailName ? `${trip.trail.name} · ` : null}
                               {timeLabel(trip)} · {trip.category === 'social' ? TRIP_CATEGORY_LABEL.social : <span className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-fg">{paceLabel(trip)} pace</span>}
                             </p>
                             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-faint">
@@ -614,7 +640,7 @@ export function Schedule() {
                               <TripForecast
                                 variant="compact"
                                 meetingPoint={trip.meetingPoint}
-                                region={trip.trail.region}
+                                region={trip.trail?.region}
                                 meetAt={trip.meetAt}
                                 timezone={trip.timezone}
                               />
@@ -623,7 +649,7 @@ export function Schedule() {
                                   · ends {timeOfDayIn(trip.endsAt, trip.timezone)}
                                 </span>
                               )}
-                              {trip.category !== 'social' && trip.trail.durationMin ? (
+                              {trip.category !== 'social' && trip.trail?.durationMin ? (
                                 <span className="text-[11.5px] text-faint">
                                   · {duration(trip.trail.durationMin)} on trail
                                 </span>
@@ -646,7 +672,7 @@ export function Schedule() {
                                 {trip.lead.name}
                               </span>
                             )}
-                            {trip.category !== 'social' && <DifficultyChip difficulty={trip.trail.difficulty} />}
+                            {trip.category !== 'social' && trip.trail && <DifficultyChip difficulty={trip.trail.difficulty} />}
                             {normalizeWhatsAppInvite(trip.whatsappUrl) && (
                                 <a
                                   href={normalizeWhatsAppInvite(trip.whatsappUrl) ?? undefined}
@@ -689,10 +715,20 @@ export function Schedule() {
                             <>
                               {me &&
                                 (trip.myAttendance ? (
-                                  <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                                    <Check className="mt-0.5 size-3.5 shrink-0" />
-                                    <span className="min-w-0 break-words text-left">Already confirmed your participation</span>
-                                  </span>
+                                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                    <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                      <Check className="mt-0.5 size-3.5 shrink-0" />
+                                      <span className="min-w-0 break-words text-left">Already confirmed your participation</span>
+                                    </span>
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      loading={cancelOnHike.isPending && cancelOnHike.variables === trip.id}
+                                      onClick={() => cancelAttendanceOnHike(trip)}
+                                    >
+                                      Cancel Confirmation
+                                    </Button>
+                                  </div>
                                 ) : (
                                   <Button
                                     size="sm"

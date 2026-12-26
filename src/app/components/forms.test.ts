@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { validateTrip, type TripFormState } from './forms'
+import type { Trip } from '../../shared/types'
+import { adminAttendanceForTrip, canChooseAdminAttendance, validateTrip, type TripFormState } from './forms'
 
 const NEW_TRAIL = '__new__'
 
@@ -50,13 +51,16 @@ describe('validateTrip', () => {
     expect(validateTrip(trip(), blankDraft())).toEqual({})
   })
 
-  it('explains a missing title, trail, start and end under their own fields', () => {
-    const errors = validateTrip(trip({ trailId: '', title: '  ', when: '', ends: '' }), blankDraft())
-    expect(Object.keys(errors).sort()).toEqual(['ends', 'title', 'trailId', 'when'])
-    expect(errors.trailId).toBe('Choose the trail you are hiking.')
+  it('explains a missing title, start and end under their own fields', () => {
+    const errors = validateTrip(trip({ title: '  ', when: '', ends: '' }), blankDraft())
+    expect(Object.keys(errors).sort()).toEqual(['ends', 'title', 'when'])
     expect(errors.title).toBe('Give this hike a title.')
     expect(errors.when).toBe('Choose a date and time.')
     expect(errors.ends).toBe('Choose when the hike ends.')
+  })
+
+  it('accepts a hike without a trail', () => {
+    expect(validateTrip(trip({ trailId: '' }), blankDraft())).toEqual({})
   })
 
   it('words the same checks for a social event', () => {
@@ -162,5 +166,37 @@ describe('adminAttending validation', () => {
     const errors: { adminAttending?: string } = { adminAttending: 'Please choose Yes or No.' }
     const cleared = { ...errors, adminAttending: undefined }
     expect(cleared.adminAttending).toBeUndefined()
+  })
+})
+
+describe('attendance choice when editing an existing hike', () => {
+  const tripWith = (overrides: Partial<Trip> = {}) =>
+    ({
+      myRsvpStatus: null,
+      organizer: { sub: 'organizer-1' },
+      ...overrides,
+    }) as unknown as Trip
+
+  it('shows Yes after reopen when the saved RSVP is accepted or checked in', () => {
+    expect(adminAttendanceForTrip(tripWith({ myRsvpStatus: 'accepted' }))).toBe('yes')
+    expect(adminAttendanceForTrip(tripWith({ myRsvpStatus: 'checked_in' }))).toBe('yes')
+  })
+
+  it('shows No after reopen when the saved RSVP is cancelled', () => {
+    expect(adminAttendanceForTrip(tripWith({ myRsvpStatus: 'cancelled' }))).toBe('no')
+  })
+
+  it('asks for an answer when no saved choice is known, or on a duplicate', () => {
+    expect(adminAttendanceForTrip(tripWith({ myRsvpStatus: null }))).toBe('')
+    expect(adminAttendanceForTrip(tripWith({ myRsvpStatus: 'accepted' }), true)).toBe('')
+  })
+
+  it('allows the original organiser, an Admin and a Master Admin to choose attendance', () => {
+    const existing = tripWith()
+    expect(canChooseAdminAttendance(true, existing, false, 'someone-else')).toBe(true)
+    expect(canChooseAdminAttendance(false, existing, false, 'organizer-1')).toBe(true)
+    expect(canChooseAdminAttendance(false, existing, false, 'member-1')).toBe(false)
+    expect(canChooseAdminAttendance(false, existing, true, 'organizer-1')).toBe(false)
+    expect(canChooseAdminAttendance(false, undefined, false, 'organizer-1')).toBe(false)
   })
 })

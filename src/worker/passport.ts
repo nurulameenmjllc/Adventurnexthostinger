@@ -380,7 +380,7 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
       .all<LogRow>(),
     db
       .prepare(
-        `SELECT p.id AS trip_id, p.title, p.meet_at, p.timezone, p.trail_id, p.is_sunrise_hike,
+        `SELECT p.id AS trip_id, p.title, p.meet_at, p.timezone, NULLIF(p.trail_id, '') AS trail_id, p.is_sunrise_hike,
                 t.name AS trail_name, t.region, t.emirate, t.distance_km, t.elevation_m, t.is_summit, t.photo_key, t.hue
          FROM hike_attendance h
          JOIN trips p ON p.id = h.trip_id
@@ -440,7 +440,8 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
 
   for (const row of logResult.results ?? []) {
     const name = (row.library_name ?? row.trail_name ?? '').trim() || 'Hike'
-    const trailKey = row.trail_id ?? `name:${normalise(name)}`
+    const trailId = row.trail_id || null
+    const trailKey = trailId ?? `name:${normalise(name)}`
     const date = row.hiked_on
     logKeys.add(`${trailKey}|${date}`)
     const distanceKm = positive(row.distance_km)
@@ -452,7 +453,7 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
       title: name,
       date,
       tripId: null,
-      trailId: row.trail_id,
+      trailId,
       region: row.library_region ?? row.region ?? null,
       emirate: row.emirate ?? null,
       distanceKm,
@@ -467,7 +468,8 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
 
   for (const row of markResult.results ?? []) {
     const name = (row.trail_name ?? row.title ?? '').trim() || 'Hike'
-    const trailKey = row.trail_id ?? `name:${normalise(name)}`
+    const trailId = row.trail_id || null
+    const trailKey = trailId ?? `name:${normalise(name)}`
     const date = localDay(Number(row.meet_at), row.timezone)
     // The member's own log of the same trail on the same day already counts it.
     if (logKeys.has(`${trailKey}|${date}`)) continue
@@ -476,9 +478,7 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
     if (Number(row.is_sunrise_hike ?? 0) === 1) sunriseSeen.add(`${trailKey}|${date}`)
     const distanceKm = positive(row.distance_km)
     const elevationM = positive(row.elevation_m)
-    if (!row.trail_id) {
-      issues.push({ hikeTitle: name, date, issue: 'Completed hike has no trail in the library, so distance and elevation are unknown' })
-    } else if (distanceKm === null) {
+    if (trailId && distanceKm === null) {
       issues.push({ hikeTitle: name, date, issue: 'Trail record has no distance' })
     }
     hikes.push({
@@ -487,7 +487,7 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
       title: name,
       date,
       tripId: row.trip_id,
-      trailId: row.trail_id,
+      trailId,
       region: row.region ?? null,
       emirate: row.emirate ?? null,
       distanceKm,

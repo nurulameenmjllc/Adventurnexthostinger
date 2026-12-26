@@ -637,6 +637,11 @@ export async function markAttendance(tripId: string): Promise<{ ok: boolean; myA
   return api(`/trips/${encodeURIComponent(tripId)}/attendance`, { method: 'POST', json: {} })
 }
 
+/** Cancel your own attendance confirmation. Never touches another member's mark. */
+export async function cancelAttendance(tripId: string): Promise<{ ok: boolean; myAttendance: boolean }> {
+  return api(`/trips/${encodeURIComponent(tripId)}/attendance`, { method: 'DELETE', json: {} })
+}
+
 /** Organiser or admin: mark the whole group back safely after the hike. */
 export async function markTripSafe(tripId: string): Promise<{ ok: boolean; safeAt: number }> {
   return api(`/trips/${encodeURIComponent(tripId)}/check-in`, { method: 'POST', json: {} })

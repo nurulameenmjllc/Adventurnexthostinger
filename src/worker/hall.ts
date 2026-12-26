@@ -34,7 +34,7 @@ export async function verifiedHikes(db: D1Database, memberSub: string): Promise<
     (
       await db
         .prepare(
-          `SELECT tr.id AS trip_id, tr.meet_at, tr.trail_id
+          `SELECT tr.id AS trip_id, tr.meet_at, NULLIF(tr.trail_id, '') AS trail_id
            FROM trip_attendance_status s
            JOIN trips tr ON tr.id = s.trip_id
            WHERE s.hiker_sub = ?
