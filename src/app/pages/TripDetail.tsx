@@ -1655,24 +1655,26 @@ export function TripDetail() {
           )}
 
           <Card className="p-5">
-            <h2 className="text-[14px] font-semibold">Organiser</h2>
-            <Link to={`/hikers/${encodeURIComponent(trip.organizer.sub)}`} className="mt-3 flex items-center gap-2.5">
-              <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={38} />
-              <span className="min-w-0">
-                <span className="block truncate text-[13.5px] font-medium hover:underline">{trip.organizer.name}</span>
-                <span className="block text-[11.5px] text-faint">Hosting this hike</span>
-              </span>
-            </Link>
-            {trip.host?.sub && trip.host.sub !== trip.organizer.sub && (
-              <div className="mt-3 text-sm">
-                <span className="font-medium">Host:</span> <Link to={`/hikers/${encodeURIComponent(trip.host.sub)}`} className="hover:underline">{trip.host.name}</Link>
-              </div>
-            )}
-            {trip.lead?.sub && trip.lead.sub !== trip.organizer.sub && trip.lead.sub !== trip.host?.sub && (
-              <div className="mt-3 text-sm">
-                <span className="font-medium">Lead:</span> <Link to={`/hikers/${encodeURIComponent(trip.lead.sub)}`} className="hover:underline">{trip.lead.name}</Link>
-              </div>
-            )}
+            <h2 className="text-[14px] font-semibold">Hike team</h2>
+            <div className="mt-3 flex flex-col gap-2.5">
+              <Link to={`/hikers/${encodeURIComponent(trip.organizer.sub)}`} className="flex items-center gap-2.5">
+                <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={38} />
+                <span className="min-w-0">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-faint">Created by</span>
+                  <span className="block truncate text-[13.5px] font-medium hover:underline">{trip.organizer.name}</span>
+                </span>
+              </Link>
+              {trip.host?.sub && (
+                <div className="text-sm">
+                  <span className="font-medium">Hosted by:</span> <Link to={`/hikers/${encodeURIComponent(trip.host.sub)}`} className="hover:underline">{trip.host.name}</Link>
+                </div>
+              )}
+              {trip.lead?.sub && (
+                <div className="text-sm">
+                  <span className="font-medium">Led by:</span> <Link to={`/hikers/${encodeURIComponent(trip.lead.sub)}`} className="hover:underline">{trip.lead.name}</Link>
+                </div>
+              )}
+            </div>
           </Card>
         </aside>
       </div>

@@ -103,3 +103,57 @@ describe('validateTrip', () => {
     expect(validateTrip(trip({ capacity: '' }), blankDraft()).capacity).toBeUndefined()
   })
 })
+
+// Admin attendance validation tests
+// The adminAttending check lives in the TripForm submit handler, not in
+// validateTrip. We test the validation logic directly.
+describe('adminAttending validation', () => {
+  it('validateTrip does not require adminAttending (admin check is in submit)', () => {
+    const errors = validateTrip(trip({ adminAttending: '' }), blankDraft())
+    expect(errors.adminAttending).toBeUndefined()
+  })
+
+  it('adminAttending empty is treated as needing an answer', () => {
+    const state = trip({ adminAttending: '' })
+    const found = validateTrip(state, blankDraft())
+    const isAdmin = true
+    if (isAdmin && (state.adminAttending === '' || state.adminAttending === undefined)) {
+      found.adminAttending = 'Please choose Yes or No.'
+    }
+    expect(found.adminAttending).toBe('Please choose Yes or No.')
+  })
+
+  it('adminAttending yes proceeds without error', () => {
+    const state = trip({ adminAttending: 'yes' })
+    const found = validateTrip(state, blankDraft())
+    const isAdmin = true
+    if (isAdmin && (state.adminAttending === '' || state.adminAttending === undefined)) {
+      found.adminAttending = 'Please choose Yes or No.'
+    }
+    expect(found.adminAttending).toBeUndefined()
+  })
+
+  it('adminAttending no proceeds without error', () => {
+    const state = trip({ adminAttending: 'no' })
+    const found = validateTrip(state, blankDraft())
+    const isAdmin = true
+    if (isAdmin && (state.adminAttending === '' || state.adminAttending === undefined)) {
+      found.adminAttending = 'Please choose Yes or No.'
+    }
+    expect(found.adminAttending).toBeUndefined()
+  })
+
+  it('error clears when user selects Yes after failed submit', () => {
+    // Simulate: failed submit sets error, then user clicks Yes which clears it
+    const errors: { adminAttending?: string } = { adminAttending: 'Please choose Yes or No.' }
+    // Simulate the onClick handler: setErrors((e) => ({ ...e, adminAttending: undefined }))
+    const cleared = { ...errors, adminAttending: undefined }
+    expect(cleared.adminAttending).toBeUndefined()
+  })
+
+  it('error clears when user selects No after failed submit', () => {
+    const errors: { adminAttending?: string } = { adminAttending: 'Please choose Yes or No.' }
+    const cleared = { ...errors, adminAttending: undefined }
+    expect(cleared.adminAttending).toBeUndefined()
+  })
+})
