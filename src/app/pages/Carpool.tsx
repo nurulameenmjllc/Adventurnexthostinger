@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSiteContent, useMe, api } from '../lib/api'
 import { DEFAULT_SITE_CONTENT } from '../../shared/site-content'
 import { useTrips } from '../lib/api'
+import { AdminCarpoolPanel } from './AdminCarpoolPanel'
 
 interface CarpoolOffer {
   id: string
@@ -88,68 +89,7 @@ export function Carpool() {
 
   // Admin / Master Admin management interface
   if (isAdmin || isMasterAdmin) {
-    return (
-      <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
-        <header className="border-b border-line bg-surface px-4 py-3 sm:px-6">
-          <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-fg">
-            Carpooling Management
-          </h1>
-          <p className="mt-1 text-[12px] text-muted">
-            Hike-wise management, complaints, history and search/filters
-          </p>
-        </header>
-
-        <section className="mt-6 grid gap-4 sm:grid-cols-2">
-          {/* Hike-wise management */}
-          <div className="rounded-card border bg-surface p-5 sm:p-6">
-            <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted mb-3">
-              Hike-Wise Management
-            </h2>
-            <p className="text-[12px] text-muted mb-4">
-              Manage ride offers and requests per hike
-            </p>
-            <p className="text-[11px] text-muted">
-              Select a hike to manage its carpool settings
-            </p>
-          </div>
-
-          {/* Complaints / reports */}
-          <div className="rounded-card border bg-surface p-5 sm:p-6">
-            <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted mb-3">
-              Complaints &amp; Reports
-            </h2>
-            <p className="text-[12px] text-muted mb-4">
-              Private complaints are visible only to admins/master admins and the complainant
-            </p>
-            <p className="text-[11px] text-muted">
-              No complaints yet
-            </p>
-          </div>
-        </section>
-
-        {/* Search / filters */}
-        <section className="mt-6">
-          <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted mb-3">
-            Search &amp; Filters
-          </h2>
-          <p className="text-[12px] text-muted mb-4">
-            Filter hikes by status, location, or carpool availability
-          </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-card border border-line bg-surface-2/60 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-faint">
-                Filter by status
-              </p>
-            </div>
-            <div className="rounded-card border border-line bg-surface-2/60 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-faint">
-                Filter by hike
-              </p>
-            </div>
-          </div>
-        </section>
-      </div>
-    )
+    return <AdminCarpoolPanel />
   }
 
   // Member-facing interface
@@ -487,7 +427,7 @@ function RequestRideForm() {
       setTimeout(() => setSuccess(false), 3000)
     },
     onError: (err: Error) => {
-      setError(err.message)
+      setError('Your ride request was not submitted. ' + err.message)
       setSuccess(false)
     },
   })
@@ -525,7 +465,7 @@ function RequestRideForm() {
       )}
       {success && (
         <div className="rounded-control border border-green-500/30 bg-green-500/10 px-3 py-2 text-[12px] text-green-400">
-          Ride request created successfully.
+          Your ride request has been submitted successfully.
         </div>
       )}
 

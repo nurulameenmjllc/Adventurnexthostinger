@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { requireDb } from '../db'
 import { requireRegisteredMember } from '../access'
 import { carpoolAccessGuard } from '../carpool-guard'
+import { adminGuard } from '../admin'
 import { createNotification } from '../notifications-helper'
 import type { AppContext } from '../env'
 
@@ -757,3 +758,92 @@ carpool.patch('/requests/:id/cancel', async (c) => {
   return c.json({ ok: true })
 })
 
+
+// ------------------------------------------------------------------
+// GET /api/carpool/admin/offers - List all ride offers (admin only)
+// ------------------------------------------------------------------
+carpool.get('/admin/offers', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  if (!user) return c.json({ error: 'unauthorized', message: 'Sign in required.' }, 401)
+
+  const adminDenied = adminGuard(c)
+  if (adminDenied) return adminDenied
+
+  const statusFilter = c.req.query('status')?.toString()
+  const tripIdFilter = c.req.query('tripId')?.toString()
+
+  let query = `SELECT o.id, o.trip_id, t.title, o.start_location, o.pickup_location, o.meeting_point,
+    o.seats, o.reserved_seats, o.direction, o.status, o.created_at, o.driver_sub,
+    h.name as driver_name, h.email as driver_email
+  FROM trip_ride_offers o
+  JOIN trips t ON o.trip_id = t.id
+  LEFT JOIN hikers h ON o.driver_sub = h.sub
+  WHERE 1=1`
+  const params: any[] = []
+
+  if (tripIdFilter) {
+    query += ' AND o.trip_id = ?'
+    params.push(tripIdFilter)
+  }
+  if (statusFilter) {
+    query += ' AND o.status = ?'
+    params.push(statusFilter)
+  }
+
+  query += ' ORDER BY o.created_at DESC'
+
+  const offers = await db.prepare(query).bind(...params).all()
+  return c.json({ ok: true, offers: offers.results ?? [] })
+})
+
+// ------------------------------------------------------------------
+// GET /api/carpool/admin/requests - List all ride requests (admin only)
+// ------------------------------------------------------------------
+carpool.get('/admin/requests', async (c) => {
+  const db = c.get('db')
+  const user = c.get('user')
+  if (!user) return c.json({ error: 'unauthorized', message: 'Sign in required.' }, 401)
+
+  const adminDenied = adminGuard(c)
+  if (adminDenied) return adminDenied
+
+  const statusFilter = c.req.query('status')?.toString()
+  const tripIdFilter = c.req.query('tripId')?.toString()
+  const offerIdFilter = c.req.query('offerId')?.toString()
+  const passengerFilter = c.req.query('passengerSub')?.toString()
+
+  let query = `SELECT r.id, r.trip_id, t.title, r.passenger_sub, r.seats, r.status,
+    r.start_location, r.meeting_point, r.pickup, r.note, r.created_at,
+    o.id as offer_id, o.start_location as offer_start, o.pickup_location as offer_pickup,
+    o.meeting_point as offer_meeting, o.seats as offer_seats, o.direction, o.status as offer_status,
+    o.driver_sub, h.name as passenger_name, h.email as passenger_email
+  FROM trip_ride_requests r
+  JOIN trips t ON r.trip_id = t.id
+  LEFT JOIN trip_ride_offers o ON r.offer_id = o.id
+  LEFT JOIN hikers h ON r.passenger_sub = h.sub
+  WHERE 1=1`
+  const params: any[] = []
+
+  if (tripIdFilter) {
+    query += ' AND r.trip_id = ?'
+    params.push(tripIdFilter)
+  }
+  if (statusFilter) {
+    query += ' AND r.status = ?'
+    params.push(statusFilter)
+  }
+  if (offerIdFilter) {
+    query += ' AND r.offer_id = ?'
+    params.push(offerIdFilter)
+  }
+  if (passengerFilter) {
+    query += ' AND r.passenger_sub = ?'
+    params.push(passengerFilter)
+  }
+
+  query += ' ORDER BY r.created_at DESC'
+
+  const requests = await db.prepare(query).bind(...params).all()
+  return c.json({ ok: true, requests: requests.results ?? [] })
+})
