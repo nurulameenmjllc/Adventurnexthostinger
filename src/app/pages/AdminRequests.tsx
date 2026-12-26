@@ -136,7 +136,8 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
 
   const historyItems = items.filter((item) => {
     if (item.status === 'pending') return false
-    if (statusFilter !== 'all' && statusFilter !== item.status) return false
+    // Past-hike credit requests stay visible regardless of the status filter.
+    if (item.type !== 'hike_credit' && statusFilter !== 'all' && statusFilter !== item.status) return false
     return matchesType(item.type)
   })
 
@@ -145,6 +146,8 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
       if (n.requestType !== typeFilter) return false
     }
     if (statusFilter === 'all') return true
+    // Past-hike credit request notifications stay visible regardless of filter.
+    if (n.requestType === 'hike_credit') return true
     if (statusFilter === 'pending') return n.requestStatus === 'pending' || (!n.requestType && !n.resolvedAt)
     if (statusFilter === 'resolved') return n.resolvedAt != null || n.requestStatus === 'resolved'
     return n.requestStatus === statusFilter

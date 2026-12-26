@@ -255,7 +255,10 @@ export async function loadAdminRequestCentre(
   const typeFilter = asRequestType(filters.type)
 
   const filteredItems = items.filter((item) => {
-    if (statusFilter && item.status !== statusFilter) return false
+    // Past-hike credit requests (ascent_claims) stay visible regardless of
+    // the status filter: a claim that was approved or rejected is still part
+    // of the centre's history and must not disappear behind a pending filter.
+    if (item.type !== 'hike_credit' && statusFilter && item.status !== statusFilter) return false
     if (typeFilter && item.type !== typeFilter) return false
     return true
   })
@@ -277,6 +280,9 @@ export async function loadAdminRequestCentre(
   const filteredNotifications = notifications.filter((n) => {
     if (typeFilter && n.requestType !== typeFilter) return false
     if (!statusFilter) return true
+    // Past-hike credit request notifications stay visible regardless of the
+    // status filter, matching the claim rows above.
+    if (n.requestType === 'hike_credit') return true
     if (statusFilter === 'pending') return n.requestStatus === 'pending' || (!n.requestType && !n.resolvedAt)
     if (statusFilter === 'resolved') return n.resolvedAt != null || n.requestStatus === 'resolved'
     return n.requestStatus === statusFilter

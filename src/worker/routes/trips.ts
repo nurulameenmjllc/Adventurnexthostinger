@@ -2118,6 +2118,78 @@ trips.post('/:id/complete', async (c) => {
 })
 
 /**
+ * A hiker asks to be credited for a past group hike. The request stays pending
+ * until the master admin accepts it; only then does the ascent reach their
+ * profile, because accepting is what writes the logbook entry.
+ *
+ * This is the credit route, separate from the "I Was on This Hike" mark, and it
+ * is deliberately not gated on the hike being completed: imported past hikes
+ * are never completed, so a gate would leave them with no way to be credited.
+ */
+trips.post('/:id/claim', async (c) => {
+  const db = c.get('db')
+  const viewer = c.get('user').sub
+  const tripId = c.req.param('id')
+  const trip = await db
+    .prepare(`SELECT id, title, organizer_sub, meet_at, status, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
+    .bind(tripId)
+    .first<{ id: string; title: string; organizer_sub: string; meet_at: number; status: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
+  if (!trip) return c.json({ error: 'Not found.' }, 404)
+  if (Number(trip.meet_at) >= now()) return c.json({ error: 'This hike has not happened yet.' }, 400)
+  if (trip.organizer_sub === viewer) return c.json({ error: 'You organised this hike, so it is already yours.' }, 400)
+  if (trip.status !== 'open') return c.json({ error: 'This hike was cancelled.' }, 409)
+  const recordBlock = await juniorRecordBlock(db, viewer, trip)
+  if (recordBlock) {
+    return c.json({ error: recordBlock.error, message: recordBlock.message }, recordBlock.status as 403)
+  }
+
+  const logged = await db
+    .prepare(`SELECT 1 AS ok FROM logs WHERE trip_id = ? AND hiker_sub = ? LIMIT 1`)
+    .bind(tripId, viewer)
+    .first<{ ok: number }>()
+  if (logged) return c.json({ error: 'This hike is already on your profile.' }, 409)
+
+  const existing = await db
+    .prepare(`SELECT status FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, viewer)
+    .first<{ status: string }>()
+  if (existing && existing.status !== 'rejected') {
+    return c.json(
+      { error: existing.status === 'accepted' ? 'The admin already accepted this hike.' : 'Your request is already waiting.' },
+      409,
+    )
+  }
+
+  const at = now()
+  await db
+    .prepare(
+      `INSERT INTO ascent_claims (id, trip_id, hiker_sub, status, note, created_at, reviewed_at, reviewed_by)
+       VALUES (?, ?, ?, 'pending', NULL, ?, NULL, NULL)
+       ON CONFLICT(trip_id, hiker_sub)
+       DO UPDATE SET status = 'pending', note = NULL, created_at = excluded.created_at, reviewed_at = NULL, reviewed_by = NULL`,
+    )
+    .bind(id(), tripId, viewer, at)
+    .run()
+  const claim = await db
+    .prepare(`SELECT id FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ?`)
+    .bind(tripId, viewer)
+    .first<{ id: string }>()
+  const hiker = await db.prepare(`SELECT name FROM hikers WHERE sub = ?`).bind(viewer).first<{ name: string }>()
+  if (claim) {
+    await upsertRequestNotification(db, {
+      requestType: 'hike_credit',
+      requestId: claim.id,
+      type: 'hike_credit_request',
+      title: 'New hike participation request',
+      body: `${hiker?.name ?? 'A member'} asked to be credited for "${trip.title}".`,
+      status: 'pending',
+      createdAt: at,
+    })
+  }
+  return privateJson(c, { ok: true, status: 'pending' as AscentClaimStatus })
+})
+
+/**
  * "I Was on This Hike": any signed-in member confirms their own participation
  * on a hike that has moved into Past Hikes (meet_at has passed). It writes the
  * same hike_attendance row used by the organiser and admin attendance controls.

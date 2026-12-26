@@ -642,6 +642,11 @@ export async function cancelAttendance(tripId: string): Promise<{ ok: boolean; m
   return api(`/trips/${encodeURIComponent(tripId)}/attendance`, { method: 'DELETE', json: {} })
 }
 
+/** Request credit for a past hike. Creates a pending claim that an admin reviews. */
+export async function claimPastHike(tripId: string): Promise<{ ok: boolean; status: 'pending' | 'accepted' | 'rejected' }> {
+  return api(`/trips/${encodeURIComponent(tripId)}/claim`, { method: 'POST', json: {} })
+}
+
 /** Organiser or admin: mark the whole group back safely after the hike. */
 export async function markTripSafe(tripId: string): Promise<{ ok: boolean; safeAt: number }> {
   return api(`/trips/${encodeURIComponent(tripId)}/check-in`, { method: 'POST', json: {} })

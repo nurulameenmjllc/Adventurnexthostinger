@@ -17,6 +17,7 @@ import {
   ApiError,
   api,
   claimWaitlistPlace,
+  claimPastHike,
   cancelAttendance,
   markAttendance,
   markTripSafe,
@@ -298,6 +299,14 @@ export function TripDetail() {
       onError: (error) => toast(error.message || 'Could not cancel your attendance confirmation.', 'danger'),
     },
   )
+  const claimHike = useApiMutation(
+    () => claimPastHike(id ?? ''),
+    ['trip', 'trips', 'home', 'hiker', 'passport'],
+    {
+      onSuccess: () => toast('Your request to be credited for this hike has been submitted'),
+      onError: (error) => toast(error.message || 'Could not submit your claim request.', 'danger'),
+    },
+  )
   const cancelAttendanceOnHike = () => {
     if (!window.confirm('Cancel your attendance confirmation for this hike? You can confirm again later.')) return
     cancelOnHike.mutate(undefined)
@@ -458,6 +467,7 @@ export function TripDetail() {
     myChecklist = null,
     closing = null,
     myAttendance = false,
+    myClaim = null,
   } = data
   const now = Date.now()
   const past = trip.meetAt < now
@@ -1641,6 +1651,41 @@ export function TripDetail() {
                 >
                   I Was on This Hike
                 </Button>
+              )}
+            </Card>
+          )}
+
+          {past && !isMine && (
+            <Card className="p-5">
+              <h2 className="text-[14px] font-semibold">Past hike credit</h2>
+              {myClaim === null ? (
+                <>
+                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                    Ask to be credited for this hike. An admin will review your request.
+                  </p>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => claimHike.mutate(undefined)}
+                    loading={claimHike.isPending}
+                  >
+                    Request credit for this hike
+                  </Button>
+                  {claimHike.error && <p className="mt-2 text-[12px] text-danger">{claimHike.error.message}</p>}
+                </>
+              ) : myClaim === 'pending' ? (
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                  Your credit request is waiting for review.
+                </p>
+              ) : myClaim === 'accepted' ? (
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                  Your credit request was approved.
+                </p>
+              ) : (
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                  Your credit request was not approved.
+                </p>
               )}
             </Card>
           )}

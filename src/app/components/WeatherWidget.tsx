@@ -49,6 +49,7 @@ export interface WeatherData {
   sunrise: number | null
   sunset: number | null
   location: string
+  available: boolean
 }
 
 /** UAECities map with lat/lon for weather lookup */
@@ -122,6 +123,7 @@ export function useWeather(city: keyof typeof UAECities = 'dubai'): WeatherData 
     sunrise: null,
     sunset: null,
     location: 'Dubai',
+    available: true,
   })
 
   useEffect(() => {
@@ -163,10 +165,11 @@ export function useWeather(city: keyof typeof UAECities = 'dubai'): WeatherData 
           sunrise,
           sunset,
           location: city,
+          available: true,
         })
       } catch (error) {
         console.error('[Weather] could not fetch weather', error)
-        // Keep defaults
+        setWeather((prev) => ({ ...prev, available: false }))
       }
     }
 
@@ -181,6 +184,22 @@ export function useWeather(city: keyof typeof UAECities = 'dubai'): WeatherData 
 
 export function WeatherWidget({ city }: { city?: string }) {
   const weather = useWeather(city ?? 'dubai')
+
+  if (!weather.available) {
+    return (
+      <div className="rounded-card border border-line bg-surface p-5 shadow-sm">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <CloudSun className="size-6 text-muted" />
+            <span className="text-[13px] font-medium text-muted">Weather unavailable</span>
+          </div>
+          <p className="text-[11.5px] leading-relaxed text-muted">
+            The weather service could not be reached. Try again later.
+          </p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="rounded-card border border-line bg-surface p-5 shadow-sm">

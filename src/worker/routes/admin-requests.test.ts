@@ -141,6 +141,29 @@ describe('Admin Requests & Notifications Centre', () => {
     expect(filtered.body.items[0].type).toBe('join_request')
   })
 
+  it('shows a member past-hike claim in the admin request centre', async () => {
+    const claim = await request(member, '/api/trips/past-1/claim', {
+      method: 'POST',
+      headers: ORIGIN,
+      body: '{}',
+    })
+    expect(claim.status).toBe(200)
+    expect(((await claim.json()) as { status: string }).status).toBe('pending')
+
+    const centre = await getCentre(admin)
+    const item = centre.body.items.find(
+      (entry: any) => entry.type === 'hike_credit' && entry.record.id === 'past-1',
+    )
+    expect(item).toBeTruthy()
+    expect(item.member.name).toBe('Amina Hiker')
+    expect(item.status).toBe('pending')
+
+    const pendingOnly = await getCentre(admin, '?status=rejected')
+    expect(
+      pendingOnly.body.items.some((entry: any) => entry.type === 'hike_credit' && entry.record.id === 'past-1'),
+    ).toBe(true)
+  })
+
   it('lets an admin resolve a general notification and keeps it in history', async () => {
     run(
       `INSERT INTO notifications (id, recipient_sub, recipient_role, type, title, body, link, created_at)
