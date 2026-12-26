@@ -166,6 +166,10 @@ describe('my pre-hike checklist for a joined member', () => {
 
     seedTrip('t-waiting')
     join('t-waiting', 'member-open', 'waiting')
+    // With auto-confirmation, a non-full hike confirms the waiting hiker.
+    // Use a full hike to keep them waiting.
+    run(db, `UPDATE trips SET capacity = 1 WHERE id = 't-waiting'`)
+    run(db, `INSERT INTO rsvps (id, trip_id, hiker_sub, status, created_at) VALUES ('t-waiting-extra', 't-waiting', 'member-ready', 'accepted', ?)`, Date.now())
     const waiting = await getTrip('t-waiting', 'member-open')
     expect(waiting.body.myChecklist).toBeNull()
   })

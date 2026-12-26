@@ -95,7 +95,7 @@ describe('RSVP notification wording', () => {
   it('tells a promoted hiker they are going, with the place and a link', () => {
     const { subject, text } = promotedMessage(notice)
     expect(subject).toContain('Wadi Shawka loop')
-    expect(text).toContain('off the waitlist')
+    expect(text).toContain('automatically confirmed')
     expect(text).toContain('Shawka dam car park')
     expect(text).toContain('https://hikes.example/schedule/trip-1')
   })
@@ -151,7 +151,7 @@ describe('RSVP notification sending', () => {
     const body = sentBody(fetchMock)
     expect(body.to).toEqual(['ravi@example.com'])
     expect(body.from).toContain('Adventur Next')
-    expect(body.subject).toContain('A place opened up')
+    expect(body.subject).toContain('Good news! A place has become available')
   })
 
   it('emails the organiser about a dropout, not the hiker', async () => {
@@ -369,7 +369,7 @@ describe('member WhatsApp event notices', () => {
     }
     expect(body.to).toEqual(['+971500000000'])
     expect(body.template.id).toBe('reminder-template')
-    expect(body.template.parameters.message).toContain('off the waitlist')
+    expect(body.template.parameters.message).toContain('automatically confirmed')
   })
 
   it('does not WhatsApp a member who has not opted in', async () => {

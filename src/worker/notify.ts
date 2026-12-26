@@ -83,11 +83,11 @@ export function whereAndWhen(notice: Pick<RsvpNotice, 'meetAt' | 'timezone' | 'm
 export function promotedMessage(notice: RsvpNotice): { subject: string; text: string } {
   const link = tripUrl(notice.origin, notice.tripId)
   return {
-    subject: `A place opened up: ${notice.tripTitle}`,
+    subject: `Good news! A place has become available: ${notice.tripTitle}`,
     text: [
       `Hi ${notice.hikerName},`,
       '',
-      `A place opened up on "${notice.tripTitle}" and you are off the waitlist — you are going.`,
+      `Good news! A place has become available and you have been automatically confirmed for "${notice.tripTitle}".`,
       '',
       whereAndWhen(notice),
       '',
@@ -373,8 +373,8 @@ export async function notifyPromoted(env: Env, db: D1Database, input: { tripId: 
     recipientSub: input.hikerSub,
     recipientRole: 'hiker',
     type: 'waitlist_promoted',
-    title: `You are off the waitlist: ${loaded.trip.title}`,
-    body: `A place opened up and you are going. ${whereAndWhen(notice)}.`,
+    title: `Good news! A place has become available and you have been automatically confirmed for ${loaded.trip.title}.`,
+    body: `Good news! A place has become available and you have been automatically confirmed for ${loaded.trip.title}. ${whereAndWhen(notice)}.`,
     link: `/schedule/${encodeURIComponent(input.tripId)}`,
   })
   return deliverToHiker(env, loaded.hiker, promotedMessage(notice))

@@ -102,6 +102,13 @@ describe('validateTrip', () => {
     expect(validateTrip(trip({ capacity: '12' }), blankDraft()).capacity).toBeUndefined()
     expect(validateTrip(trip({ capacity: '' }), blankDraft()).capacity).toBeUndefined()
   })
+
+  it('accepts a real WhatsApp invite link and refuses a non-invite link', () => {
+    expect(validateTrip(trip({ whatsapp: 'https://chat.whatsapp.com/AbC123' }), blankDraft()).whatsapp).toBeUndefined()
+    expect(validateTrip(trip({ whatsapp: 'chat.whatsapp.com/AbC123' }), blankDraft()).whatsapp).toBeUndefined()
+    expect(validateTrip(trip({ whatsapp: 'https://example.com/fake' }), blankDraft()).whatsapp).toContain('invite link')
+    expect(validateTrip(trip({ whatsapp: '' }), blankDraft()).whatsapp).toBeUndefined()
+  })
 })
 
 // Admin attendance validation tests

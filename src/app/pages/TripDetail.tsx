@@ -4,6 +4,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { TripForm } from '../components/forms'
+import { WhatsAppGroupDialog } from '../components/whatsapp-group'
+import { normalizeWhatsAppInvite } from '../../shared/whatsapp'
 import { JuniorSupervisionPanel } from '../components/junior-supervision-panel'
 import { AddToCalendarLink } from '../components/add-to-calendar'
 import { TripForecast } from '../components/trip-forecast'
@@ -133,6 +135,7 @@ export function TripDetail() {
   const liveNotice = useLiveNotice(liveStatus)
   const [editOpen, setEditOpen] = useState(false)
   const [duplicateOpen, setDuplicateOpen] = useState(false)
+  const [whatsappOpen, setWhatsappOpen] = useState(false)
   const [gearJoinOpen, setGearJoinOpen] = useState(false)
   const [myGearOpen, setMyGearOpen] = useState(false)
   const [heatJoin, setHeatJoin] = useState<{
@@ -216,7 +219,7 @@ export function TripDetail() {
           status === 'pending'
             ? 'Request sent — the organiser will approve or decline it.'
             : status === 'waiting'
-              ? "You're on the waitlist. We'll let you know when a place opens — you'll have 24 hours to claim it."
+              ? "You're on the waitlist. We'll let you know as soon as a place opens up."
               : "You're on the list. See you out there.",
         )
       },
@@ -445,6 +448,7 @@ export function TripDetail() {
   } = data
   const now = Date.now()
   const past = trip.meetAt < now
+  const whatsappInvite = normalizeWhatsAppInvite(trip.whatsappUrl)
   const submitReview = async () => {
     if (difficultyRating < 1 || conditionRating < 1 || !reviewText) {
       setReviewError('Please fill in all fields (ratings 1-5, and write a review)')
@@ -699,7 +703,7 @@ export function TripDetail() {
               <p className="mt-1 text-[12px] leading-relaxed text-muted">
                 {hasWaitlistOffer && myWaitlistOfferExpiresAt
                   ? `Claim it by ${fullDateIn(myWaitlistOfferExpiresAt, trip.timezone)} at ${timeOfDayIn(myWaitlistOfferExpiresAt, trip.timezone)}. If you do not, it goes to the next hiker.`
-                  : "We'll let you know when a place opens. You then have 24 hours to claim it before it moves on."}
+                  : "We'll let you know as soon as a place opens up. You will be confirmed automatically."}
               </p>
               {claimPlace.error && <p className="mt-1.5 text-[12px] text-danger">{claimPlace.error.message}</p>}
             </div>
@@ -847,9 +851,9 @@ export function TripDetail() {
                 </div>
               </div>
             </dl>
-            {trip.whatsappUrl && (
+            {whatsappInvite && (
               <a
-                href={trip.whatsappUrl}
+                href={whatsappInvite}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-4 flex items-center gap-3 rounded-tile border border-[#25D366]/40 bg-[#25D366]/10 px-3 py-2.5 transition-colors hover:bg-[#25D366]/20"
@@ -858,11 +862,24 @@ export function TripDetail() {
                   <MessageCircle className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium">Join this hike's WhatsApp group</span>
+                  <span className="block text-[13px] font-medium">Join WhatsApp Group</span>
                   <span className="block text-[11.5px] text-muted">Questions, lifts and last-minute changes for this hike only.</span>
                 </span>
                 <span className="shrink-0 text-[12px] font-semibold text-[#128C4A]">Open</span>
               </a>
+            )}
+            {(isMine || isAdmin) && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-tile border border-line bg-surface-2/60 px-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block text-[12.5px] font-medium">WhatsApp group for this hike</span>
+                  <span className="block text-[11.5px] text-muted">
+                    {whatsappInvite ? 'Update or remove the saved invitation link.' : 'Prepare the group name and welcome message, then save the real invite link.'}
+                  </span>
+                </span>
+                <Button size="sm" variant="secondary" onClick={() => setWhatsappOpen(true)}>
+                  <MessageCircle className="size-3.5" /> Create WhatsApp Group
+                </Button>
+              </div>
             )}
             {!past && <p className="mt-3 text-[12px] text-faint">{untilLabel(trip.meetAt)}</p>}
           </Card>
@@ -1234,7 +1251,7 @@ export function TripDetail() {
                 <span className="text-[12px] text-faint">{waiting.length} waiting</span>
               </div>
               <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
-                In the order they joined. When a place frees up, the next hiker is offered it automatically and has 24 hours to claim it.
+                In the order they joined. When a place frees up, the next hiker is confirmed automatically and notified.
               </p>
               <ul className="mt-3 space-y-2.5">
                 {waiting.map((person, index) => (
@@ -1769,6 +1786,9 @@ export function TripDetail() {
 
       <TripForm open={editOpen} onClose={() => setEditOpen(false)} initial={trip} />
       <TripForm open={duplicateOpen} onClose={() => setDuplicateOpen(false)} initial={trip} duplicate />
+      {whatsappOpen && (
+        <WhatsAppGroupDialog trip={trip} currentUrl={trip.whatsappUrl} onClose={() => setWhatsappOpen(false)} />
+      )}
       <GearConfirmDialog
         open={gearJoinOpen}
         gear={trip.requiredGear}

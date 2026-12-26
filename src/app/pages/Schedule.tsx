@@ -28,6 +28,7 @@ import {
   type TripScope,
 } from '../../shared/types'
 import { mapsLabel } from '../../shared/maps'
+import { normalizeWhatsAppInvite } from '../../shared/whatsapp'
 
 /** Same window the overdue sweep alerts within: a past hike is only overdue for 7 days. */
 const OVERDUE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
@@ -358,9 +359,19 @@ export function Schedule() {
                     <p className="mt-0.5 text-[11.5px] text-faint">
                       {trip.going}
                       {trip.capacity ? `/${trip.capacity}` : ''} going · {past ? 'past' : untilLabel(trip.meetAt)}
-                    </p>
-                  </Link>
-                  <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:basis-auto">
+                      {trip.host && trip.host.sub !== trip.organizer.sub && (
+                        <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
+                          <Avatar name={trip.host.name} hue={trip.host.hue} src={avatarUrl(trip.host) ?? trip.host.picture} size={12} /> {trip.host.name}
+                        </span>
+                      )}
+                      {trip.lead && trip.lead.sub !== trip.organizer.sub && (
+                        <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Led by: ${trip.lead.name}`}>
+                          <Avatar name={trip.lead.name} hue={trip.lead.hue} src={avatarUrl(trip.lead) ?? trip.lead.picture} size={12} /> {trip.lead.name}
+                        </span>
+                      )}
+                  </p>
+                </Link>
+                <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:basis-auto">
                   {!past &&
                     (trip.under18 === 'allowed' || trip.under18 === 'not_allowed' || trip.under18 === 'parent_accompanying' || trip.under18 === 'supervised' ? (
                       <Under18Chip policy={trip.under18} className="h-5 px-2 text-[10px]" />
@@ -621,7 +632,7 @@ export function Schedule() {
                             </p>
                           </Link>
                           <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:basis-auto">
-                          <div className="hidden shrink-0 items-center gap-2 sm:flex">
+                          <div className="shrink-0 items-center gap-2 sm:flex">
                             <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={24} />
                             {trip.host && trip.host.sub !== trip.organizer.sub && (
                               <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
@@ -636,14 +647,14 @@ export function Schedule() {
                               </span>
                             )}
                             {trip.category !== 'social' && <DifficultyChip difficulty={trip.trail.difficulty} />}
-                            {trip.whatsappUrl && (trip.isGoing || trip.isOrganizer) && (
+                            {normalizeWhatsAppInvite(trip.whatsappUrl) && (
                                 <a
-                                  href={trip.whatsappUrl}
+                                  href={normalizeWhatsAppInvite(trip.whatsappUrl) ?? undefined}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-fg"
                                 >
-                                  <MessageCircle className="size-3" /> WhatsApp
+                                  <MessageCircle className="size-3" /> Join WhatsApp Group
                                 </a>
                               )}
                           </div>

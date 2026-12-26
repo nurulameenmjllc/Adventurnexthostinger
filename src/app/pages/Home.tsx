@@ -27,6 +27,7 @@ import { cx } from '../lib/cx'
 import { count, formatDateDMY, fullDateIn, km, timeOfDayIn, untilLabel } from '../lib/format'
 import { gallerySrcset, galleryThumb } from '../lib/images'
 import { mapsLabel } from '../../shared/maps'
+import { normalizeWhatsAppInvite } from '../../shared/whatsapp'
 import {
   ADVENTURES,
   DEFAULT_CATEGORY_TILES,
@@ -501,14 +502,14 @@ export function Home() {
                     {featured.category === 'social' ? 'Event details' : 'Hike details'}{' '}
                     <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                   </span>
-                  {featured.whatsappUrl && (featured.isGoing || featured.isOrganizer) && (
+                  {normalizeWhatsAppInvite(featured.whatsappUrl) && (
                     <a
-                      href={featured.whatsappUrl}
+                      href={normalizeWhatsAppInvite(featured.whatsappUrl) ?? undefined}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.05em] text-accent"
                     >
-                      <MessageCircle className="size-3" /> WhatsApp
+                      <MessageCircle className="size-3" /> Join WhatsApp Group
                     </a>
                   )}
                 </div>

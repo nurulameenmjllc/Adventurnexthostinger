@@ -114,7 +114,7 @@ function tripIn(body: Home, id: string) {
   return trip
 }
 
-function send(sub: string, path: string, method: string, payload?: unknown, env: unknown = {}) {
+function send(sub: string, path: string, method: string, payload?: unknown, env: unknown = { MASTER_ADMIN_EMAIL: 'leader@example.com' }) {
   const { app } = appFor(sub)
   const init: RequestInit = { method }
   if (payload !== undefined) {
@@ -143,7 +143,7 @@ describe('the home payload after an RSVP', () => {
     expect(tripIn(after.body, 'trip-join').going).toBe(2)
   })
 
-  it('offers the freed place to the waitlist and shows it once claimed', async () => {
+  it('confirms the next waiting hiker automatically when a place frees up', async () => {
     hike('trip-drop', 1)
     expect((await send('viewer', '/api/trips/trip-drop/join', 'POST', {})).status).toBe(200)
     // The single place is taken, so the next arrival queues.
@@ -155,25 +155,16 @@ describe('the home payload after an RSVP', () => {
 
     expect((await send('viewer', '/api/trips/trip-drop/join', 'DELETE')).status).toBe(200)
 
-    // The place is held for the next hiker instead of being handed over. Until
-    // they claim it the hike still shows only its organiser going.
+    // The place is handed over automatically: the next hiker is confirmed.
+    // Viewer leaves, auto-confirms late.
     const held = await home('late')
-    expect(held.cost.statements).toBe(8)
-    expect(tripIn(held.body, 'trip-drop').going).toBe(1)
-    expect(statusOf('trip-drop', 'late')).toBe('waiting')
-    const offer = db
-      .prepare(`SELECT offer_expires_at FROM rsvps WHERE trip_id = 'trip-drop' AND hiker_sub = 'late'`)
-      .get() as { offer_expires_at: number | null }
-    expect(offer.offer_expires_at).toBeGreaterThan(Date.now())
-
-    expect((await send('late', '/api/trips/trip-drop/waitlist/claim', 'POST')).status).toBe(200)
-
-    // Claiming turns the held place into a real one, and the rebuild proves the
-    // home page did not serve the version from before the claim.
-    const after = await home('late')
-    expect(after.cost.statements).toBe(8)
-    expect(tripIn(after.body, 'trip-drop').going).toBe(2) // organiser + late
     expect(statusOf('trip-drop', 'late')).toBe('accepted')
+    expect(tripIn(held.body, 'trip-drop').going).toBe(2) // organiser + late
+
+    // No claim needed; late stays confirmed on the next home load.
+    const after = await home('late')
+    expect(statusOf('trip-drop', 'late')).toBe('accepted')
+    expect(tripIn(after.body, 'trip-drop').going).toBe(2) // organiser + late
     expect(statusOf('trip-drop', 'viewer')).toBe(null)
   })
 

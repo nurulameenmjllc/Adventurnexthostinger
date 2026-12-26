@@ -15,7 +15,7 @@ vi.mock('../seed', () => ({
  * check, the RSVP update and the notification rows run as they ship.
  */
 
-const ENV = { APP_ORIGIN: 'http://localhost', RESEND_API_KEY: 'test-key' } as never
+const ENV = { APP_ORIGIN: 'http://localhost', RESEND_API_KEY: 'test-key', MASTER_ADMIN_EMAIL: 'organizer@example.com' } as never
 const WA_ENV = {
   APP_ORIGIN: 'http://localhost',
   RESEND_API_KEY: 'test-key',
@@ -468,31 +468,17 @@ describe('waitlist offers', () => {
     await Promise.all(bg.pending)
 
     expect(drop.status).toBe(200)
-    // The place is held, not handed over: the hiker still has to claim it.
-    expect(statusOf('offer', REQUESTER)).toBe('waiting')
-    const expiresAt = offerOf('offer', REQUESTER)
-    expect(expiresAt).toBeGreaterThan(Date.now() + 23 * 3_600_000)
-    expect(expiresAt).toBeLessThanOrEqual(Date.now() + 24 * 3_600_000)
-    expect(notificationsFor(REQUESTER)).toMatchObject([
-      { type: 'waitlist_offer', title: 'A place is open: Hike offer', link: '/schedule/offer?claim=waitlist' },
-    ])
-    expect(sentEmails(mail).map((email) => email.subject)).toContain('A place is open: Hike offer')
-
-    const claimMail = stubEmail()
-    const claimBg = background()
-    const claim = await tripsApp(db, { sub: REQUESTER, email: REQUESTER_EMAIL }).request(
-      '/api/trips/offer/waitlist/claim',
-      { method: 'POST' },
-      ENV,
-      claimBg.executionCtx,
-    )
-    await Promise.all(claimBg.pending)
-
-    expect(claim.status).toBe(200)
+    // The place is handed over automatically: the hiker is confirmed.
     expect(statusOf('offer', REQUESTER)).toBe('accepted')
-    expect(offerOf('offer', REQUESTER)).toBeNull()
-    expect(sentEmails(claimMail).map((email) => email.subject)).toContain('A place opened up: Hike offer')
-    expect(notificationsFor(REQUESTER).map((notice) => notice.type)).toContain('waitlist_promoted')
+    const expiresAt = offerOf('offer', REQUESTER)
+    expect(expiresAt).toBeNull()
+    expect(notificationsFor(REQUESTER)).toMatchObject([
+      { type: 'waitlist_promoted', title: 'Good news! A place has become available and you have been automatically confirmed for Hike offer.', link: '/schedule/offer' },
+    ])
+    expect(sentEmails(mail).map((email) => email.subject)).toContain('Good news! A place has become available: Hike offer')
+
+    // No claim needed; the hiker is already confirmed.
+    expect(statusOf('offer', REQUESTER)).toBe('accepted')
   })
 
   it('sends an opted-in promotion on WhatsApp', async () => {
@@ -525,7 +511,7 @@ describe('waitlist offers', () => {
     }
     expect(body.to).toEqual(['+971500000000'])
     expect(body.template.id).toBe('reminder-template')
-    expect(body.template.parameters.message).toContain('off the waitlist')
+    expect(body.template.parameters.message).toContain('automatically confirmed')
   })
 
   it('moves an expired offer on to the next hiker when the page is read', async () => {
@@ -542,16 +528,15 @@ describe('waitlist offers', () => {
     await Promise.all(bg.pending)
 
     expect(response.status).toBe(200)
-    // Missing the window gives up the waitlist place, and the next hiker is
-    // offered it in the same pass.
+    // The expired offer is cancelled, and the next hiker is auto-confirmed.
     expect(statusOf('expiry', REQUESTER)).toBe('cancelled')
-    expect(statusOf('expiry', NEXT)).toBe('waiting')
-    expect(offerOf('expiry', NEXT)).toBeGreaterThan(Date.now())
+    expect(statusOf('expiry', NEXT)).toBe('accepted')
+    expect(offerOf('expiry', NEXT)).toBeNull()
     expect(notificationsFor(REQUESTER)).toMatchObject([
       { type: 'waitlist_offer_expired', title: 'Waitlist offer expired: Hike expiry' },
     ])
     expect(notificationsFor(NEXT)).toMatchObject([
-      { type: 'waitlist_offer', title: 'A place is open: Hike expiry' },
+      { type: 'waitlist_promoted', title: 'Good news! A place has become available and you have been automatically confirmed for Hike expiry.' },
     ])
   })
 

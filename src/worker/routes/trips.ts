@@ -48,6 +48,7 @@ import {
 import { tripChecklist, type ChecklistRow } from '../checklist'
 import { alertLeaderOfMissingEmergency } from '../safety'
 import { ensureAlleventsPastHikes } from '../seed'
+import { normalizeWhatsAppInvite } from '../../shared/whatsapp'
 import { purgeHomeCache } from './community'
 import { approvedAlternativeFor, effectiveJuniorStatus, hasSignedJuniorConsent, loadFreshJunior, loadJunior, juniorDisplayName, notifyParentOfJuniorJoin, sendAlternativeConsentEmail } from '../junior'
 import {
@@ -1596,19 +1597,7 @@ function occurrences(first: number, recurrence: TripRecurrence, until: number | 
  * only whatsapp.com / wa.me hosts are kept so nothing else can be posted.
  */
 function whatsappLink(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const raw = value.trim().slice(0, 300)
-  if (!raw) return null
-  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`
-  try {
-    const url = new URL(withScheme)
-    const host = url.hostname.toLowerCase()
-    if (!host.endsWith('whatsapp.com') && !host.endsWith('wa.me')) return null
-    url.protocol = 'https:'
-    return url.toString()
-  } catch {
-    return null
-  }
+  return normalizeWhatsAppInvite(value)
 }
 
 

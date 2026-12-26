@@ -1,4 +1,4 @@
-import { ImagePlus } from 'lucide-react'
+import { ImagePlus, MessageCircle } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type FormEvent } from 'react'
 
 import { api, removeTrailPhoto, uploadTrailPhoto, uploadTripPoster, useApiMutation, useDeleteTrip, useHikers, useMe, useTrails } from '../lib/api'
@@ -34,6 +34,8 @@ import { CountrySelect } from './country-select'
 import { DateInput } from './date-field'
 import { ScheduleDateTimeInput } from './schedule-datetime'
 import { TrailPicker, NEW_TRAIL } from './trail-picker'
+import { WhatsAppGroupPreview } from './whatsapp-group'
+import { isWhatsAppInviteUrl, type WhatsAppGroupInfo } from '../../shared/whatsapp'
 import { Button, Checkbox, Dialog, Field, Input, Select, Textarea, useFieldId, useToast } from './ui'
 
 // Each form works for create and edit: pass `initial` to edit.
@@ -688,7 +690,7 @@ const blankNewTrail = (): NewTrailDraft => ({
 })
 
 type TripErrors = Partial<
-  Record<'trailId' | 'newTrailName' | 'newTrailRegion' | 'newTrailDistance' | 'title' | 'when' | 'ends' | 'repeatUntil' | 'capacity' | 'minAge' | 'maxAge' | 'adminAttending', string>
+  Record<'trailId' | 'newTrailName' | 'newTrailRegion' | 'newTrailDistance' | 'title' | 'when' | 'ends' | 'repeatUntil' | 'capacity' | 'minAge' | 'maxAge' | 'adminAttending' | 'whatsapp', string>
 >
 
 /**
@@ -730,6 +732,9 @@ export function validateTrip(state: TripFormState, newTrail: NewTrailDraft): Tri
   if (minAgeN !== null && !(Number.isInteger(minAgeN) && minAgeN >= 0 && minAgeN <= 120)) errors.minAge = 'Choose an age from 0 to 120, or leave it blank.'
   if (maxAgeN !== null && !(Number.isInteger(maxAgeN) && maxAgeN >= 0 && maxAgeN <= 120)) errors.maxAge = 'Choose an age from 0 to 120, or leave it blank.'
   if (minAgeN !== null && maxAgeN !== null && minAgeN > maxAgeN) errors.maxAge = 'Maximum age cannot be below minimum age.'
+  if (state.whatsapp.trim() && !isWhatsAppInviteUrl(state.whatsapp)) {
+    errors.whatsapp = 'Paste the invite link WhatsApp gave you, e.g. https://chat.whatsapp.com/…'
+  }
   return errors
 }
 
@@ -771,6 +776,7 @@ export function TripForm({
   const [poster, setPoster] = useState<File | null>(null)
   const [posterError, setPosterError] = useState<string | null>(null)
   const [posterPreview, setPosterPreview] = useState<string | null>(null)
+  const [whatsappSetupOpen, setWhatsappSetupOpen] = useState(false)
   const posterInputRef = useRef<HTMLInputElement | null>(null)
   useEffect(() => {
     if (open) {
@@ -789,6 +795,7 @@ export function TripForm({
       setTitleTouched(false)
       setPoster(null)
       setPosterError(null)
+      setWhatsappSetupOpen(false)
       if (posterInputRef.current) posterInputRef.current.value = ''
     }
   }, [open, initial, defaultTrailId, defaultCategory, duplicate])
@@ -800,6 +807,33 @@ export function TripForm({
       ? newTrail.name
       : (form.trailId ? trails?.items.find((trail) => trail.id === form.trailId)?.name : '') ?? ''
   const title = titleTouched || initial || form.category !== 'hike' ? form.title : trailName
+  const trailForWhatsapp =
+    form.trailId === NEW_TRAIL
+      ? {
+          name: newTrail.name.trim() || undefined,
+          difficulty: newTrail.difficulty,
+          distanceKm: num(newTrail.distanceKm) || null,
+          elevationM: num(newTrail.elevationM) || null,
+          durationMin: Math.round(num(newTrail.hours) * 60) || null,
+        }
+      : (trails?.items.find((trail) => trail.id === form.trailId) ?? (initial?.trail?.id === form.trailId ? initial.trail : null))
+  const whatsappInfo: WhatsAppGroupInfo = {
+    title: title || 'Hike',
+    meetAt: zonedDateTimeInput(form.when, form.timezone) ?? Date.now(),
+    timezone: form.timezone,
+    meetingPoint: form.meetingPoint,
+    details: form.details,
+    pace: form.pace,
+    trail: trailForWhatsapp
+      ? {
+          name: trailForWhatsapp.name,
+          difficulty: trailForWhatsapp.difficulty,
+          distanceKm: trailForWhatsapp.distanceKm,
+          elevationM: trailForWhatsapp.elevationM,
+          durationMin: trailForWhatsapp.durationMin,
+        }
+      : null,
+  }
   // Once something is flagged, keep the messages in step with the fields as
   // they are fixed, rather than waiting for another submit.
   useEffect(() => {
@@ -899,9 +933,11 @@ export function TripForm({
         }
       }
       // Admin attendance: Yes creates an RSVP, No does not
+      // Use the trip ID (saved after create, or initial for edit)
+      const tripIdForRsvp = isCreate ? saved.trip.id : initial!.id
       if (input.adminAttending === 'yes') {
         try {
-          await api<{ ok: boolean }>('/trips/' + trailId + '/creator-rsvp', {
+          await api<{ ok: boolean }>('/trips/' + tripIdForRsvp + '/creator-rsvp', {
             method: 'POST',
             json: { status: 'accepted' },
           })
@@ -913,7 +949,7 @@ export function TripForm({
       } else if (input.adminAttending === 'no' && !isCreate) {
         // On edit: attempt to cancel the creator's RSVP only if it was created by this feature.
         try {
-          const result = await api<{ ok: boolean; message?: string }>('/trips/' + trailId + '/creator-rsvp', {
+          const result = await api<{ ok: boolean; message?: string }>('/trips/' + tripIdForRsvp + '/creator-rsvp', {
             method: 'POST',
             json: { status: 'cancelled' },
           })
@@ -938,13 +974,16 @@ export function TripForm({
       onSuccess: (result) => {
         const count = 'count' in result ? (result.count ?? 1) : 1
         const noun = result.trip.category === 'social' ? 'event' : 'hike'
-        const savedMessage = duplicate || !initial
-          ? (count > 1
-            ? `${count} events are on the calendar`
-            : `Your ${noun} is on the calendar`)
-          : `${result.trip.category === 'social' ? 'Event' : 'Hike'} updated`
-            ? `${count} events are on the calendar`
-            : `Your ${noun} is on the calendar`
+        let savedMessage: string
+  if (duplicate || !initial) {
+    savedMessage = count > 1
+      ? `${count} events are on the calendar`
+      : `Your ${noun} is on the calendar`
+    }
+  else {
+    // Edit case: hike already existed, show updated message
+    savedMessage = `${result.trip.category === 'social' ? 'Event' : 'Hike'} updated`
+  }
         toast(
           result.posterUploadError
             ? `${savedMessage}, but the poster could not be uploaded: ${result.posterUploadError}`
@@ -1387,15 +1426,27 @@ export function TripForm({
         )}
         <Field
           label="WhatsApp group link"
-          hint="Optional. The group for this one hike only — hikers see a join button on the hike page. Paste chat.whatsapp.com/… or a wa.me link."
+          hint="Optional. Paste the invite link from this hike's WhatsApp group — hikers see a Join WhatsApp Group button. Example: https://chat.whatsapp.com/…"
+          error={errors.whatsapp}
         >
           <FieldInput
+            name="whatsapp"
             value={form.whatsapp}
             maxLength={300}
             inputMode="url"
             placeholder="https://chat.whatsapp.com/…"
             onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
           />
+          <div className="mt-2">
+            <Button type="button" size="sm" variant="secondary" onClick={() => setWhatsappSetupOpen((open) => !open)}>
+              <MessageCircle className="size-3.5" /> Create WhatsApp Group
+            </Button>
+          </div>
+          {whatsappSetupOpen && (
+            <div className="mt-3">
+              <WhatsAppGroupPreview info={whatsappInfo} />
+            </div>
+          )}
         </Field>
         {!initial && (
           <div className="rounded-control border border-line bg-surface-2/60 p-3">

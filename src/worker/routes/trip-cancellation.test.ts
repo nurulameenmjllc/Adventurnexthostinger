@@ -26,7 +26,7 @@ const dubaiStamp = (ms: number) => {
   return `${pad(m.getUTCDate())}/${pad(m.getUTCMonth() + 1)}/${m.getUTCFullYear()} ${pad(m.getUTCHours())}:${pad(m.getUTCMinutes())}`
 }
 
-const env = () => ({ RESEND_API_KEY: 'test-key', APP_ORIGIN: 'https://hikes.example' }) as unknown as Env
+const env = () => ({ RESEND_API_KEY: 'test-key', APP_ORIGIN: 'https://hikes.example', MASTER_ADMIN_EMAIL: 'layla@example.com' }) as unknown as Env
 
 const tripRow = {
   id: TRIP_ID,
