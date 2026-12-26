@@ -9,7 +9,7 @@ import { avatarUrl } from '../lib/format'
 
 export function Hikers() {
   const [q, setQ] = useState('')
-  const [sort, setSort] = useState<'name' | 'hikes' | 'distance'>('name')
+  const [sort, setSort] = useState<'name' | 'hikes' | 'distance' | 'recently-joined' | 'oldest-joined'>('name')
   const [filterLevel, setFilterLevel] = useState<HikerLevel | ''>('')
   const { data, isLoading, isError } = useHikers(q.trim())
   const { data: me } = useMe()
@@ -23,7 +23,20 @@ export function Hikers() {
       if (sort === 'hikes') {
         return (b.stats?.hikes ?? 0) - (a.stats?.hikes ?? 0)
       }
-      return (b.stats?.distanceKm ?? 0) - (a.stats?.distanceKm ?? 0)
+      if (sort === 'distance') {
+        return (b.stats?.distanceKm ?? 0) - (a.stats?.distanceKm ?? 0)
+      }
+      if (sort === 'recently-joined') {
+        const aJoined = a.registeredAt ?? a.createdAt ?? 0
+        const bJoined = b.registeredAt ?? b.createdAt ?? 0
+        return bJoined - aJoined
+      }
+      if (sort === 'oldest-joined') {
+        const aJoined = a.registeredAt ?? a.createdAt ?? 0
+        const bJoined = b.registeredAt ?? b.createdAt ?? 0
+        return aJoined - bJoined
+      }
+      return 0
     })
 
   return (
@@ -80,13 +93,15 @@ export function Hikers() {
           <span className="text-[11px] text-muted">Sort:</span>
           <select
             value={sort}
-            onChange={(e) => setSort(e.target.value as 'name' | 'hikes' | 'distance')}
+            onChange={(e) => setSort(e.target.value as 'name' | 'hikes' | 'distance' | 'recently-joined' | 'oldest-joined')}
             className="block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-fg shadow-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent sm:w-auto"
             aria-label="Sort hikers by"
           >
             <option value="name">Name (A-Z)</option>
             <option value="hikes">Hikes completed (most)</option>
             <option value="distance">Total distance (km)</option>
+            <option value="recently-joined">Recently Joined</option>
+            <option value="oldest-joined">Oldest Joined</option>
           </select>
         </div>
       </div>
