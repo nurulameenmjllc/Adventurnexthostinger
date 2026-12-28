@@ -13,13 +13,14 @@ import {
   type AdminRequestStatus,
   type AdminRequestType,
 } from '../../shared/admin-requests'
-import { decidePastHikeClaim, decideAttendanceVerification, changeAttendanceVerification } from './trips'
+import { decideAttendanceVerification, changeAttendanceVerification } from './trips'
 
 export const adminRequests = new Hono<AppContext>()
 
-const REQUEST_TYPES: AdminRequestType[] = ['hike_credit', 'join_request', 'achievement', 'attendance_verification']
+const REQUEST_TYPES: AdminRequestType[] = ['join_request', 'achievement', 'attendance_verification']
 
 function asRequestType(value: unknown): AdminRequestType | null {
+  if (value === 'hike_credit') return 'attendance_verification'
   return typeof value === 'string' && (REQUEST_TYPES as string[]).includes(value) ? (value as AdminRequestType) : null
 }
 
@@ -47,8 +48,8 @@ function emptyCounts(): AdminRequestCounts {
     approved: 0,
     rejected: 0,
     resolved: 0,
-    byType: { hike_credit: 0, join_request: 0, achievement: 0, attendance_verification: 0 },
-    pendingByType: { hike_credit: 0, join_request: 0, achievement: 0, attendance_verification: 0 },
+    byType: { join_request: 0, achievement: 0, attendance_verification: 0 },
+    pendingByType: { join_request: 0, achievement: 0, attendance_verification: 0 },
   }
 }
 
@@ -173,9 +174,9 @@ export async function loadAdminRequestCentre(
     ]
     if (row.reviewed_by) details.push({ label: 'Reviewed by', value: String(row.reviewed_by) })
     items.push({
-      key: `hike_credit:${id}`,
-      type: 'hike_credit',
-      typeLabel: ADMIN_REQUEST_TYPE_LABEL.hike_credit,
+      key: `attendance_verification:${id}`,
+      type: 'attendance_verification',
+      typeLabel: ADMIN_REQUEST_TYPE_LABEL.attendance_verification,
       id,
       status,
       statusLabel: adminRequestStatusLabel(status),
@@ -335,11 +336,7 @@ export async function loadAdminRequestCentre(
   const typeFilter = asRequestType(filters.type)
 
   const filteredItems = items.filter((item) => {
-    // Past-hike credit requests stay visible regardless of the status filter:
-    // a reviewed request is still part of the centre's history and must not
-    // disappear behind a pending filter. Attendance verification follows the
-    // standard status filter.
-    if (item.type !== 'hike_credit' && statusFilter && item.status !== statusFilter) return false
+    if (statusFilter && item.status !== statusFilter) return false
     if (typeFilter && item.type !== typeFilter) return false
     return true
   })
@@ -361,9 +358,7 @@ export async function loadAdminRequestCentre(
   const filteredNotifications = notifications.filter((n) => {
     if (typeFilter && n.requestType !== typeFilter) return false
     if (!statusFilter) return true
-    // Past-hike credit request notifications stay visible regardless of the
-    // status filter, matching the claim rows above.
-    if (n.requestType === 'hike_credit') return true
+    // (removed special case)
     if (statusFilter === 'pending') return n.requestStatus === 'pending' || (!n.requestType && !n.resolvedAt)
     if (statusFilter === 'resolved') return n.resolvedAt != null || n.requestStatus === 'resolved'
     return n.requestStatus === statusFilter
@@ -389,7 +384,7 @@ adminRequests.get('/summary', async (c) => {
   if (denied) return denied
   const db = c.get('db')
   const [claims, joins, achievements, attendanceVerifications] = await Promise.all([
-    db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE request_type = 'hike_credit' AND status = 'pending'`).first<{ n: number }>(),
+    db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE request_type IN ('hike_credit', 'attendance_verification') AND status = 'pending'`).first<{ n: number }>(),
     db.prepare(`SELECT COUNT(*) AS n FROM rsvps WHERE status = 'pending'`).first<{ n: number }>(),
     db
       .prepare(`SELECT COUNT(*) AS n FROM achievements WHERE status IN ('pending', 'submitted')`)
@@ -399,12 +394,11 @@ adminRequests.get('/summary', async (c) => {
       .first<{ n: number }>(),
   ])
   const pendingByType = {
-    hike_credit: Number(claims?.n ?? 0),
     join_request: Number(joins?.n ?? 0),
     achievement: Number(achievements?.n ?? 0),
-    attendance_verification: Number(attendanceVerifications?.n ?? 0),
+    attendance_verification: Number(claims?.n ?? 0) + Number(attendanceVerifications?.n ?? 0),
   }
-  const pendingCount = pendingByType.hike_credit + pendingByType.join_request + pendingByType.achievement + pendingByType.attendance_verification
+  const pendingCount = pendingByType.join_request + pendingByType.achievement + pendingByType.attendance_verification
   return c.json({ pendingCount, pendingByType })
 })
 
@@ -419,7 +413,7 @@ adminRequests.patch('/:type/:id', async (c) => {
   if (action !== 'approve' && action !== 'reject' && action !== 'revoke' && action !== 'correct') {
     return c.json({ error: 'Choose approve, reject, revoke or correct.' }, 400)
   }
-  if (type !== 'hike_credit' && type !== 'attendance_verification') {
+  if (type !== 'attendance_verification') {
     return c.json(
       {
         error: 'use_record_action',
@@ -430,40 +424,7 @@ adminRequests.patch('/:type/:id', async (c) => {
   }
   const db = c.get('db')
 
-  if (type === 'hike_credit') {
-    if (action === 'revoke' || action === 'correct') {
-      return c.json(
-        { error: 'unsupported_action', message: 'Only an approved attendance verification can be revoked or corrected.' },
-        400,
-      )
-    }
-    const claim = await db
-      .prepare(`SELECT trip_id, hiker_sub, status FROM ascent_claims WHERE id = ? AND request_type = 'hike_credit'`)
-      .bind(id)
-      .first<{ trip_id: string; hiker_sub: string; status: string }>()
-    if (!claim) return c.json({ error: 'not_found', message: 'That request was not found.' }, 404)
-    if (claim.status !== 'pending') {
-      const pastStatus =
-        claim.status === 'accepted' || claim.status === 'approved'
-          ? 'approved'
-          : claim.status === 'revoked'
-            ? 'revoked'
-            : 'rejected'
-      return c.json({ error: 'already_reviewed', message: `This request was already ${pastStatus}.` }, 409)
-    }
-    const result = await decidePastHikeClaim(
-      db,
-      c.env,
-      c.get('user'),
-      claim.trip_id,
-      claim.hiker_sub,
-      action === 'approve' ? 'accepted' : 'rejected',
-    )
-    if (!result.ok) return c.json({ error: result.error, ...(result.message ? { message: result.message } : {}) }, result.httpStatus as 400)
-    return c.json({ ok: true, status: result.status === 'accepted' ? 'approved' : 'rejected', reviewedAt: result.reviewedAt, reviewedBy: result.reviewedBy })
-  }
-
-  // attendance_verification
+  // attendance_verification (includes legacy hike_credit rows mapped on read)
   if (action === 'revoke' || action === 'correct') {
     const result = await changeAttendanceVerification(
       db,
@@ -486,7 +447,7 @@ adminRequests.patch('/:type/:id', async (c) => {
     })
   }
   const request = await db
-    .prepare(`SELECT trip_id, hiker_sub, status FROM ascent_claims WHERE request_type = 'attendance_verification' AND id = ?`)
+    .prepare(`SELECT trip_id, hiker_sub, status FROM ascent_claims WHERE request_type IN ('hike_credit', 'attendance_verification') AND id = ?`)
     .bind(id)
     .first<{ trip_id: string; hiker_sub: string; status: string }>()
   if (!request) return c.json({ error: 'not_found', message: 'That request was not found.' }, 404)

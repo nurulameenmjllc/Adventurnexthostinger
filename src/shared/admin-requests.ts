@@ -1,16 +1,15 @@
 /** Shared shapes for the Admin Requests & Notifications Centre. */
 
-export type AdminRequestType = 'hike_credit' | 'join_request' | 'achievement' | 'attendance_verification'
+export type AdminRequestType = 'join_request' | 'achievement' | 'attendance_verification'
 export type AdminRequestStatus = 'pending' | 'approved' | 'rejected' | 'resolved'
 
 export const ADMIN_REQUEST_TYPE_LABEL: Record<AdminRequestType, string> = {
-  hike_credit: 'Past hike credit request',
   join_request: 'Hike join request',
   achievement: 'Adventure Story approval',
   attendance_verification: 'Past-Hike Attendance Verification',
 }
 
-export const ADMIN_REQUEST_TYPES: AdminRequestType[] = ['hike_credit', 'join_request', 'achievement', 'attendance_verification']
+export const ADMIN_REQUEST_TYPES: AdminRequestType[] = ['join_request', 'achievement', 'attendance_verification']
 
 export interface AdminRequestMember {
   sub: string

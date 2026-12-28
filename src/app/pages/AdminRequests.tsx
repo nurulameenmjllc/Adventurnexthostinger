@@ -59,8 +59,9 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
       ? statusParam
       : 'all'
   const typeParam = searchParams.get('type')
+  const normalizedTypeParam = typeParam === 'hike_credit' ? 'attendance_verification' : typeParam
   const typeFilter: AdminRequestType | 'all' =
-    typeParam && (ADMIN_REQUEST_TYPES as string[]).includes(typeParam) ? (typeParam as AdminRequestType) : 'all'
+    normalizedTypeParam && (ADMIN_REQUEST_TYPES as string[]).includes(normalizedTypeParam) ? (normalizedTypeParam as AdminRequestType) : 'all'
   const selectedKey = searchParams.get('request')
   const { data, isLoading, error } = useAdminRequestCentre(true, { status: statusFilter, type: typeFilter })
 
@@ -115,7 +116,6 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
       action: 'approve' | 'reject'
       reason?: string
     }) => {
-      if (item.type === 'hike_credit') return decideAdminRequest('hike_credit', item.id, action)
       if (item.type === 'attendance_verification') {
         return decideAdminRequest(
           'attendance_verification',
@@ -187,8 +187,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
 
   const historyItems = items.filter((item) => {
     if (item.status === 'pending') return false
-    // Past-hike credit requests stay visible regardless of the status filter.
-    if (item.type !== 'hike_credit' && statusFilter !== 'all' && statusFilter !== item.status) return false
+    if (statusFilter !== 'all' && statusFilter !== item.status) return false
     return matchesType(item.type)
   })
 
@@ -197,8 +196,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
       if (n.requestType !== typeFilter) return false
     }
     if (statusFilter === 'all') return true
-    // Past-hike credit request notifications stay visible regardless of filter.
-    if (n.requestType === 'hike_credit') return true
+    // (removed special case)
     if (statusFilter === 'pending') return n.requestStatus === 'pending' || (!n.requestType && !n.resolvedAt)
     if (statusFilter === 'resolved') return n.resolvedAt != null || n.requestStatus === 'resolved'
     return n.requestStatus === statusFilter

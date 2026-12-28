@@ -234,7 +234,7 @@ const SCHEMA = [
     id TEXT PRIMARY KEY,
     trip_id TEXT NOT NULL,
     hiker_sub TEXT NOT NULL,
-    request_type TEXT NOT NULL DEFAULT 'hike_credit',
+    request_type TEXT NOT NULL DEFAULT 'attendance_verification',
     status TEXT NOT NULL DEFAULT 'pending',
     note TEXT,
     created_at INTEGER NOT NULL,
@@ -1574,7 +1574,7 @@ const POTM_ALTERS = [
 // new columns on their next start.
 const CLAIM_ALTERS = [
   `ALTER TABLE ascent_claims ADD COLUMN reviewed_by TEXT`,
-  `ALTER TABLE ascent_claims ADD COLUMN request_type TEXT NOT NULL DEFAULT 'hike_credit'`,
+  `ALTER TABLE ascent_claims ADD COLUMN request_type TEXT NOT NULL DEFAULT 'attendance_verification'`,
 ]
 
 const NOTIFICATION_ALTERS = [
@@ -1736,7 +1736,7 @@ export async function migrateAscentClaimsCompositeUnique(db: D1Database): Promis
         id TEXT PRIMARY KEY,
         trip_id TEXT NOT NULL,
         hiker_sub TEXT NOT NULL,
-        request_type TEXT NOT NULL DEFAULT 'hike_credit',
+        request_type TEXT NOT NULL DEFAULT 'attendance_verification',
         status TEXT NOT NULL DEFAULT 'pending',
         note TEXT,
         created_at INTEGER NOT NULL,
@@ -1775,6 +1775,19 @@ export async function migrateAttendanceVerificationIntoAscentClaims(db: D1Databa
     throw error
   }
   await db.prepare(`DROP TABLE attendance_verification_requests`).run()
+}
+
+/** Maps legacy pending past-hike credit requests onto the attendance verification
+ *  workflow without changing their status or creating duplicate rows. Only
+ *  pending claims are moved; reviewed history keeps its original type so old
+ *  records are not relabelled as attendance. */
+export async function migratePendingHikeCreditRequestsToAttendanceVerification(db: D1Database): Promise<void> {
+  await db
+    .prepare(`UPDATE ascent_claims SET request_type = 'attendance_verification' WHERE request_type = 'hike_credit' AND status = 'pending'`)
+    .run()
+  await db
+    .prepare(`UPDATE notifications SET request_type = 'attendance_verification' WHERE request_type = 'hike_credit' AND request_status = 'pending'`)
+    .run()
 }
 
 /**
@@ -1888,6 +1901,12 @@ async function runSchema(db: D1Database): Promise<void> {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (!/duplicate column name/i.test(message)) throw error
+  }
+  try {
+    await migratePendingHikeCreditRequestsToAttendanceVerification(db)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!/no such table/i.test(message)) throw error
   }
   await recoverHistoricalAttendanceConfirmations(db)
   // Backfill the new multi-select terrain column from the old single value,

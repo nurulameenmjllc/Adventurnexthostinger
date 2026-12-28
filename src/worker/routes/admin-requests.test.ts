@@ -223,7 +223,7 @@ describe('Admin Requests & Notifications Centre', () => {
 
     const centre = await getCentre(admin)
     const item = centre.body.items.find(
-      (entry: any) => entry.type === 'hike_credit' && entry.record.id === 'past-1',
+      (entry: any) => entry.type === 'attendance_verification' && entry.record.id === 'past-1',
     )
     expect(item).toBeTruthy()
     expect(item.member.name).toBe('Amina Hiker')
@@ -231,8 +231,8 @@ describe('Admin Requests & Notifications Centre', () => {
 
     const pendingOnly = await getCentre(admin, '?status=rejected')
     expect(
-      pendingOnly.body.items.some((entry: any) => entry.type === 'hike_credit' && entry.record.id === 'past-1'),
-    ).toBe(true)
+      pendingOnly.body.items.some((entry: any) => entry.type === 'attendance_verification' && entry.record.id === 'past-1'),
+    ).toBe(false)
   })
 
   it('lets Admin and Master Admin retrieve one pending attendance request and removes it after cancellation', async () => {
