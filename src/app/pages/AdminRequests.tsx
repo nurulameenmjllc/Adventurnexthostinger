@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Bell, Check, Clock, ExternalLink, Eye, Inbox, User, X } from 'lucide-react'
+import { Bell, Check, Clock, ExternalLink, Eye, Inbox, RotateCcw, User, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
-import { Button, Card, PageHeader, Select, Skeleton, useToast } from '../components/ui'
+import { Button, Card, Input, PageHeader, Select, Skeleton, useToast } from '../components/ui'
 import { formatDateTimeDMY } from '../lib/format'
 import {
   approveAchievement,
@@ -65,6 +65,11 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
   const selectedKey = searchParams.get('request')
 
   const [showDetails, setShowDetails] = useState<string | null>(selectedKey)
+  const [changeKey, setChangeKey] = useState<string | null>(null)
+  const [changeOutcome, setChangeOutcome] = useState<'revoke' | 'present' | 'late' | 'not_arrived' | 'withdrawn'>('revoke')
+  const [changeReason, setChangeReason] = useState('')
+  const [rejectKey, setRejectKey] = useState<string | null>(null)
+  const [rejectReason, setRejectReason] = useState('')
 
   useEffect(() => {
     if (selectedKey) {
@@ -95,9 +100,24 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
   }
 
   const decide = useMutation({
-    mutationFn: async ({ item, action }: { item: AdminRequestItem; action: 'approve' | 'reject' }) => {
+    mutationFn: async ({
+      item,
+      action,
+      reason,
+    }: {
+      item: AdminRequestItem
+      action: 'approve' | 'reject'
+      reason?: string
+    }) => {
       if (item.type === 'hike_credit') return decideAdminRequest('hike_credit', item.id, action)
-      if (item.type === 'attendance_verification') return decideAdminRequest('attendance_verification', item.id, action)
+      if (item.type === 'attendance_verification') {
+        return decideAdminRequest(
+          'attendance_verification',
+          item.id,
+          action,
+          action === 'reject' && reason ? { reason } : undefined,
+        )
+      }
       if (item.type === 'join_request') {
         if (!item.member?.sub) throw new Error('This request has no member record.')
         return setLeaderAttendee(item.record.id, item.member.sub, action === 'approve' ? 'accepted' : 'rejected')
@@ -107,7 +127,31 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
     },
     onSuccess: async (_, { item, action }) => {
       await invalidate()
+      setRejectKey(null)
+      setRejectReason('')
       toast(`${item.typeLabel} ${action === 'approve' ? 'approved' : 'rejected'}`)
+    },
+    onError: (e: Error) => toast(e.message, 'danger'),
+  })
+
+  const changeAttendance = useMutation({
+    mutationFn: async ({
+      item,
+      outcome,
+      reason,
+    }: {
+      item: AdminRequestItem
+      outcome: 'revoke' | 'present' | 'late' | 'not_arrived' | 'withdrawn'
+      reason: string
+    }) => {
+      if (outcome === 'revoke') return decideAdminRequest('attendance_verification', item.id, 'revoke', { reason })
+      return decideAdminRequest('attendance_verification', item.id, 'correct', { reason, status: outcome })
+    },
+    onSuccess: async () => {
+      await invalidate()
+      setChangeKey(null)
+      setChangeReason('')
+      toast('Attendance verification updated')
     },
     onError: (e: Error) => toast(e.message, 'danger'),
   })
@@ -166,47 +210,168 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
   }
 
   const renderActions = (item: AdminRequestItem, full = false) => (
-    <div className={cx('flex flex-wrap items-center gap-2', full && 'mt-4')}>
-      {item.canApprove && (
-        <Button
-          size="sm"
-          variant="primary"
-          loading={decide.isPending && decide.variables?.item.key === item.key && decide.variables.action === 'approve'}
-          disabled={decide.isPending}
-          onClick={() => decide.mutate({ item, action: 'approve' })}
-        >
-          <Check className="size-3.5" /> Approve
+    <>
+      <div className={cx('flex flex-wrap items-center gap-2', full && 'mt-4')}>
+        {item.canApprove && (
+          <Button
+            size="sm"
+            variant="primary"
+            loading={decide.isPending && decide.variables?.item.key === item.key && decide.variables.action === 'approve'}
+            disabled={decide.isPending}
+            onClick={() => decide.mutate({ item, action: 'approve' })}
+          >
+            <Check className="size-3.5" /> Approve
+          </Button>
+        )}
+        {item.canReject && (
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={decide.isPending && decide.variables?.item.key === item.key && decide.variables.action === 'reject'}
+            disabled={decide.isPending}
+            onClick={() => {
+              if (item.type === 'attendance_verification') {
+                setRejectKey(rejectKey === item.key ? null : item.key)
+                setRejectReason('')
+                setChangeKey(null)
+              } else {
+                decide.mutate({ item, action: 'reject' })
+              }
+            }}
+          >
+            <X className="size-3.5" /> Reject
+          </Button>
+        )}
+        {item.canRevoke && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setChangeKey(changeKey === item.key ? null : item.key)
+              setChangeOutcome('revoke')
+              setChangeReason('')
+            }}
+          >
+            <RotateCcw className="size-3.5" /> Revoke or correct
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={() => viewDetails(item.key)}>
+          <Eye className="size-3.5" /> View details
         </Button>
-      )}
-      {item.canReject && (
-        <Button
-          size="sm"
-          variant="secondary"
-          loading={decide.isPending && decide.variables?.item.key === item.key && decide.variables.action === 'reject'}
-          disabled={decide.isPending}
-          onClick={() => decide.mutate({ item, action: 'reject' })}
-        >
-          <X className="size-3.5" /> Reject
-        </Button>
-      )}
-      <Button size="sm" variant="ghost" onClick={() => viewDetails(item.key)}>
-        <Eye className="size-3.5" /> View details
-      </Button>
-      <Link
-        to={item.record.link}
-        className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-[12.5px] font-medium text-fg hover:bg-raised/40"
-      >
-        <ExternalLink className="size-3.5" /> Open {item.record.kind === 'hike' ? 'hike' : 'story'}
-      </Link>
-      {item.member?.sub && (
         <Link
-          to={`/hikers/${encodeURIComponent(item.member.sub)}`}
-          className="inline-flex h-9 items-center gap-1.5 rounded-control px-2.5 text-[12.5px] font-medium text-muted hover:text-fg"
+          to={item.record.link}
+          className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-[12.5px] font-medium text-fg hover:bg-raised/40"
         >
-          <User className="size-3.5" /> Member profile
+          <ExternalLink className="size-3.5" /> Open {item.record.kind === 'hike' ? 'hike' : 'story'}
         </Link>
+        {item.member?.sub && (
+          <Link
+            to={`/hikers/${encodeURIComponent(item.member.sub)}`}
+            className="inline-flex h-9 items-center gap-1.5 rounded-control px-2.5 text-[12.5px] font-medium text-muted hover:text-fg"
+          >
+            <User className="size-3.5" /> Member profile
+          </Link>
+        )}
+      </div>
+      {item.canRevoke && changeKey === item.key && (
+        <div className="mt-3 grid gap-2 rounded-tile border border-line bg-surface p-3">
+          <p className="text-[12px] leading-relaxed text-muted">
+            Revoke the approval to remove the admin-verified attendance, or correct the attendance mark. A reason is
+            required and is saved in the audit log.
+          </p>
+          <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">
+            Action
+            <Select
+              className="mt-1.5 h-9 w-full"
+              value={changeOutcome}
+              onChange={(event) =>
+                setChangeOutcome(event.target.value as 'revoke' | 'present' | 'late' | 'not_arrived' | 'withdrawn')
+              }
+              aria-label="Attendance verification action"
+            >
+              <option value="revoke">Revoke approval (remove admin-verified attendance)</option>
+              <option value="present">Correct mark to Present</option>
+              <option value="late">Correct mark to Late</option>
+              <option value="not_arrived">Correct mark to Not arrived</option>
+              <option value="withdrawn">Correct mark to Withdrawn</option>
+            </Select>
+          </label>
+          <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">
+            Reason
+            <Input
+              className="mt-1.5 h-9 w-full"
+              value={changeReason}
+              maxLength={500}
+              placeholder="Reason for the audit log and the member"
+              onChange={(event) => setChangeReason(event.target.value)}
+              aria-label="Reason for revoking or correcting"
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!changeReason.trim() || changeAttendance.isPending}
+              loading={changeAttendance.isPending}
+              onClick={() => changeAttendance.mutate({ item, outcome: changeOutcome, reason: changeReason })}
+            >
+              Confirm
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={changeAttendance.isPending}
+              onClick={() => {
+                setChangeKey(null)
+                setChangeReason('')
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
       )}
-    </div>
+      {item.type === 'attendance_verification' && item.canReject && rejectKey === item.key && (
+        <div className="mt-3 grid gap-2 rounded-tile border border-line bg-surface p-3">
+          <p className="text-[12px] leading-relaxed text-muted">
+            Reject this attendance request. The reason is optional and is shown to the member.
+          </p>
+          <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">
+            Reason (optional)
+            <Input
+              className="mt-1.5 h-9 w-full"
+              value={rejectReason}
+              maxLength={500}
+              placeholder="Optional reason shown to the member"
+              onChange={(event) => setRejectReason(event.target.value)}
+              aria-label="Optional rejection reason"
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={decide.isPending}
+              loading={decide.isPending}
+              onClick={() => decide.mutate({ item, action: 'reject', reason: rejectReason.trim() || undefined })}
+            >
+              Confirm reject
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={decide.isPending}
+              onClick={() => {
+                setRejectKey(null)
+                setRejectReason('')
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
   )
 
   const renderRequestCard = (item: AdminRequestItem) => (

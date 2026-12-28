@@ -800,10 +800,10 @@ async function recordAttendance(
   }
   await db
     .prepare(
-      `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'leader')
        ON CONFLICT(trip_id, hiker_sub) DO UPDATE SET status = excluded.status, note = excluded.note,
-         recorded_by = excluded.recorded_by, updated_at = excluded.updated_at`,
+         recorded_by = excluded.recorded_by, updated_at = excluded.updated_at, source = 'leader'`,
     )
     .bind(trip.id, input.hikerSub, input.status, input.note ?? null, user.sub, at, at)
     .run()

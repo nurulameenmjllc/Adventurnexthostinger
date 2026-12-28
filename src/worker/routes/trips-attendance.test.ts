@@ -307,6 +307,7 @@ describe('cancelling a hike', () => {
 
 describe('POST /api/trips/:id/attendance', () => {
   const markPast = async (sub: string, tripId: string, email = `${sub}@example.com`) => {
+    stubEmail()
     const bg = background()
     const response = await tripsApp(db, { sub, email }).request(
       `/api/trips/${tripId}/attendance`,
@@ -327,6 +328,42 @@ describe('POST /api/trips/:id/attendance', () => {
         }
       ).get(tripId, sub)?.n ?? 0,
     )
+
+  it('emails admins once for a new attendance verification request', async () => {
+    hike('attendance-email', 5, Date.now() - DAY_MS)
+    const mail = stubEmail()
+    const firstBg = background()
+    const first = await tripsApp(db, { sub: REQUESTER, email: REQUESTER_EMAIL }).request(
+      '/api/trips/attendance-email/attendance',
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+      ENV,
+      firstBg.executionCtx,
+    )
+    await Promise.all(firstBg.pending)
+
+    expect(first.status).toBe(200)
+    const emails = sentEmails(mail)
+    expect(emails).toHaveLength(1)
+    expect(emails[0]).toMatchObject({
+      to: ['organizer@example.com'],
+      subject: 'New attendance verification request: Hike attendance-email',
+    })
+    const body = JSON.parse(String((mail.mock.calls[0] as unknown as [string, RequestInit])[1].body)) as { text: string }
+    expect(body.text).toContain('Requester')
+    expect(body.text).toContain('http://localhost/admin/requests?request=attendance_verification')
+
+    // A duplicate tap on an already pending request does not email admins again.
+    const secondBg = background()
+    const second = await tripsApp(db, { sub: REQUESTER, email: REQUESTER_EMAIL }).request(
+      '/api/trips/attendance-email/attendance',
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+      ENV,
+      secondBg.executionCtx,
+    )
+    await Promise.all(secondBg.pending)
+    expect(second.status).toBe(200)
+    expect(sentEmails(mail)).toHaveLength(1)
+  })
 
   it('lets a regular member confirm their own attendance on a past hike without a completed marker', async () => {
     hike('was-there', 5, Date.now() - DAY_MS)
@@ -461,6 +498,7 @@ describe('POST /api/trips/:id/attendance', () => {
 
 describe('DELETE /api/trips/:id/attendance', () => {
   const mark = async (sub: string, tripId: string) => {
+    stubEmail()
     const bg = background()
     const response = await tripsApp(db, { sub, email: `${sub}@example.com` }).request(
       `/api/trips/${tripId}/attendance`,

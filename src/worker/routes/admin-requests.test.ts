@@ -1,12 +1,15 @@
 import { DatabaseSync } from 'node:sqlite'
 import { Hono } from 'hono'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ensureSchema } from '../db'
 import type { AppContext } from '../env'
 import { DAY_MS, sqliteD1 } from '../test-d1'
 import { adminRequests } from './admin-requests'
 import { trips } from './trips'
+import { loadPassport } from '../passport'
+import { syncMemberHall } from '../hall'
+import { background } from './trips-test-helpers'
 
 vi.mock('../seed', () => ({
   ensureAlleventsPastHikes: vi.fn(async () => {}),
@@ -16,6 +19,12 @@ const ENV = {
   APP_ORIGIN: 'http://localhost',
   ADMIN_EMAILS: 'admin@example.com',
   MASTER_ADMIN_EMAIL: 'master@example.com',
+} as never
+const EMAIL_ENV = {
+  APP_ORIGIN: 'http://localhost',
+  ADMIN_EMAILS: 'admin@example.com',
+  MASTER_ADMIN_EMAIL: 'master@example.com',
+  RESEND_API_KEY: 'test-key',
 } as never
 const ORIGIN = { Origin: 'http://localhost', 'content-type': 'application/json' }
 const TRAIL_ID = 'trail-requests'
@@ -43,13 +52,75 @@ const admin = { sub: 'admin-sub', email: 'admin@example.com' }
 const master = { sub: 'master-sub', email: 'master@example.com' }
 const member = { sub: 'amina', email: 'amina@example.com' }
 
-async function request(user: { sub: string; email: string }, path: string, init: RequestInit = {}) {
-  return app(user).request(path, init, ENV)
+async function request(
+  user: { sub: string; email: string },
+  path: string,
+  init: RequestInit = {},
+  ctx?: ExecutionContext,
+  env: never = ENV,
+) {
+  return app(user).request(path, init, env, ctx)
 }
 
 async function getCentre(user: { sub: string; email: string }, query = '') {
   const response = await request(user, `/api/admin/requests${query}`)
   return { status: response.status, body: (await response.json()) as any }
+}
+
+async function submitAttendance(
+  sub: string,
+  tripId: string,
+  env: never = ENV,
+  ctx?: ExecutionContext,
+) {
+  return request(
+    { sub, email: `${sub}@example.com` },
+    `/api/trips/${tripId}/attendance`,
+    { method: 'POST', headers: ORIGIN, body: '{}' },
+    ctx,
+    env,
+  )
+}
+
+function stubEmail() {
+  const mock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response('{"id":"email-1"}', { status: 200 }))
+  vi.stubGlobal('fetch', mock)
+  return mock
+}
+
+const sentEmails = (mock: ReturnType<typeof stubEmail>) =>
+  mock.mock.calls.map((call) => {
+    const [, init] = call as unknown as [string, RequestInit]
+    return JSON.parse(String(init.body)) as { to: string[]; subject: string; text: string }
+  })
+
+afterEach(() => vi.unstubAllGlobals())
+
+function attendanceRequestId(tripId: string, sub: string) {
+  return (
+    db
+      .prepare(`SELECT id FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification'`)
+      .get(tripId, sub) as { id: string }
+  ).id
+}
+
+async function decideVerification(
+  id: string,
+  body: Record<string, unknown>,
+  user = admin,
+  env: never = ENV,
+) {
+  return request(
+    user,
+    `/api/admin/requests/attendance_verification/${id}`,
+    {
+      method: 'PATCH',
+      headers: ORIGIN,
+      body: JSON.stringify(body),
+    },
+    undefined,
+    env,
+  )
 }
 
 function pastHike(id: string) {
@@ -184,5 +255,352 @@ describe('Admin Requests & Notifications Centre', () => {
 
     const resolvedList = await getCentre(admin, '?status=resolved')
     expect(resolvedList.body.notifications.some((entry: any) => entry.id === 'general-1')).toBe(true)
+  })
+})
+
+describe('revoking or correcting an approved attendance verification', () => {
+  it('revokes an approved verification with a reason, audit entry and badge recalculation', async () => {
+    const at = Date.now()
+    run(`UPDATE trips SET completed_at = meet_at WHERE id = 'past-1'`)
+    run(
+      `INSERT INTO hall_milestones (key, category, label, threshold, sort, active, updated_at)
+       VALUES ('hikes-test-1', 'hikes', 'First Verified Hike', 1, 0, 1, ?)`,
+      at,
+    )
+    expect((await submitAttendance('amina', 'past-1')).status).toBe(200)
+    const id = attendanceRequestId('past-1', 'amina')
+    expect((await decideVerification(id, { action: 'approve' })).status).toBe(200)
+    expect(
+      db.prepare(`SELECT status, source FROM trip_attendance_status WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get(),
+    ).toMatchObject({ status: 'present', source: 'attendance_verification' })
+
+    // Give the member the matching awards so the recalculation is visible.
+    await syncMemberHall(sqliteD1(db), 'amina', 'system:test')
+    await loadPassport(sqliteD1(db), 'amina')
+    const badgeBefore = db
+      .prepare(`SELECT revoked_at FROM passport_achievements WHERE hiker_sub = 'amina' AND key = 'first-hike'`)
+      .get() as { revoked_at: number | null }
+    expect(badgeBefore.revoked_at).toBeNull()
+    expect(
+      (db.prepare(`SELECT status FROM hall_recognitions WHERE member_sub = 'amina' AND award_key = 'hikes-test-1'`).get() as {
+        status: string
+      }).status,
+    ).not.toBe('revoked')
+
+    const response = await decideVerification(id, {
+      action: 'revoke',
+      reason: 'Approved the wrong hiker by mistake',
+    })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ ok: true, status: 'revoked', attendance: 'removed' })
+
+    expect(
+      db.prepare(`SELECT status, note, reviewed_by FROM ascent_claims WHERE id = ?`).get(id),
+    ).toMatchObject({
+      status: 'revoked',
+      note: 'Approved the wrong hiker by mistake',
+      reviewed_by: 'admin@example.com',
+    })
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get() as {
+        n: number
+      }).n,
+    ).toBe(0)
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM trip_attendance_status WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get() as {
+        n: number
+      }).n,
+    ).toBe(0)
+    expect(
+      db.prepare(`SELECT from_status, to_status, reason, changed_by FROM trip_attendance_changes WHERE trip_id = 'past-1'`).get(),
+    ).toMatchObject({
+      from_status: 'present',
+      to_status: 'revoked',
+      reason: 'Approved the wrong hiker by mistake',
+      changed_by: 'admin@example.com',
+    })
+    const audit = db
+      .prepare(`SELECT action, details FROM audit_log WHERE target_id = 'past-1' AND action = 'trip.attendance_verification_revoked'`)
+      .get() as { action: string; details: string }
+    expect(audit.action).toBe('trip.attendance_verification_revoked')
+    expect(String(audit.details)).toContain('Approved the wrong hiker by mistake')
+
+    const badge = db
+      .prepare(`SELECT revoked_at, revoke_reason FROM passport_achievements WHERE hiker_sub = 'amina' AND key = 'first-hike'`)
+      .get() as { revoked_at: number | null; revoke_reason: string | null }
+    expect(badge.revoked_at).toBeGreaterThan(0)
+    expect(String(badge.revoke_reason)).toContain('Attendance verification revoked')
+    expect(
+      (db.prepare(`SELECT status FROM hall_recognitions WHERE member_sub = 'amina' AND award_key = 'hikes-test-1'`).get() as {
+        status: string
+      }).status,
+    ).toBe('revoked')
+
+    const memberNotice = db
+      .prepare(`SELECT title FROM notifications WHERE recipient_sub = 'amina' AND type = 'attendance_rejected'`)
+      .get() as { title: string }
+    expect(memberNotice.title).toBe('Attendance verification revoked')
+    expect(
+      db.prepare(`SELECT request_status, title FROM notifications WHERE id = ?`).get(`req:attendance_verification:${id}`),
+    ).toMatchObject({ request_status: 'rejected', title: 'Attendance verification revoked' })
+
+    const rejected = await getCentre(admin, '?type=attendance_verification&status=rejected')
+    const revokedItem = rejected.body.items.find((entry: any) => entry.id === id)
+    expect(revokedItem?.status).toBe('rejected')
+    expect(revokedItem?.details.some((detail: { value: string }) => detail.value === 'Approved the wrong hiker by mistake')).toBe(true)
+
+    const memberDetail = await request(member, '/api/trips/past-1', {}, background().executionCtx)
+    expect(memberDetail.status).toBe(200)
+    expect(await memberDetail.json()).toMatchObject({
+      myAttendanceVerification: 'rejected',
+      myAttendanceVerificationReason: 'Approved the wrong hiker by mistake',
+    })
+
+    // The member can ask again after a revocation; the revoked row stays as history.
+    const again = await submitAttendance('amina', 'past-1')
+    expect(again.status).toBe(200)
+    expect(await again.json()).toMatchObject({ ok: true, verificationStatus: 'pending' })
+    const statuses = db
+      .prepare(
+        `SELECT status FROM ascent_claims WHERE trip_id = 'past-1' AND hiker_sub = 'amina' AND request_type = 'attendance_verification'`,
+      )
+      .all() as { status: string }[]
+    expect(statuses.map((row) => row.status).sort()).toEqual(['pending', 'revoked'])
+  })
+
+  it('keeps rejected history on resubmit and shows an optional rejection reason to the member', async () => {
+    expect((await submitAttendance('amina', 'past-1')).status).toBe(200)
+    const firstId = attendanceRequestId('past-1', 'amina')
+    const rejected = await decideVerification(firstId, {
+      action: 'reject',
+      reason: 'No record of you on the trail',
+    })
+    expect(rejected.status).toBe(200)
+    expect(
+      db.prepare(`SELECT status, note FROM ascent_claims WHERE id = ?`).get(firstId),
+    ).toMatchObject({ status: 'rejected', note: 'No record of you on the trail' })
+
+    // The member sees the reason on the trip page and in the notification.
+    const detail = await request(member, '/api/trips/past-1', {}, background().executionCtx)
+    expect(detail.status).toBe(200)
+    expect(await detail.json()).toMatchObject({
+      myAttendance: false,
+      myAttendanceVerification: 'rejected',
+      myAttendanceVerificationReason: 'No record of you on the trail',
+    })
+    expect(
+      (
+        db
+          .prepare(
+            `SELECT body FROM notifications WHERE recipient_sub = 'amina' AND type = 'attendance_rejected' ORDER BY created_at DESC`,
+          )
+          .get() as { body: string }
+      ).body,
+    ).toContain('No record of you on the trail')
+
+    // Resubmitting adds a new pending row and keeps the rejected row.
+    const again = await submitAttendance('amina', 'past-1')
+    expect(again.status).toBe(200)
+    expect(await again.json()).toMatchObject({ ok: true, verificationStatus: 'pending' })
+    const rows = db
+      .prepare(
+        `SELECT id, status, note FROM ascent_claims WHERE trip_id = 'past-1' AND hiker_sub = 'amina' AND request_type = 'attendance_verification' ORDER BY created_at ASC`,
+      )
+      .all() as { id: string; status: string; note: string | null }[]
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({ id: firstId, status: 'rejected', note: 'No record of you on the trail' })
+    expect(rows[1]?.status).toBe('pending')
+    expect(rows[1]?.id).not.toBe(firstId)
+
+    // While the new request is pending the member sees pending, not the old reason.
+    const pendingDetail = await request(member, '/api/trips/past-1', {}, background().executionCtx)
+    expect(await pendingDetail.json()).toMatchObject({
+      myAttendanceVerification: 'pending',
+      myAttendanceVerificationReason: null,
+    })
+
+    // The admin centre lists the old rejected request beside the new pending one.
+    const centre = await getCentre(admin)
+    const forHike = centre.body.items.filter(
+      (entry: any) => entry.type === 'attendance_verification' && entry.record.id === 'past-1',
+    )
+    expect(forHike).toHaveLength(2)
+    expect(
+      forHike.some(
+        (entry: any) =>
+          entry.status === 'rejected' &&
+          entry.details.some((item: { label: string; value: string }) =>
+            item.label === 'Rejection reason' && item.value === 'No record of you on the trail',
+          ),
+      ),
+    ).toBe(true)
+    expect(forHike.some((entry: any) => entry.status === 'pending')).toBe(true)
+  })
+
+  it('allows a rejection with no reason', async () => {
+    expect((await submitAttendance('amina', 'past-1')).status).toBe(200)
+    const id = attendanceRequestId('past-1', 'amina')
+    const rejected = await decideVerification(id, { action: 'reject' })
+    expect(rejected.status).toBe(200)
+    expect(
+      db.prepare(`SELECT status, note FROM ascent_claims WHERE id = ?`).get(id),
+    ).toMatchObject({ status: 'rejected', note: null })
+    const detail = await request(member, '/api/trips/past-1', {}, background().executionCtx)
+    expect(await detail.json()).toMatchObject({
+      myAttendanceVerification: 'rejected',
+      myAttendanceVerificationReason: null,
+    })
+  })
+
+  it('requires a reason and an admin, and refuses requests that are not approved', async () => {
+    expect((await submitAttendance('amina', 'past-1')).status).toBe(200)
+    const id = attendanceRequestId('past-1', 'amina')
+    expect((await decideVerification(id, { action: 'revoke', reason: 'Not yet approved' })).status).toBe(409)
+    expect((await decideVerification(id, { action: 'revoke', reason: 'No' }, member)).status).toBe(403)
+    expect((await decideVerification(id, { action: 'approve' })).status).toBe(200)
+
+    const noReason = await decideVerification(id, { action: 'revoke', reason: '   ' })
+    expect(noReason.status).toBe(400)
+    expect((await noReason.json()) as { error: string }).toMatchObject({ error: 'reason_required' })
+    expect((db.prepare(`SELECT status FROM ascent_claims WHERE id = ?`).get(id) as { status: string }).status).toBe('accepted')
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get() as {
+        n: number
+      }).n,
+    ).toBe(1)
+  })
+
+  it('keeps a leader-verified present mark on revoke and refuses to correct it here', async () => {
+    const at = Date.now()
+    run(`UPDATE trips SET completed_at = meet_at WHERE id = 'past-2'`)
+    run(
+      `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at, source)
+       VALUES ('past-2', 'amina', 'present', NULL, 'organizer', ?, ?, 'leader')`,
+      at,
+      at,
+    )
+    expect((await submitAttendance('amina', 'past-2')).status).toBe(200)
+    const id = attendanceRequestId('past-2', 'amina')
+    expect((await decideVerification(id, { action: 'approve' })).status).toBe(200)
+    expect(
+      db.prepare(`SELECT status, source, recorded_by FROM trip_attendance_status WHERE trip_id = 'past-2' AND hiker_sub = 'amina'`).get(),
+    ).toMatchObject({ status: 'present', source: 'leader', recorded_by: 'organizer' })
+
+    const blocked = await decideVerification(id, {
+      action: 'correct',
+      status: 'late',
+      reason: 'Try to change the leader mark',
+    })
+    expect(blocked.status).toBe(409)
+    expect((await blocked.json()) as { error: string }).toMatchObject({ error: 'leader_verified' })
+
+    const revoked = await decideVerification(id, { action: 'revoke', reason: 'Request withdrawn after the leader mark' })
+    expect(revoked.status).toBe(200)
+    expect(((await revoked.json()) as { attendance: string }).attendance).toBe('kept_leader_verified')
+    expect(
+      db.prepare(`SELECT status, source FROM trip_attendance_status WHERE trip_id = 'past-2' AND hiker_sub = 'amina'`).get(),
+    ).toMatchObject({ status: 'present', source: 'leader' })
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = 'past-2' AND hiker_sub = 'amina'`).get() as {
+        n: number
+      }).n,
+    ).toBe(1)
+  })
+
+  it('corrects an approved verification to a new mark with a reason and change history', async () => {
+    run(`UPDATE trips SET completed_at = meet_at WHERE id = 'past-1'`)
+    expect((await submitAttendance('amina', 'past-1')).status).toBe(200)
+    const id = attendanceRequestId('past-1', 'amina')
+    expect((await decideVerification(id, { action: 'approve' })).status).toBe(200)
+
+    const toLate = await decideVerification(id, { action: 'correct', status: 'late', reason: 'Arrived late' })
+    expect(toLate.status).toBe(200)
+    expect(await toLate.json()).toMatchObject({ ok: true, status: 'corrected', attendance: 'corrected' })
+    expect(
+      db.prepare(`SELECT status, source FROM trip_attendance_status WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get(),
+    ).toMatchObject({ status: 'late', source: 'attendance_verification' })
+    expect((db.prepare(`SELECT status FROM ascent_claims WHERE id = ?`).get(id) as { status: string }).status).toBe('accepted')
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get() as {
+        n: number
+      }).n,
+    ).toBe(1)
+    expect(
+      (db.prepare(`SELECT action FROM audit_log WHERE target_id = 'past-1' AND action = 'trip.attendance_verification_corrected'`).get() as {
+        action: string
+      }).action,
+    ).toBe('trip.attendance_verification_corrected')
+    expect(
+      db.prepare(`SELECT from_status, to_status, reason FROM trip_attendance_changes WHERE trip_id = 'past-1' ORDER BY rowid DESC LIMIT 1`).get(),
+    ).toMatchObject({ from_status: 'present', to_status: 'late', reason: 'Arrived late' })
+
+    const toNotArrived = await decideVerification(id, {
+      action: 'correct',
+      status: 'not_arrived',
+      reason: 'Did not attend after all',
+    })
+    expect(toNotArrived.status).toBe(200)
+    expect((db.prepare(`SELECT status FROM ascent_claims WHERE id = ?`).get(id) as { status: string }).status).toBe('revoked')
+    expect(
+      (db.prepare(`SELECT status FROM trip_attendance_status WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get() as {
+        status: string
+      }).status,
+    ).toBe('not_arrived')
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get() as {
+        n: number
+      }).n,
+    ).toBe(0)
+  })
+})
+
+describe('attendance verification emails', () => {
+  it('emails admins on a new request and emails the member when rejected with the reason', async () => {
+    const mail = stubEmail()
+    const bg = background()
+    expect((await submitAttendance('amina', 'past-1', EMAIL_ENV, bg.executionCtx)).status).toBe(200)
+    await Promise.all(bg.pending)
+
+    let emails = sentEmails(mail)
+    expect(emails.map((email) => email.to)).toEqual([['admin@example.com'], ['master@example.com']])
+    expect(emails[0]).toMatchObject({
+      subject: 'New attendance verification request: Past Hike past-1',
+    })
+    expect(emails[0]?.text).toContain('Amina Hiker')
+    expect(emails[0]?.text).toContain('http://localhost/admin/requests?request=attendance_verification')
+
+    const id = attendanceRequestId('past-1', 'amina')
+    const rejected = await decideVerification(
+      id,
+      { action: 'reject', reason: 'No record of you on the trail' },
+      admin,
+      EMAIL_ENV,
+    )
+    expect(rejected.status).toBe(200)
+    emails = sentEmails(mail)
+    expect(emails).toHaveLength(3)
+    expect(emails[2]).toMatchObject({
+      to: ['amina@example.com'],
+      subject: 'Attendance not verified: Past Hike past-1',
+    })
+    expect(emails[2]?.text).toContain('Reason: No record of you on the trail')
+    expect(emails[2]?.text).toContain('http://localhost/schedule/past-1')
+  })
+
+  it('emails the member when attendance is approved', async () => {
+    const mail = stubEmail()
+    const bg = background()
+    expect((await submitAttendance('amina', 'past-1', EMAIL_ENV, bg.executionCtx)).status).toBe(200)
+    await Promise.all(bg.pending)
+
+    const id = attendanceRequestId('past-1', 'amina')
+    expect((await decideVerification(id, { action: 'approve' }, admin, EMAIL_ENV)).status).toBe(200)
+    const emails = sentEmails(mail)
+    expect(emails).toHaveLength(3)
+    expect(emails[2]).toMatchObject({
+      to: ['amina@example.com'],
+      subject: 'Attendance verified: Past Hike past-1',
+    })
+    expect(emails[2]?.text).toContain('has been verified')
   })
 })

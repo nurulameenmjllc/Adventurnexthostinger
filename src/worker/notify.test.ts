@@ -2,12 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Env } from './env'
 import {
+  attendanceDecisionMessage,
+  attendanceRequestAdminMessage,
   broadcastTripCancelled,
   broadcastTripChanged,
   cancellationMessage,
   checkedInMessage,
+  notifyAdminsAttendanceRequest,
   notifyCancelled,
   notifyCheckedIn,
+  notifyMemberAttendanceDecision,
   notifyLeft,
   notifyOrganiser,
   notifyPromoted,
@@ -414,5 +418,115 @@ describe('member WhatsApp event notices', () => {
     expect(url).toBe('https://api.sent.dm/v3/messages')
     const body = JSON.parse(String(init.body)) as { template: { parameters: { message: string } } }
     expect(body.template.parameters.message).toContain('Hike cancelled: Wadi Shawka loop')
+  })
+})
+
+describe('attendance verification notifications', () => {
+  it('tells admins about a new request with a link to the admin centre', () => {
+    const { subject, text } = attendanceRequestAdminMessage({
+      memberName: 'Ravi Kumar',
+      tripTitle: 'Wadi Shawka loop',
+      requestId: 'req-1',
+      origin: 'https://hikes.example',
+    })
+    expect(subject).toBe('New attendance verification request: Wadi Shawka loop')
+    expect(text).toContain('Ravi Kumar')
+    expect(text).toContain('https://hikes.example/admin/requests?request=attendance_verification%3Areq-1')
+  })
+
+  it('emails every admin once for a new attendance verification request', async () => {
+    const fetchMock = stubFetch()
+    const result = await notifyAdminsAttendanceRequest(
+      env({ ADMIN_EMAILS: 'ops@example.com,lead@example.com', MASTER_ADMIN_EMAIL: 'Lead@example.com' }),
+      fakeDb({}),
+      { requestId: 'req-1', tripId: 'trip-1', hikerSub: 'hiker-1' },
+    )
+
+    expect(result).toEqual({ sent: 2, failed: 0 })
+    const bodies = fetchMock.mock.calls.map((call) =>
+      JSON.parse(String((call as unknown as [string, RequestInit])[1].body)) as {
+        to: string[]
+        subject: string
+        text: string
+      },
+    )
+    expect(bodies.map((body) => body.to)).toEqual([['ops@example.com'], ['lead@example.com']])
+    expect(bodies[0]?.subject).toBe('New attendance verification request: Wadi Shawka loop')
+    expect(bodies[0]?.text).toContain('Ravi Kumar')
+    expect(bodies[0]?.text).toContain('https://hikes.example/admin/requests?request=attendance_verification%3Areq-1')
+  })
+
+  it('skips admin email when email is not configured or there are no admins', async () => {
+    const fetchMock = stubFetch()
+    expect(
+      await notifyAdminsAttendanceRequest(
+        env({ RESEND_API_KEY: undefined, ADMIN_EMAILS: 'ops@example.com' }),
+        fakeDb({}),
+        {
+          requestId: 'req-1',
+          tripId: 'trip-1',
+          hikerSub: 'hiker-1',
+        },
+      ),
+    ).toEqual({ sent: 0, failed: 0, reason: 'not_configured' })
+    expect(
+      await notifyAdminsAttendanceRequest(env({ ADMIN_EMAILS: '', MASTER_ADMIN_EMAIL: '' }), fakeDb({}), {
+        requestId: 'req-1',
+        tripId: 'trip-1',
+        hikerSub: 'hiker-1',
+      }),
+    ).toEqual({ sent: 0, failed: 0, reason: 'no-admins' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('emails the member when attendance is approved', async () => {
+    const fetchMock = stubFetch()
+    const result = await notifyMemberAttendanceDecision(env(), fakeDb({}), {
+      tripId: 'trip-1',
+      hikerSub: 'hiker-1',
+      approved: true,
+    })
+
+    expect(result).toEqual({ sent: true, to: 'ravi@example.com' })
+    const body = sentBody(fetchMock)
+    expect(body.to).toEqual(['ravi@example.com'])
+    expect(body.subject).toBe('Attendance verified: Wadi Shawka loop')
+    expect(body.text).toContain('Hi Ravi Kumar,')
+    expect(body.text).toContain('https://hikes.example/schedule/trip-1')
+  })
+
+  it('emails the member when attendance is rejected, including the reason', async () => {
+    const fetchMock = stubFetch()
+    const result = await notifyMemberAttendanceDecision(env(), fakeDb({}), {
+      tripId: 'trip-1',
+      hikerSub: 'hiker-1',
+      approved: false,
+      reason: 'No record of you on the trail',
+    })
+
+    expect(result).toEqual({ sent: true, to: 'ravi@example.com' })
+    const body = sentBody(fetchMock)
+    expect(body.subject).toBe('Attendance not verified: Wadi Shawka loop')
+    expect(body.text).toContain('Reason: No record of you on the trail')
+    expect(body.text).toContain('ask again')
+    expect(body.text).toContain('https://hikes.example/schedule/trip-1')
+  })
+
+  it('keeps the decision email optional when the member has no email', async () => {
+    const fetchMock = stubFetch()
+    const result = await notifyMemberAttendanceDecision(
+      env(),
+      fakeDb({ hiker: { name: 'Ravi Kumar', email: null } }),
+      { tripId: 'trip-1', hikerSub: 'hiker-1', approved: false },
+    )
+    expect(result).toEqual({ sent: false, reason: 'no-email' })
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(attendanceDecisionMessage({
+      hikerName: 'Ravi Kumar',
+      tripTitle: 'Wadi Shawka loop',
+      tripId: 'trip-1',
+      approved: false,
+      origin: 'https://hikes.example',
+    }).text).not.toContain('Reason:')
   })
 })

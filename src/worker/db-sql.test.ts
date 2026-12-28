@@ -32,9 +32,9 @@ const RUNTIME_DDL = /^\s*(ALTER TABLE|PRAGMA)\b/i
 /** A migration a fresh schema already satisfies, run guarded by db.ts. */
 const GUARDED_ADD_COLUMN = /^\s*ALTER TABLE \S+ ADD COLUMN\b/i
 
-/** The scratch table of the RAMBLER editions rebuild, which exists only inside
- *  that transaction and is covered by rambler-edition-migration.test.ts. */
-const MIGRATION_SCRATCH_TABLE = /\brambler_editions_new\b/i
+/** Scratch tables of the RAMBLER and ascent_claims rebuilds, and the legacy
+ *  attendance table, exist only inside their guarded migrations. */
+const MIGRATION_SCRATCH_TABLE = /\b(rambler_editions_new|ascent_claims_new|attendance_verification_requests)\b/i
 
 /** Fillers an interpolation might stand for: an expression, a clause, a number. */
 const FILLERS = ['NULL', '', '1']

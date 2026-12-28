@@ -41,6 +41,8 @@ export interface AdminRequestItem {
   details: { label: string; value: string }[]
   canApprove: boolean
   canReject: boolean
+  /** Approved attendance verifications can be revoked or corrected by an admin. */
+  canRevoke?: boolean
 }
 
 export interface AdminNotificationItem {

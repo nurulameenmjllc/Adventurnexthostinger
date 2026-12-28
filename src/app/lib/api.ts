@@ -174,11 +174,24 @@ export const useAdminRequestSummary = (enabled = true) =>
   })
 
 /** Admin or Master Admin: approve or reject a central request. */
-export async function decideAdminRequest(type: string, id: string, action: 'approve' | 'reject') {
-  return api<{ ok: boolean; status: string; reviewedAt?: number; reviewedBy?: string }>(
-    `/admin/requests/${encodeURIComponent(type)}/${encodeURIComponent(id)}`,
-    { method: 'PATCH', json: { action } },
-  )
+export async function decideAdminRequest(
+  type: string,
+  id: string,
+  action: 'approve' | 'reject' | 'revoke' | 'correct',
+  input?: { reason?: string; status?: string },
+) {
+  return api<{
+    ok: boolean
+    status: string
+    reviewedAt?: number
+    reviewedBy?: string
+    attendance?: 'removed' | 'kept_leader_verified' | 'corrected'
+    badgesRevoked?: string[]
+    hallAwardsRevoked?: string[]
+  }>(`/admin/requests/${encodeURIComponent(type)}/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    json: { action, ...(input ?? {}) },
+  })
 }
 
 /** Admin or Master Admin: mark one admin notification as read. Never resolves a request. */

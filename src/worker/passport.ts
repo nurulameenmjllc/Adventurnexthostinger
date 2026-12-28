@@ -838,6 +838,59 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
   }
 }
 
+/** Marker prefix for badge revocations made by an attendance verification correction. */
+export const ATTENDANCE_VERIFICATION_REVOKE_PREFIX = 'Attendance verification'
+
+/**
+ * Recalculate the stored automatic badge awards after an authorised correction,
+ * such as a revoked attendance verification. `loadPassport` derives the current
+ * figures and stores any new award; this pass revokes automatic awards the
+ * corrected records no longer support, with the reason kept. An award revoked
+ * by an earlier attendance correction is restored when the records support it
+ * again. Manual awards are never changed here.
+ */
+export async function recalculatePassportAwards(
+  db: D1Database,
+  sub: string,
+  reason: string,
+  at = Date.now(),
+): Promise<{ revoked: string[]; restored: string[] }> {
+  const data = await loadPassport(db, sub)
+  const badgesByKey = new Map(data.collection.map((badge) => [badge.key, badge]))
+  const stored = await db
+    .prepare(`SELECT key, source, revoked_at, revoke_reason FROM passport_achievements WHERE hiker_sub = ?`)
+    .bind(sub)
+    .all<{ key: string; source: string | null; revoked_at: number | null; revoke_reason: string | null }>()
+  const revoked: string[] = []
+  const restored: string[] = []
+  for (const row of stored.results ?? []) {
+    if (String(row.source ?? 'automatic') !== 'automatic') continue
+    const key = String(row.key)
+    const badge = badgesByKey.get(key)
+    if (!badge || !badge.active) continue
+    const supported = badge.progress >= badge.threshold
+    const isRevoked = row.revoked_at != null && Number(row.revoked_at) > 0
+    if (!supported && !isRevoked) {
+      await db
+        .prepare(`UPDATE passport_achievements SET revoked_at = ?, revoke_reason = ? WHERE hiker_sub = ? AND key = ? AND revoked_at IS NULL`)
+        .bind(at, reason, sub, key)
+        .run()
+      revoked.push(key)
+    } else if (
+      supported &&
+      isRevoked &&
+      String(row.revoke_reason ?? '').startsWith(ATTENDANCE_VERIFICATION_REVOKE_PREFIX)
+    ) {
+      await db
+        .prepare(`UPDATE passport_achievements SET revoked_at = NULL, revoke_reason = NULL WHERE hiker_sub = ? AND key = ?`)
+        .bind(sub, key)
+        .run()
+      restored.push(key)
+    }
+  }
+  return { revoked, restored }
+}
+
 /**
  * The passport exactly as a public share link may show it. The caller decides
  * the switches; this function only picks the fields and never touches the

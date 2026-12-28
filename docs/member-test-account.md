@@ -69,6 +69,38 @@ Do not use your admin account for these checks.
 - Never give the test account admin rights.
 - Never use a real member's account for tests without that member's clear permission.
 
+## Automated production smoke check
+
+Use the script after a production deploy that includes the attendance flow changes.
+It uses a dedicated disposable member and a master admin session.
+
+1. Set a master admin login in your shell (do not save it in a file):
+   `SMOKE_ADMIN_EMAIL="master@example.com"` and `SMOKE_ADMIN_PASSWORD="..."`.
+   A saved browser session cookie works too with `SMOKE_ADMIN_COOKIE`.
+2. Run `npm run smoke:attendance`.
+   To test another address, add `-- --base-url https://your-test-host` or set
+   `SMOKE_BASE_URL`. Plain HTTP is accepted only on loopback.
+3. The script signs in as the master admin, checks `auth mode` is local, checks
+   health, and calls the cleanup endpoint with `dryRun` before changing anything.
+   An older deployment that does not have the cleanup endpoint fails here and
+   leaves production unchanged.
+4. It registers a new test member named `attendance-smoke+<runId>@example.com`,
+   completes the test registration, and creates a completed test hike titled
+   `SMOKE TEST attendance flow <runId>` with the admin session.
+5. It checks the flow: pending request, reject with a reason, the member sees
+   the reason, resubmission keeps rejected history, and approval shows approved
+   attendance. It also checks that a non-admin member gets `attendance: null`.
+6. In `finally`, it calls `POST /api/admin/smoke/cleanup` with the run id. Only a
+   master admin can call it, and it refuses a member or hike without the run
+   markers. It deletes the test member, login rows, test hike, claims, attendance
+   rows and related notifications. It then confirms the hike is gone and the
+   member session is refused.
+7. If cleanup fails, the script prints the run id and record ids for manual
+   cleanup and exits non-zero. Audit log entries are kept on purpose.
+
+Do not put admin credentials in the repository, workflow files, or chat.
+The script never uses a real member account and refuses non-HTTPS remote targets.
+
 ## Why this is safe
 
 - Admin rights come only from `ADMIN_EMAILS`, `MASTER_ADMIN_EMAIL`, or a

@@ -468,6 +468,7 @@ export function TripDetail() {
     closing = null,
     myAttendance = false,
     myAttendanceVerification = null,
+    myAttendanceVerificationReason = null,
     myClaim = null,
   } = data
   const now = Date.now()
@@ -1660,6 +1661,7 @@ export function TripDetail() {
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <p className="text-[12px] text-muted">
                     Your attendance request was not approved.
+                    {myAttendanceVerificationReason ? ` Reason: ${myAttendanceVerificationReason}` : ''}
                   </p>
                   <Button
                     variant="primary"

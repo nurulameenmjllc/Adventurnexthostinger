@@ -13,7 +13,7 @@ import {
   type AdminRequestStatus,
   type AdminRequestType,
 } from '../../shared/admin-requests'
-import { decidePastHikeClaim, decideAttendanceVerification } from './trips'
+import { decidePastHikeClaim, decideAttendanceVerification, changeAttendanceVerification } from './trips'
 
 export const adminRequests = new Hono<AppContext>()
 
@@ -117,7 +117,7 @@ export async function loadAdminRequestCentre(
       .all<Record<string, unknown>>(),
     db
       .prepare(
-        `SELECT v.id, v.trip_id, v.hiker_sub, v.status, v.created_at, v.reviewed_at, v.reviewed_by,
+        `SELECT v.id, v.trip_id, v.hiker_sub, v.status, v.note, v.created_at, v.reviewed_at, v.reviewed_by,
                 h.name AS hiker_name, h.membership_number, h.email AS hiker_email,
                 p.title AS trip_title, p.meet_at AS trip_meet_at, p.status AS trip_status,
                 t.name AS trail_name, t.region AS trail_region
@@ -267,12 +267,35 @@ export async function loadAdminRequestCentre(
   // Attendance verification requests: member clicked "I Was on This Hike"
   // and the request is pending admin review.
   for (const row of attendanceVerificationRows.results ?? []) {
-    const status = row.status === 'accepted' ? 'approved' : row.status === 'rejected' ? 'rejected' : 'pending'
+    const rawStatus = String(row.status ?? '')
+    const status = rawStatus === 'accepted' || rawStatus === 'approved'
+      ? 'approved'
+      : rawStatus === 'rejected' || rawStatus === 'revoked'
+        ? 'rejected'
+        : 'pending'
     const id = String(row.id)
     const membership = (row.membership_number as string | null) ?? null
     const email = (row.hiker_email as string | null) ?? null
     const memberName = (row.hiker_name as string | null) ?? 'Unknown member'
     const tripTitle = (row.trip_title as string | null) ?? 'Hike not found'
+    const details = [
+      { label: 'Membership number', value: membership ?? 'Not set' },
+      { label: 'Member email', value: email ?? 'Not set' },
+      { label: 'Hike', value: tripTitle },
+      { label: 'Trail', value: [row.trail_name, row.trail_region].filter(Boolean).join(' · ') || 'Not set' },
+      { label: 'Hike status', value: String(row.trip_status ?? 'unknown') },
+    ]
+    if (row.note) {
+      details.push({
+        label:
+          rawStatus === 'revoked'
+            ? 'Revoked reason'
+            : rawStatus === 'rejected'
+              ? 'Rejection reason'
+              : 'Admin note',
+        value: String(row.note),
+      })
+    }
     items.push({
       key: `attendance_verification:${id}`,
       type: 'attendance_verification',
@@ -292,15 +315,10 @@ export async function loadAdminRequestCentre(
       submittedAt: Number(row.created_at),
       reviewedAt: row.reviewed_at == null ? null : Number(row.reviewed_at),
       reviewedBy: (row.reviewed_by as string | null) ?? null,
-      details: [
-        { label: 'Membership number', value: membership ?? 'Not set' },
-        { label: 'Member email', value: email ?? 'Not set' },
-        { label: 'Hike', value: tripTitle },
-        { label: 'Trail', value: [row.trail_name, row.trail_region].filter(Boolean).join(' · ') || 'Not set' },
-        { label: 'Hike status', value: String(row.trip_status ?? 'unknown') },
-      ],
+      details,
       canApprove: status === 'pending',
       canReject: status === 'pending',
+      canRevoke: status === 'approved',
     })
   }
 
@@ -388,9 +406,10 @@ adminRequests.patch('/:type/:id', async (c) => {
   if (denied) return denied
   const type = asRequestType(c.req.param('type'))
   const id = c.req.param('id')
-  const body = (await c.req.json().catch(() => ({}))) as { action?: string }
-  if (body.action !== 'approve' && body.action !== 'reject') {
-    return c.json({ error: 'Choose approve or reject.' }, 400)
+  const body = (await c.req.json().catch(() => ({}))) as { action?: string; reason?: string; status?: string }
+  const action = body.action
+  if (action !== 'approve' && action !== 'reject' && action !== 'revoke' && action !== 'correct') {
+    return c.json({ error: 'Choose approve, reject, revoke or correct.' }, 400)
   }
   if (type !== 'hike_credit' && type !== 'attendance_verification') {
     return c.json(
@@ -404,36 +423,82 @@ adminRequests.patch('/:type/:id', async (c) => {
   const db = c.get('db')
 
   if (type === 'hike_credit') {
+    if (action === 'revoke' || action === 'correct') {
+      return c.json(
+        { error: 'unsupported_action', message: 'Only an approved attendance verification can be revoked or corrected.' },
+        400,
+      )
+    }
     const claim = await db
-      .prepare(`SELECT trip_id, hiker_sub FROM ascent_claims WHERE id = ? AND request_type = 'hike_credit'`)
+      .prepare(`SELECT trip_id, hiker_sub, status FROM ascent_claims WHERE id = ? AND request_type = 'hike_credit'`)
       .bind(id)
-      .first<{ trip_id: string; hiker_sub: string }>()
+      .first<{ trip_id: string; hiker_sub: string; status: string }>()
     if (!claim) return c.json({ error: 'not_found', message: 'That request was not found.' }, 404)
+    if (claim.status !== 'pending') {
+      const pastStatus =
+        claim.status === 'accepted' || claim.status === 'approved'
+          ? 'approved'
+          : claim.status === 'revoked'
+            ? 'revoked'
+            : 'rejected'
+      return c.json({ error: 'already_reviewed', message: `This request was already ${pastStatus}.` }, 409)
+    }
     const result = await decidePastHikeClaim(
       db,
       c.env,
       c.get('user'),
       claim.trip_id,
       claim.hiker_sub,
-      body.action === 'approve' ? 'accepted' : 'rejected',
+      action === 'approve' ? 'accepted' : 'rejected',
     )
     if (!result.ok) return c.json({ error: result.error, ...(result.message ? { message: result.message } : {}) }, result.httpStatus as 400)
     return c.json({ ok: true, status: result.status === 'accepted' ? 'approved' : 'rejected', reviewedAt: result.reviewedAt, reviewedBy: result.reviewedBy })
   }
 
   // attendance_verification
+  if (action === 'revoke' || action === 'correct') {
+    const result = await changeAttendanceVerification(
+      db,
+      c.env,
+      c.get('user'),
+      id,
+      action === 'revoke'
+        ? { action: 'revoke', reason: String(body.reason ?? '') }
+        : { action: 'correct', reason: String(body.reason ?? ''), status: String(body.status ?? '') },
+    )
+    if (!result.ok) return c.json({ error: result.error, ...(result.message ? { message: result.message } : {}) }, result.httpStatus as 400)
+    return c.json({
+      ok: true,
+      status: result.status,
+      reviewedAt: result.reviewedAt,
+      reviewedBy: result.reviewedBy,
+      attendance: result.attendance,
+      badgesRevoked: result.badgesRevoked,
+      hallAwardsRevoked: result.hallAwardsRevoked,
+    })
+  }
   const request = await db
     .prepare(`SELECT trip_id, hiker_sub, status FROM ascent_claims WHERE request_type = 'attendance_verification' AND id = ?`)
     .bind(id)
     .first<{ trip_id: string; hiker_sub: string; status: string }>()
   if (!request) return c.json({ error: 'not_found', message: 'That request was not found.' }, 404)
+  if (request.status !== 'pending') {
+    const pastStatus =
+      request.status === 'accepted' || request.status === 'approved'
+        ? 'approved'
+        : request.status === 'revoked'
+          ? 'revoked'
+          : 'rejected'
+    return c.json({ error: 'already_reviewed', message: `This request was already ${pastStatus}.` }, 409)
+  }
   const result = await decideAttendanceVerification(
     db,
     c.env,
     c.get('user'),
     request.trip_id,
     request.hiker_sub,
-    body.action === 'approve' ? 'accepted' : 'rejected',
+    action === 'approve' ? 'accepted' : 'rejected',
+    action === 'reject' && typeof body.reason === 'string' ? body.reason : null,
   )
   if (!result.ok) return c.json({ error: result.error, ...(result.message ? { message: result.message } : {}) }, result.httpStatus as 400)
   return c.json({ ok: true, status: result.status === 'accepted' ? 'approved' : 'rejected', reviewedAt: result.reviewedAt, reviewedBy: result.reviewedBy })

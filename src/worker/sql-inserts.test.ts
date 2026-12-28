@@ -68,9 +68,10 @@ function insertStatements(source: string): string[] {
     if (literal.includes('${')) continue
     // Skip DDL that db.prepare cannot introspect at prepare time.
     if (literal.includes('TRIGGER')) continue
-    // Scratch table of the RAMBLER editions rebuild; it exists only inside that
-    // transaction and is covered by rambler-edition-migration.test.ts.
-    if (literal.includes('rambler_editions_new')) continue
+    // Scratch tables of the guarded migrations (RAMBLER editions, ascent_claims
+    // rebuild) and the legacy attendance table exist only inside their migration.
+    if (literal.includes('rambler_editions_new') || literal.includes('ascent_claims_new')) continue
+    if (literal.includes('attendance_verification_requests')) continue
     const at = literal.search(/\bINSERT\b/i)
     if (at !== -1) found.push(literal.slice(at).trim())
   }

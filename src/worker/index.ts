@@ -20,6 +20,7 @@ import { registrationForm } from './routes/registration-form'
 import { siteContent } from './routes/site-content'
 import { adminManager, refreshStoredAdmins } from './admin'
 import { hikeTransferRoutes } from './routes/hike-transfer'
+import { smokeCleanup } from './routes/smoke-cleanup'
 import { backupRoutes, backupStatus, scheduledBackup, type BackupStatus } from './backup'
 import { storageStatsRoutes } from './routes/storage-stats'
 import { fetchAndParseFeed, getActiveFeeds, pruneOldArticles } from './services/rss.service'
@@ -458,6 +459,7 @@ api.route('/admin/reviews', reviewsAdmin)
 // Mounted before the master-guarded /admin routers so both Admins and Master
 // Admins can use the shared Requests & Notifications Centre.
 api.route('/admin/requests', adminRequests)
+api.route('/admin', smokeCleanup)
 api.route('/admin', hikeTransferRoutes)
 api.route('/admin', adminManager)
 api.route('/admin', storageStatsRoutes)

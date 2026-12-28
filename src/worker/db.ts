@@ -237,9 +237,13 @@ const SCHEMA = [
     note TEXT,
     created_at INTEGER NOT NULL,
     reviewed_at INTEGER,
-    reviewed_by TEXT,
-    UNIQUE(trip_id, hiker_sub, request_type)
+    reviewed_by TEXT
   )`,
+  // One active request per member, hike and type. Rejected and revoked rows
+  // stay as history, so a resubmission never deletes its past decisions.
+  `CREATE UNIQUE INDEX IF NOT EXISTS ascent_claims_active_unique
+     ON ascent_claims(trip_id, hiker_sub, request_type)
+     WHERE status IN ('pending', 'accepted', 'approved')`,
   `CREATE TABLE IF NOT EXISTS rsvps (
     id TEXT PRIMARY KEY,
     trip_id TEXT NOT NULL,
@@ -583,6 +587,7 @@ const SCHEMA = [
     hiker_sub TEXT NOT NULL,
     status TEXT NOT NULL,
     note TEXT,
+    source TEXT,
     recorded_by TEXT NOT NULL,
     recorded_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
@@ -1520,6 +1525,9 @@ const LEADER_ALTERS = [
   // The leader's own remark on an equipment item. The exception note stays the
   // organiser's, in its own column.
   `ALTER TABLE trip_equipment_checks ADD COLUMN remarks TEXT`,
+  // Where the current attendance mark came from: 'leader' or 'attendance_verification'.
+  // NULL marks an older row; the admin marker note is the fallback for those.
+  `ALTER TABLE trip_attendance_status ADD COLUMN source TEXT`,
 ]
 
 const POTM_ALTERS = [
@@ -1690,24 +1698,29 @@ export async function migrateRamblerEditionYear(db: D1Database): Promise<void> {
   ])
 }
 
-/** Whether ascent_claims already has a UNIQUE constraint covering (trip_id, hiker_sub, request_type). */
-async function ascentClaimsHasCompositeUnique(db: D1Database): Promise<boolean> {
-  const indexes = await db
-    .prepare(`PRAGMA index_list('ascent_claims')`)
-    .all<{ name: string; unique: number }>()
-  for (const index of indexes.results ?? []) {
-    if (Number(index.unique) !== 1) continue
-    const name = String(index.name).replace(/'/g, "''")
-    const columns = await db.prepare(`PRAGMA index_info('${name}')`).all<{ name: string }>()
-    const names = (columns.results ?? []).map((column) => column.name)
-    if (names.includes('trip_id') && names.includes('hiker_sub') && names.includes('request_type')) return true
-  }
-  return false
+const ASCENT_CLAIMS_ACTIVE_INDEX = `CREATE UNIQUE INDEX IF NOT EXISTS ascent_claims_active_unique
+  ON ascent_claims(trip_id, hiker_sub, request_type)
+  WHERE status IN ('pending', 'accepted', 'approved')`
+
+/** Whether an older ascent_claims still has a table-level UNIQUE constraint. */
+async function ascentClaimsHasTableUnique(db: D1Database): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'ascent_claims'`)
+    .first<{ sql: string | null }>()
+  return Boolean(row?.sql && /UNIQUE\s*\(/i.test(row.sql))
 }
 
-/** Rebuilds ascent_claims with a composite UNIQUE(trip_id, hiker_sub, request_type) when an older database still has UNIQUE(trip_id, hiker_sub). */
+/**
+ * Rebuilds an older ascent_claims that still has a table-level UNIQUE
+ * constraint. The new table has no table-level unique constraint; one partial
+ * unique index keeps a single active request per member, hike and type while
+ * rejected and revoked rows remain as history. Every existing row is copied.
+ */
 export async function migrateAscentClaimsCompositeUnique(db: D1Database): Promise<void> {
-  if (await ascentClaimsHasCompositeUnique(db)) return
+  if (!(await ascentClaimsHasTableUnique(db))) {
+    await db.prepare(ASCENT_CLAIMS_ACTIVE_INDEX).run()
+    return
+  }
   const columns = await db.prepare(`PRAGMA table_info('ascent_claims')`).all<{ name: string }>()
   const names = (columns.results ?? []).map((column) => column.name)
   const required = ['id', 'trip_id', 'hiker_sub', 'status', 'note', 'created_at', 'reviewed_at', 'reviewed_by']
@@ -1726,8 +1739,7 @@ export async function migrateAscentClaimsCompositeUnique(db: D1Database): Promis
         note TEXT,
         created_at INTEGER NOT NULL,
         reviewed_at INTEGER,
-        reviewed_by TEXT,
-        UNIQUE(trip_id, hiker_sub, request_type)
+        reviewed_by TEXT
       )`,
     ),
     db.prepare(
@@ -1737,6 +1749,7 @@ export async function migrateAscentClaimsCompositeUnique(db: D1Database): Promis
     ),
     db.prepare(`DROP TABLE ascent_claims`),
     db.prepare(`ALTER TABLE ascent_claims_new RENAME TO ascent_claims`),
+    db.prepare(ASCENT_CLAIMS_ACTIVE_INDEX),
   ])
 }
 
