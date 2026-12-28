@@ -334,10 +334,18 @@ describe('POST /api/trips/:id/attendance', () => {
 
     const response = await markPast(REQUESTER, 'was-there')
     expect(response.status).toBe(200)
-    const body = (await response.json()) as { ok: boolean; myAttendance: boolean; createdAt: number }
-    expect(body).toMatchObject({ ok: true, myAttendance: true })
-    expect(typeof body.createdAt).toBe('number')
-    expect(markCount('was-there', REQUESTER)).toBe(1)
+    const body = (await response.json()) as { ok: boolean; myAttendance: boolean; verificationStatus: string }
+    expect(body).toMatchObject({ ok: true, myAttendance: false, verificationStatus: 'pending' })
+    expect(markCount('was-there', REQUESTER)).toBe(0)
+    // A pending request was created.
+    const reqCount = Number(
+      (
+        db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification' AND status = 'pending'`) as unknown as {
+          get(...values: unknown[]): { n: number } | undefined
+        }
+      ).get('was-there', REQUESTER)?.n ?? 0,
+    )
+    expect(reqCount).toBe(1)
     const tripRow = db.prepare(`SELECT completed_at FROM trips WHERE id = ?`).get('was-there') as { completed_at: number | null }
     expect(tripRow.completed_at).toBeNull()
 
@@ -349,16 +357,24 @@ describe('POST /api/trips/:id/attendance', () => {
       background().executionCtx,
     )
     expect(refreshed.status).toBe(200)
-    const refreshedBody = (await refreshed.json()) as { myAttendance: boolean }
-    expect(refreshedBody.myAttendance).toBe(true)
+    const refreshedBody = (await refreshed.json()) as { myAttendance: boolean; myAttendanceVerification: string | null }
+    expect(refreshedBody.myAttendance).toBe(false)
+    expect(refreshedBody.myAttendanceVerification).toBe('pending')
 
     // A second tap is blocked from adding another mark and keeps the first time.
     const again = await markPast(REQUESTER, 'was-there')
     expect(again.status).toBe(200)
-    const againBody = (await again.json()) as { myAttendance: boolean; createdAt: number }
-    expect(againBody.myAttendance).toBe(true)
-    expect(againBody.createdAt).toBe(body.createdAt)
-    expect(markCount('was-there', REQUESTER)).toBe(1)
+    const againBody = (await again.json()) as { ok: boolean; myAttendance: boolean; verificationStatus: string }
+    expect(againBody).toMatchObject({ ok: true, myAttendance: false, verificationStatus: 'pending' })
+    // Still only one pending request.
+    const reqCount2 = Number(
+      (
+        db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification'`) as unknown as {
+          get(...values: unknown[]): { n: number } | undefined
+        }
+      ).get('was-there', REQUESTER)?.n ?? 0,
+    )
+    expect(reqCount2).toBe(1)
   })
 
   it('refuses attendance on an upcoming hike', async () => {
@@ -376,7 +392,14 @@ describe('POST /api/trips/:id/attendance', () => {
 
     const response = await markPast(REQUESTER, 'cancelled-attendance')
     expect(response.status).toBe(200)
-    expect(markCount('cancelled-attendance', REQUESTER)).toBe(1)
+    const reqCount = Number(
+      (
+        db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification'`) as unknown as {
+          get(...values: unknown[]): { n: number } | undefined
+        }
+      ).get('cancelled-attendance', REQUESTER)?.n ?? 0,
+    )
+    expect(reqCount).toBe(1)
   })
 
   it('lets a signed-in member without finished registration confirm on a past hike', async () => {
@@ -384,7 +407,14 @@ describe('POST /api/trips/:id/attendance', () => {
 
     const response = await markPast(REQUESTER, 'no-registration')
     expect(response.status).toBe(200)
-    expect(markCount('no-registration', REQUESTER)).toBe(1)
+    const reqCount = Number(
+      (
+        db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification'`) as unknown as {
+          get(...values: unknown[]): { n: number } | undefined
+        }
+      ).get('no-registration', REQUESTER)?.n ?? 0,
+    )
+    expect(reqCount).toBe(1)
   })
 
   it('shows the confirmation on the Past Hikes list for a member who never joined the hike', async () => {
@@ -401,10 +431,11 @@ describe('POST /api/trips/:id/attendance', () => {
     )
     expect(list.status).toBe(200)
     const body = (await list.json()) as {
-      items: { id: string; myAttendance?: boolean; myRsvpStatus?: string | null }[]
+      items: { id: string; myAttendance?: boolean; myAttendanceVerification?: string | null; myRsvpStatus?: string | null }[]
     }
     const row = body.items.find((item) => item.id === 'past-list')
-    expect(row?.myAttendance).toBe(true)
+    expect(row?.myAttendance).toBe(false)
+    expect(row?.myAttendanceVerification).toBe('pending')
     expect(row?.myRsvpStatus ?? null).toBeNull()
     expect(statusOf('past-list', REQUESTER)).toBeUndefined()
   })
@@ -458,13 +489,13 @@ describe('DELETE /api/trips/:id/attendance', () => {
   const markCount = (tripId: string, sub?: string) =>
     Number(
       (
-        db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = ?${sub ? ' AND hiker_sub = ?' : ''}`) as unknown as {
+        db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE trip_id = ? AND request_type = 'attendance_verification'${sub ? ' AND hiker_sub = ?' : ''}`) as unknown as {
           get(...values: unknown[]): { n: number } | undefined
         }
       ).get(...(sub ? [tripId, sub] : [tripId]))?.n ?? 0,
     )
 
-  it('cancels only the viewer mark, updates the count, and lets them confirm again', async () => {
+  it('cancels a pending request, updates the count, and lets them resubmit', async () => {
     hike('cancel-own', 5, Date.now() - DAY_MS)
     expect((await mark(REQUESTER, 'cancel-own')).status).toBe(200)
     expect((await mark(HOLDER, 'cancel-own')).status).toBe(200)
@@ -477,38 +508,39 @@ describe('DELETE /api/trips/:id/attendance', () => {
     expect(markCount('cancel-own', HOLDER)).toBe(1)
     expect(markCount('cancel-own')).toBe(1)
 
-    // The organiser attendance list and count drop at once, while the other
-    // member's record stays untouched.
+    // The other member's pending request stays untouched.
     const detail = await tripsApp(db, ORGANIZER).request('/api/trips/cancel-own', {}, ENV)
     expect(detail.status).toBe(200)
-    const detailBody = (await detail.json()) as { attendance: { hiker: { sub: string } }[]; myAttendance: boolean }
-    expect(detailBody.attendance.map((mark) => mark.hiker.sub)).toEqual([HOLDER])
-    expect(detailBody.attendance).toHaveLength(1)
+    const detailBody = (await detail.json()) as { myAttendance: boolean; myAttendanceVerification: string | null }
     expect(detailBody.myAttendance).toBe(false)
+    expect(detailBody.myAttendanceVerification).toBeNull()
 
     const ownDetail = await tripsApp(db, { sub: REQUESTER, email: REQUESTER_EMAIL }).request(
       '/api/trips/cancel-own',
       {},
       ENV,
     )
-    expect(((await ownDetail.json()) as { myAttendance: boolean }).myAttendance).toBe(false)
+    const ownDetailBody = (await ownDetail.json()) as { myAttendance: boolean; myAttendanceVerification: string | null }
+    expect(ownDetailBody.myAttendance).toBe(false)
+    expect(ownDetailBody.myAttendanceVerification).toBeNull()
 
     const list = await tripsApp(db, { sub: REQUESTER, email: REQUESTER_EMAIL }).request(
       '/api/trips?scope=past',
       {},
       ENV,
     )
-    const listBody = (await list.json()) as { items: { id: string; myAttendance?: boolean }[] }
+    const listBody = (await list.json()) as { items: { id: string; myAttendance?: boolean; myAttendanceVerification?: string | null }[] }
     expect(listBody.items.find((item) => item.id === 'cancel-own')?.myAttendance).toBe(false)
+    expect(listBody.items.find((item) => item.id === 'cancel-own')?.myAttendanceVerification).toBeNull()
 
     const again = await mark(REQUESTER, 'cancel-own')
     expect(again.status).toBe(200)
-    expect(await again.json()).toMatchObject({ ok: true, myAttendance: true })
+    expect(await again.json()).toMatchObject({ ok: true, myAttendance: false, verificationStatus: 'pending' })
     expect(markCount('cancel-own', REQUESTER)).toBe(1)
     expect(markCount('cancel-own')).toBe(2)
   })
 
-  it('cannot cancel another member attendance, even when a target is supplied', async () => {
+  it('cannot cancel another member request, even when a target is supplied', async () => {
     hike('cancel-other', 5, Date.now() - DAY_MS)
     expect((await mark(REQUESTER, 'cancel-other')).status).toBe(200)
     expect((await mark(HOLDER, 'cancel-other')).status).toBe(200)
@@ -523,7 +555,7 @@ describe('DELETE /api/trips/:id/attendance', () => {
     expect(markCount('cancel-other')).toBe(1)
   })
 
-  it('is harmless when the member has not confirmed this hike', async () => {
+  it('is harmless when the member has no pending request', async () => {
     hike('cancel-none', 5, Date.now() - DAY_MS)
     expect((await mark(HOLDER, 'cancel-none')).status).toBe(200)
 
@@ -533,11 +565,11 @@ describe('DELETE /api/trips/:id/attendance', () => {
     expect(markCount('cancel-none')).toBe(1)
   })
 
-  it('refuses to cancel on an upcoming hike and keeps any stored mark', async () => {
+  it('refuses to cancel on an upcoming hike and keeps any stored request', async () => {
     hike('cancel-upcoming', 5)
     run(
       db,
-      `INSERT INTO hike_attendance (id, trip_id, hiker_sub, created_at) VALUES ('upcoming-mark', 'cancel-upcoming', ?, ?)`,
+      `INSERT INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by) VALUES ('upcoming-req', 'cancel-upcoming', ?, 'attendance_verification', 'pending', NULL, ?, NULL, NULL)`,
       REQUESTER,
       Date.now(),
     )

@@ -289,7 +289,7 @@ export function TripDetail() {
   const markOnHike = useApiMutation(
     () => markAttendance(id ?? ''),
     ['trip', 'trips', 'home', 'hiker', 'passport'],
-    { onSuccess: () => toast('You confirmed you were on this hike') },
+    { onSuccess: () => toast('Your attendance confirmation is waiting for admin verification') },
   )
   const cancelOnHike = useApiMutation(
     () => cancelAttendance(id ?? ''),
@@ -467,6 +467,7 @@ export function TripDetail() {
     myChecklist = null,
     closing = null,
     myAttendance = false,
+    myAttendanceVerification = null,
     myClaim = null,
   } = data
   const now = Date.now()
@@ -1639,6 +1640,35 @@ export function TripDetail() {
                     loading={cancelOnHike.isPending}
                   >
                     Cancel Confirmation
+                  </Button>
+                </div>
+              ) : myAttendanceVerification === 'pending' ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className="text-[12px] text-muted">
+                    Your attendance confirmation is waiting for admin verification.
+                  </p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={cancelAttendanceOnHike}
+                    loading={cancelOnHike.isPending}
+                  >
+                    Cancel Request
+                  </Button>
+                </div>
+              ) : myAttendanceVerification === 'rejected' ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className="text-[12px] text-muted">
+                    Your attendance request was not approved.
+                  </p>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => markOnHike.mutate(undefined)}
+                    loading={markOnHike.isPending}
+                  >
+                    I Was on This Hike
                   </Button>
                 </div>
               ) : (

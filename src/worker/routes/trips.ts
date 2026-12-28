@@ -962,23 +962,36 @@ trips.get('/', async (c) => {
     }
     if (items.length) {
       const ids = items.map((trip) => trip.id)
-      const [claimRows, markedTrips] = await Promise.all([
+      const [claimRows, markedTrips, verificationRows] = await Promise.all([
         db
           .prepare(
-            `SELECT trip_id, status FROM ascent_claims WHERE hiker_sub = ? AND trip_id IN (${ids.map(() => '?').join(', ')})`,
+            `SELECT trip_id, status FROM ascent_claims WHERE hiker_sub = ? AND request_type = 'hike_credit' AND trip_id IN (${ids.map(() => '?').join(', ')})`,
           )
           .bind(viewer, ...ids)
           .all<{ trip_id: string; status: string }>(),
         markedTripIds(db, viewer),
+        db
+          .prepare(
+            `SELECT trip_id, status FROM ascent_claims WHERE hiker_sub = ? AND request_type = 'attendance_verification' AND trip_id IN (${ids.map(() => '?').join(', ')})`,
+          )
+          .bind(viewer, ...ids)
+          .all<{ trip_id: string; status: string }>(),
       ])
       // `myClaim` must always be sent: an earlier request (or a pending one)
       // must not look like a click that did nothing.
       const claimByTrip = new Map(
         (claimRows.results ?? []).map((row) => [row.trip_id, row.status as AscentClaimStatus]),
       )
+      const verificationByTrip = new Map(
+        (verificationRows.results ?? []).map((row) => [row.trip_id, row.status]),
+      )
       for (const trip of items) {
         trip.myClaim = claimByTrip.get(trip.id) ?? null
         trip.myAttendance = markedTrips.has(trip.id)
+        const vStatus = verificationByTrip.get(trip.id)
+        trip.myAttendanceVerification = vStatus
+          ? (vStatus === 'accepted' || vStatus === 'approved' ? 'approved' : vStatus === 'rejected' ? 'rejected' : 'pending')
+          : null
       }
     }
     const countOf = (result: { results: unknown[] } | undefined) =>
@@ -1163,7 +1176,7 @@ trips.get('/:id', async (c) => {
       `SELECT c.hiker_sub AS sub, c.hiker_sub, c.status, c.created_at AS claim_created_at, c.reviewed_at, c.reviewed_by,
               h.name, h.hue, h.picture, h.avatar_key
        FROM ascent_claims c JOIN hikers h ON h.sub = c.hiker_sub
-       WHERE c.trip_id = ? ORDER BY c.created_at ASC`,
+       WHERE c.trip_id = ? AND (c.request_type = 'hike_credit' OR c.request_type IS NULL) ORDER BY c.created_at ASC`,
     )
     .bind(tripId)
     .all()
@@ -1188,6 +1201,17 @@ trips.get('/:id', async (c) => {
     .all()
   const markList = (markRows.results as Record<string, unknown>[]) ?? []
   const myAttendance = markList.some((row) => row.hiker_sub === viewer)
+  const myAttendanceVerificationRow = await db
+    .prepare(`SELECT status FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification'`)
+    .bind(tripId, viewer)
+    .first<{ status: string }>()
+  const myAttendanceVerification = myAttendanceVerificationRow
+    ? (myAttendanceVerificationRow.status === 'accepted' || myAttendanceVerificationRow.status === 'approved'
+        ? 'approved'
+        : myAttendanceVerificationRow.status === 'rejected'
+          ? 'rejected'
+          : 'pending')
+    : null
   const photos = photosRows.map((r) => ({
     id: r.id as string,
     src: `/api/gallery/file/${encodeURIComponent(r.id as string)}`,
@@ -1277,6 +1301,7 @@ trips.get('/:id', async (c) => {
     notes: visibleAttendees.map((r) => ({ sub: r.sub as string, note: (r.rsvp_note as string | null) ?? '' })),
     myClaim: (myClaimRow?.status as AscentClaimStatus | undefined) ?? null,
     myAttendance,
+    myAttendanceVerification,
     attendance: marksAdmin
       ? markList.map((row) => ({
           hiker: mapRef(row),
@@ -2150,7 +2175,7 @@ trips.post('/:id/claim', async (c) => {
   if (logged) return c.json({ error: 'This hike is already on your profile.' }, 409)
 
   const existing = await db
-    .prepare(`SELECT status FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ?`)
+    .prepare(`SELECT status FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'hike_credit'`)
     .bind(tripId, viewer)
     .first<{ status: string }>()
   if (existing && existing.status !== 'rejected') {
@@ -2161,17 +2186,17 @@ trips.post('/:id/claim', async (c) => {
   }
 
   const at = now()
-  await db
+      await db
     .prepare(
-      `INSERT INTO ascent_claims (id, trip_id, hiker_sub, status, note, created_at, reviewed_at, reviewed_by)
-       VALUES (?, ?, ?, 'pending', NULL, ?, NULL, NULL)
-       ON CONFLICT(trip_id, hiker_sub)
+      `INSERT INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+       VALUES (?, ?, ?, 'hike_credit', 'pending', NULL, ?, NULL, NULL)
+       ON CONFLICT(trip_id, hiker_sub, request_type)
        DO UPDATE SET status = 'pending', note = NULL, created_at = excluded.created_at, reviewed_at = NULL, reviewed_by = NULL`,
     )
     .bind(id(), tripId, viewer, at)
     .run()
   const claim = await db
-    .prepare(`SELECT id FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ?`)
+    .prepare(`SELECT id FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'hike_credit'`)
     .bind(tripId, viewer)
     .first<{ id: string }>()
   const hiker = await db.prepare(`SELECT name FROM hikers WHERE sub = ?`).bind(viewer).first<{ name: string }>()
@@ -2203,22 +2228,73 @@ trips.post('/:id/attendance', async (c) => {
   const viewer = c.get('user').sub
   const tripId = c.req.param('id')
   const trip = await db
-    .prepare(`SELECT id, meet_at FROM trips WHERE id = ?`)
+    .prepare(`SELECT id, meet_at, organizer_sub, under_18, supervision, min_age, max_age, status FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ id: string; meet_at: number }>()
+    .first<{ id: string; meet_at: number; organizer_sub: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null; status: string }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
   if (Number(trip.meet_at) >= now()) return c.json({ error: 'This hike has not happened yet.' }, 409)
-  const at = now()
-  await db
-    .prepare(`INSERT OR IGNORE INTO hike_attendance (id, trip_id, hiker_sub, created_at) VALUES (?, ?, ?, ?)`)
-    .bind(id(), tripId, viewer, at)
-    .run()
-  const row = await db
-    .prepare(`SELECT created_at FROM hike_attendance WHERE trip_id = ? AND hiker_sub = ?`)
+
+  // If already verified (leader or admin), report as attended.
+  const existingAttendance = await db
+    .prepare(`SELECT 1 AS ok FROM hike_attendance WHERE trip_id = ? AND hiker_sub = ?`)
     .bind(tripId, viewer)
-    .first<{ created_at: number }>()
-  return privateJson(c, { ok: true, myAttendance: true, createdAt: row ? Number(row.created_at) : at })
+    .first<{ ok: number }>()
+  if (existingAttendance) {
+    return privateJson(c, { ok: true, myAttendance: true, verificationStatus: 'approved' as const })
+  }
+
+  // Check for existing verification request.
+  const existingRequest = await db
+    .prepare(`SELECT id, status FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification'`)
+    .bind(tripId, viewer)
+    .first<{ id: string; status: string }>()
+  if (existingRequest) {
+    if (existingRequest.status === 'pending') {
+      return privateJson(c, { ok: true, myAttendance: false, verificationStatus: 'pending' as const })
+    }
+    if (existingRequest.status === 'accepted') {
+      return privateJson(c, { ok: true, myAttendance: true, verificationStatus: 'approved' as const })
+    }
+    // Rejected: allow resubmission by deleting the old rejected request.
+    await db
+      .prepare(`DELETE FROM ascent_claims WHERE id = ? AND status = 'rejected' AND request_type = 'attendance_verification'`)
+      .bind(existingRequest.id)
+      .run()
+  }
+
+  // Junior record block check.
+  const recordBlock = await juniorRecordBlock(db, viewer, trip)
+  if (recordBlock) {
+    return c.json({ error: recordBlock.error, message: recordBlock.message }, recordBlock.status as 403)
+  }
+
+  // Organiser cannot request attendance verification for their own hike.
+  if (trip.organizer_sub === viewer) {
+    return c.json({ error: 'You organised this hike, so it is already yours.' }, 400)
+  }
+
+  const at = now()
+  const requestId = id()
+  await db
+    .prepare(
+      `INSERT INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+       VALUES (?, ?, ?, 'attendance_verification', 'pending', NULL, ?, NULL, NULL)`,
+    )
+    .bind(requestId, tripId, viewer, at)
+    .run()
+  const hiker = await db.prepare(`SELECT name FROM hikers WHERE sub = ?`).bind(viewer).first<{ name: string }>()
+  await upsertRequestNotification(db, {
+    requestType: 'attendance_verification',
+    requestId,
+    type: 'attendance_verification_request',
+    title: 'New attendance verification request',
+    body: `${hiker?.name ?? 'A member'} asked to verify attendance for a hike.`,
+    status: 'pending',
+    createdAt: at,
+  })
+  return privateJson(c, { ok: true, myAttendance: false, verificationStatus: 'pending' as const })
 })
+
 
 /**
  * Cancel your own "I Was on This Hike" confirmation. The hiker is always the
@@ -2241,11 +2317,12 @@ trips.delete('/:id/attendance', async (c) => {
     .first<{ id: string; meet_at: number }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
   if (Number(trip.meet_at) >= now()) return c.json({ error: 'This hike has not happened yet.' }, 409)
-  const leaderMark = await db
+  // Verified attendance (leader or admin) cannot be cancelled by the member.
+  const verified = await db
     .prepare(`SELECT status FROM trip_attendance_status WHERE trip_id = ? AND hiker_sub = ?`)
     .bind(tripId, viewer)
     .first<{ status: string }>()
-  if (leaderMark && (leaderMark.status === 'present' || leaderMark.status === 'late')) {
+  if (verified && (verified.status === 'present' || verified.status === 'late')) {
     return c.json(
       {
         error: 'leader_verified',
@@ -2254,6 +2331,12 @@ trips.delete('/:id/attendance', async (c) => {
       409,
     )
   }
+  // Cancel pending verification request if it exists.
+  await db
+    .prepare(`DELETE FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification' AND status = 'pending'`)
+    .bind(tripId, viewer)
+    .run()
+  // Remove self-service attendance mark (but not leader-verified).
   await db
     .prepare(`DELETE FROM hike_attendance WHERE trip_id = ? AND hiker_sub = ?`)
     .bind(tripId, viewer)
@@ -2284,7 +2367,7 @@ export async function decidePastHikeClaim(
     .first<{ id: string; title: string; trail_id: string | null; meet_at: number; category: string | null; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip) return { ok: false, httpStatus: 404, error: 'Not found.' }
   const claim = await db
-    .prepare(`SELECT id, status FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ?`)
+    .prepare(`SELECT id, status FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'hike_credit'`)
     .bind(tripId, targetSub)
     .first<{ id: string; status: string }>()
   if (!claim) return { ok: false, httpStatus: 404, error: 'That hiker has not requested this hike.' }
@@ -2307,7 +2390,7 @@ export async function decidePastHikeClaim(
   const at = now()
   const reviewer = user.email?.trim().toLowerCase() || user.sub
   const changed = await db
-    .prepare(`UPDATE ascent_claims SET status = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ? AND status = 'pending'`)
+    .prepare(`UPDATE ascent_claims SET status = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ? AND request_type = 'hike_credit' AND status = 'pending'`)
     .bind(decision, at, reviewer, claim.id)
     .run()
   if (Number(changed.meta.changes ?? 0) !== 1) {
@@ -2372,6 +2455,113 @@ export async function decidePastHikeClaim(
   await recordAudit(db, {
     actor: user as never,
     action: approved ? 'trip.claim_accepted' : 'trip.claim_rejected',
+    targetType: 'trip',
+    targetId: tripId,
+    targetLabel: trip.title,
+    details: { hikerSub: targetSub, reviewer },
+  })
+  return { ok: true, status: decision, reviewedAt: at, reviewedBy: reviewer }
+}
+
+export type AttendanceVerificationDecision =
+  | { ok: true; status: 'accepted' | 'rejected'; reviewedAt: number; reviewedBy: string }
+  | { ok: false; httpStatus: number; error: string; message?: string }
+
+/**
+ * Admin or Master Admin decides a member's "I Was on This Hike" verification
+ * request. On approval, writes the verified attendance to hike_attendance and
+ * trip_attendance_status (present), so the hike counts toward Passport and
+ * badges according to existing rules. Leader-verified records are never
+ * overwritten.
+ */
+export async function decideAttendanceVerification(
+  db: D1Database,
+  _env: Env,
+  user: { sub: string; email?: string | null },
+  tripId: string,
+  targetSub: string,
+  decision: 'accepted' | 'rejected',
+): Promise<AttendanceVerificationDecision> {
+  const trip = await db
+    .prepare(`SELECT id, title, under_18, supervision, min_age, max_age FROM trips WHERE id = ?`)
+    .bind(tripId)
+    .first<{ id: string; title: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
+  if (!trip) return { ok: false, httpStatus: 404, error: 'Not found.' }
+  const request = await db
+    .prepare(`SELECT id, status FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification'`)
+    .bind(tripId, targetSub)
+    .first<{ id: string; status: string }>()
+  if (!request) return { ok: false, httpStatus: 404, error: 'That hiker has not requested this hike.' }
+  if (request.status !== 'pending') {
+    return {
+      ok: false,
+      httpStatus: 409,
+      error: 'already_reviewed',
+      message: `This request was already ${request.status === 'accepted' ? 'approved' : 'rejected'}.`,
+    }
+  }
+  if (decision === 'accepted') {
+    const recordBlock = await juniorRecordBlock(db, targetSub, trip)
+    if (recordBlock) {
+      return { ok: false, httpStatus: recordBlock.status as number, error: recordBlock.error, message: recordBlock.message }
+    }
+  }
+
+  const at = now()
+  const reviewer = user.email?.trim().toLowerCase() || user.sub
+  const changed = await db
+    .prepare(`UPDATE ascent_claims SET status = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ? AND request_type = 'attendance_verification' AND status = 'pending'`)
+    .bind(decision, at, reviewer, request.id)
+    .run()
+  if (Number(changed.meta.changes ?? 0) !== 1) {
+    return { ok: false, httpStatus: 409, error: 'already_reviewed', message: 'Another Admin already reviewed this request.' }
+  }
+
+  if (decision === 'accepted') {
+    // Write verified attendance to hike_attendance (INSERT OR IGNORE to prevent duplicates)
+    await db
+      .prepare(`INSERT OR IGNORE INTO hike_attendance (id, trip_id, hiker_sub, created_at) VALUES (?, ?, ?, ?)`)
+      .bind(id(), tripId, targetSub, at)
+      .run()
+    // Write to trip_attendance_status with present status (admin-verified),
+    // but NEVER overwrite or remove an existing leader-verified record.
+    const existingStatus = await db
+      .prepare(`SELECT status FROM trip_attendance_status WHERE trip_id = ? AND hiker_sub = ?`)
+      .bind(tripId, targetSub)
+      .first<{ status: string }>()
+    if (!existingStatus) {
+      await db
+        .prepare(
+          `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at)
+           VALUES (?, ?, 'present', ?, ?, ?, ?)`,
+        )
+        .bind(tripId, targetSub, 'Admin-verified attendance', reviewer, at, at)
+        .run()
+    }
+  }
+
+  const approved = decision === 'accepted'
+  await upsertRequestNotification(db, {
+    requestType: 'attendance_verification',
+    requestId: request.id,
+    type: 'attendance_verification_request',
+    status: approved ? 'approved' : 'rejected',
+    title: approved ? 'Attendance verification approved' : 'Attendance verification rejected',
+    body: `"${trip.title}" attendance was ${approved ? 'approved' : 'rejected'} by ${reviewer}.`,
+  })
+  await createNotification(db, {
+    recipientSub: targetSub,
+    recipientRole: 'member',
+    type: approved ? 'attendance_verified' : 'attendance_rejected',
+    title: approved ? 'Attendance verified' : 'Attendance not verified',
+    body: approved
+      ? `Your attendance for "${trip.title}" has been verified.`
+      : `Your attendance request for "${trip.title}" was not approved.`,
+    link: `/schedule/${encodeURIComponent(tripId)}`,
+  })
+  await recordAudit(db, {
+    actor: user as never,
+    action: approved ? 'trip.attendance_verified' : 'trip.attendance_rejected',
     targetType: 'trip',
     targetId: tripId,
     targetLabel: trip.title,

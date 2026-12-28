@@ -232,12 +232,13 @@ const SCHEMA = [
     id TEXT PRIMARY KEY,
     trip_id TEXT NOT NULL,
     hiker_sub TEXT NOT NULL,
+    request_type TEXT NOT NULL DEFAULT 'hike_credit',
     status TEXT NOT NULL DEFAULT 'pending',
     note TEXT,
     created_at INTEGER NOT NULL,
     reviewed_at INTEGER,
     reviewed_by TEXT,
-    UNIQUE(trip_id, hiker_sub)
+    UNIQUE(trip_id, hiker_sub, request_type)
   )`,
   `CREATE TABLE IF NOT EXISTS rsvps (
     id TEXT PRIMARY KEY,
@@ -1563,6 +1564,7 @@ const POTM_ALTERS = [
 // new columns on their next start.
 const CLAIM_ALTERS = [
   `ALTER TABLE ascent_claims ADD COLUMN reviewed_by TEXT`,
+  `ALTER TABLE ascent_claims ADD COLUMN request_type TEXT NOT NULL DEFAULT 'hike_credit'`,
 ]
 
 const NOTIFICATION_ALTERS = [
@@ -1688,6 +1690,78 @@ export async function migrateRamblerEditionYear(db: D1Database): Promise<void> {
   ])
 }
 
+/** Whether ascent_claims already has a UNIQUE constraint covering (trip_id, hiker_sub, request_type). */
+async function ascentClaimsHasCompositeUnique(db: D1Database): Promise<boolean> {
+  const indexes = await db
+    .prepare(`PRAGMA index_list('ascent_claims')`)
+    .all<{ name: string; unique: number }>()
+  for (const index of indexes.results ?? []) {
+    if (Number(index.unique) !== 1) continue
+    const name = String(index.name).replace(/'/g, "''")
+    const columns = await db.prepare(`PRAGMA index_info('${name}')`).all<{ name: string }>()
+    const names = (columns.results ?? []).map((column) => column.name)
+    if (names.includes('trip_id') && names.includes('hiker_sub') && names.includes('request_type')) return true
+  }
+  return false
+}
+
+/** Rebuilds ascent_claims with a composite UNIQUE(trip_id, hiker_sub, request_type) when an older database still has UNIQUE(trip_id, hiker_sub). */
+export async function migrateAscentClaimsCompositeUnique(db: D1Database): Promise<void> {
+  if (await ascentClaimsHasCompositeUnique(db)) return
+  const columns = await db.prepare(`PRAGMA table_info('ascent_claims')`).all<{ name: string }>()
+  const names = (columns.results ?? []).map((column) => column.name)
+  const required = ['id', 'trip_id', 'hiker_sub', 'status', 'note', 'created_at', 'reviewed_at', 'reviewed_by']
+  if (required.some((name) => !names.includes(name))) {
+    throw new Error('ascent_claims is missing required columns; refusing to rebuild it')
+  }
+  // request_type may have been added at the end by an ALTER; default to 'hike_credit'.
+  await db.batch([
+    db.prepare(
+      `CREATE TABLE ascent_claims_new (
+        id TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL,
+        hiker_sub TEXT NOT NULL,
+        request_type TEXT NOT NULL DEFAULT 'hike_credit',
+        status TEXT NOT NULL DEFAULT 'pending',
+        note TEXT,
+        created_at INTEGER NOT NULL,
+        reviewed_at INTEGER,
+        reviewed_by TEXT,
+        UNIQUE(trip_id, hiker_sub, request_type)
+      )`,
+    ),
+    db.prepare(
+      `INSERT INTO ascent_claims_new (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+       SELECT id, trip_id, hiker_sub, COALESCE(request_type, 'hike_credit'), status, note, created_at, reviewed_at, reviewed_by
+       FROM ascent_claims`,
+    ),
+    db.prepare(`DROP TABLE ascent_claims`),
+    db.prepare(`ALTER TABLE ascent_claims_new RENAME TO ascent_claims`),
+  ])
+}
+
+/** Copies rows from the legacy attendance_verification_requests table into ascent_claims (request_type='attendance_verification') and drops the legacy table. */
+export async function migrateAttendanceVerificationIntoAscentClaims(db: D1Database): Promise<void> {
+  const tables = await db
+    .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'attendance_verification_requests'`)
+    .all<{ name: string }>()
+  if (!tables.results || tables.results.length === 0) return
+  try {
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+         SELECT id, trip_id, hiker_sub, 'attendance_verification', status, NULL, created_at, reviewed_at, reviewed_by
+         FROM attendance_verification_requests`,
+      )
+      .run()
+  } catch (error) {
+    // If the composite unique constraint is not in place yet, fall back to
+    // dropping conflicting rows is not acceptable; rethrow.
+    throw error
+  }
+  await db.prepare(`DROP TABLE attendance_verification_requests`).run()
+}
+
 async function runSchema(db: D1Database): Promise<void> {
   await db.batch(SCHEMA.map((sql) => db.prepare(sql)))
   await migrateRamblerEditionYear(db)
@@ -1714,6 +1788,19 @@ async function runSchema(db: D1Database): Promise<void> {
       const message = error instanceof Error ? error.message : String(error)
       if (!/duplicate column name/i.test(message)) throw error
     }
+  }
+  // Migrate legacy ascent_claims to include request_type and composite unique constraint.
+  try {
+    await migrateAscentClaimsCompositeUnique(db)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!/duplicate column name/i.test(message)) throw error
+  }
+  try {
+    await migrateAttendanceVerificationIntoAscentClaims(db)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!/duplicate column name/i.test(message)) throw error
   }
   // Backfill the new multi-select terrain column from the old single value,
   // once, so older trails keep their original terrain text.

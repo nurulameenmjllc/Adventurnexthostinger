@@ -632,8 +632,8 @@ export async function claimWaitlistPlace(tripId: string): Promise<void> {
   await api(`/trips/${encodeURIComponent(tripId)}/waitlist/claim`, { method: 'POST', json: {} })
 }
 
-/** Mark that you were on this hike. One mark per member; a repeat tap keeps the first time. */
-export async function markAttendance(tripId: string): Promise<{ ok: boolean; myAttendance: boolean; createdAt: number }> {
+/** Request attendance verification for a past hike. Creates a pending request that an admin reviews. */
+export async function markAttendance(tripId: string): Promise<{ ok: boolean; myAttendance: boolean; createdAt?: number; verificationStatus?: 'pending' | 'approved' | 'rejected' }> {
   return api(`/trips/${encodeURIComponent(tripId)}/attendance`, { method: 'POST', json: {} })
 }
 

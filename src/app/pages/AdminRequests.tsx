@@ -97,6 +97,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
   const decide = useMutation({
     mutationFn: async ({ item, action }: { item: AdminRequestItem; action: 'approve' | 'reject' }) => {
       if (item.type === 'hike_credit') return decideAdminRequest('hike_credit', item.id, action)
+      if (item.type === 'attendance_verification') return decideAdminRequest('attendance_verification', item.id, action)
       if (item.type === 'join_request') {
         if (!item.member?.sub) throw new Error('This request has no member record.')
         return setLeaderAttendee(item.record.id, item.member.sub, action === 'approve' ? 'accepted' : 'rejected')
