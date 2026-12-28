@@ -22,21 +22,44 @@ Do not use your admin account for these checks.
 2. Confirm `I Was on This Hike` is visible.
 3. Tap `I Was on This Hike`.
 4. Reload the page.
-5. Confirm the button now shows `Marked — undo`.
-6. Open the hike detail page.
-7. Confirm the marked state is still correct.
-8. Confirm no list of other members who marked the hike is visible.
-9. Check the page data for the same hike:
-   - `myAttendance` must be `true` after marking.
+5. Confirm the waiting message is shown:
+   `Your attendance confirmation is waiting for admin verification.`
+   with a `Cancel Request` button.
+6. Check the page data for the same hike while the request is pending:
+   - `myAttendance` must be `false`.
+   - `myAttendanceVerification` must be `'pending'`.
    - `attendance` must be `null`.
    - `attendance` must not contain names or times for non-admin members.
-10. Tap undo.
-11. Reload the page.
-12. Confirm the unmarked state is correct.
+7. Confirm the hike does not count toward Passport, badges, or attendance
+   statistics yet. Attendance is written only after an admin approves.
+8. Ask an admin to approve the request in
+   Admin Panel → Requests & Notifications. Open the hike page and reload.
+9. Confirm the page now shows `Already confirmed your participation` with a
+   `Cancel Confirmation` button.
+10. Check the page data again:
+    - `myAttendance` must be `true`.
+    - `myAttendanceVerification` must be `'approved'`.
+    - `attendance` must still be `null` for non-admin members.
+11. Confirm the hike now counts toward Passport, badges, and attendance
+    statistics.
+12. Also check a second pending request:
+    - Tap `I Was on This Hike` on another completed hike.
+    - Reload and confirm the waiting message and `Cancel Request` are shown.
+    - Tap `Cancel Request` and reload.
+    - Confirm the `I Was on This Hike` button is shown again, and the request is
+      gone from the admin request list.
+13. Check a rejected request:
+    - Tap `I Was on This Hike` on a completed hike.
+    - Ask an admin to reject the request.
+    - Reload and confirm the page shows
+      `Your attendance request was not approved.`
+      with the `I Was on This Hike` button so the member can ask again.
+    - Confirm `myAttendance` is still `false` and the hike does not count.
+14. Confirm no list of other members who marked the hike is visible.
 
 ## Cleanup
 
-- Undo test marks after each check.
+- Cancel pending test requests after each check. Existing verified attendance cannot be cancelled by the member; remove it through the normal admin tools.
 - Remove test RSVPs, claims, logs, photos, and comments created by the test account.
 - Delete the test hiker profile when the test account is no longer needed.
   Deleting the profile removes its logs, sign-ups, marks, and files through the
