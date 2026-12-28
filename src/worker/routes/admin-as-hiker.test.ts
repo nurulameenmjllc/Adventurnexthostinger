@@ -283,15 +283,27 @@ describe('Admin and Master Admin receive the same hiker treatment as an ordinary
             .prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = ? AND hiker_sub = ?`)
             .get(pastId, USERS[role].sub) as { n: number }).n,
         )
+      const countPending = () =>
+        Number(
+          (db
+            .prepare(
+              `SELECT COUNT(*) AS n FROM ascent_claims
+               WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification' AND status = 'pending'`,
+            )
+            .get(pastId, USERS[role].sub) as { n: number }).n,
+        )
       const afterConfirm = countMarks()
+      const pendingAfterConfirm = countPending()
 
       const cancel = await request(role, `/api/trips/${pastId}/attendance`, 'DELETE')
       expect(cancel.status).toBe(200)
       const afterCancel = countMarks()
+      const pendingAfterCancel = countPending()
 
       const reconfirm = await request(role, `/api/trips/${pastId}/attendance`, 'POST', {})
       expect(reconfirm.status).toBe(200)
       const afterReconfirm = countMarks()
+      const pendingAfterReconfirm = countPending()
 
       // The organiser verifies the member as Present through the leader route.
       const verify = await request('organizer', `/api/leader/hikes/${pastId}/attendance`, 'POST', {
@@ -335,10 +347,13 @@ describe('Admin and Master Admin receive the same hiker treatment as an ordinary
         role,
         confirmed: confirm.status,
         afterConfirm,
+        pendingAfterConfirm,
         cancelled: cancel.status,
         afterCancel,
+        pendingAfterCancel,
         reconfirmed: reconfirm.status,
         afterReconfirm,
+        pendingAfterReconfirm,
         verified: verified.status,
         rsvpVerified: rsvpVerified.status,
         blockedAttendanceCancel: blockedAttendanceCancel.status,
@@ -356,11 +371,14 @@ describe('Admin and Master Admin receive the same hiker treatment as an ordinary
       roles.map((role) => ({
         role,
         confirmed: 200,
-        afterConfirm: 1,
+        afterConfirm: 0,
+        pendingAfterConfirm: 1,
         cancelled: 200,
         afterCancel: 0,
+        pendingAfterCancel: 0,
         reconfirmed: 200,
-        afterReconfirm: 1,
+        afterReconfirm: 0,
+        pendingAfterReconfirm: 1,
         verified: 'present',
         rsvpVerified: 'checked_in',
         blockedAttendanceCancel: 409,

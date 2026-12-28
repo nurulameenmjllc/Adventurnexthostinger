@@ -235,6 +235,84 @@ describe('Admin Requests & Notifications Centre', () => {
     ).toBe(true)
   })
 
+  it('lets Admin and Master Admin retrieve one pending attendance request and removes it after cancellation', async () => {
+    expect((await submitAttendance('amina', 'past-1', ENV, background().executionCtx)).status).toBe(200)
+    const id = attendanceRequestId('past-1', 'amina')
+
+    for (const user of [admin, master]) {
+      const centre = await getCentre(user, '?status=pending&type=attendance_verification')
+      expect(centre.status).toBe(200)
+      expect(centre.body.items).toMatchObject([
+        { type: 'attendance_verification', id, status: 'pending', canApprove: true },
+      ])
+      expect(centre.body.items).toHaveLength(1)
+    }
+
+    const cancelled = await request(member, '/api/trips/past-1/attendance', {
+      method: 'DELETE',
+      headers: ORIGIN,
+    })
+    expect(cancelled.status).toBe(200)
+
+    for (const user of [admin, master]) {
+      const centre = await getCentre(user, '?status=pending&type=attendance_verification')
+      expect(centre.body.items).toHaveLength(0)
+      expect(centre.body.notifications.some((entry: any) => entry.requestId === id)).toBe(false)
+    }
+  })
+
+  it('filters attendance requests by status and type combinations and hides orphan attendance notifications', async () => {
+    pastHike('past-3')
+    expect((await submitAttendance('amina', 'past-1', ENV, background().executionCtx)).status).toBe(200)
+    expect((await submitAttendance('amina', 'past-2', ENV, background().executionCtx)).status).toBe(200)
+    expect((await submitAttendance('amina', 'past-3', ENV, background().executionCtx)).status).toBe(200)
+    const pendingId = attendanceRequestId('past-1', 'amina')
+    const rejectedId = attendanceRequestId('past-2', 'amina')
+    const approvedId = attendanceRequestId('past-3', 'amina')
+    expect((await decideVerification(rejectedId, { action: 'reject' })).status).toBe(200)
+    expect((await decideVerification(approvedId, { action: 'approve' })).status).toBe(200)
+    run(
+      `INSERT INTO achievements (id, author_sub, title, category, status, created_at, updated_at)
+       VALUES ('story-filter', 'amina', 'Filter Story', 'hiking_memories', 'pending', ?, ?)`,
+      Date.now(),
+      Date.now(),
+    )
+    // A stale notification whose request row is gone must not appear in the centre.
+    run(
+      `INSERT INTO notifications (id, recipient_sub, recipient_role, type, title, body, link, created_at, request_type, request_id, request_status, resolved_at)
+       VALUES ('req:attendance_verification:orphan', 'admins', 'admin', 'attendance_verification_request', 'Orphan request', '', '', ?, 'attendance_verification', 'orphan', 'pending', NULL)`,
+      Date.now(),
+    )
+
+    const allAttendance = await getCentre(admin, '?type=attendance_verification')
+    expect(allAttendance.body.items.map((entry: any) => `${entry.status}:${entry.id}`).sort()).toEqual(
+      [`approved:${approvedId}`, `pending:${pendingId}`, `rejected:${rejectedId}`].sort(),
+    )
+    expect(allAttendance.body.notifications.every((entry: any) => entry.requestType === 'attendance_verification')).toBe(true)
+    expect(allAttendance.body.notifications.some((entry: any) => entry.requestId === 'orphan')).toBe(false)
+
+    const pendingAttendance = await getCentre(admin, '?status=pending&type=attendance_verification')
+    expect(pendingAttendance.body.items.map((entry: any) => entry.id)).toEqual([pendingId])
+    expect(pendingAttendance.body.notifications.some((entry: any) => entry.requestId === 'orphan')).toBe(false)
+    expect(pendingAttendance.body.notifications.every((entry: any) => entry.requestStatus === 'pending')).toBe(true)
+
+    const approvedAttendance = await getCentre(admin, '?status=approved&type=attendance_verification')
+    expect(approvedAttendance.body.items.map((entry: any) => entry.id)).toEqual([approvedId])
+    expect(approvedAttendance.body.notifications.every((entry: any) => entry.requestStatus === 'approved')).toBe(true)
+
+    const rejectedAttendance = await getCentre(admin, '?status=rejected&type=attendance_verification')
+    expect(rejectedAttendance.body.items.map((entry: any) => entry.id)).toEqual([rejectedId])
+    expect(rejectedAttendance.body.notifications.every((entry: any) => entry.requestStatus === 'rejected')).toBe(true)
+
+    const resolvedAttendance = await getCentre(admin, '?status=resolved&type=attendance_verification')
+    expect(resolvedAttendance.body.items).toHaveLength(0)
+
+    const pendingAllTypes = await getCentre(admin, '?status=pending')
+    expect(pendingAllTypes.body.items.some((entry: any) => entry.id === pendingId)).toBe(true)
+    expect(pendingAllTypes.body.items.some((entry: any) => entry.type === 'achievement' && entry.id === 'story-filter')).toBe(true)
+    expect(pendingAllTypes.body.items.some((entry: any) => entry.id === approvedId || entry.id === rejectedId)).toBe(false)
+  })
+
   it('lets an admin resolve a general notification and keeps it in history', async () => {
     run(
       `INSERT INTO notifications (id, recipient_sub, recipient_role, type, title, body, link, created_at)
@@ -551,6 +629,124 @@ describe('revoking or correcting an approved attendance verification', () => {
         n: number
       }).n,
     ).toBe(0)
+  })
+})
+
+describe('approval and rejection decisions', () => {
+  it('approves without a completed marker, records the reviewer, and updates Passport and Hall', async () => {
+    const at = Date.now()
+    run(
+      `INSERT INTO hall_milestones (key, category, label, threshold, sort, active, updated_at)
+       VALUES ('hikes-approval-test', 'hikes', 'First Verified Hike', 1, 0, 1, ?)`,
+      at,
+    )
+    expect((await submitAttendance('amina', 'past-1', ENV, background().executionCtx)).status).toBe(200)
+    const id = attendanceRequestId('past-1', 'amina')
+
+    const response = await decideVerification(id, { action: 'approve' }, master)
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as { status: string; reviewedBy: string; reviewedAt: number }
+    expect(body).toMatchObject({ status: 'approved', reviewedBy: 'master@example.com' })
+    expect(body.reviewedAt).toBeGreaterThan(0)
+
+    const claim = db
+      .prepare(`SELECT status, note, reviewed_at, reviewed_by FROM ascent_claims WHERE id = ?`)
+      .get(id) as { status: string; note: string | null; reviewed_at: number; reviewed_by: string }
+    expect(claim).toMatchObject({ status: 'accepted', note: null, reviewed_by: 'master@example.com' })
+    expect(claim.reviewed_at).toBeGreaterThan(0)
+    const mark = db
+      .prepare(`SELECT status, source, recorded_by, recorded_at FROM trip_attendance_status WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`)
+      .get() as { status: string; source: string; recorded_by: string; recorded_at: number }
+    expect(mark).toMatchObject({ status: 'present', source: 'attendance_verification', recorded_by: 'master@example.com' })
+    expect(mark.recorded_at).toBeGreaterThan(0)
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get() as { n: number }).n,
+    ).toBe(1)
+
+    // Passport counts the approved attendance even though the trip has no completed marker.
+    expect(
+      (db.prepare(`SELECT completed_at FROM trips WHERE id = 'past-1'`).get() as { completed_at: number | null }).completed_at,
+    ).toBeNull()
+    const passportData = await loadPassport(sqliteD1(db), 'amina')
+    expect(passportData.stats.hikes).toBe(1)
+    expect(passportData.stats.distanceKm).toBe(8)
+    expect(passportData.hikes.some((hike) => hike.tripId === 'past-1' && hike.source === 'attendance')).toBe(true)
+    expect(passportData.badges.some((badge) => badge.key === 'first-hike' && badge.earnedOn !== null)).toBe(true)
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hall_recognitions WHERE member_sub = 'amina' AND award_key = 'hikes-approval-test'`).get() as { n: number }).n,
+    ).toBe(1)
+
+    // A second decision is refused and the approval did not duplicate attendance.
+    const again = await decideVerification(id, { action: 'approve' })
+    expect(again.status).toBe(409)
+    expect(((await again.json()) as { error: string }).error).toBe('already_reviewed')
+    const tap = await submitAttendance('amina', 'past-1', ENV, background().executionCtx)
+    expect(tap.status).toBe(200)
+    expect(await tap.json()).toMatchObject({ ok: true, myAttendance: true, verificationStatus: 'approved' })
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE trip_id = 'past-1' AND hiker_sub = 'amina' AND request_type = 'attendance_verification'`).get() as { n: number }).n,
+    ).toBe(1)
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get() as { n: number }).n,
+    ).toBe(1)
+
+    const detail = await request(member, '/api/trips/past-1', {}, background().executionCtx)
+    expect(await detail.json()).toMatchObject({ myAttendance: true, myAttendanceVerification: 'approved' })
+  })
+
+  it('rejects without verified attendance and records the reviewer, timestamp and member status', async () => {
+    expect((await submitAttendance('amina', 'past-1', ENV, background().executionCtx)).status).toBe(200)
+    const id = attendanceRequestId('past-1', 'amina')
+
+    const response = await decideVerification(
+      id,
+      { action: 'reject', reason: 'Not on the roster' },
+      master,
+    )
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as { status: string; reviewedBy: string; reviewedAt: number }
+    expect(body).toMatchObject({ status: 'rejected', reviewedBy: 'master@example.com' })
+    expect(body.reviewedAt).toBeGreaterThan(0)
+
+    const claim = db
+      .prepare(`SELECT status, note, reviewed_at, reviewed_by FROM ascent_claims WHERE id = ?`)
+      .get(id) as { status: string; note: string | null; reviewed_at: number; reviewed_by: string }
+    expect(claim).toMatchObject({ status: 'rejected', note: 'Not on the roster', reviewed_by: 'master@example.com' })
+    expect(claim.reviewed_at).toBeGreaterThan(0)
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get() as { n: number }).n,
+    ).toBe(0)
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM trip_attendance_status WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get() as { n: number }).n,
+    ).toBe(0)
+    expect((await loadPassport(sqliteD1(db), 'amina')).stats.hikes).toBe(0)
+
+    const detail = await request(member, '/api/trips/past-1', {}, background().executionCtx)
+    expect(await detail.json()).toMatchObject({
+      myAttendance: false,
+      myAttendanceVerification: 'rejected',
+      myAttendanceVerificationReason: 'Not on the roster',
+    })
+  })
+
+  it('keeps leader-verified Late attendance when approving', async () => {
+    pastHike('past-3')
+    const at = Date.now()
+    run(
+      `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at, source)
+       VALUES ('past-3', 'amina', 'late', NULL, 'organizer', ?, ?, 'leader')`,
+      at,
+      at,
+    )
+    expect((await submitAttendance('amina', 'past-3', ENV, background().executionCtx)).status).toBe(200)
+    const id = attendanceRequestId('past-3', 'amina')
+    expect((await decideVerification(id, { action: 'approve' })).status).toBe(200)
+    expect(
+      db.prepare(`SELECT status, source, recorded_by FROM trip_attendance_status WHERE trip_id = 'past-3' AND hiker_sub = 'amina'`).get(),
+    ).toMatchObject({ status: 'late', source: 'leader', recorded_by: 'organizer' })
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = 'past-3' AND hiker_sub = 'amina'`).get() as { n: number }).n,
+    ).toBe(1)
   })
 })
 

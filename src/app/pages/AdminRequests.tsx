@@ -52,7 +52,6 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
   const toast = useToast()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { data, isLoading, error } = useAdminRequestCentre(true)
 
   const statusParam = searchParams.get('status')
   const statusFilter: StatusFilter =
@@ -63,6 +62,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
   const typeFilter: AdminRequestType | 'all' =
     typeParam && (ADMIN_REQUEST_TYPES as string[]).includes(typeParam) ? (typeParam as AdminRequestType) : 'all'
   const selectedKey = searchParams.get('request')
+  const { data, isLoading, error } = useAdminRequestCentre(true, { status: statusFilter, type: typeFilter })
 
   const [showDetails, setShowDetails] = useState<string | null>(selectedKey)
   const [changeKey, setChangeKey] = useState<string | null>(null)
@@ -81,11 +81,17 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
     }
   }, [selectedKey])
 
-  const updateParam = (key: string, value: string | null) => {
+  const updateParam = (key: string, value: string | null, clearRequest = false) => {
     const next = new URLSearchParams(searchParams)
+    if (clearRequest) next.delete('request')
     if (!value || value === 'all') next.delete(key)
     else next.set(key, value)
     setSearchParams(next, { replace: true })
+  }
+
+  const updateFilter = (key: 'status' | 'type', value: string | null) => {
+    setShowDetails(null)
+    updateParam(key, value, true)
   }
 
   const invalidate = async () => {
@@ -643,7 +649,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
                     key={filter.key}
                     type="button"
                     aria-pressed={statusFilter === filter.key}
-                    onClick={() => updateParam('status', filter.key)}
+                    onClick={() => updateFilter('status', filter.key)}
                     className={cx(
                       'inline-flex h-8 items-center rounded-control border px-2.5 text-[12px] font-medium transition-colors',
                       statusFilter === filter.key
@@ -661,7 +667,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
               <Select
                 className="mt-1.5 h-9 w-full"
                 value={typeFilter}
-                onChange={(event) => updateParam('type', event.target.value)}
+                onChange={(event) => updateFilter('type', event.target.value)}
                 aria-label="Filter by request type"
               >
                 <option value="all">All request types</option>

@@ -72,4 +72,53 @@ describe('ascent_claims history migration', () => {
     await ensureSchema(sqliteD1(db))
     expect((db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims`).get() as { n: number }).n).toBe(4)
   })
+
+  it('recovers old self-confirmations for review, keeps leader marks and removes orphan notifications', async () => {
+    const db = new DatabaseSync(':memory:')
+    await ensureSchema(sqliteD1(db))
+    const now = Date.now()
+    const past = now - 86_400_000
+    db.exec(`INSERT INTO hikers (sub, name, hue, email, created_at, updated_at) VALUES
+      ('amina', 'Amina Hiker', 140, 'amina@example.com', ${now}, ${now}),
+      ('leader', 'Leader Hiker', 140, 'leader@example.com', ${now}, ${now})`)
+    db.exec(`INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, capacity, status, approval_required, created_at, updated_at) VALUES
+      ('old-self', '', 'organizer', 'Old Self Hike', 'hike', ${past}, ${past + 3_600_000}, 10, 'open', 0, ${past}, ${past}),
+      ('leader-mark', '', 'organizer', 'Leader Mark Hike', 'hike', ${past}, ${past + 3_600_000}, 10, 'open', 0, ${past}, ${past})`)
+    db.exec(`INSERT INTO hike_attendance (id, trip_id, hiker_sub, created_at) VALUES
+      ('old-self-mark', 'old-self', 'amina', 12345),
+      ('leader-mark-row', 'leader-mark', 'amina', 23456)`)
+    db.exec(`INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at, source)
+      VALUES ('leader-mark', 'amina', 'present', 'Leader verified', 'leader', ${now}, ${now}, 'leader')`)
+    db.exec(`INSERT INTO notifications (id, recipient_sub, recipient_role, type, title, body, link, created_at, request_type, request_id, request_status)
+      VALUES ('req:attendance_verification:gone', 'admins', 'admin', 'attendance_verification_request', 'Old request', '', '', ${now}, 'attendance_verification', 'gone', 'pending')`)
+
+    await ensureSchema(sqliteD1(db))
+
+    const recovered = db
+      .prepare(`SELECT id, status, created_at FROM ascent_claims WHERE request_type = 'attendance_verification'`)
+      .all() as { id: string; status: string; created_at: number }[]
+    expect(recovered).toEqual([{ id: 'recovered-attendance:old-self-mark', status: 'pending', created_at: 12345 }])
+    // The old unverified mark is gone, so approval is required before it counts.
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE id = 'old-self-mark'`).get() as { n: number }).n,
+    ).toBe(0)
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE id = 'leader-mark-row'`).get() as { n: number }).n,
+    ).toBe(1)
+    expect(
+      (db.prepare(`SELECT status FROM trip_attendance_status WHERE trip_id = 'leader-mark' AND hiker_sub = 'amina'`).get() as { status: string }).status,
+    ).toBe('present')
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM notifications WHERE id = 'req:attendance_verification:recovered-attendance:old-self-mark'`).get() as { n: number }).n,
+    ).toBe(1)
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM notifications WHERE id = 'req:attendance_verification:gone'`).get() as { n: number }).n,
+    ).toBe(0)
+
+    // A second pass does not create another request.
+    await ensureSchema(sqliteD1(db))
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE request_type = 'attendance_verification'`).get() as { n: number }).n,
+    ).toBe(1)
+  })
 })

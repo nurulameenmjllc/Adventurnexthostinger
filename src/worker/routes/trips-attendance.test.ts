@@ -578,6 +578,24 @@ describe('DELETE /api/trips/:id/attendance', () => {
     expect(markCount('cancel-own')).toBe(2)
   })
 
+  it('removes the shared admin notification when a pending request is cancelled', async () => {
+    hike('cancel-notify', 5, Date.now() - DAY_MS)
+    expect((await mark(REQUESTER, 'cancel-notify')).status).toBe(200)
+    const claimId = (
+      db.prepare(`SELECT id FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification'`).get('cancel-notify', REQUESTER) as { id: string }
+    ).id
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM notifications WHERE id = ?`).get(`req:attendance_verification:${claimId}`) as { n: number }).n,
+    ).toBe(1)
+
+    const response = await cancel(REQUESTER, 'cancel-notify')
+    expect(response.status).toBe(200)
+    expect(markCount('cancel-notify', REQUESTER)).toBe(0)
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM notifications WHERE id = ?`).get(`req:attendance_verification:${claimId}`) as { n: number }).n,
+    ).toBe(0)
+  })
+
   it('cannot cancel another member request, even when a target is supplied', async () => {
     hike('cancel-other', 5, Date.now() - DAY_MS)
     expect((await mark(REQUESTER, 'cancel-other')).status).toBe(200)

@@ -480,7 +480,7 @@ export function Passport() {
                 <p className="mt-0.5 text-[11.5px] text-faint">
                   {hike.region ?? 'Region not recorded'} · {hike.distanceKm === null ? 'distance not recorded' : `${hike.distanceKm} km`}
                   {hike.elevationM !== null ? ` · ${hike.elevationM} m up` : ''}
-                  {hike.source === 'attendance' ? ' · marked on a completed hike' : ''}
+                  {hike.source === 'attendance' ? ' · verified attendance' : ''}
                 </p>
               </li>
             ))}

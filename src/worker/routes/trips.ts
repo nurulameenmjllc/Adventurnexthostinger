@@ -2377,7 +2377,18 @@ trips.delete('/:id/attendance', async (c) => {
       409,
     )
   }
-  // Cancel pending verification request if it exists.
+  // Cancel pending verification request and its shared admin notification.
+  await db
+    .prepare(
+      `DELETE FROM notifications
+       WHERE request_type = 'attendance_verification'
+         AND request_id IN (
+           SELECT id FROM ascent_claims
+           WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification' AND status = 'pending'
+         )`,
+    )
+    .bind(tripId, viewer)
+    .run()
   await db
     .prepare(`DELETE FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification' AND status = 'pending'`)
     .bind(tripId, viewer)
@@ -2598,14 +2609,7 @@ export async function decideAttendanceVerification(
       .prepare(`SELECT status, note, source FROM trip_attendance_status WHERE trip_id = ? AND hiker_sub = ?`)
       .bind(tripId, targetSub)
       .first<{ status: string; note: string | null; source: string | null }>()
-    const adminRecord =
-      existingStatus &&
-      (existingStatus.source === 'attendance_verification' ||
-        (!existingStatus.source && existingStatus.note === 'Admin-verified attendance'))
-    const leaderPresent =
-      existingStatus &&
-      (existingStatus.status === 'present' || existingStatus.status === 'late') &&
-      !adminRecord
+    const leaderPresent = isCountingMark(existingStatus) && !isAdminVerifiedMark(existingStatus)
     if (!leaderPresent) {
       await db
         .prepare(
@@ -2618,6 +2622,10 @@ export async function decideAttendanceVerification(
         .bind(tripId, targetSub, 'Admin-verified attendance', reviewer, at, at)
         .run()
     }
+    // Approval is a verified attendance change, so refresh Hall recognitions
+    // and Passport awards the same way as a leader mark or a correction.
+    await syncMemberHall(db, targetSub, reviewer)
+    await recalculatePassportAwards(db, targetSub, 'Attendance verification approved', at)
   }
 
   const approved = decision === 'accepted'

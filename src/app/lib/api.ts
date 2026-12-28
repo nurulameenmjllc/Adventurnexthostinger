@@ -153,14 +153,24 @@ export const useAdminNotifications = (enabled: boolean) =>
   })
 
 /** The central Admin Requests & Notifications Centre. The bell reads the same data. */
-export const useAdminRequestCentre = (enabled = true) =>
-  useQuery({
-    queryKey: ['admin', 'requests'],
-    queryFn: () => api<AdminRequestCentreData>('/admin/requests'),
+export const useAdminRequestCentre = (
+  enabled = true,
+  filters: { status?: string | null; type?: string | null } = {},
+) => {
+  const status = filters.status && filters.status !== 'all' ? filters.status : ''
+  const type = filters.type && filters.type !== 'all' ? filters.type : ''
+  const params = new URLSearchParams()
+  if (status) params.set('status', status)
+  if (type) params.set('type', type)
+  const query = params.toString()
+  return useQuery({
+    queryKey: ['admin', 'requests', status || 'all', type || 'all'],
+    queryFn: () => api<AdminRequestCentreData>(`/admin/requests${query ? `?${query}` : ''}`),
     enabled,
     retry: false,
     staleTime: 0,
   })
+}
 
 /** Lightweight pending count for the bell badge. */
 export const useAdminRequestSummary = (enabled = true) =>

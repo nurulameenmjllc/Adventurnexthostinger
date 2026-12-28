@@ -132,13 +132,21 @@ export async function loadAdminRequestCentre(
     db
       .prepare(
         `SELECT id, type, title, body, link, created_at, read_at, request_type, request_id, request_status, resolved_at
-         FROM notifications
+         FROM notifications n
          WHERE recipient_role = 'admin'
            AND (
              recipient_sub = 'admins'
              OR lower(recipient_sub) = lower(?)
              OR recipient_sub = ?
              OR request_type IS NOT NULL
+           )
+           AND (
+             request_type IS NULL
+             OR request_type <> 'attendance_verification'
+             OR EXISTS (
+               SELECT 1 FROM ascent_claims c
+               WHERE c.id = n.request_id AND c.request_type = 'attendance_verification'
+             )
            )
          ORDER BY created_at DESC LIMIT 300`,
       )

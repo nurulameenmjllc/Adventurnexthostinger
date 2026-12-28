@@ -390,7 +390,7 @@ describe('TripDetail I Was on This Hike attendance flow', () => {
       organiserPayload({ meetAt: Date.now() - DAY_MS, isOrganizer: false, myAttendance: true }),
       regularMemberMe(),
     )
-    expect(html).toContain('Already confirmed your participation')
+    expect(html).toContain('Verified: Already confirmed your participation')
     expect(html).toContain('Cancel Confirmation')
     expect(html).not.toContain('I Was on This Hike')
     expect(hooks.attendanceClick).toBeUndefined()

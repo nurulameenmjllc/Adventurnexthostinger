@@ -2,10 +2,11 @@
  * My Adventure Passport maths.
  *
  * Everything here is derived from records the club already keeps: the member's
- * logbook (`logs`) and their "I Was on This Hike" marks on trips that an
- * organiser has officially completed (`hike_attendance` joined to `trips` with
- * `completed_at` set). Nothing is stored per hike, so a corrected log or a
- * reopened hike shows up on the next read, and a hike is never counted twice.
+ * logbook (`logs`) and their verified "I Was on This Hike" marks. A mark counts
+ * when the organiser completed the trip, or when an admin approved the
+ * attendance verification request. Nothing is stored per hike, so a corrected
+ * log or a reopened hike shows up on the next read, and a hike is never counted
+ * twice.
  *
  * A hike's distance, elevation and duration come from the member's own log when
  * they logged it, otherwise from the trail library row for that trail. When
@@ -279,26 +280,8 @@ const positive = (value: number | null | undefined): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
-import { formatIsoDmy } from '../shared/date'
-
-/** The member's local calendar day for a moment, using the hike's own zone. */
-export function localDay(ts: number, timeZone: string | null | undefined): string {
-  const date = new Date(ts)
-  try {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: timeZone || 'UTC',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(date)
-    const get = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
-    const day = `${get('year')}-${get('month')}-${get('day')}`
-    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) return day
-  } catch {
-    // An unknown zone falls back to UTC rather than failing the passport.
-  }
-  return date.toISOString().slice(0, 10)
-}
+import { formatIsoDmy, localDay } from '../shared/date'
+import { approvedAttendanceTripSql } from './attendance-sql'
 
 const normalise = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ')
 
@@ -385,8 +368,8 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
          FROM hike_attendance h
          JOIN trips p ON p.id = h.trip_id
          LEFT JOIN trails t ON t.id = p.trail_id
-         WHERE h.hiker_sub = ? AND p.status = 'open' AND p.completed_at IS NOT NULL
-           AND p.meet_at < ?
+         WHERE h.hiker_sub = ? AND p.status = 'open' AND p.meet_at < ?
+           AND ${approvedAttendanceTripSql('p', 'h')}
          ORDER BY p.meet_at ASC`,
       )
       .bind(sub, Date.now())
