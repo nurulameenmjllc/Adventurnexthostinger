@@ -1782,9 +1782,23 @@ export async function migrateAttendanceVerificationIntoAscentClaims(db: D1Databa
  *  pending claims are moved; reviewed history keeps its original type so old
  *  records are not relabelled as attendance. */
 export async function migratePendingHikeCreditRequestsToAttendanceVerification(db: D1Database): Promise<void> {
+  // Only migrate pending hike_credit rows where no active attendance_verification row
+  // exists for the same (trip_id, hiker_sub). This avoids UNIQUE constraint violations.
   await db
-    .prepare(`UPDATE ascent_claims SET request_type = 'attendance_verification' WHERE request_type = 'hike_credit' AND status = 'pending'`)
+    .prepare(`
+      UPDATE ascent_claims SET request_type = 'attendance_verification'
+      WHERE request_type = 'hike_credit'
+        AND status = 'pending'
+        AND NOT EXISTS (
+          SELECT 1 FROM ascent_claims AS o
+          WHERE o.trip_id = ascent_claims.trip_id
+            AND o.hiker_sub = ascent_claims.hiker_sub
+            AND o.request_type = 'attendance_verification'
+            AND o.status IN ('pending', 'accepted', 'approved')
+        )
+    `)
     .run()
+  // Notifications have no unique constraint, so migrate them unconditionally.
   await db
     .prepare(`UPDATE notifications SET request_type = 'attendance_verification' WHERE request_type = 'hike_credit' AND request_status = 'pending'`)
     .run()

@@ -2195,8 +2195,19 @@ trips.post('/:id/claim', async (c) => {
     .first<{ ok: number }>()
   if (logged) return c.json({ error: 'This hike is already on your profile.' }, 409)
 
-  // Migrate any pending hike_credit requests for this trip/hiker to attendance_verification
-  await db.prepare(`UPDATE ascent_claims SET request_type = 'attendance_verification' WHERE request_type = 'hike_credit' AND trip_id = ? AND hiker_sub = ? AND status = 'pending'`)
+  // Migrate any pending hike_credit requests for this trip/hiker to attendance_verification,
+  // but only when no active attendance_verification row already exists for the same trip/hiker.
+  await db.prepare(`
+    UPDATE ascent_claims SET request_type = 'attendance_verification'
+    WHERE request_type = 'hike_credit' AND trip_id = ? AND hiker_sub = ? AND status = 'pending'
+      AND NOT EXISTS (
+        SELECT 1 FROM ascent_claims AS o
+        WHERE o.trip_id = ascent_claims.trip_id
+          AND o.hiker_sub = ascent_claims.hiker_sub
+          AND o.request_type = 'attendance_verification'
+          AND o.status IN ('pending', 'accepted', 'approved')
+      )
+  `)
     .bind(tripId, viewer)
     .run()
 
