@@ -9,7 +9,9 @@
 //     the existing smoke marker, then removes both through the cleanup route.
 //   - Checks: member joins with approval required, admin approves the join,
 //     the WhatsApp link stays hidden before approval and shows after approval,
-//     the member marks attendance on the past hike, and admin approves it.
+//     the admin or hike organiser confirms their own attendance directly with
+//     no pending request, the member marks attendance on the past hike, and
+//     admin approves it.
 //
 // Usage:
 //   SMOKE_ADMIN_EMAIL="master@example.com" SMOKE_ADMIN_PASSWORD="..." npm run smoke:deploy
@@ -139,6 +141,7 @@ async function main() {
     'admin session is a master admin',
     `HTTP ${adminMe.status}`,
   )
+  const adminSub = typeof adminMe.json?.user?.sub === 'string' ? adminMe.json.user.sub : ''
 
   const health = await api('/api/health?deep=1', { origin: false })
   check(
@@ -281,6 +284,50 @@ async function main() {
   })
   check(moveToPast.status === 200, 'test hike moved to the past for attendance', show(moveToPast))
 
+  // The admin is also the organiser of this test hike. A privileged member must
+  // confirm directly, with no pending request. Run this before `complete` so the
+  // test hike cannot create a new leader award for the admin.
+  const selfConfirm = await api(`${tripPath}/attendance`, {
+    method: 'POST',
+    cookie: adminCookie,
+    body: {},
+  })
+  check(
+    selfConfirm.status === 200 &&
+      selfConfirm.json?.ok === true &&
+      selfConfirm.json?.myAttendance === true &&
+      selfConfirm.json?.verificationStatus === 'approved',
+    'admin/hike organiser confirmed own attendance directly',
+    show(selfConfirm),
+  )
+
+  const selfConfirmDetail = await api(tripPath, { cookie: adminCookie })
+  check(
+    selfConfirmDetail.status === 200 &&
+      selfConfirmDetail.json?.myAttendance === true &&
+      selfConfirmDetail.json?.myAttendanceVerification == null,
+    'admin/hike organiser sees confirmed attendance with no request',
+    show(selfConfirmDetail),
+  )
+
+  const centreAfterSelfConfirm = await api('/api/admin/requests?type=attendance_verification', {
+    cookie: adminCookie,
+  })
+  const adminAttendanceRequest = (centreAfterSelfConfirm.json?.items ?? []).find(
+    (item) =>
+      item?.type === 'attendance_verification' &&
+      item?.member?.sub === adminSub &&
+      item?.record?.id === tripId,
+  )
+  check(
+    Boolean(adminSub) &&
+      centreAfterSelfConfirm.status === 200 &&
+      Array.isArray(centreAfterSelfConfirm.json?.items) &&
+      !adminAttendanceRequest,
+    'admin/hike organiser self-confirm created no attendance request',
+    show(centreAfterSelfConfirm),
+  )
+
   const complete = await api(`${tripPath}/complete`, {
     method: 'POST',
     cookie: adminCookie,
@@ -371,7 +418,7 @@ try {
 if (runId && failures === 0) console.log(`Deploy smoke run ${runId} passed and was cleaned up.`)
 console.log(
   failures === 0
-    ? '\nRESULT: PASS — join, approval, WhatsApp link and attendance work at the target.'
+    ? '\nRESULT: PASS — join, approval, WhatsApp link, direct self-confirm and attendance work at the target.'
     : `\nRESULT: FAIL — ${failures} check(s) failed.`,
 )
 process.exit(failures === 0 ? 0 : 1)
