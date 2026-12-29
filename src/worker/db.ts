@@ -769,7 +769,13 @@ const SCHEMA = [
     hiker_sub TEXT NOT NULL,
     difficulty_rating INTEGER NOT NULL DEFAULT 0 CHECK (difficulty_rating BETWEEN 0 AND 5),
     condition_rating INTEGER NOT NULL DEFAULT 0 CHECK (condition_rating BETWEEN 0 AND 5),
+    rating INTEGER CHECK (rating BETWEEN 1 AND 5),
     review_text TEXT,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    hidden_by TEXT,
+    hidden_at INTEGER,
+    hidden_reason TEXT,
+    moderation_note TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     UNIQUE(trip_id, hiker_sub)
@@ -1594,6 +1600,15 @@ const AUDIT_ALTERS = [
   `ALTER TABLE audit_log ADD COLUMN outcome TEXT`,
 ]
 
+const REVIEW_ALTERS = [
+  `ALTER TABLE hike_reviews ADD COLUMN rating INTEGER`,
+  `ALTER TABLE hike_reviews ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE hike_reviews ADD COLUMN hidden_by TEXT`,
+  `ALTER TABLE hike_reviews ADD COLUMN hidden_at INTEGER`,
+  `ALTER TABLE hike_reviews ADD COLUMN hidden_reason TEXT`,
+  `ALTER TABLE hike_reviews ADD COLUMN moderation_note TEXT`,
+]
+
 // RAMBLER editions used to allow only one edition per year (`year ... UNIQUE`).
 // SQLite cannot drop a table constraint with ALTER TABLE, so an existing
 // database is rebuilt once in a single batch: copy every column into a new
@@ -1936,6 +1951,7 @@ async function runSchema(db: D1Database): Promise<void> {
     ...LEADER_ALTERS,
     ...CARPOOL_ALTERS,
     ...ENV_ALTERS,
+    ...REVIEW_ALTERS,
   ]) {
     try {
       await db.prepare(sql).run()
@@ -1962,6 +1978,15 @@ async function runSchema(db: D1Database): Promise<void> {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (!/no such table/i.test(message)) throw error
+  }
+  // Backfill the new overall `rating` column for legacy hike_reviews rows that
+  // only recorded difficulty_rating / condition_rating. Preserve the originals.
+  try {
+    await db.prepare(
+      `UPDATE hike_reviews SET rating = CASE WHEN condition_rating > 0 THEN condition_rating WHEN difficulty_rating > 0 THEN difficulty_rating ELSE NULL END WHERE rating IS NULL`,
+    ).run()
+  } catch {
+    // Ignore: column may not exist on older databases; ALTER pass above handles it.
   }
   await recoverHistoricalAttendanceConfirmations(db)
   await reconcileAttendanceRequestNotifications(db)
@@ -2769,7 +2794,12 @@ export function mapReview(r: Row) {
     hikerAvatarKey: (r.hiker_avatar as string | null) ?? null,
     difficultyRating: Number(r.difficulty_rating ?? 0),
     conditionRating: Number(r.condition_rating ?? 0),
+    rating: r.rating == null ? (Number(r.condition_rating ?? 0) || Number(r.difficulty_rating ?? 0) || null) : Number(r.rating),
     reviewText: (r.review_text as string | null) ?? null,
+    hidden: Number(r.hidden ?? 0) !== 0,
+    hiddenBy: (r.hidden_by as string | null) ?? null,
+    hiddenAt: r.hidden_at == null ? null : Number(r.hidden_at),
+    hiddenReason: (r.hidden_reason as string | null) ?? null,
     createdAt: Number(r.created_at),
     updatedAt: Number(r.updated_at),
   }

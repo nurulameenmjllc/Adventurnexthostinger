@@ -719,6 +719,33 @@ type TripErrors = Partial<
  * so a native tooltip could leave a required field looking like it simply did
  * nothing.
  */
+/**
+ * How the start field updates the end field when its date changes. Exported so
+ * the behaviour can be tested directly.
+ *
+ * Rules:
+ * - Only a complete, valid start date (YYYY-MM-DD) that differs from the
+ *   current one triggers a sync; intermediate/empty/invalid values never do.
+ * - The sync only follows when the end date was on the same day as the old
+ *   start date (so a manually chosen multi-day end date is preserved).
+ * - The end time is preserved; the end date becomes the new start date.
+ * - A time-only change (same date) never touches the end field.
+ */
+export function applyStartChange(form: TripFormState, next: string): TripFormState {
+  const newDate = next.split('T')[0]
+  const oldDate = form.when.split('T')[0]
+  const validDate = /^\d{4}-\d{2}-\d{2}$/
+  const hasTime = next.includes('T') && next.split('T')[1]?.length === 5
+  if (validDate.test(newDate) && validDate.test(oldDate) && newDate !== oldDate && hasTime && form.ends) {
+    const endDate = form.ends.split('T')[0]
+    if (endDate === oldDate) {
+      const endTime = form.ends.split('T')[1] ?? ''
+      return { ...form, when: next, ends: `${newDate}T${endTime}` }
+    }
+  }
+  return { ...form, when: next }
+}
+
 export function validateTrip(state: TripFormState, newTrail: NewTrailDraft): TripErrors {
   const errors: TripErrors = {}
   const event = state.category === 'social'
@@ -1217,16 +1244,7 @@ export function TripForm({
               required
               name="when"
               value={form.when}
-              onChange={(next) => {
-                const newDate = next.split('T')[0]
-                const oldDate = form.when.split('T')[0]
-                if (newDate !== oldDate && form.ends) {
-                  const endTime = form.ends.split('T')[1] || ''
-                  setForm({ ...form, when: next, ends: newDate + 'T' + (endTime || next.split('T')[1] || '') })
-                } else {
-                  setForm({ ...form, when: next })
-                }
-              }}
+              onChange={(next) => setForm(applyStartChange(form, next))}
             />
           </Field>
           <Field

@@ -118,11 +118,14 @@ export function buildCertificatePdf(jpeg: Uint8Array, imageWidth: number, imageH
     length += bytes.length
   }
   const pushText = (text: string) => pushBytes(encoder.encode(text))
-  const addObject = (id: number, body: string | Uint8Array[]) => {
+  const addObject = (id: number, body: string | (string | Uint8Array)[]) => {
     offsets[id] = length
     pushText(`${id} 0 obj\n`)
     if (typeof body === 'string') pushText(body)
-    else for (const part of body) pushBytes(part)
+    else for (const part of body) {
+      if (typeof part === 'string') pushText(part)
+      else pushBytes(part)
+    }
     pushText('\nendobj\n')
   }
 

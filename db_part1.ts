@@ -720,7 +720,13 @@ const SCHEMA = [
     hiker_sub TEXT NOT NULL,
     difficulty_rating INTEGER NOT NULL DEFAULT 0 CHECK (difficulty_rating BETWEEN 0 AND 5),
     condition_rating INTEGER NOT NULL DEFAULT 0 CHECK (condition_rating BETWEEN 0 AND 5),
+    rating INTEGER CHECK (rating BETWEEN 1 AND 5),
     review_text TEXT,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    hidden_by TEXT,
+    hidden_at INTEGER,
+    hidden_reason TEXT,
+    moderation_note TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     UNIQUE(trip_id, hiker_sub)

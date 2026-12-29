@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Trip } from '../../shared/types'
-import { adminAttendanceForTrip, canChooseAdminAttendance, validateTrip, type TripFormState } from './forms'
+import { adminAttendanceForTrip, applyStartChange, canChooseAdminAttendance, validateTrip, type TripFormState } from './forms'
 
 const NEW_TRAIL = '__new__'
 
@@ -199,4 +199,72 @@ describe('attendance choice when editing an existing hike', () => {
     expect(canChooseAdminAttendance(false, existing, true, 'organizer-1')).toBe(false)
     expect(canChooseAdminAttendance(false, undefined, false, 'organizer-1')).toBe(false)
   })
+})
+
+describe('applyStartChange (start/end date and time independence)', () => {
+  const base = (): TripFormState => ({
+    trailId: 'trail-1',
+    category: 'hike',
+    title: 'Sunrise on the ridge',
+    when: '2026-12-05T08:00',
+    ends: '2026-12-05T14:30',
+    timezone: 'Asia/Dubai',
+    repeat: 'none',
+    repeatUntil: '',
+    meetingPoint: '',
+    whatsapp: '',
+    hostSub: '',
+    leadSub: '',
+    adminAttending: '',
+    pace: 'steady',
+    capacity: '',
+    approvalRequired: false,
+    isSunriseHike: false,
+    under18: 'parent_accompanying',
+    supervision: 'parent_mandatory',
+    minAge: '',
+    maxAge: '',
+    requiredGear: [],
+    details: '',
+  })
+
+  it('follows a new start date and keeps the end time', () => {
+    const next = applyStartChange(base(), '2026-12-10T09:15')
+    expect(next.when).toBe('2026-12-10T09:15')
+    expect(next.ends).toBe('2026-12-10T14:30')
+  })
+
+  it('does not touch the end when only the start time changes', () => {
+    const next = applyStartChange(base(), '2026-12-05T10:45')
+    expect(next.when).toBe('2026-12-05T10:45')
+    expect(next.ends).toBe('2026-12-05T14:30')
+  })
+
+  it('ignores empty or invalid start values', () => {
+    const form = base()
+    expect(applyStartChange(form, '').ends).toBe(form.ends)
+    expect(applyStartChange(form, 'not-a-date').ends).toBe(form.ends)
+  })
+
+  it('ignores the change when there is no end value', () => {
+    const form = { ...base(), ends: '' }
+    const next = applyStartChange(form, '2026-12-10T09:15')
+    expect(next.when).toBe('2026-12-10T09:15')
+    expect(next.ends).toBe('')
+  })
+
+  it('preserves a manually selected multi-day end date', () => {
+    const form = { ...base(), ends: '2026-12-07T14:30' }
+    const next = applyStartChange(form, '2026-12-10T09:15')
+    expect(next.when).toBe('2026-12-10T09:15')
+    expect(next.ends).toBe('2026-12-07T14:30')
+  })
+
+  it('does not sync on an incomplete start value', () => {
+    const form = base()
+    const next = applyStartChange(form, '2026-12-10T09')
+    expect(next.when).toBe('2026-12-10T09')
+    expect(next.ends).toBe(form.ends)
+  })
+
 })
