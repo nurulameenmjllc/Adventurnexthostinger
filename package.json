@@ -29,6 +29,7 @@
     "test:integration": "node scripts/test-integration.mjs",
     "test:smoke": "vitest run --config vitest.smoke.config.ts",
     "smoke:attendance": "node scripts/attendance-smoke.mjs",
+    "smoke:deploy": "node scripts/deploy-smoke.mjs",
     "predeploy": "npm test && npm run build",
     "deploy": "npm run check:build -- --strict"
   },
