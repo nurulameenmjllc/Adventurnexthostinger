@@ -137,7 +137,12 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
       setRejectReason('')
       toast(`${item.typeLabel} ${action === 'approve' ? 'approved' : 'rejected'}`)
     },
-    onError: (e: Error) => toast(e.message, 'danger'),
+    onError: async (e: Error) => {
+      // The server may have saved part of the decision before it failed. Reload
+      // the centre so a stale pending row does not stay on screen.
+      await invalidate()
+      toast(e.message, 'danger')
+    },
   })
 
   const changeAttendance = useMutation({
@@ -159,7 +164,10 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
       setChangeReason('')
       toast('Attendance verification updated')
     },
-    onError: (e: Error) => toast(e.message, 'danger'),
+    onError: async (e: Error) => {
+      await invalidate()
+      toast(e.message, 'danger')
+    },
   })
 
   const resolveNotification = useMutation({

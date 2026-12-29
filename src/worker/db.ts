@@ -1876,6 +1876,45 @@ export async function recoverHistoricalAttendanceConfirmations(db: D1Database): 
   return recovered
 }
 
+/**
+ * Repairs admin request notifications that still say pending after their
+ * attendance_verification request was already approved or rejected. An older
+ * approval could save the request and then fail before it updated the shared
+ * notification, leaving a stale pending row in the admin centre.
+ */
+export async function reconcileAttendanceRequestNotifications(db: D1Database): Promise<number> {
+  const result = await db
+    .prepare(
+      `UPDATE notifications
+       SET request_status = CASE
+             WHEN (SELECT c.status FROM ascent_claims c WHERE c.id = notifications.request_id) IN ('accepted', 'approved') THEN 'approved'
+             ELSE 'rejected'
+           END,
+           title = CASE
+             WHEN (SELECT c.status FROM ascent_claims c WHERE c.id = notifications.request_id) IN ('accepted', 'approved') THEN 'Attendance verification approved'
+             WHEN (SELECT c.status FROM ascent_claims c WHERE c.id = notifications.request_id) = 'revoked' THEN 'Attendance verification revoked'
+             ELSE 'Attendance verification rejected'
+           END,
+           body = CASE
+             WHEN (SELECT c.status FROM ascent_claims c WHERE c.id = notifications.request_id) IN ('accepted', 'approved') THEN 'This attendance verification request was approved.'
+             WHEN (SELECT c.status FROM ascent_claims c WHERE c.id = notifications.request_id) = 'revoked' THEN 'This attendance verification was revoked.'
+             ELSE 'This attendance verification request was rejected.'
+           END,
+           resolved_at = COALESCE(resolved_at, (SELECT c.reviewed_at FROM ascent_claims c WHERE c.id = notifications.request_id), created_at),
+           read_at = COALESCE(read_at, (SELECT c.reviewed_at FROM ascent_claims c WHERE c.id = notifications.request_id), created_at)
+       WHERE request_type = 'attendance_verification'
+         AND request_status = 'pending'
+         AND EXISTS (
+           SELECT 1 FROM ascent_claims c
+           WHERE c.id = notifications.request_id
+             AND c.request_type = 'attendance_verification'
+             AND c.status <> 'pending'
+         )`,
+    )
+    .run()
+  return Number(result.meta.changes ?? 0)
+}
+
 async function runSchema(db: D1Database): Promise<void> {
   await db.batch(SCHEMA.map((sql) => db.prepare(sql)))
   await migrateRamblerEditionYear(db)
@@ -1923,6 +1962,7 @@ async function runSchema(db: D1Database): Promise<void> {
     if (!/no such table/i.test(message)) throw error
   }
   await recoverHistoricalAttendanceConfirmations(db)
+  await reconcileAttendanceRequestNotifications(db)
   // Backfill the new multi-select terrain column from the old single value,
   // once, so older trails keep their original terrain text.
   try {

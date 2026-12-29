@@ -737,6 +737,50 @@ describe('approval and rejection decisions', () => {
     expect(await detail.json()).toMatchObject({ myAttendance: true, myAttendanceVerification: 'approved' })
   })
 
+  it('approves a member with a long id at two hike milestones without a reference collision', async () => {
+    const at = Date.now()
+    const longSub = '7f0e7d65-1234-4abc-8def-0123456789ab'
+    run(
+      `INSERT INTO hikers (sub, name, hue, email, membership_number, registration_complete, created_at, updated_at)
+       VALUES (?, 'Long Id Hiker', 140, ?, 'AN900', 1, ?, ?)`,
+      longSub,
+      `${longSub}@example.com`,
+      at,
+      at,
+    )
+    pastHike('past-long-1')
+    pastHike('past-long-2')
+    run(
+      `INSERT INTO trails (id, created_by, name, region, distance_km, elevation_m, duration_min, difficulty, created_at, updated_at)
+       VALUES ('trail-long-extra', 'organizer', 'Extra Trail', 'RAK', 9, 400, 190, 'moderate', ?, ?)`,
+      at,
+      at,
+    )
+    run(`UPDATE trips SET trail_id = 'trail-long-extra' WHERE id = 'past-long-2'`)
+    // These two default milestones share the same truncated reference stem for
+    // this long member id unless the reference includes a hash of the full key.
+    run(`UPDATE hall_milestones SET threshold = 1 WHERE key = 'explorers-10'`)
+    run(`UPDATE hall_milestones SET threshold = 2 WHERE key = 'explorers-25'`)
+    run(
+      `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at, source)
+       VALUES ('past-long-2', ?, 'present', NULL, 'organizer', ?, ?, 'leader')`,
+      longSub,
+      at,
+      at,
+    )
+    expect((await submitAttendance(longSub, 'past-long-1', ENV, background().executionCtx)).status).toBe(200)
+    const id = attendanceRequestId('past-long-1', longSub)
+
+    const response = await decideVerification(id, { action: 'approve' }, master)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ ok: true, status: 'approved' })
+    const refs = db
+      .prepare(`SELECT reference FROM hall_recognitions WHERE member_sub = ? ORDER BY award_key`)
+      .all(longSub) as { reference: string }[]
+    expect(refs).toHaveLength(2)
+    expect(new Set(refs.map((row) => row.reference)).size).toBe(2)
+  })
+
   it('rejects without verified attendance and records the reviewer, timestamp and member status', async () => {
     expect((await submitAttendance('amina', 'past-1', ENV, background().executionCtx)).status).toBe(200)
     const id = attendanceRequestId('past-1', 'amina')

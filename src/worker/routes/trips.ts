@@ -2531,9 +2531,19 @@ export async function decideAttendanceVerification(
         .run()
     }
     // Approval is a verified attendance change, so refresh Hall recognitions
-    // and Passport awards the same way as a leader mark or a correction.
-    await syncMemberHall(db, targetSub, reviewer)
-    await recalculatePassportAwards(db, targetSub, 'Attendance verification approved', at)
+    // and Passport awards the same way as a leader mark or a correction. This
+    // runs after the request and attendance are saved, so a derived-award
+    // failure must not turn the saved approval into a 500 error.
+    try {
+      await syncMemberHall(db, targetSub, reviewer)
+    } catch (error) {
+      console.error('[trips] Hall refresh after attendance approval failed', error)
+    }
+    try {
+      await recalculatePassportAwards(db, targetSub, 'Attendance verification approved', at)
+    } catch (error) {
+      console.error('[trips] Passport refresh after attendance approval failed', error)
+    }
   }
 
   const approved = decision === 'accepted'
@@ -2749,13 +2759,23 @@ export async function changeAttendanceVerification(
     outcome = 'corrected'
   }
 
-  const hall = await syncMemberHall(db, request.hiker_sub, reviewer)
-  const badges = await recalculatePassportAwards(
-    db,
-    request.hiker_sub,
-    `Attendance verification ${input.action === 'revoke' ? 'revoked' : `corrected to ${targetStatus}`}: ${reason}`,
-    at,
-  )
+  let hall: { created: string[]; revoked: string[] } = { created: [], revoked: [] }
+  try {
+    hall = await syncMemberHall(db, request.hiker_sub, reviewer)
+  } catch (error) {
+    console.error('[trips] Hall refresh after attendance change failed', error)
+  }
+  let badges: { revoked: string[]; restored: string[] } = { revoked: [], restored: [] }
+  try {
+    badges = await recalculatePassportAwards(
+      db,
+      request.hiker_sub,
+      `Attendance verification ${input.action === 'revoke' ? 'revoked' : `corrected to ${targetStatus}`}: ${reason}`,
+      at,
+    )
+  } catch (error) {
+    console.error('[trips] Passport refresh after attendance change failed', error)
+  }
   const revokedFinal = nextClaimStatus === 'revoked'
   await upsertRequestNotification(db, {
     requestType: 'attendance_verification',

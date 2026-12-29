@@ -121,4 +121,29 @@ describe('ascent_claims history migration', () => {
       (db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE request_type = 'attendance_verification'`).get() as { n: number }).n,
     ).toBe(1)
   })
+
+  it('repairs a stale pending notification when its request was already approved', async () => {
+    const db = new DatabaseSync(':memory:')
+    await ensureSchema(sqliteD1(db))
+    const now = Date.now()
+    db.exec(`INSERT INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+      VALUES ('old-approved', 'trip-1', 'amina', 'attendance_verification', 'pending', NULL, 10, NULL, NULL)`)
+    db.exec(`INSERT INTO notifications
+      (id, recipient_sub, recipient_role, type, title, body, link, created_at, request_type, request_id, request_status)
+      VALUES ('req:attendance_verification:old-approved', 'admins', 'admin', 'attendance_verification_request',
+        'New attendance verification request', 'Waiting', '', 10, 'attendance_verification', 'old-approved', 'pending')`)
+    db.exec(`UPDATE ascent_claims SET status = 'accepted', reviewed_at = ${now}, reviewed_by = 'master@example.com' WHERE id = 'old-approved'`)
+
+    await ensureSchema(sqliteD1(db))
+
+    const notice = db
+      .prepare(`SELECT request_status, title, resolved_at, read_at FROM notifications WHERE id = 'req:attendance_verification:old-approved'`)
+      .get() as { request_status: string; title: string; resolved_at: number | null; read_at: number | null }
+    expect(notice).toMatchObject({
+      request_status: 'approved',
+      title: 'Attendance verification approved',
+      resolved_at: now,
+      read_at: now,
+    })
+  })
 })
