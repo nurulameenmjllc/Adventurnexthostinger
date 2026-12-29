@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 
-import { isMasterAdmin } from '../admin'
+import { isAdminUser, isMasterAdmin } from '../admin'
 import { recordAudit } from '../audit'
 import { privateJson } from '../auth'
 import { id, now } from '../db'
@@ -106,9 +106,9 @@ function hikeBase(trip: TripRow, role: LeaderRole) {
 leaderRoutes.get('/hikes', async (c) => {
   const db = c.get('db')
   const user = c.get('user')
-  const master = isMasterAdmin(c.env, user)
+  const admin = isAdminUser(c.env, user)
   const rows = (
-    master
+    admin
       ? await db
           .prepare(`SELECT ${TRIP_COLUMNS} ${TRIP_FROM} ORDER BY p.meet_at DESC LIMIT 120`)
           .all<TripRow>()
@@ -800,10 +800,10 @@ async function recordAttendance(
   }
   await db
     .prepare(
-      `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'leader')
        ON CONFLICT(trip_id, hiker_sub) DO UPDATE SET status = excluded.status, note = excluded.note,
-         recorded_by = excluded.recorded_by, updated_at = excluded.updated_at`,
+         recorded_by = excluded.recorded_by, updated_at = excluded.updated_at, source = 'leader'`,
     )
     .bind(trip.id, input.hikerSub, input.status, input.note ?? null, user.sub, at, at)
     .run()

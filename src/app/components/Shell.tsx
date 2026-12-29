@@ -8,7 +8,6 @@ import { hikingYearsLabelForStored } from '../../shared/hiking-years'
 import { isNavGroup, isPageUnpublished, navEntryVisible, navSubmenu, NAV_LINKS, type NavGroup } from '../../shared/navigation'
 import { useMe, useSiteContent } from '../lib/api'
 import { NotificationBell } from './NotificationBell'
-import { MemberNotificationBell } from './MemberNotificationBell'
 import { NotificationPopup } from './NotificationPopup'
 import { cx } from '../lib/cx'
 import { navIcon } from './navIcons'
@@ -131,6 +130,7 @@ function Wordmark({ name, slot = 'main' }: { name: string; slot?: 'main' | 'mobi
 export function Shell() {
   const { data: me } = useMe()
   const isMasterAdmin = Boolean(me?.user?.isMasterAdmin)
+  const isAdmin = Boolean(me?.user?.isAdmin || me?.user?.isMasterAdmin)
   const { data: site } = useSiteContent()
   const siteName = site?.siteName || 'Adventur Next'
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -183,7 +183,11 @@ export function Shell() {
     <div className={cx('flex flex-col px-3.5', drawer ? 'min-h-full py-2.5' : 'py-4')}>
       <div className={cx('flex items-center justify-between', drawer ? 'pl-2 pr-10' : 'pl-1.5 pr-0')}>
         <Wordmark name={siteName} />
-        {!drawer && (me?.user.isAdmin || me?.user.isMasterAdmin ? <NotificationBell /> : <MemberNotificationBell />)}
+        {!drawer && (
+          <div className="flex shrink-0 items-center gap-0.5">
+            <NotificationBell admin={isAdmin} />
+          </div>
+        )}
       </div>
 
       {me?.user.isAdmin && (
@@ -291,8 +295,10 @@ export function Shell() {
         <div className="flex min-w-0 flex-1 justify-center px-2">
           <Wordmark name={siteName} slot="mobile" />
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {me?.user.isAdmin || me?.user.isMasterAdmin ? <NotificationBell /> : <MemberNotificationBell />}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-0.5">
+            <NotificationBell admin={isAdmin} />
+          </div>
           <ThemeToggle compact />
           <Link to={`/hikers/${encodeURIComponent(me?.hiker.sub ?? '')}`} aria-label="Your profile" className="grid size-8 place-items-center">
             {me ? <Avatar name={me.hiker.name} hue={me.hiker.hue} src={avatarUrl(me.hiker) ?? me.hiker.picture} size={26} /> : <span className="size-6" />}

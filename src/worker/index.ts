@@ -20,6 +20,7 @@ import { registrationForm } from './routes/registration-form'
 import { siteContent } from './routes/site-content'
 import { adminManager, refreshStoredAdmins } from './admin'
 import { hikeTransferRoutes } from './routes/hike-transfer'
+import { smokeCleanup } from './routes/smoke-cleanup'
 import { backupRoutes, backupStatus, scheduledBackup, type BackupStatus } from './backup'
 import { storageStatsRoutes } from './routes/storage-stats'
 import { fetchAndParseFeed, getActiveFeeds, pruneOldArticles } from './services/rss.service'
@@ -116,6 +117,8 @@ app.get('/schedule/:id', servePage)
 // A trail page is often opened from a shared link or a bookmark, not in-app
 // navigation, so its address must serve the shell with a 200 like a hike does.
 app.get('/hikes/:id', servePage)
+// Permanent redirect from the old /trails path to the canonical /hikes path.
+app.get('/trails', (c) => c.redirect('/hikes', 301))
 app.get('/admin/registration-form', servePage)
 // The master admin dashboard is reached by a shared link or a bookmark too,
 // so its address must serve the shell like the other admin pages.
@@ -456,6 +459,7 @@ api.route('/admin/reviews', reviewsAdmin)
 // Mounted before the master-guarded /admin routers so both Admins and Master
 // Admins can use the shared Requests & Notifications Centre.
 api.route('/admin/requests', adminRequests)
+api.route('/admin', smokeCleanup)
 api.route('/admin', hikeTransferRoutes)
 api.route('/admin', adminManager)
 api.route('/admin', storageStatsRoutes)

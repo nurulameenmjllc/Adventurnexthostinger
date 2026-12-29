@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { TripForm } from '../components/forms'
 import { WhatsAppGroupDialog } from '../components/whatsapp-group'
-import { normalizeWhatsAppInvite } from '../../shared/whatsapp'
+import { isConfirmedParticipation, normalizeWhatsAppInvite } from '../../shared/whatsapp'
 import { JuniorSupervisionPanel } from '../components/junior-supervision-panel'
 import { AddToCalendarLink } from '../components/add-to-calendar'
 import { TripForecast } from '../components/trip-forecast'
@@ -17,6 +17,7 @@ import {
   ApiError,
   api,
   claimWaitlistPlace,
+  claimPastHike,
   cancelAttendance,
   markAttendance,
   markTripSafe,
@@ -288,7 +289,14 @@ export function TripDetail() {
   const markOnHike = useApiMutation(
     () => markAttendance(id ?? ''),
     ['trip', 'trips', 'home', 'hiker', 'passport'],
-    { onSuccess: () => toast('You confirmed you were on this hike') },
+    {
+      onSuccess: (result) =>
+        toast(
+          result.myAttendance
+            ? 'Your attendance is confirmed'
+            : 'Your attendance confirmation is waiting for admin verification',
+        ),
+    },
   )
   const cancelOnHike = useApiMutation(
     () => cancelAttendance(id ?? ''),
@@ -296,6 +304,14 @@ export function TripDetail() {
     {
       onSuccess: () => toast('Your attendance confirmation was cancelled'),
       onError: (error) => toast(error.message || 'Could not cancel your attendance confirmation.', 'danger'),
+    },
+  )
+  const claimHike = useApiMutation(
+    () => claimPastHike(id ?? ''),
+    ['trip', 'trips', 'home', 'hiker', 'passport'],
+    {
+      onSuccess: () => toast('Your request to be credited for this hike has been submitted'),
+      onError: (error) => toast(error.message || 'Could not submit your claim request.', 'danger'),
     },
   )
   const cancelAttendanceOnHike = () => {
@@ -458,10 +474,15 @@ export function TripDetail() {
     myChecklist = null,
     closing = null,
     myAttendance = false,
+    myAttendanceVerification = null,
+    myAttendanceVerificationReason = null,
+    myClaim = null,
   } = data
   const now = Date.now()
   const past = trip.meetAt < now
-  const whatsappInvite = normalizeWhatsAppInvite(trip.whatsappUrl)
+  // Defense in depth: the server also blanks the link for anyone without a
+  // confirmed place on this hike.
+  const whatsappInvite = isConfirmedParticipation(myRsvpStatus) ? normalizeWhatsAppInvite(trip.whatsappUrl) : null
   const submitReview = async () => {
     if (difficultyRating < 1 || conditionRating < 1 || !reviewText) {
       setReviewError('Please fill in all fields (ratings 1-5, and write a review)')
@@ -482,6 +503,7 @@ export function TripDetail() {
   }
   const full = trip.spotsLeft !== null && trip.spotsLeft === 0
   const isMine = trip.isOrganizer || trip.organizer.sub === me?.hiker.sub
+  const canSelfConfirmDirectly = Boolean(trip?.isOrganizer || me?.user?.isAdmin || me?.user?.isMasterAdmin)
   const isAdmin = Boolean(me?.user.isAdmin)
   // Organiser or admin: can mark each hiker Accepted, Rejected, Cancelled or Checked In.
   const canManageAttendance = isMine || isAdmin
@@ -1164,7 +1186,7 @@ export function TripDetail() {
                       {person.dateOfBirth && (() => { const dob = new Date(person.dateOfBirth); const today = new Date(); let age = today.getFullYear() - dob.getFullYear(); const m = today.getMonth() - dob.getMonth(); if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--; return age >= 10 && age <= 17; })() ? (
                         <span className="rounded-[6px] bg-amber-100 text-amber-700 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5">Junior Hiker</span>
                       ) : null}
-                      {person.sub === trip.organizer.sub && (
+                      {trip.host?.sub && person.sub === trip.host.sub && (
                         <span className="rounded-[6px] bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">Host</span>
                       )}
                     </p>
@@ -1449,7 +1471,7 @@ export function TripDetail() {
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
                             <span className="truncate">{person.name}</span>
-                            {person.sub === trip.organizer.sub && (
+                            {trip.host?.sub && person.sub === trip.host.sub && (
                               <span className="rounded-[6px] bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">Host</span>
                             )}
                           </span>
@@ -1620,7 +1642,7 @@ export function TripDetail() {
               {myAttendance ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <p className="text-[12px] text-muted">
-                    Already confirmed your participation
+                    Verified: Already confirmed your participation
                   </p>
                   <Button
                     variant="secondary"
@@ -1629,6 +1651,36 @@ export function TripDetail() {
                     loading={cancelOnHike.isPending}
                   >
                     Cancel Confirmation
+                  </Button>
+                </div>
+              ) : myAttendanceVerification === 'pending' && !canSelfConfirmDirectly ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className="text-[12px] text-muted">
+                    Your attendance confirmation is waiting for admin verification.
+                  </p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={cancelAttendanceOnHike}
+                    loading={cancelOnHike.isPending}
+                  >
+                    Cancel Request
+                  </Button>
+                </div>
+              ) : myAttendanceVerification === 'rejected' ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className="text-[12px] text-muted">
+                    Your attendance request was not approved.
+                    {myAttendanceVerificationReason ? ` Reason: ${myAttendanceVerificationReason}` : ''}
+                  </p>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => markOnHike.mutate(undefined)}
+                    loading={markOnHike.isPending}
+                  >
+                    I Was on This Hike
                   </Button>
                 </div>
               ) : (
@@ -1641,6 +1693,41 @@ export function TripDetail() {
                 >
                   I Was on This Hike
                 </Button>
+              )}
+            </Card>
+          )}
+
+          {past && !isMine && (
+            <Card className="p-5">
+              <h2 className="text-[14px] font-semibold">Past hike credit</h2>
+              {myClaim === null ? (
+                <>
+                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                    Ask to be credited for this hike. An admin will review your request.
+                  </p>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => claimHike.mutate(undefined)}
+                    loading={claimHike.isPending}
+                  >
+                    Request credit for this hike
+                  </Button>
+                  {claimHike.error && <p className="mt-2 text-[12px] text-danger">{claimHike.error.message}</p>}
+                </>
+              ) : myClaim === 'pending' ? (
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                  Your credit request is waiting for review.
+                </p>
+              ) : myClaim === 'accepted' ? (
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                  Your credit request was approved.
+                </p>
+              ) : (
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                  Your credit request was not approved.
+                </p>
               )}
             </Card>
           )}

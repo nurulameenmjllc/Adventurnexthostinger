@@ -1,7 +1,7 @@
 import { formatDmyDateTime } from '../shared/date'
 import { sendEmail } from './email'
 import type { Env } from './env'
-import { createNotification } from './notifications-helper'
+import { adminRequestLink, collectAdminEmails, createNotification } from './notifications-helper'
 import { sendMemberWhatsApp } from './whatsapp'
 
 /**
@@ -566,6 +566,150 @@ export async function notifyJoinDecision(
   const to = loaded.hiker.email?.trim()
   if (!to) return { sent: false, reason: 'no-email' }
   return deliver(env, to, joinDecisionMessage(decision))
+}
+
+/** Admin email for a new attendance verification request. */
+export function attendanceRequestAdminMessage(notice: {
+  memberName: string
+  tripTitle: string
+  requestId: string
+  origin?: string
+}): { subject: string; text: string } {
+  const path = adminRequestLink('attendance_verification', notice.requestId)
+  const link = notice.origin ? `${notice.origin.replace(/\/$/, '')}${path}` : null
+  return {
+    subject: `New attendance verification request: ${notice.tripTitle}`,
+    text: [
+      `${notice.memberName} asked to verify attendance for "${notice.tripTitle}".`,
+      '',
+      'Open the Admin Requests centre to review the request.',
+      ...(link ? ['', `Review the request: ${link}`] : []),
+    ].join('\n'),
+  }
+}
+
+/** Member email for an approved or rejected attendance verification request. */
+export function attendanceDecisionMessage(notice: {
+  hikerName: string
+  tripTitle: string
+  tripId: string
+  approved: boolean
+  reason?: string | null
+  origin?: string
+}): { subject: string; text: string } {
+  const link = tripUrl(notice.origin, notice.tripId)
+  const reason = typeof notice.reason === 'string' ? notice.reason.trim().slice(0, 500) : ''
+  if (notice.approved) {
+    return {
+      subject: `Attendance verified: ${notice.tripTitle}`,
+      text: [
+        `Hi ${notice.hikerName},`,
+        '',
+        `Your attendance for "${notice.tripTitle}" has been verified.`,
+        ...(link ? ['', `Open the hike: ${link}`] : []),
+      ].join('\n'),
+    }
+  }
+  return {
+    subject: `Attendance not verified: ${notice.tripTitle}`,
+    text: [
+      `Hi ${notice.hikerName},`,
+      '',
+      `Your attendance request for "${notice.tripTitle}" was not approved.`,
+      ...(reason ? ['', `Reason: ${reason}`] : []),
+      '',
+      'If you were on this hike, you can open the hike and ask again.',
+      ...(link ? ['', `Open the hike: ${link}`] : []),
+    ].join('\n'),
+  }
+}
+
+export interface AdminEmailResult {
+  sent: number
+  failed: number
+  reason?: 'no-trip' | 'no-hiker' | 'no-admins' | 'not_configured' | 'failed'
+}
+
+/**
+ * Email every admin and master admin about a new attendance verification
+ * request. Best-effort: one bad address does not stop the rest, and a failed
+ * send never fails the member's request.
+ */
+export async function notifyAdminsAttendanceRequest(
+  env: Env,
+  db: D1Database,
+  input: { requestId: string; tripId: string; hikerSub: string; origin?: string },
+): Promise<AdminEmailResult> {
+  try {
+    const trip = await db
+      .prepare(`SELECT title FROM trips WHERE id = ?`)
+      .bind(input.tripId)
+      .first<{ title: string }>()
+    if (!trip) return { sent: 0, failed: 0, reason: 'no-trip' }
+    const hiker = await db
+      .prepare(`SELECT name FROM hikers WHERE sub = ?`)
+      .bind(input.hikerSub)
+      .first<{ name: string }>()
+    if (!hiker) return { sent: 0, failed: 0, reason: 'no-hiker' }
+    const emails = await collectAdminEmails(db, env)
+    if (!emails.length) return { sent: 0, failed: 0, reason: 'no-admins' }
+    if (!env.RESEND_API_KEY?.trim()) return { sent: 0, failed: 0, reason: 'not_configured' }
+    const message = attendanceRequestAdminMessage({
+      memberName: hiker.name,
+      tripTitle: trip.title,
+      requestId: input.requestId,
+      origin: input.origin ?? env.APP_ORIGIN,
+    })
+    let sent = 0
+    let failed = 0
+    for (const to of emails) {
+      const result = await sendEmail(env, { to, ...message })
+      if (result.ok) sent++
+      else failed++
+    }
+    if (failed) console.error('[notify] some admin attendance emails failed', { sent, failed })
+    return { sent, failed, ...(sent === 0 && failed > 0 ? { reason: 'failed' as const } : {}) }
+  } catch (error) {
+    console.error('[notify] admin attendance notification failed', error)
+    return { sent: 0, failed: 0, reason: 'failed' }
+  }
+}
+
+/** Email the member when an admin approves or rejects their attendance request. */
+export async function notifyMemberAttendanceDecision(
+  env: Env,
+  db: D1Database,
+  input: { tripId: string; hikerSub: string; approved: boolean; reason?: string | null; origin?: string },
+): Promise<NotifyResult> {
+  try {
+    const trip = await db
+      .prepare(`SELECT title FROM trips WHERE id = ?`)
+      .bind(input.tripId)
+      .first<{ title: string }>()
+    if (!trip) return { sent: false, reason: 'no-trip' }
+    const hiker = await db
+      .prepare(`SELECT name, email FROM hikers WHERE sub = ?`)
+      .bind(input.hikerSub)
+      .first<{ name: string; email: string | null }>()
+    if (!hiker) return { sent: false, reason: 'no-hiker' }
+    const to = hiker.email?.trim()
+    if (!to) return { sent: false, reason: 'no-email' }
+    return deliver(
+      env,
+      to,
+      attendanceDecisionMessage({
+        hikerName: hiker.name,
+        tripTitle: trip.title,
+        tripId: input.tripId,
+        approved: input.approved,
+        reason: input.reason,
+        origin: input.origin ?? env.APP_ORIGIN,
+      }),
+    )
+  } catch (error) {
+    console.error('[notify] member attendance notification failed', error)
+    return { sent: false, reason: 'failed' }
+  }
 }
 
 /** Everyone holding a place: accepted and checked in, in join order. */

@@ -192,6 +192,7 @@ export function ScheduleDateTimeInput({
           value={timeText}
           onChange={(e) => {
             setTimeText(e.target.value)
+            setConfirmedTime(e.target.value)
             emit(dateText, e.target.value)
           }}
           onBlur={() => {

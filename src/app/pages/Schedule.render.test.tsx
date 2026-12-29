@@ -72,7 +72,12 @@ import { Schedule } from './Schedule'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function pastTrip(options: { meetAt?: number; myAttendance?: boolean } = {}): Trip {
+function pastTrip(options: {
+  meetAt?: number
+  myAttendance?: boolean
+  myAttendanceVerification?: 'pending' | 'approved' | 'rejected' | null
+  myAttendanceVerificationReason?: string | null
+} = {}): Trip {
   const meetAt = options.meetAt ?? Date.now() - DAY_MS
   return {
     id: 'past-trip',
@@ -107,6 +112,8 @@ function pastTrip(options: { meetAt?: number; myAttendance?: boolean } = {}): Tr
     isOrganizer: false,
     myRsvpStatus: null,
     myAttendance: options.myAttendance ?? false,
+    myAttendanceVerification: options.myAttendanceVerification ?? null,
+    myAttendanceVerificationReason: options.myAttendanceVerificationReason ?? null,
     trail: {
       id: 'trail-test',
       name: 'Test trail',
@@ -229,6 +236,48 @@ describe('Past Hikes list I Was on This Hike flow', () => {
     expect(apiSpies.cancelAttendance).not.toHaveBeenCalled()
   })
 
+  it('shows the waiting state and Cancel Request while admin verification is pending', () => {
+    hooks.attendanceClick = undefined
+    hooks.cancelClick = undefined
+    const html = renderSchedule(
+      pastTrip({ meetAt: Date.now() - DAY_MS, myAttendance: false, myAttendanceVerification: 'pending' }),
+      unregisteredMemberMe(),
+    )
+    expect(html).toContain('Your attendance confirmation is waiting for admin verification.')
+    expect(html).toContain('Cancel Request')
+    expect(html).not.toContain('I Was on This Hike')
+    expect(hooks.attendanceClick).toBeUndefined()
+  })
+
+  it('shows the rejection reason and lets the member ask again', () => {
+    hooks.attendanceClick = undefined
+    const html = renderSchedule(
+      pastTrip({
+        meetAt: Date.now() - DAY_MS,
+        myAttendance: false,
+        myAttendanceVerification: 'rejected',
+        myAttendanceVerificationReason: 'Not on the roster',
+      }),
+      unregisteredMemberMe(),
+    )
+    expect(html).toContain('Your attendance request was not approved.')
+    expect(html).toContain('Reason: Not on the roster')
+    expect(html).toContain('I Was on This Hike')
+  })
+
+  it('lets an admin or the organiser confirm directly even beside an old pending request', () => {
+    hooks.attendanceClick = undefined
+    const pending = pastTrip({ meetAt: Date.now() - DAY_MS, myAttendance: false, myAttendanceVerification: 'pending' })
+    const admin = { ...unregisteredMemberMe(), user: { ...unregisteredMemberMe().user, isAdmin: true } } as Me
+    const adminHtml = renderSchedule(pending, admin)
+    expect(adminHtml).toContain('I Was on This Hike')
+    expect(adminHtml).not.toContain('waiting for admin verification')
+    const organizerTrip = { ...pending, isOrganizer: true }
+    const organizerHtml = renderSchedule(organizerTrip, unregisteredMemberMe())
+    expect(organizerHtml).toContain('I Was on This Hike')
+    expect(organizerHtml).not.toContain('waiting for admin verification')
+  })
+
   it('hides the button on an upcoming hike', () => {
     hooks.attendanceClick = undefined
     const html = renderSchedule(pastTrip({ meetAt: Date.now() + DAY_MS }), unregisteredMemberMe())
@@ -265,6 +314,22 @@ describe('Past Hikes overdue safety status', () => {
       hiker: { ...unregisteredMemberMe().hiker, sub: 'organiser-1', name: 'Test Organiser' },
     }
   }
+
+  it('shows both Organising and Going when the organiser chose to attend, and only Organising when not', () => {
+    const attending = pastTrip({ meetAt: Date.now() - DAY_MS })
+    attending.isOrganizer = true
+    attending.isGoing = true
+    const attendingHtml = renderSchedule(attending, organiserMe())
+    expect(attendingHtml).toContain('Organising')
+    expect(attendingHtml).toContain('Going')
+
+    const notAttending = pastTrip({ meetAt: Date.now() - DAY_MS })
+    notAttending.isOrganizer = true
+    notAttending.isGoing = false
+    const notAttendingHtml = renderSchedule(notAttending, organiserMe())
+    expect(notAttendingHtml).toContain('Organising')
+    expect(notAttendingHtml).not.toContain('Going')
+  })
 
   it('shows a clear safety status to the organiser when the hike ended unmarked within 7 days', () => {
     const trip = pastTrip({ meetAt: Date.now() - DAY_MS })

@@ -28,7 +28,7 @@ import {
   type TripScope,
 } from '../../shared/types'
 import { mapsLabel } from '../../shared/maps'
-import { normalizeWhatsAppInvite } from '../../shared/whatsapp'
+import { isConfirmedParticipation, normalizeWhatsAppInvite } from '../../shared/whatsapp'
 
 /** Same window the overdue sweep alerts within: a past hike is only overdue for 7 days. */
 const OVERDUE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
@@ -261,7 +261,14 @@ export function Schedule() {
   const markOnHike = useApiMutation(
     (tripId: string) => markAttendance(tripId),
     ['trips', 'trip', 'home', 'hiker', 'passport'],
-    { onSuccess: () => toast('You confirmed you were on this hike') },
+    {
+      onSuccess: (result) =>
+        toast(
+          result.myAttendance
+            ? 'Your attendance is confirmed'
+            : 'Your attendance confirmation is waiting for admin verification',
+        ),
+    },
   )
 
   // A member can cancel only their own confirmation. Ask first so a stray tap
@@ -277,6 +284,69 @@ export function Schedule() {
   const cancelAttendanceOnHike = (trip: Trip) => {
     if (!window.confirm('Cancel your attendance confirmation for this hike? You can confirm again later.')) return
     cancelOnHike.mutate(trip.id)
+  }
+
+  // The same four states as the hike page: confirmed, waiting for admin
+  // verification, rejected, and not yet asked. A pending request must never
+  // look like a tap that did nothing.
+  const attendanceControls = (trip: Trip) => {
+    const canSelfConfirmDirectly = Boolean(trip.isOrganizer || me?.user?.isAdmin || me?.user?.isMasterAdmin)
+    if (trip.myAttendance) {
+      return (
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+            <Check className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 break-words text-left">Already confirmed your participation</span>
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={cancelOnHike.isPending && cancelOnHike.variables === trip.id}
+            onClick={() => cancelAttendanceOnHike(trip)}
+          >
+            Cancel Confirmation
+          </Button>
+        </div>
+      )
+    }
+    if (trip.myAttendanceVerification === 'pending' && !canSelfConfirmDirectly) {
+      return (
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-warning-soft px-2.5 py-1.5 text-[11.5px] font-medium text-warning">
+            <Clock className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 break-words text-left">Your attendance confirmation is waiting for admin verification.</span>
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={cancelOnHike.isPending && cancelOnHike.variables === trip.id}
+            onClick={() => cancelAttendanceOnHike(trip)}
+          >
+            Cancel Request
+          </Button>
+        </div>
+      )
+    }
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        {trip.myAttendanceVerification === 'rejected' && (
+          <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] text-muted">
+            <span className="min-w-0 break-words text-left">
+              Your attendance request was not approved.
+              {trip.myAttendanceVerificationReason ? ` Reason: ${trip.myAttendanceVerificationReason}` : ''}
+            </span>
+          </span>
+        )}
+        <Button
+          size="sm"
+          variant="primary"
+          loading={markOnHike.isPending && markOnHike.variables === trip.id}
+          onClick={() => markOnHike.mutate(trip.id)}
+        >
+          I Was on This Hike
+        </Button>
+      </div>
+    )
   }
 
   // A repeating plan puts one row on the calendar per date. Collect those dates
@@ -374,12 +444,12 @@ export function Schedule() {
                     <p className="mt-0.5 text-[11.5px] text-faint">
                       {trip.going}
                       {trip.capacity ? `/${trip.capacity}` : ''} going · {past ? 'past' : untilLabel(trip.meetAt)}
-                      {trip.host && trip.host.sub !== trip.organizer.sub && (
+                      {trip.host && trip.host.sub && (
                         <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
                           <Avatar name={trip.host.name} hue={trip.host.hue} src={avatarUrl(trip.host) ?? trip.host.picture} size={12} /> {trip.host.name}
                         </span>
                       )}
-                      {trip.lead && trip.lead.sub !== trip.organizer.sub && (
+                      {trip.lead && trip.lead.sub && (
                         <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Led by: ${trip.lead.name}`}>
                           <Avatar name={trip.lead.name} hue={trip.lead.hue} src={avatarUrl(trip.lead) ?? trip.lead.picture} size={12} /> {trip.lead.name}
                         </span>
@@ -417,32 +487,7 @@ export function Schedule() {
                         {full ? 'Full' : trip.approvalRequired ? 'Request' : 'Join this Hike'}
                       </Button>
                     ))}
-                  {past && me &&
-                    (trip.myAttendance ? (
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                          <Check className="mt-0.5 size-3.5 shrink-0" />
-                          <span className="min-w-0 break-words text-left">Already confirmed your participation</span>
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          loading={cancelOnHike.isPending && cancelOnHike.variables === trip.id}
-                          onClick={() => cancelAttendanceOnHike(trip)}
-                        >
-                          Cancel Confirmation
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        loading={markOnHike.isPending && markOnHike.variables === trip.id}
-                        onClick={() => markOnHike.mutate(trip.id)}
-                      >
-                        I Was on This Hike
-                      </Button>
-                    ))}
+                  {past && me && attendanceControls(trip)}
                   </div>
                 </li>
               )
@@ -660,20 +705,20 @@ export function Schedule() {
                           <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:basis-auto">
                           <div className="shrink-0 items-center gap-2 sm:flex">
                             <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={24} />
-                            {trip.host && trip.host.sub !== trip.organizer.sub && (
+                            {trip.host && trip.host.sub && (
                               <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
                                 <Avatar name={trip.host.name} hue={trip.host.hue} src={avatarUrl(trip.host) ?? trip.host.picture} size={16} />
                                 {trip.host.name}
                               </span>
                             )}
-                            {trip.lead && trip.lead.sub !== trip.organizer.sub && (
+                            {trip.lead && trip.lead.sub && (
                               <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Led by: ${trip.lead.name}`}>
                                 <Avatar name={trip.lead.name} hue={trip.lead.hue} src={avatarUrl(trip.lead) ?? trip.lead.picture} size={16} />
                                 {trip.lead.name}
                               </span>
                             )}
                             {trip.category !== 'social' && trip.trail && <DifficultyChip difficulty={trip.trail.difficulty} />}
-                            {normalizeWhatsAppInvite(trip.whatsappUrl) && (
+                            {isConfirmedParticipation(trip.myRsvpStatus) && normalizeWhatsAppInvite(trip.whatsappUrl) && (
                                 <a
                                   href={normalizeWhatsAppInvite(trip.whatsappUrl) ?? undefined}
                                   target="_blank"
@@ -713,34 +758,16 @@ export function Schedule() {
                           )}
                           {isPast ? (
                             <>
-                              {me &&
-                                (trip.myAttendance ? (
-                                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                    <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                                      <Check className="mt-0.5 size-3.5 shrink-0" />
-                                      <span className="min-w-0 break-words text-left">Already confirmed your participation</span>
-                                    </span>
-                                    <Button
-                                      size="sm"
-                                      variant="secondary"
-                                      loading={cancelOnHike.isPending && cancelOnHike.variables === trip.id}
-                                      onClick={() => cancelAttendanceOnHike(trip)}
-                                    >
-                                      Cancel Confirmation
-                                    </Button>
-                                  </div>
-                                ) : (
-                                  <Button
-                                    size="sm"
-                                    variant="primary"
-                                    loading={markOnHike.isPending && markOnHike.variables === trip.id}
-                                    onClick={() => markOnHike.mutate(trip.id)}
-                                  >
-                                    I Was on This Hike
-                                  </Button>
-                                ))}
+                              {me && attendanceControls(trip)}
                               {trip.isOrganizer ? (
-                                <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
+                                <>
+                                  <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
+                                  {trip.isGoing && (
+                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                      <Check className="size-3.5" /> Going
+                                    </span>
+                                  )}
+                                </>
                               ) : trip.isGoing ? (
                                 <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
                                   <Check className="size-3.5" /> Going
@@ -749,7 +776,14 @@ export function Schedule() {
                             </>
                           ) : (
                             trip.isOrganizer ? (
-                              <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
+                              <>
+                                <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
+                                {trip.isGoing && (
+                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                    <Check className="size-3.5" /> Going
+                                  </span>
+                                )}
+                              </>
                             ) : trip.isGoing ? (
                               <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
                                 <Check className="size-3.5" /> Going

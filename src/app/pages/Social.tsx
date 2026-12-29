@@ -14,7 +14,7 @@ import {
   EyeOff,
   Video,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import {
@@ -103,6 +103,19 @@ function PostDialog({ post, onClose }: { post: SocialPost | null; onClose: () =>
   if (!post) return null
   const embed = post.platform === 'instagram' ? instagramEmbedUrl(post.permalink, post.kind) : null
   const youtubeId = post.platform === 'youtube' ? post.permalink.match(/[?&]v=([A-Za-z0-9_-]{6,})/)?.[1] : null
+  const platformName = post.platform === 'youtube' ? 'YouTube' : 'Instagram'
+  const [loaded, setLoaded] = useState(false)
+  const [timedOut, setTimedOut] = useState(false)
+  const loadedRef = useRef(false)
+  useEffect(() => {
+    setLoaded(false)
+    setTimedOut(false)
+    loadedRef.current = false
+    const timer = setTimeout(() => {
+      if (!loadedRef.current) setTimedOut(true)
+    }, 5000)
+    return () => clearTimeout(timer)
+  }, [post])
   return (
     <Dialog
       open
@@ -122,7 +135,11 @@ function PostDialog({ post, onClose }: { post: SocialPost | null; onClose: () =>
       }
     >
       <div className="overflow-hidden rounded-control border border-line bg-black/90">
-        {embed ? (
+        {timedOut && !loaded ? (
+          <div className="grid place-items-center bg-surface-2 p-6">
+            <p className="text-center text-[13px] text-muted">The embed could not be loaded. <a href={post.permalink} target="_blank" rel="noreferrer noopener" className="text-[13px] font-medium text-white underline underline-offset-2 hover:no-underline">Open on {platformName}</a> instead.</p>
+          </div>
+        ) : embed ? (
           <iframe
             src={embed}
             title={excerpt(post.caption, 60) || 'Instagram post'}
@@ -130,6 +147,7 @@ function PostDialog({ post, onClose }: { post: SocialPost | null; onClose: () =>
             loading="lazy"
             allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
             allowFullScreen
+            onLoad={() => { loadedRef.current = true; setLoaded(true) }}
           />
         ) : youtubeId ? (
           <iframe
@@ -139,6 +157,7 @@ function PostDialog({ post, onClose }: { post: SocialPost | null; onClose: () =>
             loading="lazy"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
+            onLoad={() => { loadedRef.current = true; setLoaded(true) }}
           />
         ) : (
           <div className="grid place-items-center bg-surface-2 p-6">

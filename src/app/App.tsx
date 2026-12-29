@@ -353,6 +353,7 @@ function Gate() {
     <Routes>
       <Route element={<Shell />} path="/">
         <Route index element={<Home />} />
+        <Route path="trails" element={<Navigate to="/hikes" replace />} />
         <Route path="hikes" element={<Trails />} />
         <Route path="hikes/:id" element={<TrailDetail />} />
         <Route path="schedule" element={<Schedule />} />

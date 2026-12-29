@@ -1,5 +1,10 @@
 import { formatDmyDate } from './date'
-import { DIFFICULTY_LABEL, PACES, type Difficulty, type Pace } from './types'
+import { DIFFICULTY_LABEL, PACES, type Difficulty, type Pace, type RsvpStatus } from './types'
+
+/** Only an accepted or checked-in RSVP is a confirmed place on the hike. */
+export function isConfirmedParticipation(status: RsvpStatus | null | undefined): boolean {
+  return status === 'accepted' || status === 'checked_in'
+}
 
 /** Longest invitation link the app stores. */
 const MAX_LINK_LENGTH = 300

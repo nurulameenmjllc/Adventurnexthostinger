@@ -42,6 +42,25 @@ export function formatDmyDateTime(ts: number, zone?: string | null): string {
   return `${formatDmyParts(d.getDate(), d.getMonth() + 1, d.getFullYear())} ${hh}:${mi}`
 }
 
+/** The member's local calendar day (YYYY-MM-DD) for a moment, using the hike's own zone. */
+export function localDay(ts: number, timeZone: string | null | undefined): string {
+  const date = new Date(ts)
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timeZone || 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date)
+    const get = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+    const day = `${get('year')}-${get('month')}-${get('day')}`
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) return day
+  } catch {
+    // An unknown zone falls back to UTC rather than failing the request.
+  }
+  return date.toISOString().slice(0, 10)
+}
+
 /** YYYY-MM-DD -> DD/MM/YYYY. Returns the input when it is not a date. */
 export function formatIsoDmy(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? '').trim())

@@ -153,14 +153,24 @@ export const useAdminNotifications = (enabled: boolean) =>
   })
 
 /** The central Admin Requests & Notifications Centre. The bell reads the same data. */
-export const useAdminRequestCentre = (enabled = true) =>
-  useQuery({
-    queryKey: ['admin', 'requests'],
-    queryFn: () => api<AdminRequestCentreData>('/admin/requests'),
+export const useAdminRequestCentre = (
+  enabled = true,
+  filters: { status?: string | null; type?: string | null } = {},
+) => {
+  const status = filters.status && filters.status !== 'all' ? filters.status : ''
+  const type = filters.type && filters.type !== 'all' ? filters.type : ''
+  const params = new URLSearchParams()
+  if (status) params.set('status', status)
+  if (type) params.set('type', type)
+  const query = params.toString()
+  return useQuery({
+    queryKey: ['admin', 'requests', status || 'all', type || 'all'],
+    queryFn: () => api<AdminRequestCentreData>(`/admin/requests${query ? `?${query}` : ''}`),
     enabled,
     retry: false,
     staleTime: 0,
   })
+}
 
 /** Lightweight pending count for the bell badge. */
 export const useAdminRequestSummary = (enabled = true) =>
@@ -174,11 +184,24 @@ export const useAdminRequestSummary = (enabled = true) =>
   })
 
 /** Admin or Master Admin: approve or reject a central request. */
-export async function decideAdminRequest(type: string, id: string, action: 'approve' | 'reject') {
-  return api<{ ok: boolean; status: string; reviewedAt?: number; reviewedBy?: string }>(
-    `/admin/requests/${encodeURIComponent(type)}/${encodeURIComponent(id)}`,
-    { method: 'PATCH', json: { action } },
-  )
+export async function decideAdminRequest(
+  type: string,
+  id: string,
+  action: 'approve' | 'reject' | 'revoke' | 'correct',
+  input?: { reason?: string; status?: string },
+) {
+  return api<{
+    ok: boolean
+    status: string
+    reviewedAt?: number
+    reviewedBy?: string
+    attendance?: 'removed' | 'kept_leader_verified' | 'corrected'
+    badgesRevoked?: string[]
+    hallAwardsRevoked?: string[]
+  }>(`/admin/requests/${encodeURIComponent(type)}/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    json: { action, ...(input ?? {}) },
+  })
 }
 
 /** Admin or Master Admin: mark one admin notification as read. Never resolves a request. */
@@ -211,6 +234,10 @@ export interface MemberNotification {
   link: string | null
   readAt: number | null
   createdAt: number
+  requestType?: string | null
+  requestId?: string | null
+  requestStatus?: string | null
+  resolvedAt?: number | null
 }
 
 export interface MemberNotificationsResponse {
@@ -632,14 +659,19 @@ export async function claimWaitlistPlace(tripId: string): Promise<void> {
   await api(`/trips/${encodeURIComponent(tripId)}/waitlist/claim`, { method: 'POST', json: {} })
 }
 
-/** Mark that you were on this hike. One mark per member; a repeat tap keeps the first time. */
-export async function markAttendance(tripId: string): Promise<{ ok: boolean; myAttendance: boolean; createdAt: number }> {
+/** Confirm your own attendance for a past hike. Regular members create a pending request; admins and the hike organiser are confirmed directly. */
+export async function markAttendance(tripId: string): Promise<{ ok: boolean; myAttendance: boolean; createdAt?: number; verificationStatus?: 'pending' | 'approved' | 'rejected' }> {
   return api(`/trips/${encodeURIComponent(tripId)}/attendance`, { method: 'POST', json: {} })
 }
 
 /** Cancel your own attendance confirmation. Never touches another member's mark. */
 export async function cancelAttendance(tripId: string): Promise<{ ok: boolean; myAttendance: boolean }> {
   return api(`/trips/${encodeURIComponent(tripId)}/attendance`, { method: 'DELETE', json: {} })
+}
+
+/** Request credit for a past hike. Creates a pending claim that an admin reviews. */
+export async function claimPastHike(tripId: string): Promise<{ ok: boolean; status: 'pending' | 'accepted' | 'rejected' }> {
+  return api(`/trips/${encodeURIComponent(tripId)}/claim`, { method: 'POST', json: {} })
 }
 
 /** Organiser or admin: mark the whole group back safely after the hike. */

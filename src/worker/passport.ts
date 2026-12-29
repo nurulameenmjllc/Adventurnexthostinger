@@ -2,10 +2,11 @@
  * My Adventure Passport maths.
  *
  * Everything here is derived from records the club already keeps: the member's
- * logbook (`logs`) and their "I Was on This Hike" marks on trips that an
- * organiser has officially completed (`hike_attendance` joined to `trips` with
- * `completed_at` set). Nothing is stored per hike, so a corrected log or a
- * reopened hike shows up on the next read, and a hike is never counted twice.
+ * logbook (`logs`) and their verified "I Was on This Hike" marks. A mark counts
+ * when the organiser completed the trip, or when an admin approved the
+ * attendance verification request. Nothing is stored per hike, so a corrected
+ * log or a reopened hike shows up on the next read, and a hike is never counted
+ * twice.
  *
  * A hike's distance, elevation and duration come from the member's own log when
  * they logged it, otherwise from the trail library row for that trail. When
@@ -279,26 +280,8 @@ const positive = (value: number | null | undefined): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
-import { formatIsoDmy } from '../shared/date'
-
-/** The member's local calendar day for a moment, using the hike's own zone. */
-export function localDay(ts: number, timeZone: string | null | undefined): string {
-  const date = new Date(ts)
-  try {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: timeZone || 'UTC',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(date)
-    const get = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
-    const day = `${get('year')}-${get('month')}-${get('day')}`
-    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) return day
-  } catch {
-    // An unknown zone falls back to UTC rather than failing the passport.
-  }
-  return date.toISOString().slice(0, 10)
-}
+import { formatIsoDmy, localDay } from '../shared/date'
+import { approvedAttendanceTripSql } from './attendance-sql'
 
 const normalise = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ')
 
@@ -385,8 +368,8 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
          FROM hike_attendance h
          JOIN trips p ON p.id = h.trip_id
          LEFT JOIN trails t ON t.id = p.trail_id
-         WHERE h.hiker_sub = ? AND p.status = 'open' AND p.completed_at IS NOT NULL
-           AND p.meet_at < ?
+         WHERE h.hiker_sub = ? AND p.status = 'open' AND p.meet_at < ?
+           AND ${approvedAttendanceTripSql('p', 'h')}
          ORDER BY p.meet_at ASC`,
       )
       .bind(sub, Date.now())
@@ -836,6 +819,59 @@ export async function loadPassport(db: D1Database, sub: string): Promise<Passpor
     issues,
     notifyBadges: prefs?.notify_badges !== 0,
   }
+}
+
+/** Marker prefix for badge revocations made by an attendance verification correction. */
+export const ATTENDANCE_VERIFICATION_REVOKE_PREFIX = 'Attendance verification'
+
+/**
+ * Recalculate the stored automatic badge awards after an authorised correction,
+ * such as a revoked attendance verification. `loadPassport` derives the current
+ * figures and stores any new award; this pass revokes automatic awards the
+ * corrected records no longer support, with the reason kept. An award revoked
+ * by an earlier attendance correction is restored when the records support it
+ * again. Manual awards are never changed here.
+ */
+export async function recalculatePassportAwards(
+  db: D1Database,
+  sub: string,
+  reason: string,
+  at = Date.now(),
+): Promise<{ revoked: string[]; restored: string[] }> {
+  const data = await loadPassport(db, sub)
+  const badgesByKey = new Map(data.collection.map((badge) => [badge.key, badge]))
+  const stored = await db
+    .prepare(`SELECT key, source, revoked_at, revoke_reason FROM passport_achievements WHERE hiker_sub = ?`)
+    .bind(sub)
+    .all<{ key: string; source: string | null; revoked_at: number | null; revoke_reason: string | null }>()
+  const revoked: string[] = []
+  const restored: string[] = []
+  for (const row of stored.results ?? []) {
+    if (String(row.source ?? 'automatic') !== 'automatic') continue
+    const key = String(row.key)
+    const badge = badgesByKey.get(key)
+    if (!badge || !badge.active) continue
+    const supported = badge.progress >= badge.threshold
+    const isRevoked = row.revoked_at != null && Number(row.revoked_at) > 0
+    if (!supported && !isRevoked) {
+      await db
+        .prepare(`UPDATE passport_achievements SET revoked_at = ?, revoke_reason = ? WHERE hiker_sub = ? AND key = ? AND revoked_at IS NULL`)
+        .bind(at, reason, sub, key)
+        .run()
+      revoked.push(key)
+    } else if (
+      supported &&
+      isRevoked &&
+      String(row.revoke_reason ?? '').startsWith(ATTENDANCE_VERIFICATION_REVOKE_PREFIX)
+    ) {
+      await db
+        .prepare(`UPDATE passport_achievements SET revoked_at = NULL, revoke_reason = NULL WHERE hiker_sub = ? AND key = ?`)
+        .bind(sub, key)
+        .run()
+      restored.push(key)
+    }
+  }
+  return { revoked, restored }
 }
 
 /**

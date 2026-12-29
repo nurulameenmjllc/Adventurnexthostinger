@@ -20,6 +20,8 @@ import { UAE_EMIRATES } from '../shared/types'
 import { parseGear } from '../shared/gear'
 import { formatHikerName } from '../shared/hiker-name'
 import { displayNameWithJr, isUnder18 } from '../shared/junior'
+import { localDay } from '../shared/date'
+import { approvedAttendanceTripSql } from './attendance-sql'
 
 // Schema lives with the Worker: D1 has no migration tool on Freebuff Sites, so
 // tables are created on the first request of each isolate (cheap: one batch of
@@ -232,13 +234,18 @@ const SCHEMA = [
     id TEXT PRIMARY KEY,
     trip_id TEXT NOT NULL,
     hiker_sub TEXT NOT NULL,
+    request_type TEXT NOT NULL DEFAULT 'attendance_verification',
     status TEXT NOT NULL DEFAULT 'pending',
     note TEXT,
     created_at INTEGER NOT NULL,
     reviewed_at INTEGER,
-    reviewed_by TEXT,
-    UNIQUE(trip_id, hiker_sub)
+    reviewed_by TEXT
   )`,
+  // One active request per member, hike and type. Rejected and revoked rows
+  // stay as history, so a resubmission never deletes its past decisions.
+  `CREATE UNIQUE INDEX IF NOT EXISTS ascent_claims_active_unique
+     ON ascent_claims(trip_id, hiker_sub, request_type)
+     WHERE status IN ('pending', 'accepted', 'approved')`,
   `CREATE TABLE IF NOT EXISTS rsvps (
     id TEXT PRIMARY KEY,
     trip_id TEXT NOT NULL,
@@ -582,6 +589,7 @@ const SCHEMA = [
     hiker_sub TEXT NOT NULL,
     status TEXT NOT NULL,
     note TEXT,
+    source TEXT,
     recorded_by TEXT NOT NULL,
     recorded_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
@@ -1519,6 +1527,9 @@ const LEADER_ALTERS = [
   // The leader's own remark on an equipment item. The exception note stays the
   // organiser's, in its own column.
   `ALTER TABLE trip_equipment_checks ADD COLUMN remarks TEXT`,
+  // Where the current attendance mark came from: 'leader' or 'attendance_verification'.
+  // NULL marks an older row; the admin marker note is the fallback for those.
+  `ALTER TABLE trip_attendance_status ADD COLUMN source TEXT`,
 ]
 
 const POTM_ALTERS = [
@@ -1563,6 +1574,7 @@ const POTM_ALTERS = [
 // new columns on their next start.
 const CLAIM_ALTERS = [
   `ALTER TABLE ascent_claims ADD COLUMN reviewed_by TEXT`,
+  `ALTER TABLE ascent_claims ADD COLUMN request_type TEXT NOT NULL DEFAULT 'attendance_verification'`,
 ]
 
 const NOTIFICATION_ALTERS = [
@@ -1688,6 +1700,223 @@ export async function migrateRamblerEditionYear(db: D1Database): Promise<void> {
   ])
 }
 
+const ASCENT_CLAIMS_ACTIVE_INDEX = `CREATE UNIQUE INDEX IF NOT EXISTS ascent_claims_active_unique
+  ON ascent_claims(trip_id, hiker_sub, request_type)
+  WHERE status IN ('pending', 'accepted', 'approved')`
+
+/** Whether an older ascent_claims still has a table-level UNIQUE constraint. */
+async function ascentClaimsHasTableUnique(db: D1Database): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'ascent_claims'`)
+    .first<{ sql: string | null }>()
+  return Boolean(row?.sql && /UNIQUE\s*\(/i.test(row.sql))
+}
+
+/**
+ * Rebuilds an older ascent_claims that still has a table-level UNIQUE
+ * constraint. The new table has no table-level unique constraint; one partial
+ * unique index keeps a single active request per member, hike and type while
+ * rejected and revoked rows remain as history. Every existing row is copied.
+ */
+export async function migrateAscentClaimsCompositeUnique(db: D1Database): Promise<void> {
+  if (!(await ascentClaimsHasTableUnique(db))) {
+    await db.prepare(ASCENT_CLAIMS_ACTIVE_INDEX).run()
+    return
+  }
+  const columns = await db.prepare(`PRAGMA table_info('ascent_claims')`).all<{ name: string }>()
+  const names = (columns.results ?? []).map((column) => column.name)
+  const required = ['id', 'trip_id', 'hiker_sub', 'status', 'note', 'created_at', 'reviewed_at', 'reviewed_by']
+  if (required.some((name) => !names.includes(name))) {
+    throw new Error('ascent_claims is missing required columns; refusing to rebuild it')
+  }
+  // request_type may have been added at the end by an ALTER; default to 'hike_credit'.
+  await db.batch([
+    db.prepare(
+      `CREATE TABLE ascent_claims_new (
+        id TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL,
+        hiker_sub TEXT NOT NULL,
+        request_type TEXT NOT NULL DEFAULT 'attendance_verification',
+        status TEXT NOT NULL DEFAULT 'pending',
+        note TEXT,
+        created_at INTEGER NOT NULL,
+        reviewed_at INTEGER,
+        reviewed_by TEXT
+      )`,
+    ),
+    db.prepare(
+      `INSERT INTO ascent_claims_new (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+       SELECT id, trip_id, hiker_sub, COALESCE(request_type, 'hike_credit'), status, note, created_at, reviewed_at, reviewed_by
+       FROM ascent_claims`,
+    ),
+    db.prepare(`DROP TABLE ascent_claims`),
+    db.prepare(`ALTER TABLE ascent_claims_new RENAME TO ascent_claims`),
+    db.prepare(ASCENT_CLAIMS_ACTIVE_INDEX),
+  ])
+}
+
+/** Copies rows from the legacy attendance_verification_requests table into ascent_claims (request_type='attendance_verification') and drops the legacy table. */
+export async function migrateAttendanceVerificationIntoAscentClaims(db: D1Database): Promise<void> {
+  const tables = await db
+    .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'attendance_verification_requests'`)
+    .all<{ name: string }>()
+  if (!tables.results || tables.results.length === 0) return
+  try {
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+         SELECT id, trip_id, hiker_sub, 'attendance_verification', status, NULL, created_at, reviewed_at, reviewed_by
+         FROM attendance_verification_requests`,
+      )
+      .run()
+  } catch (error) {
+    // If the composite unique constraint is not in place yet, fall back to
+    // dropping conflicting rows is not acceptable; rethrow.
+    throw error
+  }
+  await db.prepare(`DROP TABLE attendance_verification_requests`).run()
+}
+
+/** Maps legacy pending past-hike credit requests onto the attendance verification
+ *  workflow without changing their status or creating duplicate rows. Only
+ *  pending claims are moved; reviewed history keeps its original type so old
+ *  records are not relabelled as attendance. */
+export async function migratePendingHikeCreditRequestsToAttendanceVerification(db: D1Database): Promise<void> {
+  // Only migrate pending hike_credit rows where no active attendance_verification row
+  // exists for the same (trip_id, hiker_sub). This avoids UNIQUE constraint violations.
+  await db
+    .prepare(`
+      UPDATE ascent_claims SET request_type = 'attendance_verification'
+      WHERE request_type = 'hike_credit'
+        AND status = 'pending'
+        AND NOT EXISTS (
+          SELECT 1 FROM ascent_claims AS o
+          WHERE o.trip_id = ascent_claims.trip_id
+            AND o.hiker_sub = ascent_claims.hiker_sub
+            AND o.request_type = 'attendance_verification'
+            AND o.status IN ('pending', 'accepted', 'approved')
+        )
+    `)
+    .run()
+  // Notifications have no unique constraint, so migrate them unconditionally.
+  await db
+    .prepare(`UPDATE notifications SET request_type = 'attendance_verification' WHERE request_type = 'hike_credit' AND request_status = 'pending'`)
+    .run()
+}
+
+/**
+ * Recovers historical "I Was on This Hike" confirmations that were written to
+ * hike_attendance before admin verification existed. Each reliable row becomes
+ * one pending attendance_verification request. Leader-recorded attendance and
+ * rows with an existing request are left alone. Unverified old marks are removed
+ * so the member must wait for approval like a new request. Orphan request
+ * notifications left by cancelled requests are removed as well.
+ */
+export async function recoverHistoricalAttendanceConfirmations(db: D1Database): Promise<number> {
+  const rows = await db
+    .prepare(
+      `SELECT a.id, a.trip_id, a.hiker_sub, a.created_at,
+              COALESCE(h.name, 'A member') AS hiker_name,
+              COALESCE(p.title, 'a hike') AS trip_title
+       FROM hike_attendance a
+       JOIN hikers h ON h.sub = a.hiker_sub
+       JOIN trips p ON p.id = a.trip_id
+       WHERE p.meet_at < ?
+         AND p.organizer_sub <> a.hiker_sub
+         AND NOT EXISTS (
+           SELECT 1 FROM ascent_claims c
+           WHERE c.trip_id = a.trip_id AND c.hiker_sub = a.hiker_sub
+             AND (c.request_type IS NULL
+                  OR c.request_type = 'hike_credit'
+                  OR c.request_type = 'attendance_verification')
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM trip_attendance_status s
+           WHERE s.trip_id = a.trip_id AND s.hiker_sub = a.hiker_sub
+         )`,
+    )
+    .bind(Date.now())
+    .all<{ id: string; trip_id: string; hiker_sub: string; created_at: number; hiker_name: string; trip_title: string }>()
+  let recovered = 0
+  for (const row of rows.results ?? []) {
+    const claimId = `recovered-attendance:${row.id}`
+    const inserted = await db
+      .prepare(
+        `INSERT OR IGNORE INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+         VALUES (?, ?, ?, 'attendance_verification', 'pending', 'Recovered from an earlier confirmation', ?, NULL, NULL)`,
+      )
+      .bind(claimId, row.trip_id, row.hiker_sub, Number(row.created_at))
+      .run()
+    if (Number(inserted.meta.changes ?? 0) !== 1) continue
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO notifications
+           (id, recipient_sub, recipient_role, type, title, body, link, created_at, read_at, request_type, request_id, request_status, resolved_at)
+         VALUES (?, 'admins', 'admin', 'attendance_verification_request', 'New attendance verification request', ?, ?, ?, NULL, 'attendance_verification', ?, 'pending', NULL)`,
+      )
+      .bind(
+        `req:attendance_verification:${claimId}`,
+        `${row.hiker_name} asked to verify attendance for "${row.trip_title}".`,
+        `/admin/requests?request=${encodeURIComponent(`attendance_verification:${claimId}`)}`,
+        Number(row.created_at),
+        claimId,
+      )
+      .run()
+    await db.prepare(`DELETE FROM hike_attendance WHERE id = ?`).bind(row.id).run()
+    recovered += 1
+  }
+  await db
+    .prepare(
+      `DELETE FROM notifications
+       WHERE request_type = 'attendance_verification' AND request_id IS NOT NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM ascent_claims c
+           WHERE c.id = notifications.request_id AND c.request_type = 'attendance_verification'
+         )`,
+    )
+    .run()
+  return recovered
+}
+
+/**
+ * Repairs admin request notifications that still say pending after their
+ * attendance_verification request was already approved or rejected. An older
+ * approval could save the request and then fail before it updated the shared
+ * notification, leaving a stale pending row in the admin centre.
+ */
+export async function reconcileAttendanceRequestNotifications(db: D1Database): Promise<number> {
+  const result = await db
+    .prepare(
+      `UPDATE notifications
+       SET request_status = CASE
+             WHEN (SELECT c.status FROM ascent_claims c WHERE c.id = notifications.request_id) IN ('accepted', 'approved') THEN 'approved'
+             ELSE 'rejected'
+           END,
+           title = CASE
+             WHEN (SELECT c.status FROM ascent_claims c WHERE c.id = notifications.request_id) IN ('accepted', 'approved') THEN 'Attendance verification approved'
+             WHEN (SELECT c.status FROM ascent_claims c WHERE c.id = notifications.request_id) = 'revoked' THEN 'Attendance verification revoked'
+             ELSE 'Attendance verification rejected'
+           END,
+           body = CASE
+             WHEN (SELECT c.status FROM ascent_claims c WHERE c.id = notifications.request_id) IN ('accepted', 'approved') THEN 'This attendance verification request was approved.'
+             WHEN (SELECT c.status FROM ascent_claims c WHERE c.id = notifications.request_id) = 'revoked' THEN 'This attendance verification was revoked.'
+             ELSE 'This attendance verification request was rejected.'
+           END,
+           resolved_at = COALESCE(resolved_at, (SELECT c.reviewed_at FROM ascent_claims c WHERE c.id = notifications.request_id), created_at),
+           read_at = COALESCE(read_at, (SELECT c.reviewed_at FROM ascent_claims c WHERE c.id = notifications.request_id), created_at)
+       WHERE request_type = 'attendance_verification'
+         AND request_status = 'pending'
+         AND EXISTS (
+           SELECT 1 FROM ascent_claims c
+           WHERE c.id = notifications.request_id
+             AND c.request_type = 'attendance_verification'
+             AND c.status <> 'pending'
+         )`,
+    )
+    .run()
+  return Number(result.meta.changes ?? 0)
+}
+
 async function runSchema(db: D1Database): Promise<void> {
   await db.batch(SCHEMA.map((sql) => db.prepare(sql)))
   await migrateRamblerEditionYear(db)
@@ -1715,6 +1944,27 @@ async function runSchema(db: D1Database): Promise<void> {
       if (!/duplicate column name/i.test(message)) throw error
     }
   }
+  // Migrate legacy ascent_claims to include request_type and composite unique constraint.
+  try {
+    await migrateAscentClaimsCompositeUnique(db)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!/duplicate column name/i.test(message)) throw error
+  }
+  try {
+    await migrateAttendanceVerificationIntoAscentClaims(db)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!/duplicate column name/i.test(message)) throw error
+  }
+  try {
+    await migratePendingHikeCreditRequestsToAttendanceVerification(db)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!/no such table/i.test(message)) throw error
+  }
+  await recoverHistoricalAttendanceConfirmations(db)
+  await reconcileAttendanceRequestNotifications(db)
   // Backfill the new multi-select terrain column from the old single value,
   // once, so older trails keep their original terrain text.
   try {
@@ -2401,7 +2651,10 @@ export function mapTrip(r: Row) {
     endsAt: r.ends_at === null || r.ends_at === undefined ? null : Number(r.ends_at),
     safeAt: r.safe_at === null || r.safe_at === undefined ? null : Number(r.safe_at),
     completedAt: r.completed_at === null || r.completed_at === undefined ? null : Number(r.completed_at),
-    whatsappUrl: (r.whatsapp_url as string | null) ?? null,
+    // The private group invite belongs to confirmed participants only: an
+    // accepted or checked-in RSVP, the same rule as is_going in TRIP_SELECT.
+    // No admin role bypasses it; a viewer without a place gets null.
+    whatsappUrl: Boolean(r.is_going) ? ((r.whatsapp_url as string | null) ?? null) : null,
     meetingPoint: (r.meeting_point as string | null) ?? null,
     pace: ((r.pace as string | null) ?? 'steady') as Pace,
     capacity,
@@ -2796,22 +3049,133 @@ export const HIKER_STATS_SQL = `
 `
 
 
+/** The logbook keys used to stop an approved attendance counting a hike twice. */
+export const HIKER_LOG_MATCH_SQL = `
+  SELECT NULLIF(l.trail_id, '') AS trail_id,
+    COALESCE(t.name, l.trail_name) AS trail_name,
+    l.hiked_on,
+    CAST(strftime('%m', l.hiked_on) AS INTEGER) AS month
+  FROM logs l
+  LEFT JOIN trails t ON t.id = l.trail_id
+  WHERE l.hiker_sub = ? AND ${NOT_SOCIAL_EVENT_LOG}
+`
+
 /**
- * The totals and the badge counters in a single read: the logbook once.
- * The badge rules are folded into conditional aggregates, so a refactor of
- * one counter cannot silently break another.
+ * Verified group hikes for one member: a trip the organiser completed, or one
+ * with an approved attendance verification request. Only real hikes count, so
+ * a social evening never reaches the hiking statistics or the badge rules.
+ */
+export const HIKER_ATTENDANCE_SQL = `
+  SELECT p.id AS trip_id, p.meet_at, p.timezone, NULLIF(p.trail_id, '') AS trail_id,
+    p.title, t.name AS trail_name, t.difficulty, t.distance_km, t.elevation_m
+  FROM hike_attendance h
+  JOIN trips p ON p.id = h.trip_id
+  LEFT JOIN trails t ON t.id = p.trail_id
+  WHERE h.hiker_sub = ? AND p.status = 'open' AND p.meet_at < ?
+    AND ${approvedAttendanceTripSql('p', 'h')}
+    AND ${notSocialEventSql('p')}
+  GROUP BY p.id
+  ORDER BY p.meet_at ASC
+`
+
+const normaliseStatName = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ')
+
+/**
+ * The totals and the badge counters: the logbook plus verified attendance.
+ *
+ * An approved group hike counts with the trail library's distance and climb.
+ * A hike already in the member's logbook (same trail, same local day) counts
+ * once, through the logbook row, and a hike is never added twice through two
+ * attendance marks. The badge rules read these same totals, so a social event
+ * still earns nothing and every threshold stays unchanged.
  */
 export async function hikerStats(db: D1Database, sub: string): Promise<HikerStats> {
-  const [row, photo] = await db.batch([
+  const [row, photo, logMatches, attendance] = await db.batch([
     db.prepare(HIKER_STATS_SQL).bind(sub),
     // Photography counters come from confirmed results and approved entries, so
     // a badge can never come from a story, a claim or an unconfirmed tally.
     db.prepare(PHOTO_STATS_SQL).bind(sub, sub, sub),
+    db.prepare(HIKER_LOG_MATCH_SQL).bind(sub),
+    db.prepare(HIKER_ATTENDANCE_SQL).bind(sub, Date.now()),
   ])
   const base = mapStats(row.results[0] as Row | undefined)
   const counts = (photo.results[0] ?? {}) as Row
+
+  const logKeys = new Set<string>()
+  const logTrailIds = new Set<string>()
+  const logSeasonTrails = new Set<string>()
+  for (const log of (logMatches.results ?? []) as Row[]) {
+    const trailId = log.trail_id ? String(log.trail_id) : null
+    const name = String(log.trail_name ?? '').trim()
+    const trailKey = trailId ?? `name:${normaliseStatName(name)}`
+    const date = String(log.hiked_on ?? '')
+    if (date) logKeys.add(`${trailKey}|${date}`)
+    if (!trailId) continue
+    logTrailIds.add(trailId)
+    const month = Number(log.month ?? 0)
+    if ((CHALLENGE_RULES.seasonMonths as readonly number[]).includes(month)) logSeasonTrails.add(trailId)
+  }
+
+  let extraHikes = 0
+  let extraKm = 0
+  let extraElevation = 0
+  let extraTrails = 0
+  let extraHard = 0
+  let extraSeason = 0
+  let extraNight = 0
+  let lastHikeOn = base.lastHikeOn
+  const seenTrips = new Set<string>()
+  const seenMarks = new Set<string>()
+  for (const mark of (attendance.results ?? []) as Row[]) {
+    const tripId = String(mark.trip_id ?? '')
+    if (!tripId || seenTrips.has(tripId)) continue
+    seenTrips.add(tripId)
+    const trailId = mark.trail_id ? String(mark.trail_id) : null
+    const name = String(mark.trail_name ?? mark.title ?? '').trim() || 'Hike'
+    const trailKey = trailId ?? `name:${normaliseStatName(name)}`
+    const meetAt = Number(mark.meet_at)
+    const date = localDay(meetAt, (mark.timezone as string | null) ?? null)
+    const key = `${trailKey}|${date}`
+    // The member's own log of the same trail on the same day already counts it.
+    if (logKeys.has(key) || seenMarks.has(key)) continue
+    seenMarks.add(key)
+
+    extraHikes += 1
+    const km = Number(mark.distance_km ?? 0)
+    if (Number.isFinite(km) && km > 0) extraKm += km
+    const elevation = Number(mark.elevation_m ?? 0)
+    if (Number.isFinite(elevation) && elevation > 0) extraElevation += elevation
+    if (mark.difficulty === 'hard' || mark.difficulty === 'expert') extraHard += 1
+    if (trailId && !logTrailIds.has(trailId)) {
+      logTrailIds.add(trailId)
+      extraTrails += 1
+    }
+    const month = Number(date.slice(5, 7))
+    if (
+      trailId &&
+      (CHALLENGE_RULES.seasonMonths as readonly number[]).includes(month) &&
+      !logSeasonTrails.has(trailId)
+    ) {
+      logSeasonTrails.add(trailId)
+      extraSeason += 1
+    }
+    if (Number.isFinite(meetAt)) {
+      const hour = new Date(meetAt + CHALLENGE_RULES.uaeOffsetSeconds * 1000).getUTCHours()
+      if (hour >= CHALLENGE_RULES.nightStartHour || hour < CHALLENGE_RULES.nightEndHour) extraNight += 1
+    }
+    if (!lastHikeOn || date > lastHikeOn) lastHikeOn = date
+  }
+
   return {
     ...base,
+    hikes: base.hikes + extraHikes,
+    distanceKm: Math.round((base.distanceKm + extraKm) * 10) / 10,
+    elevationM: base.elevationM + extraElevation,
+    trails: base.trails + extraTrails,
+    hardHikes: base.hardHikes + extraHard,
+    seasonTrails: base.seasonTrails + extraSeason,
+    nightHikes: base.nightHikes + extraNight,
+    lastHikeOn,
     photoWins: Number(counts.photo_wins ?? 0),
     photoApproved: Number(counts.photo_approved ?? 0),
     photoBestVotes: Number(counts.photo_best_votes ?? 0),

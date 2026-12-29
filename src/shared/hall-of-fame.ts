@@ -163,8 +163,20 @@ export interface HallMemberProfile {
 
 export const HALL_REFERENCE_PREFIX = 'AN-HOF'
 
+function shortHash(value: string): string {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0).toString(16).toUpperCase().padStart(8, '0')
+}
+
 export function hallReference(category: HallCategoryKey, year: number, key: string): string {
-  return `${HALL_REFERENCE_PREFIX}-${category.toUpperCase()}-${year}-${key.replace(/[^a-z0-9]/gi, '').slice(0, 40).toUpperCase()}`
+  const prefix = `${HALL_REFERENCE_PREFIX}-${category.toUpperCase()}-${year}`
+  // The stored reference is a readable certificate number. It never contains
+  // the member's internal id or the raw award key; the hash keeps it unique.
+  return `${prefix}-${shortHash(key)}`
 }
 
 /** A member's badge for a milestone, drawn from the ladder. */

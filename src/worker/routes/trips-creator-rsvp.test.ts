@@ -248,6 +248,99 @@ describe('POST /api/trips/:id/creator-rsvp', () => {
     )
     expect(response.status).toBe(409)
   })
+
+  it('records No on creation as an explicit cancelled organiser row, not attending', async () => {
+    const meetAt = Date.now() + 7 * DAY_MS
+    run(
+      db,
+      `INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, status, created_at, updated_at)
+       VALUES ('create-no', ?, ?, 'Admin creates and does not attend', 'hike', ?, ?, 'open', ?, ?)`,
+      TRAIL_ID,
+      ADMIN.sub,
+      meetAt,
+      meetAt + 4 * 3_600_000,
+      meetAt,
+      meetAt,
+    )
+    const bg = background()
+    const no = await tripsApp(db, ADMIN).request(
+      '/api/trips/create-no/creator-rsvp',
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'cancelled' }) },
+      ADMIN_ENV,
+      bg.executionCtx,
+    )
+    await Promise.all(bg.pending)
+    expect(no.status).toBe(200)
+    expect(statusOf('create-no', ADMIN.sub)).toBe('cancelled')
+    expect(sourceOf('create-no', ADMIN.sub)).toBe('creator_attendance')
+    expect(countOf('create-no', ADMIN.sub)).toBe(1)
+
+    const detailBg = background()
+    const detail = await tripsApp(db, ADMIN).request('/api/trips/create-no', {}, ADMIN_ENV, detailBg.executionCtx)
+    await Promise.all(detailBg.pending)
+    expect(detail.status).toBe(200)
+    const body = (await detail.json()) as {
+      trip: { going: number }
+      myRsvpStatus: string | null
+      attendees: { sub: string; rsvpStatus: string }[]
+      checklist: { confirmed: number; readiness: { going: number } } | null
+    }
+    expect(body.trip.going).toBe(0)
+    expect(body.myRsvpStatus).toBe('cancelled')
+    expect(body.attendees.find((a) => a.sub === ADMIN.sub)?.rsvpStatus).toBe('cancelled')
+    expect(body.attendees.some((a) => a.sub === ADMIN.sub && a.rsvpStatus === 'accepted')).toBe(false)
+    expect(body.checklist?.confirmed).toBe(0)
+    expect(body.checklist?.readiness.going).toBe(0)
+
+    const yesBg = background()
+    const yes = await tripsApp(db, ADMIN).request(
+      '/api/trips/create-no/creator-rsvp',
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'accepted' }) },
+      ADMIN_ENV,
+      yesBg.executionCtx,
+    )
+    await Promise.all(yesBg.pending)
+    expect(yes.status).toBe(200)
+    expect(statusOf('create-no', ADMIN.sub)).toBe('accepted')
+    expect(countOf('create-no', ADMIN.sub)).toBe(1)
+  })
+
+  it('does not let No override a leader-verified Present or Late mark', async () => {
+    for (const mark of ['present', 'late']) {
+      const id = `verified-${mark}`
+      hike(id)
+      const bg = background()
+      await tripsApp(db, ADMIN).request(
+        `/api/trips/${id}/creator-rsvp`,
+        { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'accepted' }) },
+        ADMIN_ENV,
+        bg.executionCtx,
+      )
+      await Promise.all(bg.pending)
+      run(
+        db,
+        `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at)
+         VALUES (?, ?, ?, NULL, 'leader', ?, ?)`,
+        id,
+        ADMIN.sub,
+        mark,
+        Date.now(),
+        Date.now(),
+      )
+
+      const noBg = background()
+      const response = await tripsApp(db, ADMIN).request(
+        `/api/trips/${id}/creator-rsvp`,
+        { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'cancelled' }) },
+        ADMIN_ENV,
+        noBg.executionCtx,
+      )
+      await Promise.all(noBg.pending)
+      expect(response.status).toBe(409)
+      expect(await response.json()).toMatchObject({ error: 'leader_verified' })
+      expect(statusOf(id, ADMIN.sub)).toBe('accepted')
+    }
+  })
 })
 
 describe('Edit Hike attendance workflow', () => {

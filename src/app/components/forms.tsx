@@ -920,7 +920,11 @@ export function TripForm({
         endsAt: input.ends ? zonedDateTimeInput(input.ends, input.timezone) : null,
         timezone: input.timezone,
         meetingPoint: input.meetingPoint || null,
-        whatsappUrl: input.whatsapp.trim() || null,
+        // The server hides the saved link from editors who are not confirmed
+        // participants, so an unchanged blank field must not wipe it on save.
+        ...(!duplicate && initial && input.whatsapp.trim() === (initial.whatsappUrl ?? '').trim()
+          ? {}
+          : { whatsappUrl: input.whatsapp.trim() || null }),
         pace: input.pace,
         capacity: input.capacity ? Number(input.capacity) : null,
         // '' is "not stated": send null so an edit leaves a legacy plan unset.
@@ -952,7 +956,8 @@ export function TripForm({
           posterUploadError = e instanceof Error ? e.message : 'The poster could not be uploaded.'
         }
       }
-      // Admin attendance: Yes creates an RSVP, No does not
+      // Admin attendance: Yes records an accepted row; No records a cancelled
+      // creator row so the creator is not counted as attending.
       // Use the trip ID (saved after create, or initial for edit)
       const tripIdForRsvp = isCreate ? saved.trip.id : initial!.id
       if (input.adminAttending === 'yes') {
@@ -966,8 +971,9 @@ export function TripForm({
           const msg = e instanceof Error ? e.message : 'Failed to record your attendance. You can join the hike manually.'
           throw new Error(msg)
         }
-      } else if (input.adminAttending === 'no' && !isCreate) {
-        // On edit: attempt to cancel the creator's RSVP only if it was created by this feature.
+      } else if (input.adminAttending === 'no') {
+        // Record No on create and edit. The server keeps a different source
+        // (for example a self RSVP) and a leader-verified attendance mark.
         try {
           const result = await api<{ ok: boolean; message?: string }>('/trips/' + tripIdForRsvp + '/creator-rsvp', {
             method: 'POST',
@@ -1211,7 +1217,16 @@ export function TripForm({
               required
               name="when"
               value={form.when}
-              onChange={(next) => setForm({ ...form, when: next })}
+              onChange={(next) => {
+                const newDate = next.split('T')[0]
+                const oldDate = form.when.split('T')[0]
+                if (newDate !== oldDate && form.ends) {
+                  const endTime = form.ends.split('T')[1] || ''
+                  setForm({ ...form, when: next, ends: newDate + 'T' + (endTime || next.split('T')[1] || '') })
+                } else {
+                  setForm({ ...form, when: next })
+                }
+              }}
             />
           </Field>
           <Field
@@ -1409,29 +1424,28 @@ export function TripForm({
           </Field>
         </div>
         {form.category !== 'social' && (
-          <Field
-            label="Mandatory gear"
-            hint="Tick what every joiner must carry. They confirm the list before taking a place on this hike. Leave empty for no gear requirement."
-          >
-            <div className="grid gap-2 sm:grid-cols-2">
-              {GEAR_ITEMS.map((item) => (
-                <GearOption
-                  key={item.key}
-                  gear={item.key}
-                  checked={form.requiredGear.includes(item.key)}
-                  onToggle={() =>
-                    setForm({
-                      ...form,
-                      requiredGear: form.requiredGear.includes(item.key)
-                        ? form.requiredGear.filter((key) => key !== item.key)
-                        : [...form.requiredGear, item.key],
-                    })
+            <div className="space-y-2">
+              <span className="text-[13px] font-medium text-fg">Mandatory gear</span>
+              <span className="text-[12px] text-muted">Tick what every joiner must carry. They confirm the list before taking a place on this hike. Leave empty for no gear requirement.</span>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {GEAR_ITEMS.map((item) => (
+                  <GearOption
+                    key={item.key}
+                    gear={item.key}
+                    checked={form.requiredGear.includes(item.key)}
+                    onToggle={() =>
+                      setForm({
+                        ...form,
+                        requiredGear: form.requiredGear.includes(item.key)
+                          ? form.requiredGear.filter((key) => key !== item.key)
+                          : [...form.requiredGear, item.key],
+                      })
                   }
                 />
               ))}
+              </div>
             </div>
-          </Field>
-        )}
+          )}
         {form.category === 'hike' && (
           <Field label="Join approval" hint="Hikers ask to join; you accept or decline each request. Turning this off accepts any request already waiting.">
             <Checkbox name="approvalRequired" checked={form.approvalRequired} onChange={(e) => setForm({ ...form, approvalRequired: e.target.checked })} />

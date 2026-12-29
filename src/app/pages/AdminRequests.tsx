@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Bell, Check, Clock, ExternalLink, Eye, Inbox, User, X } from 'lucide-react'
+import { Bell, Check, Clock, ExternalLink, Eye, Inbox, RotateCcw, User, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
-import { Button, Card, PageHeader, Select, Skeleton, useToast } from '../components/ui'
+import { Button, Card, Input, PageHeader, Select, Skeleton, useToast } from '../components/ui'
 import { formatDateTimeDMY } from '../lib/format'
 import {
   approveAchievement,
@@ -52,7 +52,6 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
   const toast = useToast()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { data, isLoading, error } = useAdminRequestCentre(true)
 
   const statusParam = searchParams.get('status')
   const statusFilter: StatusFilter =
@@ -60,11 +59,18 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
       ? statusParam
       : 'all'
   const typeParam = searchParams.get('type')
+  const normalizedTypeParam = typeParam === 'hike_credit' ? 'attendance_verification' : typeParam
   const typeFilter: AdminRequestType | 'all' =
-    typeParam && (ADMIN_REQUEST_TYPES as string[]).includes(typeParam) ? (typeParam as AdminRequestType) : 'all'
+    normalizedTypeParam && (ADMIN_REQUEST_TYPES as string[]).includes(normalizedTypeParam) ? (normalizedTypeParam as AdminRequestType) : 'all'
   const selectedKey = searchParams.get('request')
+  const { data, isLoading, error } = useAdminRequestCentre(true, { status: statusFilter, type: typeFilter })
 
   const [showDetails, setShowDetails] = useState<string | null>(selectedKey)
+  const [changeKey, setChangeKey] = useState<string | null>(null)
+  const [changeOutcome, setChangeOutcome] = useState<'revoke' | 'present' | 'late' | 'not_arrived' | 'withdrawn'>('revoke')
+  const [changeReason, setChangeReason] = useState('')
+  const [rejectKey, setRejectKey] = useState<string | null>(null)
+  const [rejectReason, setRejectReason] = useState('')
 
   useEffect(() => {
     if (selectedKey) {
@@ -76,11 +82,17 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
     }
   }, [selectedKey])
 
-  const updateParam = (key: string, value: string | null) => {
+  const updateParam = (key: string, value: string | null, clearRequest = false) => {
     const next = new URLSearchParams(searchParams)
+    if (clearRequest) next.delete('request')
     if (!value || value === 'all') next.delete(key)
     else next.set(key, value)
     setSearchParams(next, { replace: true })
+  }
+
+  const updateFilter = (key: 'status' | 'type', value: string | null) => {
+    setShowDetails(null)
+    updateParam(key, value, true)
   }
 
   const invalidate = async () => {
@@ -95,8 +107,23 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
   }
 
   const decide = useMutation({
-    mutationFn: async ({ item, action }: { item: AdminRequestItem; action: 'approve' | 'reject' }) => {
-      if (item.type === 'hike_credit') return decideAdminRequest('hike_credit', item.id, action)
+    mutationFn: async ({
+      item,
+      action,
+      reason,
+    }: {
+      item: AdminRequestItem
+      action: 'approve' | 'reject'
+      reason?: string
+    }) => {
+      if (item.type === 'attendance_verification') {
+        return decideAdminRequest(
+          'attendance_verification',
+          item.id,
+          action,
+          action === 'reject' && reason ? { reason } : undefined,
+        )
+      }
       if (item.type === 'join_request') {
         if (!item.member?.sub) throw new Error('This request has no member record.')
         return setLeaderAttendee(item.record.id, item.member.sub, action === 'approve' ? 'accepted' : 'rejected')
@@ -106,9 +133,41 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
     },
     onSuccess: async (_, { item, action }) => {
       await invalidate()
+      setRejectKey(null)
+      setRejectReason('')
       toast(`${item.typeLabel} ${action === 'approve' ? 'approved' : 'rejected'}`)
     },
-    onError: (e: Error) => toast(e.message, 'danger'),
+    onError: async (e: Error) => {
+      // The server may have saved part of the decision before it failed. Reload
+      // the centre so a stale pending row does not stay on screen.
+      await invalidate()
+      toast(e.message, 'danger')
+    },
+  })
+
+  const changeAttendance = useMutation({
+    mutationFn: async ({
+      item,
+      outcome,
+      reason,
+    }: {
+      item: AdminRequestItem
+      outcome: 'revoke' | 'present' | 'late' | 'not_arrived' | 'withdrawn'
+      reason: string
+    }) => {
+      if (outcome === 'revoke') return decideAdminRequest('attendance_verification', item.id, 'revoke', { reason })
+      return decideAdminRequest('attendance_verification', item.id, 'correct', { reason, status: outcome })
+    },
+    onSuccess: async () => {
+      await invalidate()
+      setChangeKey(null)
+      setChangeReason('')
+      toast('Attendance verification updated')
+    },
+    onError: async (e: Error) => {
+      await invalidate()
+      toast(e.message, 'danger')
+    },
   })
 
   const resolveNotification = useMutation({
@@ -145,6 +204,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
       if (n.requestType !== typeFilter) return false
     }
     if (statusFilter === 'all') return true
+    // (removed special case)
     if (statusFilter === 'pending') return n.requestStatus === 'pending' || (!n.requestType && !n.resolvedAt)
     if (statusFilter === 'resolved') return n.resolvedAt != null || n.requestStatus === 'resolved'
     return n.requestStatus === statusFilter
@@ -162,47 +222,168 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
   }
 
   const renderActions = (item: AdminRequestItem, full = false) => (
-    <div className={cx('flex flex-wrap items-center gap-2', full && 'mt-4')}>
-      {item.canApprove && (
-        <Button
-          size="sm"
-          variant="primary"
-          loading={decide.isPending && decide.variables?.item.key === item.key && decide.variables.action === 'approve'}
-          disabled={decide.isPending}
-          onClick={() => decide.mutate({ item, action: 'approve' })}
-        >
-          <Check className="size-3.5" /> Approve
+    <>
+      <div className={cx('flex flex-wrap items-center gap-2', full && 'mt-4')}>
+        {item.canApprove && (
+          <Button
+            size="sm"
+            variant="primary"
+            loading={decide.isPending && decide.variables?.item.key === item.key && decide.variables.action === 'approve'}
+            disabled={decide.isPending}
+            onClick={() => decide.mutate({ item, action: 'approve' })}
+          >
+            <Check className="size-3.5" /> Approve
+          </Button>
+        )}
+        {item.canReject && (
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={decide.isPending && decide.variables?.item.key === item.key && decide.variables.action === 'reject'}
+            disabled={decide.isPending}
+            onClick={() => {
+              if (item.type === 'attendance_verification') {
+                setRejectKey(rejectKey === item.key ? null : item.key)
+                setRejectReason('')
+                setChangeKey(null)
+              } else {
+                decide.mutate({ item, action: 'reject' })
+              }
+            }}
+          >
+            <X className="size-3.5" /> Reject
+          </Button>
+        )}
+        {item.canRevoke && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setChangeKey(changeKey === item.key ? null : item.key)
+              setChangeOutcome('revoke')
+              setChangeReason('')
+            }}
+          >
+            <RotateCcw className="size-3.5" /> Revoke or correct
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={() => viewDetails(item.key)}>
+          <Eye className="size-3.5" /> View details
         </Button>
-      )}
-      {item.canReject && (
-        <Button
-          size="sm"
-          variant="secondary"
-          loading={decide.isPending && decide.variables?.item.key === item.key && decide.variables.action === 'reject'}
-          disabled={decide.isPending}
-          onClick={() => decide.mutate({ item, action: 'reject' })}
-        >
-          <X className="size-3.5" /> Reject
-        </Button>
-      )}
-      <Button size="sm" variant="ghost" onClick={() => viewDetails(item.key)}>
-        <Eye className="size-3.5" /> View details
-      </Button>
-      <Link
-        to={item.record.link}
-        className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-[12.5px] font-medium text-fg hover:bg-raised/40"
-      >
-        <ExternalLink className="size-3.5" /> Open {item.record.kind === 'hike' ? 'hike' : 'story'}
-      </Link>
-      {item.member?.sub && (
         <Link
-          to={`/hikers/${encodeURIComponent(item.member.sub)}`}
-          className="inline-flex h-9 items-center gap-1.5 rounded-control px-2.5 text-[12.5px] font-medium text-muted hover:text-fg"
+          to={item.record.link}
+          className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-[12.5px] font-medium text-fg hover:bg-raised/40"
         >
-          <User className="size-3.5" /> Member profile
+          <ExternalLink className="size-3.5" /> Open {item.record.kind === 'hike' ? 'hike' : 'story'}
         </Link>
+        {item.member?.sub && (
+          <Link
+            to={`/hikers/${encodeURIComponent(item.member.sub)}`}
+            className="inline-flex h-9 items-center gap-1.5 rounded-control px-2.5 text-[12.5px] font-medium text-muted hover:text-fg"
+          >
+            <User className="size-3.5" /> Member profile
+          </Link>
+        )}
+      </div>
+      {item.canRevoke && changeKey === item.key && (
+        <div className="mt-3 grid gap-2 rounded-tile border border-line bg-surface p-3">
+          <p className="text-[12px] leading-relaxed text-muted">
+            Revoke the approval to remove the admin-verified attendance, or correct the attendance mark. A reason is
+            required and is saved in the audit log.
+          </p>
+          <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">
+            Action
+            <Select
+              className="mt-1.5 h-9 w-full"
+              value={changeOutcome}
+              onChange={(event) =>
+                setChangeOutcome(event.target.value as 'revoke' | 'present' | 'late' | 'not_arrived' | 'withdrawn')
+              }
+              aria-label="Attendance verification action"
+            >
+              <option value="revoke">Revoke approval (remove admin-verified attendance)</option>
+              <option value="present">Correct mark to Present</option>
+              <option value="late">Correct mark to Late</option>
+              <option value="not_arrived">Correct mark to Not arrived</option>
+              <option value="withdrawn">Correct mark to Withdrawn</option>
+            </Select>
+          </label>
+          <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">
+            Reason
+            <Input
+              className="mt-1.5 h-9 w-full"
+              value={changeReason}
+              maxLength={500}
+              placeholder="Reason for the audit log and the member"
+              onChange={(event) => setChangeReason(event.target.value)}
+              aria-label="Reason for revoking or correcting"
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!changeReason.trim() || changeAttendance.isPending}
+              loading={changeAttendance.isPending}
+              onClick={() => changeAttendance.mutate({ item, outcome: changeOutcome, reason: changeReason })}
+            >
+              Confirm
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={changeAttendance.isPending}
+              onClick={() => {
+                setChangeKey(null)
+                setChangeReason('')
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
       )}
-    </div>
+      {item.type === 'attendance_verification' && item.canReject && rejectKey === item.key && (
+        <div className="mt-3 grid gap-2 rounded-tile border border-line bg-surface p-3">
+          <p className="text-[12px] leading-relaxed text-muted">
+            Reject this attendance request. The reason is optional and is shown to the member.
+          </p>
+          <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">
+            Reason (optional)
+            <Input
+              className="mt-1.5 h-9 w-full"
+              value={rejectReason}
+              maxLength={500}
+              placeholder="Optional reason shown to the member"
+              onChange={(event) => setRejectReason(event.target.value)}
+              aria-label="Optional rejection reason"
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={decide.isPending}
+              loading={decide.isPending}
+              onClick={() => decide.mutate({ item, action: 'reject', reason: rejectReason.trim() || undefined })}
+            >
+              Confirm reject
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={decide.isPending}
+              onClick={() => {
+                setRejectKey(null)
+                setRejectReason('')
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
   )
 
   const renderRequestCard = (item: AdminRequestItem) => (
@@ -474,7 +655,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
                     key={filter.key}
                     type="button"
                     aria-pressed={statusFilter === filter.key}
-                    onClick={() => updateParam('status', filter.key)}
+                    onClick={() => updateFilter('status', filter.key)}
                     className={cx(
                       'inline-flex h-8 items-center rounded-control border px-2.5 text-[12px] font-medium transition-colors',
                       statusFilter === filter.key
@@ -492,7 +673,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
               <Select
                 className="mt-1.5 h-9 w-full"
                 value={typeFilter}
-                onChange={(event) => updateParam('type', event.target.value)}
+                onChange={(event) => updateFilter('type', event.target.value)}
                 aria-label="Filter by request type"
               >
                 <option value="all">All request types</option>

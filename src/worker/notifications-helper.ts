@@ -55,18 +55,10 @@ export async function notifySpecificAdmin(
 }
 
 /**
- * Notify all known admins and master admins.
- * Reads admin emails from env.ADMIN_EMAILS, env.MASTER_ADMIN_EMAIL,
- * and the site_settings 'admin_emails' key.
- * Each admin receives one notification. Best-effort: if any single
- * admin's write fails, others still succeed.
+ * Unique admin and master admin emails from env.ADMIN_EMAILS,
+ * env.MASTER_ADMIN_EMAIL and the site_settings 'admin_emails' key.
  */
-export async function notifyAllAdmins(
-  db: D1Database,
-  env: Env,
-  input: Omit<NotificationInput, 'recipientSub' | 'recipientRole'>,
-): Promise<void> {
-  // Collect unique admin emails/ids from all sources.
+export async function collectAdminEmails(db: D1Database, env: Env): Promise<string[]> {
   const emails = new Set<string>()
 
   if (env.ADMIN_EMAILS) {
@@ -95,6 +87,24 @@ export async function notifyAllAdmins(
   } catch {
     // If we can't read site_settings, we still have the env-sourced emails.
   }
+
+  return [...emails]
+}
+
+/**
+ * Notify all known admins and master admins.
+ * Reads admin emails from env.ADMIN_EMAILS, env.MASTER_ADMIN_EMAIL,
+ * and the site_settings 'admin_emails' key.
+ * Each admin receives one notification. Best-effort: if any single
+ * admin's write fails, others still succeed.
+ */
+export async function notifyAllAdmins(
+  db: D1Database,
+  env: Env,
+  input: Omit<NotificationInput, 'recipientSub' | 'recipientRole'>,
+): Promise<void> {
+  // Collect unique admin emails/ids from all sources.
+  const emails = await collectAdminEmails(db, env)
 
   // Write one notification per admin email.
   for (const email of emails) {

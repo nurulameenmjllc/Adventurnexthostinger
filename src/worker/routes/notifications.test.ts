@@ -55,3 +55,24 @@ describe('/api/notifications for a member', () => {
     expect(response.status).toBe(403)
   })
 })
+
+describe('/api/notifications for an admin who is also a hiker', () => {
+  it('keeps their own member notifications alongside shared admin notifications', async () => {
+    const db = new DatabaseSync(':memory:')
+    await ensureSchema(sqliteD1(db))
+    const admin = { sub: 'admin-1', email: 'admin@example.com' }
+    const adminEnv = { APP_ORIGIN: 'http://localhost', ADMIN_EMAILS: admin.email } as never
+    const insert = db.prepare(
+      `INSERT INTO notifications (id, recipient_sub, recipient_role, type, title, body, link, created_at)
+       VALUES (?, ?, ?, ?, ?, 'Body', '/schedule/trip-1', ?)`,
+    )
+    insert.run('member-waitlist', admin.sub, 'member', 'waitlist_promoted', 'A place opened for you', Date.now())
+    insert.run('admin-shared', 'admins', 'admin', 'join_request', 'New join request', Date.now())
+    insert.run('other', 'member-2', 'member', 'join_decision', 'Another member notice', Date.now())
+
+    const response = await app(db, admin).request('/api/notifications', {}, adminEnv)
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as { items: { id: string }[] }
+    expect(body.items.map((item) => item.id).sort()).toEqual(['admin-shared', 'member-waitlist'])
+  })
+})

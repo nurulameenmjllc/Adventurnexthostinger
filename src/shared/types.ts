@@ -708,6 +708,10 @@ export interface Trip {
   myClaim?: AscentClaimStatus | null
   /** The viewer marked that they were on this hike, when the list sends it. */
   myAttendance?: boolean
+  /** The viewer's attendance verification request status, when the list sends it. */
+  myAttendanceVerification?: 'pending' | 'approved' | 'rejected' | null
+  /** The reason from a rejected or revoked attendance request, when one was given. */
+  myAttendanceVerificationReason?: string | null
   /** The linked trail, or null when the hike was posted without one. */
   trail: TrailRef | null
   organizer: HikerRef
@@ -862,6 +866,10 @@ export interface TripDetail {
   myClaim: AscentClaimStatus | null
   /** The viewer marked that they were on this hike. */
   myAttendance?: boolean
+  /** The viewer's attendance verification request status. */
+  myAttendanceVerification?: 'pending' | 'approved' | 'rejected' | null
+  /** The reason from a rejected or revoked attendance request, when one was given. */
+  myAttendanceVerificationReason?: string | null
   /** Admin-only: members who marked attendance, with the time they did. */
   attendance?: { hiker: HikerRef; createdAt: number }[] | null
   /** Admin and Master Admin only: every request made for this hike. */

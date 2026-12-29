@@ -7,6 +7,7 @@ import {
   Download,
   Leaf,
   Mountain,
+  Printer,
   Search,
   ShieldCheck,
   Sparkles,
@@ -14,7 +15,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 
@@ -25,6 +26,12 @@ import {
   type HallCategoryKey,
   type HallMilestone,
 } from '../../shared/hall-of-fame'
+import { canIssueCertificate } from '../../shared/certificate'
+import {
+  certificatePreviewDataUrl,
+  downloadCertificatePdf,
+  printCertificate,
+} from '../lib/certificate'
 import {
   nominateForHall,
   publishHallAward,
@@ -146,54 +153,54 @@ function AwardCard({ award, onOpen, onCertificate }: { award: HallAward; onOpen:
   )
 }
 
-/** A shareable certificate, drawn on a canvas so it downloads without a server. */
+/** A4 landscape certificate preview and download, drawn once on a canvas. */
 function CertificateDialog({ award, onClose }: { award: HallAward | null; onClose: () => void }) {
   const toast = useToast()
-  if (!award) return null
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<'download' | 'print' | null>(null)
+  const allowed = Boolean(award && canIssueCertificate(award))
 
-  const download = () => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 1600
-    canvas.height = 1100
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    ctx.fillStyle = '#0d2419'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    ctx.strokeStyle = '#d8b45a'
-    ctx.lineWidth = 6
-    ctx.strokeRect(48, 48, canvas.width - 96, canvas.height - 96)
-    ctx.lineWidth = 2
-    ctx.strokeRect(72, 72, canvas.width - 144, canvas.height - 144)
-    ctx.textAlign = 'center'
-    ctx.fillStyle = '#d8b45a'
-    ctx.font = '600 34px Georgia, serif'
-    ctx.fillText('ADVENTUR NEXT', canvas.width / 2, 190)
-    ctx.font = '20px Georgia, serif'
-    ctx.fillText('LIVE • LOVE • HIKE', canvas.width / 2, 230)
-    ctx.fillStyle = '#f4efe2'
-    ctx.font = '600 26px Georgia, serif'
-    ctx.fillText('HALL OF FAME', canvas.width / 2, 330)
-    ctx.font = 'italic 22px Georgia, serif'
-    ctx.fillText('MORE THAN MILES. MORE THAN MOUNTAINS.', canvas.width / 2, 372)
-    ctx.fillStyle = '#ffffff'
-    ctx.font = '700 64px Georgia, serif'
-    ctx.fillText(award.memberName, canvas.width / 2, 520)
-    ctx.fillStyle = '#d8b45a'
-    ctx.font = '600 40px Georgia, serif'
-    ctx.fillText(award.title, canvas.width / 2, 600)
-    ctx.fillStyle = '#e8e2d4'
-    ctx.font = '24px Georgia, serif'
-    ctx.fillText(`Awarded ${date(award.achievedAt)}`, canvas.width / 2, 680)
-    if (award.hikeCount != null) ctx.fillText(`${award.hikeCount} verified hikes`, canvas.width / 2, 720)
-    ctx.font = '18px Georgia, serif'
-    ctx.fillStyle = '#b9b2a2'
-    ctx.fillText(`Reference ${award.reference}`, canvas.width / 2, 940)
-    ctx.fillText('Verified by ADVENTUR NEXT', canvas.width / 2, 975)
-    const link = document.createElement('a')
-    link.download = `${award.memberName.replace(/\s+/g, '-')}-${award.title.replace(/\s+/g, '-')}.png`
-    link.href = canvas.toDataURL('image/png')
-    link.click()
-    toast('Certificate downloaded')
+  useEffect(() => {
+    let active = true
+    setPreviewUrl(null)
+    setError(null)
+    if (!award || !allowed) return
+    void certificatePreviewDataUrl(award)
+      .then((url) => {
+        if (active) setPreviewUrl(url)
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : 'The certificate preview could not be drawn.')
+      })
+    return () => {
+      active = false
+    }
+  }, [award, allowed])
+
+  if (!award || !allowed) return null
+
+  const download = async () => {
+    setBusy('download')
+    try {
+      await downloadCertificatePdf(award)
+      toast('Certificate PDF downloaded')
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : 'The certificate could not be downloaded.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const print = async () => {
+    setBusy('print')
+    try {
+      await printCertificate(award)
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : 'The print view could not be opened.')
+    } finally {
+      setBusy(null)
+    }
   }
 
   return (
@@ -201,19 +208,31 @@ function CertificateDialog({ award, onClose }: { award: HallAward | null; onClos
       open
       onClose={onClose}
       title="Achievement certificate"
-      description="Share it with your family and friends."
-      footer={<Button variant="primary" onClick={download}><Download className="size-4" /> Download PNG</Button>}
+      description="A4 landscape. Print at 100% or choose Fit to page."
+      width={960}
+      footer={
+        <>
+          <Button variant="secondary" loading={busy === 'print'} disabled={busy !== null || !previewUrl} onClick={() => void print()}>
+            <Printer className="size-4" /> Print
+          </Button>
+          <Button variant="primary" loading={busy === 'download'} disabled={busy !== null} onClick={() => void download()}>
+            <Download className="size-4" /> Download PDF
+          </Button>
+        </>
+      }
     >
-      <div className={`rounded-card border ${GOLD_BORDER} ${FOREST} p-6 text-center text-[#f4efe2]`}>
-        <p className={`text-[11px] font-semibold tracking-[0.3em] ${GOLD_TEXT}`}>ADVENTUR NEXT</p>
-        <p className="text-[9px] tracking-[0.35em] text-[#b9b2a2]">LIVE • LOVE • HIKE</p>
-        <p className="mt-4 text-[10px] tracking-[0.3em] text-[#b9b2a2]">HALL OF FAME</p>
-        <p className="mt-3 text-[22px] font-semibold leading-tight">{award.memberName}</p>
-        <p className={`mt-1 text-[14px] font-medium ${GOLD_TEXT}`}>{award.title}</p>
-        <p className="mt-2 text-[11.5px] text-[#cfc8b8]">
-          {date(award.achievedAt)}{award.hikeCount != null ? ` · ${award.hikeCount} verified hikes` : ''}
-        </p>
-        <p className="mt-4 text-[9px] tracking-[0.2em] text-[#8f897b]">{award.reference}</p>
+      <div className="rounded-card border border-[#E9A23B]/35 bg-[#082B3D] p-2 sm:p-3">
+        {previewUrl ? (
+          <img
+            src={previewUrl}
+            alt={`ADVENTUR NEXT certificate for ${award.memberName}: ${award.title}`}
+            className="block w-full rounded-[4px]"
+          />
+        ) : error ? (
+          <p className="px-4 py-12 text-center text-[12.5px] text-[#F4EFE2]">{error}</p>
+        ) : (
+          <Skeleton className="aspect-[297/210] w-full rounded-card" />
+        )}
       </div>
     </Dialog>
   )
@@ -688,7 +707,9 @@ export function HallOfFame() {
                     Publish
                   </Button>
                 )}
-                <Button size="sm" variant="ghost" onClick={() => setCertificate(award)}><Download className="size-3.5" /> Certificate</Button>
+                {canIssueCertificate(award) && (
+                  <Button size="sm" variant="ghost" onClick={() => setCertificate(award)}><Download className="size-3.5" /> Certificate</Button>
+                )}
               </li>
             ))}
           </ul>
