@@ -11,7 +11,8 @@
 //     the WhatsApp link stays hidden before approval and shows after approval,
 //     the admin or hike organiser confirms their own attendance directly with
 //     no pending request, the member marks attendance on the past hike, and
-//     admin approves it.
+//     admin approves it. After approval it checks the member notification,
+//     audit entry, Hall awards and Passport awards.
 //
 // Usage:
 //   SMOKE_ADMIN_EMAIL="master@example.com" SMOKE_ADMIN_PASSWORD="..." npm run smoke:deploy
@@ -230,6 +231,81 @@ async function main() {
       finalDetail.json?.myAttendanceVerification === 'approved',
     'member sees verified attendance after approval',
     show(finalDetail),
+  )
+
+  const memberNotifications = await api('/api/notifications?limit=50', { cookie: memberCookie })
+  const notificationItems = memberNotifications.json?.items ?? []
+  const attendanceNotice = notificationItems.find(
+    (item) =>
+      item?.type === 'attendance_verified' &&
+      item?.link === `/schedule/${encodeURIComponent(tripId)}`,
+  )
+  check(
+    memberNotifications.status === 200 &&
+      attendanceNotice?.title === 'Attendance verified' &&
+      String(attendanceNotice?.body ?? '').includes(tripTitle),
+    'member received the attendance verified notification',
+    show(memberNotifications),
+  )
+
+  const audit = await api('/api/admin/audit?limit=100', { cookie: adminCookie })
+  const auditEntry = (audit.json?.items ?? []).find(
+    (item) =>
+      item?.action === 'trip.attendance_verified' &&
+      item?.targetId === tripId &&
+      String(item?.details ?? '').includes(memberSub),
+  )
+  check(
+    audit.status === 200 && Boolean(auditEntry),
+    'audit log recorded the attendance approval',
+    auditEntry ? `action=${auditEntry.action}` : show(audit),
+  )
+
+  const hallProfile = await api(`/api/hall/members/${encodeURIComponent(memberSub)}`, {
+    cookie: adminCookie,
+  })
+  const hallAdmin = await api('/api/hall/admin', { cookie: adminCookie })
+  const hallCounts = {
+    hikes: hallProfile.json?.verifiedHikes,
+    leaders: hallProfile.json?.ledHikes,
+    explorers: hallProfile.json?.distinctTrails,
+  }
+  const expectedHallKeys = (hallAdmin.json?.milestones ?? [])
+    .filter((milestone) => milestone?.active === true && typeof hallCounts[milestone.category] === 'number')
+    .filter((milestone) => hallCounts[milestone.category] >= Number(milestone.threshold))
+    .map((milestone) => milestone.key)
+    .sort()
+  const actualHallKeys = (hallProfile.json?.awards ?? [])
+    .filter((award) => award?.status !== 'revoked')
+    .map((award) => award.awardKey)
+    .sort()
+  check(
+    hallProfile.status === 200 &&
+      hallAdmin.status === 200 &&
+      hallProfile.json?.verifiedHikes === 1 &&
+      typeof hallProfile.json?.firstHikeAt === 'number' &&
+      Array.isArray(hallProfile.json?.awards) &&
+      Array.isArray(hallAdmin.json?.milestones) &&
+      expectedHallKeys.length === actualHallKeys.length &&
+      expectedHallKeys.every((key) => actualHallKeys.includes(key)),
+    'Hall profile shows the verified hike and matching awards',
+    `verifiedHikes=${hallProfile.json?.verifiedHikes ?? 'unknown'} awards=${actualHallKeys.join(',') || 'none'}`,
+  )
+
+  const passportProfile = await api(`/api/passport/${encodeURIComponent(memberSub)}`, {
+    cookie: memberCookie,
+  })
+  const firstHikeBadge = (passportProfile.json?.badges ?? []).find((badge) => badge?.key === 'first-hike')
+  const badgeNotice = notificationItems.find(
+    (item) => item?.type === 'badge_earned' && String(item?.title ?? '').includes('First Hike'),
+  )
+  check(
+    passportProfile.status === 200 &&
+      passportProfile.json?.stats?.hikes === 1 &&
+      Boolean(firstHikeBadge?.earnedOn) &&
+      Boolean(badgeNotice),
+    'Passport shows the First Hike award from the approval',
+    `hikes=${passportProfile.json?.stats?.hikes ?? 'unknown'} badge=${firstHikeBadge?.key ?? 'none'}`,
   )
 }
 

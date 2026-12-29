@@ -112,9 +112,10 @@ SMOKE_ADMIN_COOKIE="..." npm run smoke:deploy
 It checks the pending join, WhatsApp link hidden before approval, WhatsApp link
 shown after approval, the admin or hike organiser confirming their own
 attendance directly with no pending request, and attendance request approval.
-It creates one disposable member and one disposable hike, then removes both
-through the smoke cleanup endpoint. The run does not touch real member data or
-real hikes.
+After approval it also checks the member notification, audit entry, Hall awards
+and Passport awards. It creates one disposable member and one disposable hike,
+then removes both through the smoke cleanup endpoint. The run does not touch
+real member data or real hikes.
 
 The GitHub workflow `.github/workflows/deploy-smoke.yml` runs this check
 automatically after each push to `main`, once the live site reports the new
