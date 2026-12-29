@@ -18,6 +18,64 @@ const RUN_ID = /^[a-z0-9-]{8,64}$/
 const MEMBER_EMAIL_PREFIX = 'attendance-smoke+'
 const TRIP_TITLE_PREFIX = 'SMOKE TEST attendance flow '
 
+/**
+ * Turn the disposable hike over to its disposable member for the Hall award check.
+ * Hall counts led hikes from the organiser, so the test member must own the
+ * hike before the admin completes it and saves a completed closing.
+ */
+smokeCleanup.post('/smoke/hike-organizer', async (c) => {
+  const denied = masterGuard(c)
+  if (denied) return denied
+
+  const body = (await c.req.json().catch(() => ({}))) as {
+    runId?: string
+    tripId?: string
+    memberSub?: string | null
+  }
+  const runId = typeof body.runId === 'string' ? body.runId.trim() : ''
+  if (!RUN_ID.test(runId)) {
+    return c.json({ error: 'invalid_run_id', message: 'Pass the run id from the smoke check.' }, 400)
+  }
+  const tripId = typeof body.tripId === 'string' ? body.tripId.trim() : ''
+  if (!tripId) {
+    return c.json({ error: 'trip_required', message: 'Pass the smoke hike id.' }, 400)
+  }
+
+  const db = c.get('db')
+  const email = `${MEMBER_EMAIL_PREFIX}${runId}@example.com`
+  const hikerRow = await db
+    .prepare(`SELECT sub FROM hikers WHERE lower(trim(email)) = ?`)
+    .bind(email)
+    .first<{ sub: string }>()
+  const credRow = await db
+    .prepare(`SELECT sub FROM local_credentials WHERE lower(email) = ?`)
+    .bind(email)
+    .first<{ sub: string }>()
+  const memberSub = hikerRow?.sub ?? credRow?.sub ?? null
+  if (!memberSub) {
+    return c.json({ error: 'member_missing', message: 'The smoke member does not exist yet.' }, 400)
+  }
+  if (body.memberSub && body.memberSub !== memberSub) {
+    return c.json({ error: 'member_mismatch', message: 'That member does not belong to this smoke run.' }, 400)
+  }
+
+  const expectedTitle = `${TRIP_TITLE_PREFIX}${runId}`
+  const trip = await db
+    .prepare(`SELECT id, title FROM trips WHERE id = ?`)
+    .bind(tripId)
+    .first<{ id: string; title: string }>()
+  if (!trip) return c.json({ error: 'trip_not_found', message: 'The smoke hike does not exist.' }, 404)
+  if (!trip.title.startsWith(expectedTitle)) {
+    return c.json({ error: 'trip_mismatch', message: 'That hike does not belong to this smoke run.' }, 400)
+  }
+
+  await db
+    .prepare(`UPDATE trips SET organizer_sub = ?, host_sub = ?, lead_sub = ?, updated_at = ? WHERE id = ?`)
+    .bind(memberSub, memberSub, memberSub, Date.now(), tripId)
+    .run()
+  return c.json({ ok: true, tripId, organizerSub: memberSub })
+})
+
 smokeCleanup.post('/smoke/cleanup', async (c) => {
   const denied = masterGuard(c)
   if (denied) return denied
@@ -118,6 +176,10 @@ smokeCleanup.post('/smoke/cleanup', async (c) => {
     add(`DELETE FROM waiver_acceptances WHERE hiker_sub = ?`, memberSub)
     add(`DELETE FROM whatsapp_consent_events WHERE hiker_sub = ?`, memberSub)
     add(`DELETE FROM passport_achievements WHERE hiker_sub = ?`, memberSub)
+    add(
+      `DELETE FROM hall_events WHERE target_type = 'recognition' AND target_id IN (SELECT id FROM hall_recognitions WHERE member_sub = ?)`,
+      memberSub,
+    )
     add(`DELETE FROM hall_recognitions WHERE member_sub = ?`, memberSub)
     add(`DELETE FROM local_sessions WHERE sub = ?`, memberSub)
     add(`DELETE FROM password_reset_tokens WHERE sub = ?`, memberSub)

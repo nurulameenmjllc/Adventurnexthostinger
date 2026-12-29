@@ -173,6 +173,31 @@ async function seededDb() {
     { link: `/hikers/${SMOKE_SUB}` },
   )
   notification('control-notification', 'control-sub', 'member', 'Control note', 'Keep this')
+  run(
+    `INSERT INTO hall_recognitions (id, member_sub, category, award_key, title, achieved_at, status, reference, created_at, updated_at)
+     VALUES ('smoke-hall', ?, 'leaders', 'leaders-1', 'Trail Leader', ?, 'hidden', 'smoke-ref', ?, ?)`,
+    SMOKE_SUB,
+    at,
+    at,
+    at,
+  )
+  run(
+    `INSERT INTO hall_recognitions (id, member_sub, category, award_key, title, achieved_at, status, reference, created_at, updated_at)
+     VALUES ('control-hall', 'control-sub', 'leaders', 'leaders-1', 'Trail Leader', ?, 'published', 'control-ref', ?, ?)`,
+    at,
+    at,
+    at,
+  )
+  run(
+    `INSERT INTO hall_events (id, actor_sub, action, target_type, target_id, detail, created_at)
+     VALUES ('smoke-hall-event', 'master-sub', 'awarded', 'recognition', 'smoke-hall', 'Trail Leader', ?)`,
+    at,
+  )
+  run(
+    `INSERT INTO hall_events (id, actor_sub, action, target_type, target_id, detail, created_at)
+     VALUES ('control-hall-event', 'master-sub', 'awarded', 'recognition', 'control-hall', 'Trail Leader', ?)`,
+    at,
+  )
   return db
 }
 
@@ -214,6 +239,10 @@ describe('master-admin smoke cleanup', () => {
 
     expect(count(db, `SELECT COUNT(*) AS n FROM hikers WHERE sub = ?`, SMOKE_SUB)).toBe(0)
     expect(count(db, `SELECT COUNT(*) AS n FROM hikers WHERE sub = 'control-sub'`)).toBe(1)
+    expect(count(db, `SELECT COUNT(*) AS n FROM hall_recognitions WHERE member_sub = ?`, SMOKE_SUB)).toBe(0)
+    expect(count(db, `SELECT COUNT(*) AS n FROM hall_recognitions WHERE member_sub = 'control-sub'`)).toBe(1)
+    expect(count(db, `SELECT COUNT(*) AS n FROM hall_events WHERE target_id = 'smoke-hall'`)).toBe(0)
+    expect(count(db, `SELECT COUNT(*) AS n FROM hall_events WHERE target_id = 'control-hall'`)).toBe(1)
     expect(count(db, `SELECT COUNT(*) AS n FROM local_credentials WHERE sub = ?`, SMOKE_SUB)).toBe(0)
     expect(count(db, `SELECT COUNT(*) AS n FROM local_sessions WHERE sub = ?`, SMOKE_SUB)).toBe(0)
     expect(count(db, `SELECT COUNT(*) AS n FROM trips WHERE id = ?`, SMOKE_TRIP)).toBe(0)
@@ -230,5 +259,30 @@ describe('master-admin smoke cleanup', () => {
     const again = await cleanup(db, MASTER, { runId: RUN_ID, tripId: SMOKE_TRIP })
     expect(again.status).toBe(200)
     expect(await again.json()).toEqual({ ok: true, dryRun: false, memberFound: false, tripFound: false })
+  })
+
+  it('hands only the marked disposable hike to the marked smoke member', async () => {
+    const db = await seededDb()
+    const call = (user: { sub: string; email: string }, body: Record<string, unknown>) =>
+      app(user, db).request(
+        '/api/admin/smoke/hike-organizer',
+        { method: 'POST', headers: ORIGIN, body: JSON.stringify(body) },
+        ENV,
+      )
+
+    expect((await call(ADMIN, { runId: RUN_ID, tripId: SMOKE_TRIP })).status).toBe(403)
+    const wrongTrip = await call(MASTER, { runId: RUN_ID, tripId: 'control-trip' })
+    expect(wrongTrip.status).toBe(400)
+    expect(await wrongTrip.json()).toMatchObject({ error: 'trip_mismatch' })
+    const wrongMember = await call(MASTER, { runId: RUN_ID, tripId: SMOKE_TRIP, memberSub: 'control-sub' })
+    expect(wrongMember.status).toBe(400)
+    expect(await wrongMember.json()).toMatchObject({ error: 'member_mismatch' })
+
+    const response = await call(MASTER, { runId: RUN_ID, tripId: SMOKE_TRIP, memberSub: SMOKE_SUB })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ ok: true, tripId: SMOKE_TRIP, organizerSub: SMOKE_SUB })
+    const trip = db.prepare(`SELECT organizer_sub, host_sub, lead_sub FROM trips WHERE id = ?`).get(SMOKE_TRIP) as Record<string, string>
+    expect(trip).toEqual({ organizer_sub: SMOKE_SUB, host_sub: SMOKE_SUB, lead_sub: SMOKE_SUB })
+    expect((db.prepare(`SELECT organizer_sub FROM trips WHERE id = 'control-trip'`).get() as { organizer_sub: string }).organizer_sub).toBe('master-sub')
   })
 })

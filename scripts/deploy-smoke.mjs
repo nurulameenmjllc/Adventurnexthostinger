@@ -11,8 +11,10 @@
 //     the WhatsApp link stays hidden before approval and shows after approval,
 //     the admin or hike organiser confirms their own attendance directly with
 //     no pending request, the member marks attendance on the past hike, and
-//     admin approves it. After approval it checks the member notification,
-//     audit entry, Hall awards and Passport awards.
+//     admin approves it. The disposable hike is assigned to the test member as
+//     organiser and closed as completed, so the approval must create a real
+//     active Hall award (Trail Leader) for the member. After approval it checks
+//     the member notification, audit entry, Hall award and Passport award.
 //
 // Usage:
 //   SMOKE_ADMIN_EMAIL="master@example.com" SMOKE_ADMIN_PASSWORD="..." npm run smoke:deploy
@@ -127,6 +129,21 @@ async function main() {
     show(acceptedDetail),
   )
 
+  // Hall counts led hikes from the organiser. Give the disposable hike to the
+  // disposable member so the attendance approval creates Trail Leader for them.
+  const assignOrganizer = await api('/api/admin/smoke/hike-organizer', {
+    method: 'POST',
+    cookie: adminCookie,
+    body: { runId, tripId, memberSub },
+  })
+  check(
+    assignOrganizer.status === 200 &&
+      assignOrganizer.json?.ok === true &&
+      assignOrganizer.json?.organizerSub === memberSub,
+    'test member is the organiser of the disposable hike',
+    show(assignOrganizer),
+  )
+
   const pastMeet = Date.now() - 3 * 60 * 60 * 1000
   const moveToPast = await api(tripPath, {
     method: 'PATCH',
@@ -177,6 +194,17 @@ async function main() {
       !adminAttendanceRequest,
     'admin/hike organiser self-confirm created no attendance request',
     show(centreAfterSelfConfirm),
+  )
+
+  const closing = await api(`${tripPath}/closing`, {
+    method: 'PUT',
+    cookie: adminCookie,
+    body: { allAccounted: true, outcome: 'completed' },
+  })
+  check(
+    closing.status === 200 && closing.json?.closing?.outcome === 'completed',
+    'test hike closing saved as completed',
+    show(closing),
   )
 
   const complete = await api(`${tripPath}/complete`, {
@@ -283,13 +311,16 @@ async function main() {
     hallProfile.status === 200 &&
       hallAdmin.status === 200 &&
       hallProfile.json?.verifiedHikes === 1 &&
+      hallProfile.json?.ledHikes === 1 &&
       typeof hallProfile.json?.firstHikeAt === 'number' &&
       Array.isArray(hallProfile.json?.awards) &&
       Array.isArray(hallAdmin.json?.milestones) &&
+      actualHallKeys.includes('leaders-1') &&
+      expectedHallKeys.length > 0 &&
       expectedHallKeys.length === actualHallKeys.length &&
       expectedHallKeys.every((key) => actualHallKeys.includes(key)),
-    'Hall profile shows the verified hike and matching awards',
-    `verifiedHikes=${hallProfile.json?.verifiedHikes ?? 'unknown'} awards=${actualHallKeys.join(',') || 'none'}`,
+    'Hall profile shows the verified hike and creates the Trail Leader award',
+    `verifiedHikes=${hallProfile.json?.verifiedHikes ?? 'unknown'} ledHikes=${hallProfile.json?.ledHikes ?? 'unknown'} awards=${actualHallKeys.join(',') || 'none'}`,
   )
 
   const passportProfile = await api(`/api/passport/${encodeURIComponent(memberSub)}`, {
@@ -338,7 +369,7 @@ try {
 if (runId && reporter.failures === 0) console.log(`Deploy smoke run ${runId} passed and was cleaned up.`)
 console.log(
   reporter.failures === 0
-    ? '\nRESULT: PASS — join, approval, WhatsApp link, direct self-confirm and attendance work at the target.'
+    ? '\nRESULT: PASS — join, approval, WhatsApp link, direct self-confirm, attendance and Hall award work at the target.'
     : `\nRESULT: FAIL — ${reporter.failures} check(s) failed.`,
 )
 process.exit(reporter.failures === 0 ? 0 : 1)

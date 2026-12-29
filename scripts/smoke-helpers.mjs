@@ -272,6 +272,10 @@ export async function cleanupSmokeRun({
       const goneTrip = await api(`/api/trips/${encodeURIComponent(tripId)}`, { cookie: adminCookie })
       report(goneTrip.status === 404, 'cleanup verified: test hike is gone', `HTTP ${goneTrip.status}`)
     }
+    if (memberSub) {
+      const goneHall = await api(`/api/hall/members/${encodeURIComponent(memberSub)}`, { cookie: adminCookie })
+      report(goneHall.status === 404, 'cleanup verified: test member Hall profile is gone', `HTTP ${goneHall.status}`)
+    }
     if (memberCookie) {
       const goneMember = await api('/api/me', { cookie: memberCookie })
       report(goneMember.status === 401, 'cleanup verified: test member session is gone', `HTTP ${goneMember.status}`)
