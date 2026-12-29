@@ -15,35 +15,22 @@
 // Usage:
 //   SMOKE_ADMIN_EMAIL="master@example.com" SMOKE_ADMIN_PASSWORD="..." npm run smoke:attendance
 //   node scripts/attendance-smoke.mjs --base-url http://127.0.0.1:8787
-import { randomBytes } from 'node:crypto'
+import {
+  cleanupSmokeRun,
+  createApiClient,
+  createReporter,
+  createRunId,
+  loadAttendanceItems,
+  prepareAdminSession,
+  registerTestMember,
+  resolveBaseUrl,
+} from './smoke-helpers.mjs'
 
-const DEFAULT_BASE = 'https://www.adventurnext.com'
-const args = process.argv.slice(2)
-const flag = (name) => {
-  const index = args.indexOf(name)
-  return index >= 0 ? args[index + 1] : undefined
-}
+const reporter = createReporter()
+const { report, check } = reporter
+const base = resolveBaseUrl()
+const { api, show } = createApiClient(base)
 
-let failures = 0
-function report(ok, label, detail = '') {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? ` — ${detail}` : ''}`)
-  if (!ok) failures += 1
-}
-function check(condition, label, detail = '') {
-  if (!condition) throw new Error(`${label}${detail ? ` — ${detail}` : ''}`)
-  report(true, label, detail)
-}
-
-const rawBase = flag('--base-url') || process.env.SMOKE_BASE_URL || DEFAULT_BASE
-const parsedBase = new URL(rawBase)
-const loopback = ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsedBase.hostname)
-if (parsedBase.protocol !== 'https:' && !(parsedBase.protocol === 'http:' && loopback)) {
-  throw new Error('Use HTTPS for a remote smoke check, or plain HTTP only on loopback.')
-}
-const base = parsedBase.origin
-
-const adminEmail = process.env.SMOKE_ADMIN_EMAIL?.trim() || ''
-const adminPassword = process.env.SMOKE_ADMIN_PASSWORD || ''
 let adminCookie = process.env.SMOKE_ADMIN_COOKIE?.trim() || ''
 let memberCookie = ''
 let memberSub = ''
@@ -51,72 +38,9 @@ let tripId = ''
 let runId = ''
 let cleanupNeeded = false
 
-function cookieHeader(response) {
-  const lines =
-    typeof response.headers.getSetCookie === 'function'
-      ? response.headers.getSetCookie()
-      : [response.headers.get('set-cookie') ?? '']
-  return lines
-    .map((line) => line.split(';')[0].trim())
-    .filter(Boolean)
-    .join('; ')
-}
-
-async function api(path, { method = 'GET', body, cookie, origin = true } = {}) {
-  const headers = {}
-  if (origin) headers.Origin = base
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (cookie) headers.Cookie = cookie
-  const response = await fetch(`${base}${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    redirect: 'manual',
-  })
-  const text = await response.text()
-  let json = null
-  try {
-    json = JSON.parse(text)
-  } catch {
-    // Not JSON (for example a redirect page); callers report the status.
-  }
-  return { status: response.status, json, text, cookie: cookieHeader(response) }
-}
-
-const show = (result) =>
-  `HTTP ${result.status}${result.json ? ` ${JSON.stringify(result.json).slice(0, 180)}` : ''}`
-
-function smokeFieldValue(field, email) {
-  const options = Array.isArray(field.options) ? field.options : []
-  switch (field.type) {
-    case 'checkbox':
-      return true
-    case 'multi_select':
-      return options.length ? [options[0]] : ['Smoke test']
-    case 'number':
-      return field.min ?? 0
-    case 'date':
-      return '1990-01-01'
-    case 'email':
-      return email
-    case 'phone_international':
-    case 'whatsapp_international':
-      return '+971500000000'
-    case 'select':
-    case 'radio':
-    case 'yes_no':
-      return options[0] ?? 'Yes'
-    default:
-      return 'Smoke test'
-  }
-}
-
 async function attendanceItems() {
-  const response = await api('/api/admin/requests?type=attendance_verification', { cookie: adminCookie })
-  if (response.status !== 200 || !Array.isArray(response.json?.items)) {
-    throw new Error(`could not read the admin request centre (${show(response)})`)
-  }
-  return response.json.items.filter(
+  const items = await loadAttendanceItems({ api, adminCookie, show })
+  return items.filter(
     (item) =>
       item?.type === 'attendance_verification' &&
       item?.member?.sub === memberSub &&
@@ -127,107 +51,29 @@ async function attendanceItems() {
 async function main() {
   console.log(`Smoke target: ${base}`)
 
-  const auth = await api('/api/auth/status', { origin: false })
-  check(
-    auth.status === 200 && auth.json?.mode === 'local' && auth.json?.database === true,
-    'auth mode is local and the database is attached',
-    `mode=${auth.json?.mode ?? 'unknown'}`,
-  )
-
-  if (!adminCookie) {
-    if (!adminEmail || !adminPassword) {
-      throw new Error('Set SMOKE_ADMIN_EMAIL and SMOKE_ADMIN_PASSWORD, or SMOKE_ADMIN_COOKIE, for a master admin account.')
-    }
-    const signin = await api('/auth/local/signin', {
-      method: 'POST',
-      body: { email: adminEmail, password: adminPassword, returnTo: '/' },
-    })
-    check(signin.status === 200, 'admin signed in', `HTTP ${signin.status}`)
-    adminCookie = signin.cookie
-    if (!adminCookie) throw new Error('Admin sign-in returned no session cookie.')
-  }
-
-  const adminMe = await api('/api/me', { cookie: adminCookie })
-  check(
-    adminMe.status === 200 && adminMe.json?.user?.isAdmin === true && adminMe.json?.user?.isMasterAdmin === true,
-    'admin session is a master admin',
-    `HTTP ${adminMe.status}`,
-  )
-
-  const health = await api('/api/health?deep=1', { origin: false })
-  check(
-    health.status === 200 && health.json?.ok === true && health.json?.db === 'ok',
-    'health check is ok',
-    `commit=${health.json?.commit ?? 'unknown'}`,
-  )
-
-  // Nothing is changed until this succeeds: an older deployment without the
-  // cleanup endpoint must fail here and leave production untouched.
-  const preflight = await api('/api/admin/smoke/cleanup', {
-    method: 'POST',
-    body: { dryRun: true },
-    cookie: adminCookie,
+  const admin = await prepareAdminSession({
+    api,
+    show,
+    check,
+    adminCookie,
+    adminEmail: process.env.SMOKE_ADMIN_EMAIL?.trim() || '',
+    adminPassword: process.env.SMOKE_ADMIN_PASSWORD || '',
   })
-  check(
-    preflight.status === 200 && preflight.json?.ok === true && preflight.json?.dryRun === true,
-    'cleanup endpoint is deployed and accepts this admin session',
-    show(preflight),
-  )
+  adminCookie = admin.cookie
 
-  runId = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`
-  const memberEmail = `attendance-smoke+${runId}@example.com`
-  const memberPassword = `AttendanceSmoke!${randomBytes(8).toString('hex')}`
-  const memberName = `Attendance Smoke ${runId}`
-  const tripTitle = `SMOKE TEST attendance flow ${runId}`
+  runId = createRunId()
   cleanupNeeded = true
-
-  const register = await api('/auth/local/register', {
-    method: 'POST',
-    body: { name: memberName, email: memberEmail, password: memberPassword },
+  const member = await registerTestMember({
+    api,
+    show,
+    check,
+    runId,
+    namePrefix: 'Attendance Smoke',
+    passwordPrefix: 'AttendanceSmoke',
   })
-  check(
-    register.status === 200 && typeof register.json?.sub === 'string' && Boolean(register.cookie),
-    'dedicated test member registered',
-    `HTTP ${register.status}`,
-  )
-  memberSub = register.json.sub
-  memberCookie = register.cookie
-
-  const profile = {
-    name: memberName,
-    email: memberEmail,
-    completeRegistration: true,
-    acceptUndertaking: true,
-    dateOfBirth: '1990-01-01',
-    gender: 'male',
-    nationality: 'United Arab Emirates',
-    mobileNumber: '+971500000000',
-    whatsappNumber: '+971500000000',
-    homeBase: 'Dubai',
-    emergencyName: 'Smoke Test Emergency Contact',
-    emergencyPhone: '+971500000001',
-    emergencyRelation: 'Friend',
-    medicalNotes: 'None',
-    allergies: 'None',
-    medications: 'None',
-    whatsappOptIn: false,
-  }
-  const publishedForm = await api('/api/registration-form', { cookie: memberCookie }).catch(() => null)
-  const fields = publishedForm?.json?.form?.fields
-  if (Array.isArray(fields)) {
-    const customFields = {}
-    for (const field of fields) {
-      if (!field || !field.enabled || !field.required || !String(field.key).startsWith('custom_')) continue
-      customFields[field.key] = smokeFieldValue(field, memberEmail)
-    }
-    if (Object.keys(customFields).length) profile.customFields = customFields
-  }
-  const completedProfile = await api('/api/me', { method: 'PATCH', body: profile, cookie: memberCookie })
-  check(
-    completedProfile.status === 200 && completedProfile.json?.hiker?.registrationComplete === true,
-    'dedicated test member registration is complete',
-    show(completedProfile),
-  )
+  memberSub = member.sub
+  memberCookie = member.cookie
+  const tripTitle = `SMOKE TEST attendance flow ${runId}`
 
   const yesterday = Date.now() - 2 * 24 * 60 * 60 * 1000
   const tripCreate = await api('/api/trips', {
@@ -398,26 +244,16 @@ try {
 } finally {
   if (cleanupNeeded) {
     try {
-      if (!adminCookie) throw new Error('No admin session is available for cleanup.')
-      const cleanup = await api('/api/admin/smoke/cleanup', {
-        method: 'POST',
-        cookie: adminCookie,
-        body: { runId, memberSub: memberSub || null, tripId: tripId || null },
+      await cleanupSmokeRun({
+        api,
+        report,
+        show,
+        adminCookie,
+        runId,
+        memberSub,
+        tripId,
+        memberCookie,
       })
-      const cleaned = cleanup.status === 200 && cleanup.json?.ok === true
-      report(cleaned, 'cleanup removed the smoke member, hike and requests', show(cleanup))
-      if (cleaned) {
-        if (tripId) {
-          const goneTrip = await api(`/api/trips/${encodeURIComponent(tripId)}`, { cookie: adminCookie })
-          report(goneTrip.status === 404, 'cleanup verified: test hike is gone', `HTTP ${goneTrip.status}`)
-        }
-        if (memberCookie) {
-          const goneMember = await api('/api/me', { cookie: memberCookie })
-          report(goneMember.status === 401, 'cleanup verified: test member session is gone', `HTTP ${goneMember.status}`)
-        }
-      } else {
-        console.log(`Manual cleanup data: runId=${runId} memberSub=${memberSub || 'n/a'} tripId=${tripId || 'n/a'}`)
-      }
     } catch (error) {
       report(false, 'cleanup after the run', error instanceof Error ? error.message : String(error))
       console.log(`Manual cleanup data: runId=${runId} memberSub=${memberSub || 'n/a'} tripId=${tripId || 'n/a'}`)
@@ -427,10 +263,10 @@ try {
   }
 }
 
-if (runId && failures === 0) console.log(`Smoke run ${runId} passed and was cleaned up.`)
+if (runId && reporter.failures === 0) console.log(`Smoke run ${runId} passed and was cleaned up.`)
 console.log(
-  failures === 0
+  reporter.failures === 0
     ? '\nRESULT: PASS — attendance flow works at the target and test data was removed.'
-    : `\nRESULT: FAIL — ${failures} check(s) failed.`,
+    : `\nRESULT: FAIL — ${reporter.failures} check(s) failed.`,
 )
-process.exit(failures === 0 ? 0 : 1)
+process.exit(reporter.failures === 0 ? 0 : 1)
