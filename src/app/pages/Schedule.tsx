@@ -28,7 +28,7 @@ import {
   type TripScope,
 } from '../../shared/types'
 import { mapsLabel } from '../../shared/maps'
-import { normalizeWhatsAppInvite } from '../../shared/whatsapp'
+import { isConfirmedParticipation, normalizeWhatsAppInvite } from '../../shared/whatsapp'
 
 /** Same window the overdue sweep alerts within: a past hike is only overdue for 7 days. */
 const OVERDUE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
@@ -673,7 +673,7 @@ export function Schedule() {
                               </span>
                             )}
                             {trip.category !== 'social' && trip.trail && <DifficultyChip difficulty={trip.trail.difficulty} />}
-                            {normalizeWhatsAppInvite(trip.whatsappUrl) && (
+                            {isConfirmedParticipation(trip.myRsvpStatus) && normalizeWhatsAppInvite(trip.whatsappUrl) && (
                                 <a
                                   href={normalizeWhatsAppInvite(trip.whatsappUrl) ?? undefined}
                                   target="_blank"

@@ -920,7 +920,11 @@ export function TripForm({
         endsAt: input.ends ? zonedDateTimeInput(input.ends, input.timezone) : null,
         timezone: input.timezone,
         meetingPoint: input.meetingPoint || null,
-        whatsappUrl: input.whatsapp.trim() || null,
+        // The server hides the saved link from editors who are not confirmed
+        // participants, so an unchanged blank field must not wipe it on save.
+        ...(!duplicate && initial && input.whatsapp.trim() === (initial.whatsappUrl ?? '').trim()
+          ? {}
+          : { whatsappUrl: input.whatsapp.trim() || null }),
         pace: input.pace,
         capacity: input.capacity ? Number(input.capacity) : null,
         // '' is "not stated": send null so an edit leaves a legacy plan unset.

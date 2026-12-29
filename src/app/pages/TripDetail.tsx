@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { TripForm } from '../components/forms'
 import { WhatsAppGroupDialog } from '../components/whatsapp-group'
-import { normalizeWhatsAppInvite } from '../../shared/whatsapp'
+import { isConfirmedParticipation, normalizeWhatsAppInvite } from '../../shared/whatsapp'
 import { JuniorSupervisionPanel } from '../components/junior-supervision-panel'
 import { AddToCalendarLink } from '../components/add-to-calendar'
 import { TripForecast } from '../components/trip-forecast'
@@ -473,7 +473,9 @@ export function TripDetail() {
   } = data
   const now = Date.now()
   const past = trip.meetAt < now
-  const whatsappInvite = normalizeWhatsAppInvite(trip.whatsappUrl)
+  // Defense in depth: the server also blanks the link for anyone without a
+  // confirmed place on this hike.
+  const whatsappInvite = isConfirmedParticipation(myRsvpStatus) ? normalizeWhatsAppInvite(trip.whatsappUrl) : null
   const submitReview = async () => {
     if (difficultyRating < 1 || conditionRating < 1 || !reviewText) {
       setReviewError('Please fill in all fields (ratings 1-5, and write a review)')

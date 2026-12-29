@@ -2609,7 +2609,10 @@ export function mapTrip(r: Row) {
     endsAt: r.ends_at === null || r.ends_at === undefined ? null : Number(r.ends_at),
     safeAt: r.safe_at === null || r.safe_at === undefined ? null : Number(r.safe_at),
     completedAt: r.completed_at === null || r.completed_at === undefined ? null : Number(r.completed_at),
-    whatsappUrl: (r.whatsapp_url as string | null) ?? null,
+    // The private group invite belongs to confirmed participants only: an
+    // accepted or checked-in RSVP, the same rule as is_going in TRIP_SELECT.
+    // No admin role bypasses it; a viewer without a place gets null.
+    whatsappUrl: Boolean(r.is_going) ? ((r.whatsapp_url as string | null) ?? null) : null,
     meetingPoint: (r.meeting_point as string | null) ?? null,
     pace: ((r.pace as string | null) ?? 'steady') as Pace,
     capacity,

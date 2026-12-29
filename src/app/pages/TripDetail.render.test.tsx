@@ -453,6 +453,8 @@ describe('TripDetail WhatsApp group link from the dialog', () => {
   it('shows Join WhatsApp Group after saving a valid invite link, and hides it after removal', async () => {
     const payload = organiserPayload()
     payload.trip.whatsappUrl = null
+    payload.trip.myRsvpStatus = 'accepted'
+    payload.myRsvpStatus = 'accepted'
     const me = organiserMe()
     const typedLink = 'chat.whatsapp.com/AbCdEf123456'
     const savedLink = 'https://chat.whatsapp.com/AbCdEf123456'
@@ -483,5 +485,36 @@ describe('TripDetail WhatsApp group link from the dialog', () => {
 
     expect(payload.trip.whatsappUrl).toBeNull()
     expect(renderDetail(payload, me)).not.toContain('Join WhatsApp Group')
+  })
+
+  it('shows Join WhatsApp Group only for a confirmed participant', () => {
+    const link = 'https://chat.whatsapp.com/ConfirmedOnly'
+    const cases: [string | null, boolean][] = [
+      ['accepted', true],
+      ['checked_in', true],
+      ['pending', false],
+      ['waiting', false],
+      ['cancelled', false],
+      ['rejected', false],
+      ['no_show', false],
+      [null, false],
+    ]
+    for (const [status, visible] of cases) {
+      const payload = organiserPayload({ isOrganizer: false })
+      payload.trip.whatsappUrl = link
+      payload.myRsvpStatus = status as TripDetailPayload['myRsvpStatus']
+      const html = renderDetail(payload, regularMemberMe())
+      if (visible) expect(html, String(status)).toContain('Join WhatsApp Group')
+      else expect(html, String(status)).not.toContain('Join WhatsApp Group')
+    }
+  })
+
+  it('hides Join WhatsApp Group from an admin who is not a confirmed participant', () => {
+    const payload = organiserPayload()
+    payload.trip.whatsappUrl = 'https://chat.whatsapp.com/AdminNoPlace'
+    payload.myRsvpStatus = null
+    const admin = organiserMe()
+    admin.user = { ...admin.user, isAdmin: true }
+    expect(renderDetail(payload, admin)).not.toContain('Join WhatsApp Group')
   })
 })
