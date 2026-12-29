@@ -72,7 +72,12 @@ import { Schedule } from './Schedule'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function pastTrip(options: { meetAt?: number; myAttendance?: boolean } = {}): Trip {
+function pastTrip(options: {
+  meetAt?: number
+  myAttendance?: boolean
+  myAttendanceVerification?: 'pending' | 'approved' | 'rejected' | null
+  myAttendanceVerificationReason?: string | null
+} = {}): Trip {
   const meetAt = options.meetAt ?? Date.now() - DAY_MS
   return {
     id: 'past-trip',
@@ -107,6 +112,8 @@ function pastTrip(options: { meetAt?: number; myAttendance?: boolean } = {}): Tr
     isOrganizer: false,
     myRsvpStatus: null,
     myAttendance: options.myAttendance ?? false,
+    myAttendanceVerification: options.myAttendanceVerification ?? null,
+    myAttendanceVerificationReason: options.myAttendanceVerificationReason ?? null,
     trail: {
       id: 'trail-test',
       name: 'Test trail',
@@ -227,6 +234,35 @@ describe('Past Hikes list I Was on This Hike flow', () => {
     vi.unstubAllGlobals()
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Cancel your attendance confirmation'))
     expect(apiSpies.cancelAttendance).not.toHaveBeenCalled()
+  })
+
+  it('shows the waiting state and Cancel Request while admin verification is pending', () => {
+    hooks.attendanceClick = undefined
+    hooks.cancelClick = undefined
+    const html = renderSchedule(
+      pastTrip({ meetAt: Date.now() - DAY_MS, myAttendance: false, myAttendanceVerification: 'pending' }),
+      unregisteredMemberMe(),
+    )
+    expect(html).toContain('Your attendance confirmation is waiting for admin verification.')
+    expect(html).toContain('Cancel Request')
+    expect(html).not.toContain('I Was on This Hike')
+    expect(hooks.attendanceClick).toBeUndefined()
+  })
+
+  it('shows the rejection reason and lets the member ask again', () => {
+    hooks.attendanceClick = undefined
+    const html = renderSchedule(
+      pastTrip({
+        meetAt: Date.now() - DAY_MS,
+        myAttendance: false,
+        myAttendanceVerification: 'rejected',
+        myAttendanceVerificationReason: 'Not on the roster',
+      }),
+      unregisteredMemberMe(),
+    )
+    expect(html).toContain('Your attendance request was not approved.')
+    expect(html).toContain('Reason: Not on the roster')
+    expect(html).toContain('I Was on This Hike')
   })
 
   it('hides the button on an upcoming hike', () => {
