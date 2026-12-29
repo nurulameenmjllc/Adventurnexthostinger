@@ -207,7 +207,7 @@ describe('applyStartChange (start/end date and time independence)', () => {
     category: 'hike',
     title: 'Sunrise on the ridge',
     when: '2026-12-05T08:00',
-    ends: '2026-12-06T14:30',
+    ends: '2026-12-05T14:30',
     timezone: 'Asia/Dubai',
     repeat: 'none',
     repeatUntil: '',
@@ -237,7 +237,7 @@ describe('applyStartChange (start/end date and time independence)', () => {
   it('does not touch the end when only the start time changes', () => {
     const next = applyStartChange(base(), '2026-12-05T10:45')
     expect(next.when).toBe('2026-12-05T10:45')
-    expect(next.ends).toBe('2026-12-06T14:30')
+    expect(next.ends).toBe('2026-12-05T14:30')
   })
 
   it('ignores empty or invalid start values', () => {
@@ -251,6 +251,20 @@ describe('applyStartChange (start/end date and time independence)', () => {
     const next = applyStartChange(form, '2026-12-10T09:15')
     expect(next.when).toBe('2026-12-10T09:15')
     expect(next.ends).toBe('')
+  })
+
+  it('preserves a manually selected multi-day end date', () => {
+    const form = { ...base(), ends: '2026-12-07T14:30' }
+    const next = applyStartChange(form, '2026-12-10T09:15')
+    expect(next.when).toBe('2026-12-10T09:15')
+    expect(next.ends).toBe('2026-12-07T14:30')
+  })
+
+  it('does not sync on an incomplete start value', () => {
+    const form = base()
+    const next = applyStartChange(form, '2026-12-10T09')
+    expect(next.when).toBe('2026-12-10T09')
+    expect(next.ends).toBe(form.ends)
   })
 
 })
