@@ -294,9 +294,10 @@ describe('Admin and Master Admin receive the same hiker treatment as an ordinary
         )
       const afterConfirm = countMarks()
       const pendingAfterConfirm = countPending()
+      const direct = role !== 'hiker'
 
       const cancel = await request(role, `/api/trips/${pastId}/attendance`, 'DELETE')
-      expect(cancel.status).toBe(200)
+      expect(cancel.status).toBe(direct ? 409 : 200)
       const afterCancel = countMarks()
       const pendingAfterCancel = countPending()
 
@@ -368,29 +369,93 @@ describe('Admin and Master Admin receive the same hiker treatment as an ordinary
     }
 
     expect(results).toEqual(
-      roles.map((role) => ({
-        role,
-        confirmed: 200,
-        afterConfirm: 0,
-        pendingAfterConfirm: 1,
-        cancelled: 200,
-        afterCancel: 0,
-        pendingAfterCancel: 0,
-        reconfirmed: 200,
-        afterReconfirm: 0,
-        pendingAfterReconfirm: 1,
-        verified: 'present',
-        rsvpVerified: 'checked_in',
-        blockedAttendanceCancel: 409,
-        blockedLeave: 409,
-        markKept: 1,
-        verifiedKept: 'present',
-        passportHikes: 1,
-        passportHasHike: true,
-        firstHikeBadge: true,
-        pastListed: true,
-      })),
+      roles.map((role) => {
+        const direct = role !== 'hiker'
+        return {
+          role,
+          confirmed: 200,
+          afterConfirm: direct ? 1 : 0,
+          pendingAfterConfirm: direct ? 0 : 1,
+          cancelled: direct ? 409 : 200,
+          afterCancel: direct ? 1 : 0,
+          pendingAfterCancel: 0,
+          reconfirmed: 200,
+          afterReconfirm: direct ? 1 : 0,
+          pendingAfterReconfirm: direct ? 0 : 1,
+          verified: 'present',
+          rsvpVerified: 'checked_in',
+          blockedAttendanceCancel: 409,
+          blockedLeave: 409,
+          markKept: 1,
+          verifiedKept: 'present',
+          passportHikes: 1,
+          passportHasHike: true,
+          firstHikeBadge: true,
+          pastListed: true,
+        }
+      }),
     )
+  })
+
+  it('lets a hike organiser confirm their own attendance directly without a request', async () => {
+    const now = Date.now()
+    const pastId = 'past-organizer-self'
+    seedTrip(pastId, { meetAt: now - 2 * DAY_MS, completedAt: now - DAY_MS })
+
+    const confirm = await request('organizer', `/api/trips/${pastId}/attendance`, 'POST', {})
+    expect(confirm.status).toBe(200)
+    expect(await confirm.json()).toMatchObject({ ok: true, myAttendance: true, verificationStatus: 'approved' })
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = ? AND hiker_sub = ?`).get(pastId, ORGANIZER.sub) as {
+        n: number
+      }).n,
+    ).toBe(1)
+    expect(
+      db.prepare(`SELECT status, source FROM trip_attendance_status WHERE trip_id = ? AND hiker_sub = ?`).get(pastId, ORGANIZER.sub),
+    ).toMatchObject({ status: 'present', source: 'self_confirmed' })
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE trip_id = ? AND hiker_sub = ?`).get(pastId, ORGANIZER.sub) as {
+        n: number
+      }).n,
+    ).toBe(0)
+    const passport = (await (await request('organizer', '/api/passport')).json()) as { stats: { hikes: number } }
+    expect(passport.stats.hikes).toBe(1)
+  })
+
+  it('settles an old pending request when an admin confirms their own attendance directly', async () => {
+    const now = Date.now()
+    const pastId = 'past-admin-old-pending'
+    seedTrip(pastId, { meetAt: now - 2 * DAY_MS, completedAt: now - DAY_MS })
+    run(
+      db,
+      `INSERT INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+       VALUES ('old-admin-pending', ?, ?, 'attendance_verification', 'pending', NULL, ?, NULL, NULL)`,
+      pastId,
+      ADMIN.sub,
+      now - DAY_MS,
+    )
+    run(
+      db,
+      `INSERT INTO notifications (id, recipient_sub, recipient_role, type, title, body, link, created_at, request_type, request_id, request_status)
+       VALUES ('req:attendance_verification:old-admin-pending', 'admins', 'admin', 'attendance_verification_request',
+         'New attendance verification request', 'Waiting', '', ?, 'attendance_verification', 'old-admin-pending', 'pending')`,
+      now - DAY_MS,
+    )
+
+    const confirm = await request('admin', `/api/trips/${pastId}/attendance`, 'POST', {})
+    expect(confirm.status).toBe(200)
+    expect(await confirm.json()).toMatchObject({ ok: true, myAttendance: true, verificationStatus: 'approved' })
+    expect(
+      db.prepare(`SELECT status, reviewed_by FROM ascent_claims WHERE id = 'old-admin-pending'`).get(),
+    ).toMatchObject({ status: 'accepted', reviewed_by: ADMIN.email })
+    expect(
+      db.prepare(`SELECT request_status FROM notifications WHERE id = 'req:attendance_verification:old-admin-pending'`).get(),
+    ).toMatchObject({ request_status: 'approved' })
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = ? AND hiker_sub = ?`).get(pastId, ADMIN.sub) as {
+        n: number
+      }).n,
+    ).toBe(1)
   })
 
   it('gives Admins and Master Admins operational hike lists without removing member restrictions', async () => {
@@ -445,6 +510,7 @@ describe('Admin and Master Admin receive the same hiker treatment as an ordinary
       (await request('organizer', `/api/leader/hikes/${pastId}/attendance`, 'POST', {
         hikerSub: ADMIN.sub,
         status: 'late',
+        reason: 'Admin arrived late',
       })).status,
     ).toBe(200)
     expect((await request('admin', '/api/passport')).status).toBe(200)

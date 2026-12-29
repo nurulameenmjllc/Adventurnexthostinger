@@ -265,7 +265,7 @@ export function Schedule() {
       onSuccess: (result) =>
         toast(
           result.myAttendance
-            ? 'Already confirmed your participation'
+            ? 'Your attendance is confirmed'
             : 'Your attendance confirmation is waiting for admin verification',
         ),
     },
@@ -290,6 +290,7 @@ export function Schedule() {
   // verification, rejected, and not yet asked. A pending request must never
   // look like a tap that did nothing.
   const attendanceControls = (trip: Trip) => {
+    const canSelfConfirmDirectly = Boolean(trip.isOrganizer || me?.user?.isAdmin || me?.user?.isMasterAdmin)
     if (trip.myAttendance) {
       return (
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -308,7 +309,7 @@ export function Schedule() {
         </div>
       )
     }
-    if (trip.myAttendanceVerification === 'pending') {
+    if (trip.myAttendanceVerification === 'pending' && !canSelfConfirmDirectly) {
       return (
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-warning-soft px-2.5 py-1.5 text-[11.5px] font-medium text-warning">

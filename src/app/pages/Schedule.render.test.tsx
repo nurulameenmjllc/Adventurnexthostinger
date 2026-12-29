@@ -265,6 +265,19 @@ describe('Past Hikes list I Was on This Hike flow', () => {
     expect(html).toContain('I Was on This Hike')
   })
 
+  it('lets an admin or the organiser confirm directly even beside an old pending request', () => {
+    hooks.attendanceClick = undefined
+    const pending = pastTrip({ meetAt: Date.now() - DAY_MS, myAttendance: false, myAttendanceVerification: 'pending' })
+    const admin = { ...unregisteredMemberMe(), user: { ...unregisteredMemberMe().user, isAdmin: true } } as Me
+    const adminHtml = renderSchedule(pending, admin)
+    expect(adminHtml).toContain('I Was on This Hike')
+    expect(adminHtml).not.toContain('waiting for admin verification')
+    const organizerTrip = { ...pending, isOrganizer: true }
+    const organizerHtml = renderSchedule(organizerTrip, unregisteredMemberMe())
+    expect(organizerHtml).toContain('I Was on This Hike')
+    expect(organizerHtml).not.toContain('waiting for admin verification')
+  })
+
   it('hides the button on an upcoming hike', () => {
     hooks.attendanceClick = undefined
     const html = renderSchedule(pastTrip({ meetAt: Date.now() + DAY_MS }), unregisteredMemberMe())

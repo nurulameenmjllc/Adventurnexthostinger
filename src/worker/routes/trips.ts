@@ -2276,12 +2276,13 @@ trips.post('/:id/claim', async (c) => {
  */
 trips.post('/:id/attendance', async (c) => {
   const db = c.get('db')
-  const viewer = c.get('user').sub
+  const user = c.get('user')
+  const viewer = user.sub
   const tripId = c.req.param('id')
   const trip = await db
-    .prepare(`SELECT id, meet_at, organizer_sub, under_18, supervision, min_age, max_age, status FROM trips WHERE id = ?`)
+    .prepare(`SELECT id, title, meet_at, organizer_sub, under_18, supervision, min_age, max_age, status FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ id: string; meet_at: number; organizer_sub: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null; status: string }>()
+    .first<{ id: string; title: string; meet_at: number; organizer_sub: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null; status: string }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
   if (Number(trip.meet_at) >= now()) return c.json({ error: 'This hike has not happened yet.' }, 409)
 
@@ -2291,6 +2292,86 @@ trips.post('/:id/attendance', async (c) => {
     .bind(tripId, viewer)
     .first<{ ok: number }>()
   if (existingAttendance) {
+    return privateJson(c, { ok: true, myAttendance: true, verificationStatus: 'approved' as const })
+  }
+
+  // Admins, Master Admins and the hike organiser confirm themselves directly.
+  // Regular members still go through admin verification below.
+  const isOrganizer = trip.organizer_sub === viewer
+  const canSelfConfirmDirectly = isOrganizer || isAdminUser(c.env, user)
+  if (canSelfConfirmDirectly) {
+    const recordBlock = await juniorRecordBlock(db, viewer, trip)
+    if (recordBlock) {
+      return c.json({ error: recordBlock.error, message: recordBlock.message }, recordBlock.status as 403)
+    }
+    const at = now()
+    const reviewer = user.email?.trim().toLowerCase() || viewer
+    // Any old pending request for this privileged member is settled now.
+    const pendingRequests = await db
+      .prepare(
+        `SELECT id FROM ascent_claims
+         WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification' AND status = 'pending'`,
+      )
+      .bind(tripId, viewer)
+      .all<{ id: string }>()
+    if ((pendingRequests.results ?? []).length) {
+      await db
+        .prepare(
+          `UPDATE ascent_claims SET status = 'accepted', note = ?, reviewed_at = ?, reviewed_by = ?
+           WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification' AND status = 'pending'`,
+        )
+        .bind('Self-confirmed attendance', at, reviewer, tripId, viewer)
+        .run()
+      for (const row of pendingRequests.results ?? []) {
+        await upsertRequestNotification(db, {
+          requestType: 'attendance_verification',
+          requestId: row.id,
+          type: 'attendance_verification_request',
+          status: 'approved',
+          title: 'Attendance verification approved',
+          body: `"${trip.title}" attendance was self-confirmed by ${reviewer}.`,
+        })
+      }
+    }
+    await db
+      .prepare(`INSERT OR IGNORE INTO hike_attendance (id, trip_id, hiker_sub, created_at) VALUES (?, ?, ?, ?)`)
+      .bind(id(), tripId, viewer, at)
+      .run()
+    const existingStatus = await db
+      .prepare(`SELECT status, note, source FROM trip_attendance_status WHERE trip_id = ? AND hiker_sub = ?`)
+      .bind(tripId, viewer)
+      .first<{ status: string; note: string | null; source: string | null }>()
+    const leaderPresent = isCountingMark(existingStatus) && !isAdminVerifiedMark(existingStatus)
+    if (!leaderPresent) {
+      await db
+        .prepare(
+          `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at, source)
+           VALUES (?, ?, 'present', ?, ?, ?, ?, 'self_confirmed')
+           ON CONFLICT(trip_id, hiker_sub) DO UPDATE SET status = 'present', note = excluded.note,
+             recorded_by = excluded.recorded_by, recorded_at = excluded.recorded_at,
+             updated_at = excluded.updated_at, source = 'self_confirmed'`,
+        )
+        .bind(tripId, viewer, 'Self-confirmed attendance', reviewer, at, at)
+        .run()
+    }
+    try {
+      await syncMemberHall(db, viewer, reviewer)
+    } catch (error) {
+      console.error('[trips] Hall refresh after self-confirmed attendance failed', error)
+    }
+    try {
+      await recalculatePassportAwards(db, viewer, 'Attendance self-confirmed', at)
+    } catch (error) {
+      console.error('[trips] Passport refresh after self-confirmed attendance failed', error)
+    }
+    await recordAudit(db, {
+      actor: user as never,
+      action: 'trip.attendance_self_confirmed',
+      targetType: 'trip',
+      targetId: tripId,
+      targetLabel: trip.title,
+      details: { hikerSub: viewer, role: isOrganizer ? 'organizer' : 'admin' },
+    })
     return privateJson(c, { ok: true, myAttendance: true, verificationStatus: 'approved' as const })
   }
 
@@ -2316,11 +2397,6 @@ trips.post('/:id/attendance', async (c) => {
   const recordBlock = await juniorRecordBlock(db, viewer, trip)
   if (recordBlock) {
     return c.json({ error: recordBlock.error, message: recordBlock.message }, recordBlock.status as 403)
-  }
-
-  // Organiser cannot request attendance verification for their own hike.
-  if (trip.organizer_sub === viewer) {
-    return c.json({ error: 'You organised this hike, so it is already yours.' }, 400)
   }
 
   const at = now()

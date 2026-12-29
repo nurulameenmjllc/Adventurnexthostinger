@@ -655,7 +655,7 @@ export async function claimWaitlistPlace(tripId: string): Promise<void> {
   await api(`/trips/${encodeURIComponent(tripId)}/waitlist/claim`, { method: 'POST', json: {} })
 }
 
-/** Request attendance verification for a past hike. Creates a pending request that an admin reviews. */
+/** Confirm your own attendance for a past hike. Regular members create a pending request; admins and the hike organiser are confirmed directly. */
 export async function markAttendance(tripId: string): Promise<{ ok: boolean; myAttendance: boolean; createdAt?: number; verificationStatus?: 'pending' | 'approved' | 'rejected' }> {
   return api(`/trips/${encodeURIComponent(tripId)}/attendance`, { method: 'POST', json: {} })
 }

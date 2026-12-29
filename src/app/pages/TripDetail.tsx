@@ -289,7 +289,14 @@ export function TripDetail() {
   const markOnHike = useApiMutation(
     () => markAttendance(id ?? ''),
     ['trip', 'trips', 'home', 'hiker', 'passport'],
-    { onSuccess: () => toast('Your attendance confirmation is waiting for admin verification') },
+    {
+      onSuccess: (result) =>
+        toast(
+          result.myAttendance
+            ? 'Your attendance is confirmed'
+            : 'Your attendance confirmation is waiting for admin verification',
+        ),
+    },
   )
   const cancelOnHike = useApiMutation(
     () => cancelAttendance(id ?? ''),
@@ -496,6 +503,7 @@ export function TripDetail() {
   }
   const full = trip.spotsLeft !== null && trip.spotsLeft === 0
   const isMine = trip.isOrganizer || trip.organizer.sub === me?.hiker.sub
+  const canSelfConfirmDirectly = Boolean(trip?.isOrganizer || me?.user?.isAdmin || me?.user?.isMasterAdmin)
   const isAdmin = Boolean(me?.user.isAdmin)
   // Organiser or admin: can mark each hiker Accepted, Rejected, Cancelled or Checked In.
   const canManageAttendance = isMine || isAdmin
@@ -1645,7 +1653,7 @@ export function TripDetail() {
                     Cancel Confirmation
                   </Button>
                 </div>
-              ) : myAttendanceVerification === 'pending' ? (
+              ) : myAttendanceVerification === 'pending' && !canSelfConfirmDirectly ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <p className="text-[12px] text-muted">
                     Your attendance confirmation is waiting for admin verification.
