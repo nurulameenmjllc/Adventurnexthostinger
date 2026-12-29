@@ -757,6 +757,21 @@ export function validateTrip(state: TripFormState, newTrail: NewTrailDraft): Tri
   return errors
 }
 
+/**
+ * How the start field updates the end field when its date changes. Exported so
+ * the behaviour can be tested directly.
+ */
+export function applyStartChange(form: TripFormState, next: string): TripFormState {
+  const newDate = next.split('T')[0]
+  const oldDate = form.when.split('T')[0]
+  const validDate = /^\d{4}-\d{2}-\d{2}$/
+  if (validDate.test(newDate) && validDate.test(oldDate) && newDate !== oldDate && form.ends) {
+    const endTime = form.ends.split('T')[1] ?? ''
+    return { ...form, when: next, ends: `${newDate}T${endTime}` }
+  }
+  return { ...form, when: next }
+}
+
 // Same ceiling as the poster endpoint in src/worker/routes/trips.ts.
 const POSTER_MAX_BYTES = 12 * 1024 * 1024
 
@@ -1217,16 +1232,7 @@ export function TripForm({
               required
               name="when"
               value={form.when}
-              onChange={(next) => {
-                const newDate = next.split('T')[0]
-                const oldDate = form.when.split('T')[0]
-                if (newDate !== oldDate && form.ends) {
-                  const endTime = form.ends.split('T')[1] || ''
-                  setForm({ ...form, when: next, ends: newDate + 'T' + (endTime || next.split('T')[1] || '') })
-                } else {
-                  setForm({ ...form, when: next })
-                }
-              }}
+              onChange={(next) => setForm(applyStartChange(form, next))}
             />
           </Field>
           <Field

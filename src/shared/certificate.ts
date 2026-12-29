@@ -122,7 +122,10 @@ export function buildCertificatePdf(jpeg: Uint8Array, imageWidth: number, imageH
     offsets[id] = length
     pushText(`${id} 0 obj\n`)
     if (typeof body === 'string') pushText(body)
-    else for (const part of body) pushBytes(part)
+    else for (const part of body) {
+      if (typeof part === 'string') pushText(part)
+      else pushBytes(part)
+    }
     pushText('\nendobj\n')
   }
 
