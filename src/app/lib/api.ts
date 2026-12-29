@@ -968,9 +968,53 @@ export const useReviewsDiagnostics = (enabled = true) =>
     retry: 1,
   })
 
-export async function submitHikeReview(tripId: string, difficultyRating: number, conditionRating: number, reviewText: string): Promise<{ ok: true }> {
-  return api<{ ok: true }>('/reviews', { method: 'POST', json: { tripId, difficultyRating, conditionRating, reviewText } })
+export async function submitHikeReview(tripId: string, rating: number, reviewText: string): Promise<{ ok: true; edited?: boolean }> {
+  return api<{ ok: true; edited?: boolean }>('/hike-reviews', { method: 'POST', json: { tripId, rating, reviewText } })
 }
+
+export async function hideHikeReview(reviewId: string, reason?: string, note?: string): Promise<{ ok: true }> {
+  return api<{ ok: true }>(`/hike-reviews/${reviewId}/hide`, { method: 'PATCH', json: { reason, note } })
+}
+
+export async function restoreHikeReview(reviewId: string): Promise<{ ok: true }> {
+  return api<{ ok: true }>(`/hike-reviews/${reviewId}/restore`, { method: 'PATCH' })
+}
+
+export async function fetchHikeReviews(tripId: string, includeHidden = false): Promise<{ items: any[] }> {
+  const qs = includeHidden ? `?tripId=${encodeURIComponent(tripId)}&includeHidden=1` : `?tripId=${encodeURIComponent(tripId)}`
+  return api<{ items: any[] }>(`/hike-reviews${qs}`)
+}
+
+export async function fetchHikeReviewSummary(tripId: string): Promise<{ count: number; avgRating: number | null }> {
+  return api<{ count: number; avgRating: number | null }>(`/hike-reviews/summary?tripId=${encodeURIComponent(tripId)}`)
+}
+
+export interface HikeReviewItem {
+  id: string
+  tripId: string | null
+  trailId: string | null
+  hikerSub: string
+  hikerName: string
+  rating: number | null
+  reviewText: string | null
+  hidden: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+export const useHikeReviews = (tripId: string | undefined, includeHidden = false) =>
+  useQuery({
+    queryKey: ['hike-reviews', tripId, includeHidden],
+    queryFn: () => fetchHikeReviews(tripId as string, includeHidden),
+    enabled: Boolean(tripId),
+  })
+
+export const useHikeReviewSummary = (tripId: string | undefined) =>
+  useQuery({
+    queryKey: ['hike-review-summary', tripId],
+    queryFn: () => fetchHikeReviewSummary(tripId as string),
+    enabled: Boolean(tripId),
+  })
 // Member search across trails and trips.
 export interface SearchQuery {
   q?: string

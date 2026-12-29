@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ImagePlus, MapPin, MessageCircle, Mountain, Navigation, Pencil, Phone, Plus, Repeat, Route, ShieldAlert, ShieldCheck, Trash2, TrendingUp, Users, WifiOff, X } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ImagePlus, MapPin, MessageCircle, Mountain, Navigation, Pencil, Phone, Plus, Repeat, Route, ShieldAlert, ShieldCheck, Star, Trash2, TrendingUp, Users, WifiOff, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
@@ -30,6 +30,8 @@ import {
   promoteWaitingHiker,
   removeTripPoster,
   submitHikeReview,
+  hideHikeReview,
+  restoreHikeReview,
   uploadTripPhoto,
   uploadTripPoster,
   useApiMutation,
@@ -37,6 +39,8 @@ import {
   useMe,
   useTrip,
   useTripManifest,
+  useHikeReviews,
+  useHikeReviewSummary,
   useRideOffers,
 } from '../lib/api'
 import { JUNIOR_ADULTS_ONLY_MESSAGE, JUNIOR_NOT_APPROVED_MESSAGE, JUNIOR_PARENT_ACCOMPANY_MESSAGE, JUNIOR_SUPERVISION_NOT_APPROVED_MESSAGE, ageYearsAt, isUnder18 } from '../../shared/junior'
@@ -129,6 +133,9 @@ export function TripDetail() {
   const navigate = useNavigate()
   const { data, isLoading } = useTrip(id)
   const { data: me } = useMe()
+  const isAdminUser = Boolean(me?.user?.isAdmin)
+  const { data: reviewsData } = useHikeReviews(id, isAdminUser)
+  const { data: reviewSummary } = useHikeReviewSummary(id)
   const [searchParams, setSearchParams] = useSearchParams()
   const autoClaimStarted = useRef(false)
   const rideData = useRideOffers(id ?? "")
@@ -189,8 +196,7 @@ export function TripDetail() {
 
   // Review submission state — declared before the early returns so the hook
   // order stays stable across the loading -> loaded transition.
-  const [difficultyRating, setDifficultyRating] = useState<number>(0)
-  const [conditionRating, setConditionRating] = useState<number>(0)
+  const [rating, setRating] = useState<number>(0)
   const [reviewText, setReviewText] = useState<string>('')
   const [reviewSubmitting, setReviewSubmitting] = useState<boolean>(false)
   const [reviewError, setReviewError] = useState<string>('')
@@ -484,17 +490,17 @@ export function TripDetail() {
   // confirmed place on this hike.
   const whatsappInvite = isConfirmedParticipation(myRsvpStatus) ? normalizeWhatsAppInvite(trip.whatsappUrl) : null
   const submitReview = async () => {
-    if (difficultyRating < 1 || conditionRating < 1 || !reviewText) {
-      setReviewError('Please fill in all fields (ratings 1-5, and write a review)')
+    if (rating < 1 || !reviewText.trim()) {
+      setReviewError('Please select a rating (1–5) and write a review')
       return
     }
     setReviewSubmitting(true)
     setReviewError('')
     try {
-      await submitHikeReview(id ?? '', difficultyRating, conditionRating, reviewText)
-      setDifficultyRating(0)
-      setConditionRating(0)
+      await submitHikeReview(id ?? '', rating, reviewText)
+      setRating(0)
       setReviewText('')
+      await invalidate('hike-reviews', 'hike-review-summary')
     } catch (err) {
       setReviewError(err instanceof Error ? err.message : 'Failed to submit')
     } finally {
@@ -1096,6 +1102,87 @@ export function TripDetail() {
                     )}
                   </div>
                 ))}
+              </div>
+            )}
+          </Card>
+
+          {/* Hike reviews */}
+          <Card className="p-5" data-testid="hike-reviews-section">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 text-[14px] font-semibold"><Star className="size-4 text-[#d99a2b]" /> Hike reviews</h2>
+                <p className="mt-1 text-[12px] text-faint">
+                  {reviewSummary?.count ? `${reviewSummary.count} review${reviewSummary.count === 1 ? '' : 's'} · average ${reviewSummary.avgRating?.toFixed(1) ?? '—'} / 5` : 'No reviews yet.'}
+                </p>
+              </div>
+            </div>
+            {reviewError && <p className="text-[10px] text-danger mt-2">{reviewError}</p>}
+            <div className="mt-3 space-y-3">
+              {(reviewsData?.items ?? []).length === 0 ? (
+                <p className="text-[13px] text-muted">No reviews yet. Verified attendees can share their experience after the hike.</p>
+              ) : (
+                (reviewsData?.items ?? []).map((r: any) => (
+                  <div key={r.id} className="rounded-tile border border-line bg-surface-2/60 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[13px] font-semibold">{r.hikerName}</span>
+                        <span className="text-[11px] text-faint">{new Date(r.createdAt).toLocaleDateString()}</span>
+                      </div>
+                      <span className="text-[#d99a2b]">{'★'.repeat(Math.round(r.rating ?? 0))}</span>
+                    </div>
+                    {r.reviewText && <p className="mt-1 text-[12.5px] text-fg/90">{r.reviewText}</p>}
+                    {me?.user?.isAdmin && (
+                      <div className="mt-2 flex gap-2">
+                        {r.hidden ? (
+                          <button type="button" className="text-[11px] text-pine underline" onClick={() => void restoreHikeReview(r.id).then(() => invalidate('hike-reviews', 'hike-review-summary'))}>Restore</button>
+                        ) : (
+                          <button type="button" className="text-[11px] text-danger underline" onClick={() => void hideHikeReview(r.id, 'inappropriate').then(() => invalidate('hike-reviews', 'hike-review-summary'))}>Hide</button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+            {/* Review form: only for verified attendees after hike ended */}
+            {trip.meetAt < Date.now() && (myAttendance || me?.user?.isAdmin) && (
+              <div className="mt-4 rounded-card border border-line bg-surface p-4" data-testid="review-form">
+                <h3 className="text-[13px] font-medium text-muted mb-3">Leave a hike review</h3>
+                <form onSubmit={(e) => { e.preventDefault(); void submitReview() }}>
+                  <div className="mb-3">
+                    <label className="text-[10px] text-faint mb-1">Your rating (1–5)</label>
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => setRating(n)}
+                          className={`text-[22px] leading-none ${n <= rating ? 'text-[#d99a2b]' : 'text-faint/40'}`}
+                          aria-label={`Rate ${n} out of 5`}
+                        >
+                          ★
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="mb-3">
+                    <label className="text-[10px] text-faint mb-1">Review text</label>
+                    <textarea
+                      value={reviewText}
+                      onChange={(e) => setReviewText(e.target.value)}
+                      rows={3}
+                      className="w-full rounded-card border border-line bg-surface p-2 text-[12px] resize-none min-h-[60px] max-h-[200px]"
+                      placeholder="Share your experience..."
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={reviewSubmitting}
+                    className="w-full rounded-card bg-pine text-white py-2.5 text-[12px] font-medium hover:bg-pine/90 transition-colors"
+                  >
+                    {reviewSubmitting ? "Submitting..." : "Submit review"}
+                  </button>
+                </form>
               </div>
             )}
           </Card>
@@ -2028,68 +2115,7 @@ export function TripDetail() {
           )}
           <div className="max-h-full max-w-[min(1100px,100%)]">
             <img src={photos[photoView].src} alt={photos[photoView].caption || 'Hike photo'} className="max-h-[78vh] w-auto max-w-full rounded-tile object-contain shadow-xl" />
-        {/* Review submission */}
-          {reviewError && (
-            <p className="text-[10px] text-danger mb-3">{reviewError}</p>
-          )}
-        <div className="mt-6 rounded-card bg-surface p-5" data-testid="review-form">
-          <h3 className="text-[13px] font-medium text-muted mb-3">Leave a hike review</h3>
-          {myRsvpStatus === "accepted" || myRsvpStatus === "checked_in" ? (
-            <form onSubmit={(e) => { e.preventDefault(); void submitReview() }}>
-              <div className="grid gap-2 mb-3">
-                <label className="text-[10px] text-faint mb-1">Difficulty (1-5)</label>
-                <select
-                  value={difficultyRating}
-                  onChange={(e) => setDifficultyRating(Number(e.target.value))}
-                  className="w-full rounded-card border border-line bg-surface p-2 text-[12px]"
-                >
-                  <option value="">Select difficulty</option>
-                  <option value={1}>1 — Easy</option>
-                  <option value={2}>2 — Moderate</option>
-                  <option value={3}>3 — Challenging</option>
-                  <option value={4}>4 — Hard</option>
-                  <option value={5}>5 — Very Hard</option>
-                </select>
-              </div>
-              <div className="grid gap-2 mb-3">
-                <label className="text-[10px] text-faint mb-1">Trail conditions (1-5)</label>
-                <select
-                  value={conditionRating}
-                  onChange={(e) => setConditionRating(Number(e.target.value))}
-                  className="w-full rounded-card border border-line bg-surface p-2 text-[12px]"
-                >
-                  <option value="">Select conditions</option>
-                  <option value={1}>1 — Poor</option>
-                  <option value={2}>2 — Fair</option>
-                  <option value={3}>3 — Good</option>
-                  <option value={4}>4 — Great</option>
-                  <option value={5}>5 — Excellent</option>
-                </select>
-              </div>
-              <div className="mb-3">
-                <label className="text-[10px] text-faint mb-1">Review text</label>
-                <textarea
-                  value={reviewText}
-                  onChange={(e) => setReviewText(e.target.value)}
-                  rows={3}
-                  className="w-full rounded-card border border-line bg-surface p-2 text-[12px] resize-none min-h-[60px] max-h-[200px]"
-                  placeholder="Share your experience..."
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={reviewSubmitting}
-                className="w-full rounded-card bg-pine text-white py-2.5 text-[12px] font-medium hover:bg-pine/90 transition-colors"
-              >
-                {reviewSubmitting ? "Submitting..." : "Submit review"}
-              </button>
-            </form>
-          ) : (
-            <p className="text-[11px] text-muted">
-              Only hikers who have joined and completed the hike can leave a review
-            </p>
-          )}
-        </div>
+
             <p className="mt-3 text-center text-[12px] text-white/60">{(photoView ?? 0) + 1} / {photos.length}</p>
           </div>
         </div>

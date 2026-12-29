@@ -387,7 +387,7 @@ export async function downloadCertificatePdf(award: HallAward): Promise<void> {
   const canvas = await renderCertificate(award)
   const jpeg = await canvasJpeg(canvas)
   const pdf = buildCertificatePdf(jpeg, canvas.width, canvas.height)
-  const blob = new Blob([pdf], { type: 'application/pdf' })
+  const blob = new Blob([pdf as BlobPart], { type: 'application/pdf' })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url

@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import type { AppContext, Env } from '../env'
 import { trips } from './trips'
@@ -134,7 +134,7 @@ describe('roundtrip meetAt/endsAt preservation through POST', () => {
     }, env(), background().executionCtx)
 
     expect(response.status).toBe(201)
-    const body = await response.json()
+    const body = await response.json() as { trip: { meetAt: number; endsAt: number } }
     const trip = body.trip
     expect(trip.meetAt).toBe(meetAt)
     expect(trip.endsAt).toBe(endsAt)
@@ -159,7 +159,7 @@ describe('roundtrip meetAt/endsAt preservation through POST', () => {
     }, env(), background().executionCtx)
 
     expect(response.status).toBe(201)
-    const body = await response.json()
+    const body = await response.json() as { trip: { meetAt: number; endsAt: number } }
     const trip = body.trip
     expect(trip.meetAt).toBe(meetAt)
     expect(trip.endsAt).toBe(endsAt)
@@ -184,7 +184,7 @@ describe('roundtrip meetAt/endsAt preservation through POST', () => {
     }, env(), background().executionCtx)
 
     expect(response.status).toBe(201)
-    const body = await response.json()
+    const body = await response.json() as { trip: { meetAt: number; endsAt: number } }
     const trip = body.trip
     expect(trip.meetAt).toBe(meetAt)
     expect(trip.endsAt).toBe(endsAt)
@@ -211,7 +211,7 @@ describe('roundtrip meetAt/endsAt preservation through PATCH', () => {
     }, env(), background().executionCtx)
 
     expect(response.status).toBe(200)
-    const body = await response.json()
+    const body = await response.json() as { trip: { meetAt: number; endsAt: number } }
     const trip = body.trip
     expect(trip.meetAt).toBe(meetAt)
     expect(trip.endsAt).toBe(endsAt)
@@ -236,7 +236,7 @@ describe('roundtrip meetAt/endsAt preservation through PATCH', () => {
     }, env(), background().executionCtx)
 
     expect(response.status).toBe(200)
-    const body = await response.json()
+    const body = await response.json() as { trip: { meetAt: number; endsAt: number } }
     const trip = body.trip
     expect(trip.meetAt).toBe(meetAt)
     expect(trip.endsAt).toBe(newEndsAt)
@@ -261,7 +261,7 @@ describe('roundtrip meetAt/endsAt preservation through PATCH', () => {
     }, env(), background().executionCtx)
 
     expect(response.status).toBe(200)
-    const body = await response.json()
+    const body = await response.json() as { trip: { meetAt: number; endsAt: number } }
     const trip = body.trip
     expect(trip.meetAt).toBe(newMeetAt)
     expect(trip.endsAt).toBe(endsAt)
