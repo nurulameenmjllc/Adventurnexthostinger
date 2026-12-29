@@ -129,21 +129,6 @@ async function main() {
     show(acceptedDetail),
   )
 
-  // Hall counts led hikes from the organiser. Give the disposable hike to the
-  // disposable member so the attendance approval creates Trail Leader for them.
-  const assignOrganizer = await api('/api/admin/smoke/hike-organizer', {
-    method: 'POST',
-    cookie: adminCookie,
-    body: { runId, tripId, memberSub },
-  })
-  check(
-    assignOrganizer.status === 200 &&
-      assignOrganizer.json?.ok === true &&
-      assignOrganizer.json?.organizerSub === memberSub,
-    'test member is the organiser of the disposable hike',
-    show(assignOrganizer),
-  )
-
   const pastMeet = Date.now() - 3 * 60 * 60 * 1000
   const moveToPast = await api(tripPath, {
     method: 'PATCH',
@@ -240,6 +225,22 @@ async function main() {
       item?.status === 'pending',
   )
   check(Boolean(request), 'admin request centre shows the pending attendance request', show(centre))
+
+  // Hall counts led hikes from the organiser. Hand the completed hike to the
+  // test member after the pending request exists, so admin approval creates a
+  // real active Hall award (Trail Leader) for them.
+  const assignOrganizer = await api('/api/admin/smoke/hike-organizer', {
+    method: 'POST',
+    cookie: adminCookie,
+    body: { runId, tripId, memberSub },
+  })
+  check(
+    assignOrganizer.status === 200 &&
+      assignOrganizer.json?.ok === true &&
+      assignOrganizer.json?.organizerSub === memberSub,
+    'test member is the organiser of the disposable hike',
+    show(assignOrganizer),
+  )
 
   const approveAttendance = await api(`/api/admin/requests/attendance_verification/${encodeURIComponent(request.id)}`, {
     method: 'PATCH',
