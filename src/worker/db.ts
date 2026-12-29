@@ -1826,7 +1826,9 @@ export async function recoverHistoricalAttendanceConfirmations(db: D1Database): 
          AND NOT EXISTS (
            SELECT 1 FROM ascent_claims c
            WHERE c.trip_id = a.trip_id AND c.hiker_sub = a.hiker_sub
-             AND c.request_type = 'attendance_verification'
+             AND (c.request_type IS NULL
+                  OR c.request_type = 'hike_credit'
+                  OR c.request_type = 'attendance_verification')
          )
          AND NOT EXISTS (
            SELECT 1 FROM trip_attendance_status s

@@ -1186,7 +1186,7 @@ export function TripDetail() {
                       {person.dateOfBirth && (() => { const dob = new Date(person.dateOfBirth); const today = new Date(); let age = today.getFullYear() - dob.getFullYear(); const m = today.getMonth() - dob.getMonth(); if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--; return age >= 10 && age <= 17; })() ? (
                         <span className="rounded-[6px] bg-amber-100 text-amber-700 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5">Junior Hiker</span>
                       ) : null}
-                      {person.sub === trip.organizer.sub && (
+                      {trip.host?.sub && person.sub === trip.host.sub && (
                         <span className="rounded-[6px] bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">Host</span>
                       )}
                     </p>
@@ -1471,7 +1471,7 @@ export function TripDetail() {
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
                             <span className="truncate">{person.name}</span>
-                            {person.sub === trip.organizer.sub && (
+                            {trip.host?.sub && person.sub === trip.host.sub && (
                               <span className="rounded-[6px] bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">Host</span>
                             )}
                           </span>

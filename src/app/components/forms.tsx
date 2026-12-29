@@ -1217,7 +1217,16 @@ export function TripForm({
               required
               name="when"
               value={form.when}
-              onChange={(next) => setForm({ ...form, when: next })}
+              onChange={(next) => {
+                const newDate = next.split('T')[0]
+                const oldDate = form.when.split('T')[0]
+                if (newDate !== oldDate && form.ends) {
+                  const endTime = form.ends.split('T')[1] || ''
+                  setForm({ ...form, when: next, ends: newDate + 'T' + (endTime || next.split('T')[1] || '') })
+                } else {
+                  setForm({ ...form, when: next })
+                }
+              }}
             />
           </Field>
           <Field
@@ -1415,29 +1424,28 @@ export function TripForm({
           </Field>
         </div>
         {form.category !== 'social' && (
-          <Field
-            label="Mandatory gear"
-            hint="Tick what every joiner must carry. They confirm the list before taking a place on this hike. Leave empty for no gear requirement."
-          >
-            <div className="grid gap-2 sm:grid-cols-2">
-              {GEAR_ITEMS.map((item) => (
-                <GearOption
-                  key={item.key}
-                  gear={item.key}
-                  checked={form.requiredGear.includes(item.key)}
-                  onToggle={() =>
-                    setForm({
-                      ...form,
-                      requiredGear: form.requiredGear.includes(item.key)
-                        ? form.requiredGear.filter((key) => key !== item.key)
-                        : [...form.requiredGear, item.key],
-                    })
+            <div className="space-y-2">
+              <span className="text-[13px] font-medium text-fg">Mandatory gear</span>
+              <span className="text-[12px] text-muted">Tick what every joiner must carry. They confirm the list before taking a place on this hike. Leave empty for no gear requirement.</span>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {GEAR_ITEMS.map((item) => (
+                  <GearOption
+                    key={item.key}
+                    gear={item.key}
+                    checked={form.requiredGear.includes(item.key)}
+                    onToggle={() =>
+                      setForm({
+                        ...form,
+                        requiredGear: form.requiredGear.includes(item.key)
+                          ? form.requiredGear.filter((key) => key !== item.key)
+                          : [...form.requiredGear, item.key],
+                      })
                   }
                 />
               ))}
+              </div>
             </div>
-          </Field>
-        )}
+          )}
         {form.category === 'hike' && (
           <Field label="Join approval" hint="Hikers ask to join; you accept or decline each request. Turning this off accepts any request already waiting.">
             <Checkbox name="approvalRequired" checked={form.approvalRequired} onChange={(e) => setForm({ ...form, approvalRequired: e.target.checked })} />

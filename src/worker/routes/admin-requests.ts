@@ -58,9 +58,10 @@ function emptyCounts(): AdminRequestCounts {
   }
 }
 
-function countItems(items: AdminRequestItem[]): AdminRequestCounts {
+function countItems(items: AdminRequestItem[], typeFilter: AdminRequestType | null = null): AdminRequestCounts {
   const counts = emptyCounts()
   for (const item of items) {
+    if (typeFilter && item.type !== typeFilter) continue
     counts.all += 1
     counts[item.status] += 1
     counts.byType[item.type] += 1
@@ -345,9 +346,11 @@ export async function loadAdminRequestCentre(
     })
   }
 
-  const counts = countItems(items)
   const statusFilter = filters.status && filters.status !== 'all' ? asRequestStatus(filters.status) : null
   const typeFilter = asRequestType(filters.type)
+  // When a request type is selected, the summary cards count only that type.
+  // With no type filter (All requests), counts stay global across every type.
+  const counts = countItems(items, typeFilter)
 
   const filteredItems = items.filter((item) => {
     if (statusFilter && item.status !== statusFilter) return false

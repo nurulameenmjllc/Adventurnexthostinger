@@ -173,13 +173,10 @@ function shortHash(value: string): string {
 }
 
 export function hallReference(category: HallCategoryKey, year: number, key: string): string {
-  const compact = key.replace(/[^a-z0-9]/gi, '').toUpperCase()
   const prefix = `${HALL_REFERENCE_PREFIX}-${category.toUpperCase()}-${year}`
-  // A long key is cut to a readable stem plus a hash of the full key. Without
-  // the hash, two milestones for the same member can share the same stem and
-  // collide on the UNIQUE reference column.
-  if (compact.length <= 40) return `${prefix}-${compact}`
-  return `${prefix}-${compact.slice(0, 30)}-${shortHash(compact)}`
+  // The stored reference is a readable certificate number. It never contains
+  // the member's internal id or the raw award key; the hash keeps it unique.
+  return `${prefix}-${shortHash(key)}`
 }
 
 /** A member's badge for a milestone, drawn from the ladder. */

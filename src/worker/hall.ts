@@ -1,6 +1,7 @@
 import type { HallCategoryKey } from '../shared/hall-of-fame'
 import { hallReference } from '../shared/hall-of-fame'
 import { isUnder18 } from '../shared/junior'
+import { notSocialEventSql } from './db'
 import { createNotification } from './notifications-helper'
 
 /**
@@ -39,7 +40,8 @@ export async function verifiedHikes(db: D1Database, memberSub: string): Promise<
            JOIN trips tr ON tr.id = s.trip_id
            WHERE s.hiker_sub = ?
              AND s.status IN ('present', 'late')
-             AND tr.status != 'cancelled'
+             AND tr.status NOT IN ('cancelled', 'postponed')
+             AND ${notSocialEventSql('tr')}
            GROUP BY tr.id
            ORDER BY tr.meet_at ASC`,
         )
@@ -58,7 +60,8 @@ export async function ledHikes(db: D1Database, memberSub: string): Promise<numbe
           `SELECT tr.meet_at
            FROM trips tr
            JOIN hike_closings c ON c.trip_id = tr.id
-           WHERE tr.organizer_sub = ? AND tr.status != 'cancelled' AND c.outcome = 'completed'
+           WHERE tr.organizer_sub = ? AND tr.status NOT IN ('cancelled', 'postponed')
+             AND c.outcome = 'completed' AND ${notSocialEventSql('tr')}
            GROUP BY tr.id
            ORDER BY tr.meet_at ASC`,
         )
@@ -219,7 +222,8 @@ export async function syncAllHall(db: D1Database, actorSub: string): Promise<{ m
   const organisers =
     (
       await db
-        .prepare(`SELECT DISTINCT organizer_sub AS hiker_sub FROM trips WHERE status != 'cancelled'`)
+        .prepare(`SELECT DISTINCT tr.organizer_sub AS hiker_sub FROM trips tr
+                  WHERE tr.status NOT IN ('cancelled', 'postponed') AND ${notSocialEventSql('tr')}`)
         .all<{ hiker_sub: string }>()
     ).results ?? []
   const subs = new Set([...rows.map((row) => String(row.hiker_sub)), ...organisers.map((row) => String(row.hiker_sub))])

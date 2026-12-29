@@ -4,7 +4,7 @@ import { isAdminUser } from '../admin'
 import { recordAudit } from '../audit'
 import { privateJson } from '../auth'
 import { badgesFor } from '../badges'
-import { hikerStats, id, now } from '../db'
+import { hikerStats, id, notSocialEventSql, now } from '../db'
 import type { AppContext } from '../env'
 import { hallCounts, isJuniorMember, syncAllHall } from '../hall'
 import { createNotification } from '../notifications-helper'
@@ -132,7 +132,19 @@ function nextStep(ladder: HallMilestone[], count: number) {
 }
 
 async function boardFor(db: D1Database, viewer: string | null, canManage: boolean): Promise<HallBoard> {
-  const [categoryRows, milestoneRows, ladderHikes] = await Promise.all([categories(db), milestones(db), hikerStatsLadder(db)])
+  const [categoryRows, milestoneRows, ladderHikes, leaderCountRow] = await Promise.all([
+    categories(db),
+    milestones(db),
+    hikerStatsLadder(db),
+    db
+      .prepare(
+        `SELECT COUNT(DISTINCT tr.organizer_sub) AS n
+         FROM trips tr JOIN hike_closings c ON c.trip_id = tr.id
+         WHERE tr.status NOT IN ('cancelled', 'postponed')
+           AND c.outcome = 'completed' AND ${notSocialEventSql('tr')}`,
+      )
+      .first<{ n: number }>(),
+  ])
   const published =
     (
       await db
@@ -186,7 +198,7 @@ async function boardFor(db: D1Database, viewer: string | null, canManage: boolea
       members: ladderHikes.length,
       awards: awards.length,
       centuryHikers: ladderHikes.filter((entry) => entry.hikes >= 100).length,
-      leaders: milestoneRows.filter((entry) => entry.category === 'leaders' && entry.active).length,
+      leaders: Number(leaderCountRow?.n ?? 0),
     },
     myAwards: mine,
     canManage,
@@ -204,7 +216,8 @@ async function hikerStatsLadder(db: D1Database): Promise<{ sub: string; name: st
            FROM trip_attendance_status s
            JOIN trips tr ON tr.id = s.trip_id
            JOIN hikers h ON h.sub = s.hiker_sub
-           WHERE s.status IN ('present', 'late') AND tr.status != 'cancelled'
+           WHERE s.status IN ('present', 'late') AND tr.status NOT IN ('cancelled', 'postponed')
+             AND ${notSocialEventSql('tr')}
            GROUP BY s.hiker_sub
            ORDER BY hikes DESC, h.name ASC
            LIMIT 500`,
@@ -234,23 +247,30 @@ hallRoutes.get('/', async (c) => {
 hallRoutes.get('/home', async (c) => {
   const db = c.get('db')
   const categoryMarks = HALL_CATEGORY_KEYS.map(() => '?').join(', ')
-  const latest =
-    (await db
-      .prepare(`${awardSelect} WHERE r.status = 'published' AND r.category IN (${categoryMarks}) ORDER BY r.created_at DESC LIMIT 1`)
-      .bind(...HALL_CATEGORY_KEYS)
-      .first<AwardRow>()) ?? null
-  const century = await db
+  const latestRows =
+    (
+      await db
+        .prepare(`${awardSelect} WHERE r.status = 'published' AND r.category IN (${categoryMarks}) ORDER BY r.created_at DESC LIMIT 50`)
+        .bind(...HALL_CATEGORY_KEYS)
+        .all<AwardRow>()
+    ).results ?? []
+  const latest = latestRows.find((row) => !isJunior(row.date_of_birth)) ?? null
+  const centuryRows = await db
     .prepare(
-      `SELECT COUNT(*) AS n FROM (
-         SELECT s.hiker_sub FROM trip_attendance_status s JOIN trips tr ON tr.id = s.trip_id
-         WHERE s.status IN ('present', 'late') AND tr.status != 'cancelled'
-         GROUP BY s.hiker_sub HAVING COUNT(DISTINCT tr.id) >= 100
-       )`,
+      `SELECT s.hiker_sub, h.date_of_birth
+       FROM trip_attendance_status s
+       JOIN trips tr ON tr.id = s.trip_id
+       JOIN hikers h ON h.sub = s.hiker_sub
+       WHERE s.status IN ('present', 'late') AND tr.status NOT IN ('cancelled', 'postponed')
+         AND ${notSocialEventSql('tr')}
+       GROUP BY s.hiker_sub, h.date_of_birth
+       HAVING COUNT(DISTINCT tr.id) >= 100`,
     )
-    .first<{ n: number }>()
+    .all<{ hiker_sub: string; date_of_birth: string | null }>()
+  const centuryHikers = (centuryRows.results ?? []).filter((row) => !isJunior(row.date_of_birth)).length
   return privateJson(c, {
-    card: latest && !isJunior(latest.date_of_birth) ? toAward(latest) : null,
-    centuryHikers: Number(century?.n ?? 0),
+    card: latest ? toAward(latest) : null,
+    centuryHikers,
   })
 })
 

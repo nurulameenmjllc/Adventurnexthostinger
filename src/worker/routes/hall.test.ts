@@ -288,4 +288,61 @@ describe('hall of fame', () => {
     const home = (await (await request(null, '/home')).json()) as { card: HallAward | null }
     expect(home.card).toBeNull()
   })
+
+  it('ignores postponed trips and social events in Hall counts, awards and leader stats', async () => {
+    seedHikes('century', 99)
+    const addTrip = (id: string, title: string, category: string, status: string, meetAt: number) => {
+      run(
+        `INSERT INTO trips (id, trail_id, organizer_sub, title, category, meet_at, ends_at, capacity, pace, status, timezone, created_at, updated_at)
+         VALUES (?, 'trail-a', 'century', ?, ?, ?, ?, 20, 'steady', ?, 'Asia/Dubai', ?, ?)`,
+        id,
+        title,
+        category,
+        meetAt,
+        meetAt + 3_600_000,
+        status,
+        baseTime,
+        baseTime,
+      )
+      run(
+        `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, recorded_by, recorded_at, updated_at)
+         VALUES (?, 'century', 'present', 'organiser', ?, ?)`,
+        id,
+        baseTime,
+        baseTime,
+      )
+      run(
+        `INSERT INTO hike_closings (trip_id, leader_sub, all_accounted, outcome, closed_at, updated_at)
+         VALUES (?, 'century', 1, 'completed', ?, ?)`,
+        id,
+        baseTime,
+        baseTime,
+      )
+    }
+    addTrip('trip-postponed', 'Postponed hike', 'hike', 'postponed', baseTime - DAY_MS)
+    addTrip('trip-social', 'Social evening', 'social', 'open', baseTime - 2 * DAY_MS)
+
+    await request('boss', '/admin/recalculate', 'POST')
+    expect((db.prepare(`SELECT COUNT(*) AS n FROM hall_recognitions WHERE member_sub = 'century'`).get() as { n: number }).n).toBe(0)
+    const profile = (await (await request('century', '/members/century')).json()) as HallMemberProfile
+    expect(profile).toMatchObject({ verifiedHikes: 99, ledHikes: 0 })
+    const board = (await (await request(null, '')).json()) as HallBoard
+    expect(board.hikers.find((entry) => entry.sub === 'century')?.hikeCount).toBe(99)
+    expect(board.stats.leaders).toBe(0)
+
+    seedHikes('century', 1, { from: 99 })
+    run(`UPDATE trips SET organizer_sub = 'century' WHERE id = 'trip-century-0-0'`)
+    run(
+      `INSERT INTO hike_closings (trip_id, leader_sub, all_accounted, outcome, closed_at, updated_at)
+       VALUES ('trip-century-0-0', 'century', 1, 'completed', ?, ?)`,
+      baseTime,
+      baseTime,
+    )
+    await request('boss', '/admin/recalculate', 'POST')
+    const keys = (db.prepare(`SELECT award_key FROM hall_recognitions WHERE member_sub = 'century' ORDER BY award_key`).all() as { award_key: string }[]).map((row) => row.award_key)
+    expect(keys).toEqual(['hikes-100', 'leaders-1'])
+    const after = (await (await request(null, '')).json()) as HallBoard
+    expect(after.hikers.find((entry) => entry.sub === 'century')?.hikeCount).toBe(100)
+    expect(after.stats.leaders).toBe(1)
+  })
 })
