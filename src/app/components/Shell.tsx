@@ -8,7 +8,6 @@ import { hikingYearsLabelForStored } from '../../shared/hiking-years'
 import { isNavGroup, isPageUnpublished, navEntryVisible, navSubmenu, NAV_LINKS, type NavGroup } from '../../shared/navigation'
 import { useMe, useSiteContent } from '../lib/api'
 import { NotificationBell } from './NotificationBell'
-import { MemberNotificationBell } from './MemberNotificationBell'
 import { NotificationPopup } from './NotificationPopup'
 import { cx } from '../lib/cx'
 import { navIcon } from './navIcons'
@@ -131,6 +130,7 @@ function Wordmark({ name, slot = 'main' }: { name: string; slot?: 'main' | 'mobi
 export function Shell() {
   const { data: me } = useMe()
   const isMasterAdmin = Boolean(me?.user?.isMasterAdmin)
+  const isAdmin = Boolean(me?.user?.isAdmin || me?.user?.isMasterAdmin)
   const { data: site } = useSiteContent()
   const siteName = site?.siteName || 'Adventur Next'
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -185,8 +185,7 @@ export function Shell() {
         <Wordmark name={siteName} />
         {!drawer && (
           <div className="flex shrink-0 items-center gap-0.5">
-            {(me?.user.isAdmin || me?.user.isMasterAdmin) && <NotificationBell />}
-            <MemberNotificationBell />
+            <NotificationBell admin={isAdmin} />
           </div>
         )}
       </div>
@@ -298,8 +297,7 @@ export function Shell() {
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <div className="flex shrink-0 items-center gap-0.5">
-            {(me?.user.isAdmin || me?.user.isMasterAdmin) && <NotificationBell />}
-            <MemberNotificationBell />
+            <NotificationBell admin={isAdmin} />
           </div>
           <ThemeToggle compact />
           <Link to={`/hikers/${encodeURIComponent(me?.hiker.sub ?? '')}`} aria-label="Your profile" className="grid size-8 place-items-center">

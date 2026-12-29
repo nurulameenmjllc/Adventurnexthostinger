@@ -234,6 +234,10 @@ export interface MemberNotification {
   link: string | null
   readAt: number | null
   createdAt: number
+  requestType?: string | null
+  requestId?: string | null
+  requestStatus?: string | null
+  resolvedAt?: number | null
 }
 
 export interface MemberNotificationsResponse {
