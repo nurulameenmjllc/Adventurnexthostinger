@@ -515,6 +515,49 @@ describe('revoking or correcting an approved attendance verification', () => {
     expect(forHike.some((entry: any) => entry.status === 'pending')).toBe(true)
   })
 
+  it('approves the existing attendance row when a pending legacy hike_credit row collides, and hides the legacy duplicate', async () => {
+    expect((await submitAttendance('amina', 'past-1')).status).toBe(200)
+    const attendanceId = attendanceRequestId('past-1', 'amina')
+    const legacyId = 'legacy-pending-credit'
+    run(
+      `INSERT INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+       VALUES (?, 'past-1', 'amina', 'hike_credit', 'pending', NULL, ?, NULL, NULL)`,
+      legacyId,
+      Date.now() + 5000,
+    )
+
+    // The pending list shows only the current attendance row, not the skipped legacy duplicate.
+    const before = await getCentre(admin, '?type=attendance_verification&status=pending')
+    expect(before.body.items.map((entry: any) => entry.id)).toEqual([attendanceId])
+    const summary = (await (await request(admin, '/api/admin/requests/summary')).json()) as { pendingCount: number }
+    expect(summary.pendingCount).toBe(before.body.counts.pending)
+
+    // Approving the visible row or the legacy id decides the existing attendance row without a UNIQUE error.
+    const approved = await decideVerification(legacyId, { action: 'approve' })
+    expect(approved.status).toBe(200)
+    expect(await approved.json()).toMatchObject({ ok: true, status: 'approved' })
+
+    expect(
+      db.prepare(`SELECT request_type, status FROM ascent_claims WHERE id = ?`).get(attendanceId),
+    ).toMatchObject({ request_type: 'attendance_verification', status: 'accepted' })
+    // The skipped legacy row stays intact as history.
+    expect(
+      db.prepare(`SELECT request_type, status FROM ascent_claims WHERE id = ?`).get(legacyId),
+    ).toMatchObject({ request_type: 'hike_credit', status: 'pending' })
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hike_attendance WHERE trip_id = 'past-1' AND hiker_sub = 'amina'`).get() as {
+        n: number
+      }).n,
+    ).toBe(1)
+
+    const pendingAfter = await getCentre(admin, '?type=attendance_verification&status=pending')
+    expect(pendingAfter.body.items).toHaveLength(0)
+    const approvedAfter = await getCentre(admin, '?type=attendance_verification&status=approved')
+    expect(approvedAfter.body.items.map((entry: any) => entry.id)).toEqual([attendanceId])
+    const summaryAfter = (await (await request(admin, '/api/admin/requests/summary')).json()) as { pendingCount: number }
+    expect(summaryAfter.pendingCount).toBe(pendingAfter.body.counts.pending)
+  })
+
   it('allows a rejection with no reason', async () => {
     expect((await submitAttendance('amina', 'past-1')).status).toBe(200)
     const id = attendanceRequestId('past-1', 'amina')

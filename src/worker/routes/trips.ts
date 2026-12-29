@@ -2443,14 +2443,28 @@ export async function decideAttendanceVerification(
     .bind(tripId)
     .first<{ id: string; title: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null }>()
   if (!trip) return { ok: false, httpStatus: 404, error: 'Not found.' }
-  const request = await db
+  // Prefer the existing attendance_verification row when a legacy pending
+  // hike_credit row collides with it. Rewriting the legacy row's request_type
+  // would violate the active-request unique index.
+  let request = await db
     .prepare(
       `SELECT id, status, request_type FROM ascent_claims
-       WHERE trip_id = ? AND hiker_sub = ? AND request_type IN ('hike_credit', 'attendance_verification')
-       ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 1`,
+       WHERE trip_id = ? AND hiker_sub = ? AND request_type = 'attendance_verification'
+         AND status IN ('pending', 'accepted', 'approved')
+       ORDER BY created_at DESC LIMIT 1`,
     )
     .bind(tripId, targetSub)
     .first<{ id: string; status: string; request_type: string }>()
+  if (!request) {
+    request = await db
+      .prepare(
+        `SELECT id, status, request_type FROM ascent_claims
+         WHERE trip_id = ? AND hiker_sub = ? AND request_type IN ('hike_credit', 'attendance_verification')
+         ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 1`,
+      )
+      .bind(tripId, targetSub)
+      .first<{ id: string; status: string; request_type: string }>()
+  }
   if (!request) return { ok: false, httpStatus: 404, error: 'That hiker has not requested this hike.' }
   if (request.status !== 'pending') {
     const pastStatus =
@@ -2476,10 +2490,16 @@ export async function decideAttendanceVerification(
 
   const at = now()
   const reviewer = user.email?.trim().toLowerCase() || user.sub
-  const changed = await db
-    .prepare(`UPDATE ascent_claims SET request_type = 'attendance_verification', status = ?, note = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ? AND request_type IN ('hike_credit', 'attendance_verification') AND status = 'pending'`)
-    .bind(decision, decision === 'rejected' ? trimmedReason : null, at, reviewer, request.id)
-    .run()
+  const changed =
+    request.request_type === 'attendance_verification'
+      ? await db
+          .prepare(`UPDATE ascent_claims SET status = ?, note = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ? AND request_type = 'attendance_verification' AND status = 'pending'`)
+          .bind(decision, decision === 'rejected' ? trimmedReason : null, at, reviewer, request.id)
+          .run()
+      : await db
+          .prepare(`UPDATE ascent_claims SET request_type = 'attendance_verification', status = ?, note = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ? AND request_type = 'hike_credit' AND status = 'pending'`)
+          .bind(decision, decision === 'rejected' ? trimmedReason : null, at, reviewer, request.id)
+          .run()
   if (Number(changed.meta.changes ?? 0) !== 1) {
     return { ok: false, httpStatus: 409, error: 'already_reviewed', message: 'Another Admin already reviewed this request.' }
   }

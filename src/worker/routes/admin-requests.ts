@@ -87,7 +87,16 @@ export async function loadAdminRequestCentre(
          LEFT JOIN hikers h ON h.sub = c.hiker_sub
          LEFT JOIN trips p ON p.id = c.trip_id
          LEFT JOIN trails t ON t.id = p.trail_id
-         WHERE c.request_type = 'hike_credit' OR c.request_type IS NULL
+         WHERE (c.request_type = 'hike_credit' OR c.request_type IS NULL)
+           AND NOT (
+             c.status = 'pending'
+             AND EXISTS (
+               SELECT 1 FROM ascent_claims o
+               WHERE o.trip_id = c.trip_id
+                 AND o.hiker_sub = c.hiker_sub
+                 AND o.request_type = 'attendance_verification'
+             )
+           )
          ORDER BY c.created_at DESC LIMIT 400`,
       )
       .all<Record<string, unknown>>(),
@@ -383,20 +392,34 @@ adminRequests.get('/summary', async (c) => {
   const denied = adminGuard(c, false)
   if (denied) return denied
   const db = c.get('db')
-  const [claims, joins, achievements, attendanceVerifications] = await Promise.all([
-    db.prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE request_type IN ('hike_credit', 'attendance_verification') AND status = 'pending'`).first<{ n: number }>(),
+  const [claims, joins, achievements] = await Promise.all([
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM ascent_claims c
+         WHERE c.status = 'pending'
+           AND (
+             c.request_type = 'attendance_verification'
+             OR (
+               (c.request_type = 'hike_credit' OR c.request_type IS NULL)
+               AND NOT EXISTS (
+                 SELECT 1 FROM ascent_claims o
+                 WHERE o.trip_id = c.trip_id
+                   AND o.hiker_sub = c.hiker_sub
+                   AND o.request_type = 'attendance_verification'
+               )
+             )
+           )`,
+      )
+      .first<{ n: number }>(),
     db.prepare(`SELECT COUNT(*) AS n FROM rsvps WHERE status = 'pending'`).first<{ n: number }>(),
     db
       .prepare(`SELECT COUNT(*) AS n FROM achievements WHERE status IN ('pending', 'submitted')`)
-      .first<{ n: number }>(),
-    db
-      .prepare(`SELECT COUNT(*) AS n FROM ascent_claims WHERE request_type = 'attendance_verification' AND status = 'pending'`)
       .first<{ n: number }>(),
   ])
   const pendingByType = {
     join_request: Number(joins?.n ?? 0),
     achievement: Number(achievements?.n ?? 0),
-    attendance_verification: Number(claims?.n ?? 0) + Number(attendanceVerifications?.n ?? 0),
+    attendance_verification: Number(claims?.n ?? 0),
   }
   const pendingCount = pendingByType.join_request + pendingByType.achievement + pendingByType.attendance_verification
   return c.json({ pendingCount, pendingByType })
