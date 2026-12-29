@@ -14,6 +14,11 @@ import {
   type AdminRequestType,
 } from '../../shared/admin-requests'
 import { decideAttendanceVerification, changeAttendanceVerification } from './trips'
+import { recordAudit } from '../audit'
+import { syncMemberHall } from '../hall'
+import { createNotification } from '../notifications-helper'
+import { notifyMemberAttendanceDecision } from '../notify'
+import { recalculatePassportAwards } from '../passport'
 
 export const adminRequests = new Hono<AppContext>()
 
@@ -423,6 +428,210 @@ adminRequests.get('/summary', async (c) => {
   }
   const pendingCount = pendingByType.join_request + pendingByType.achievement + pendingByType.attendance_verification
   return c.json({ pendingCount, pendingByType })
+})
+
+// POST /api/admin/requests/attendance_verification/repair - repair the member
+// notification, audit entry and derived awards for accepted attendance requests
+// whose approval failed after the claim and attendance were saved. Idempotent.
+adminRequests.post('/attendance_verification/repair', async (c) => {
+  const denied = adminGuard(c)
+  if (denied) return denied
+  const db = c.get('db')
+  const body = (await c.req.json().catch(() => ({}))) as { requestIds?: unknown; sendEmail?: unknown }
+  if (!Array.isArray(body.requestIds) || body.requestIds.length === 0 || body.requestIds.length > 50) {
+    return c.json({ error: 'Send a list of 1 to 50 attendance request IDs.' }, 400)
+  }
+  const requestIds = [
+    ...new Set(
+      body.requestIds
+        .filter((value): value is string => typeof value === 'string')
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ),
+  ]
+  if (!requestIds.length || requestIds.length !== body.requestIds.length) {
+    return c.json({ error: 'Every attendance request ID must be a non-empty string.' }, 400)
+  }
+
+  const placeholders = requestIds.map(() => '?').join(', ')
+  const claimRows =
+    (
+      await db
+        .prepare(
+          `SELECT c.id, c.trip_id, c.hiker_sub, c.status, c.reviewed_at, c.reviewed_by, p.title AS trip_title
+           FROM ascent_claims c
+           LEFT JOIN trips p ON p.id = c.trip_id
+           WHERE c.request_type = 'attendance_verification'
+             AND c.status = 'accepted'
+             AND c.id IN (${placeholders})`,
+        )
+        .bind(...requestIds)
+        .all<{
+          id: string
+          trip_id: string
+          hiker_sub: string
+          status: string
+          reviewed_at: number | null
+          reviewed_by: string | null
+          trip_title: string | null
+        }>()
+    ).results ?? []
+
+  const foundIds = new Set(claimRows.map((claim) => claim.id))
+  const sendEmail = body.sendEmail !== false
+  const items: Array<{
+    requestId: string
+    tripId: string
+    memberSub: string
+    notification: 'created' | 'exists' | 'failed'
+    audit: 'created' | 'exists' | 'failed'
+    email: 'sent' | 'skipped_existing' | 'disabled' | 'failed' | 'not_sent'
+    emailReason?: string
+  }> = []
+
+  for (const claim of claimRows) {
+    const link = `/schedule/${encodeURIComponent(claim.trip_id)}`
+    const tripTitle = claim.trip_title ?? 'Hike'
+    const existingNotification = await db
+      .prepare(
+        `SELECT id FROM notifications
+         WHERE recipient_sub = ? AND type = 'attendance_verified' AND link = ?
+         LIMIT 1`,
+      )
+      .bind(claim.hiker_sub, link)
+      .first<{ id: string }>()
+    let notification: 'created' | 'exists' | 'failed' = existingNotification ? 'exists' : 'failed'
+    if (!existingNotification) {
+      const created = await createNotification(db, {
+        recipientSub: claim.hiker_sub,
+        recipientRole: 'member',
+        type: 'attendance_verified',
+        title: 'Attendance verified',
+        body: `Your attendance for "${tripTitle}" has been verified.`,
+        link,
+      })
+      notification = created ? 'created' : 'failed'
+    }
+
+    const auditRows =
+      (
+        await db
+          .prepare(
+            `SELECT details FROM audit_log
+             WHERE action = 'trip.attendance_verified' AND target_type = 'trip' AND target_id = ?`,
+          )
+          .bind(claim.trip_id)
+          .all<{ details: string | null }>()
+      ).results ?? []
+    const hasAudit = auditRows.some((row) => {
+      if (!row.details) return false
+      try {
+        const details = JSON.parse(row.details) as { hikerSub?: unknown }
+        return details.hikerSub === claim.hiker_sub
+      } catch {
+        return row.details.includes(claim.hiker_sub)
+      }
+    })
+    let audit: 'created' | 'exists' | 'failed' = hasAudit ? 'exists' : 'failed'
+    if (!hasAudit) {
+      await recordAudit(db, {
+        actor: c.get('user'),
+        action: 'trip.attendance_verified',
+        targetType: 'trip',
+        targetId: claim.trip_id,
+        targetLabel: tripTitle,
+        details: {
+          hikerSub: claim.hiker_sub,
+          reviewer: claim.reviewed_by ?? 'unknown',
+          requestId: claim.id,
+          repaired: true,
+        },
+      })
+      const after = await db
+        .prepare(
+          `SELECT details FROM audit_log
+           WHERE action = 'trip.attendance_verified' AND target_type = 'trip' AND target_id = ?`,
+        )
+        .bind(claim.trip_id)
+        .all<{ details: string | null }>()
+      audit = (after.results ?? []).some((row) => {
+        if (!row.details) return false
+        try {
+          return (JSON.parse(row.details) as { hikerSub?: unknown }).hikerSub === claim.hiker_sub
+        } catch {
+          return row.details.includes(claim.hiker_sub)
+        }
+      })
+        ? 'created'
+        : 'failed'
+    }
+
+    let email: 'sent' | 'skipped_existing' | 'disabled' | 'failed' | 'not_sent' = 'not_sent'
+    let emailReason: string | undefined
+    if (!sendEmail) {
+      email = 'disabled'
+    } else if (notification !== 'created') {
+      email = 'skipped_existing'
+    } else {
+      const result = await notifyMemberAttendanceDecision(c.env, db, {
+        tripId: claim.trip_id,
+        hikerSub: claim.hiker_sub,
+        approved: true,
+        origin: c.env.APP_ORIGIN,
+      })
+      email = result.sent ? 'sent' : 'failed'
+      emailReason = 'reason' in result ? result.reason : undefined
+    }
+
+    items.push({
+      requestId: claim.id,
+      tripId: claim.trip_id,
+      memberSub: claim.hiker_sub,
+      notification,
+      audit,
+      email,
+      ...(emailReason ? { emailReason } : {}),
+    })
+  }
+
+  const members = new Map<string, { sub: string; reviewer: string; hall: unknown; passport: unknown }>()
+  for (const claim of claimRows) {
+    if (members.has(claim.hiker_sub)) continue
+    const entry = {
+      sub: claim.hiker_sub,
+      reviewer: claim.reviewed_by ?? 'system:repair',
+      hall: null as unknown,
+      passport: null as unknown,
+    }
+    try {
+      entry.hall = await syncMemberHall(db, claim.hiker_sub, entry.reviewer)
+    } catch (error) {
+      entry.hall = { error: error instanceof Error ? error.message : String(error) }
+    }
+    try {
+      entry.passport = await recalculatePassportAwards(
+        db,
+        claim.hiker_sub,
+        'Repair missing attendance approval awards',
+        now(),
+      )
+    } catch (error) {
+      entry.passport = { error: error instanceof Error ? error.message : String(error) }
+    }
+    members.set(claim.hiker_sub, entry)
+  }
+
+  return c.json({
+    ok: true,
+    items,
+    missingRequestIds: requestIds.filter((id) => !foundIds.has(id)),
+    members: [...members.values()],
+    counts: {
+      notificationsCreated: items.filter((item) => item.notification === 'created').length,
+      auditsCreated: items.filter((item) => item.audit === 'created').length,
+      emailsSent: items.filter((item) => item.email === 'sent').length,
+    },
+  })
 })
 
 // PATCH /api/admin/requests/:type/:id - approve or reject a request.

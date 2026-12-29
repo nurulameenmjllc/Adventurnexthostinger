@@ -887,3 +887,87 @@ describe('attendance verification emails', () => {
     expect(emails[2]?.text).toContain('has been verified')
   })
 })
+
+describe('repairing failed attendance approvals', () => {
+  it('restores the member notification, audit, Hall and Passport awards once', async () => {
+    const at = Date.now()
+    run(`UPDATE trips SET completed_at = meet_at WHERE id = 'past-1'`)
+    run(
+      `INSERT INTO hall_milestones (key, category, label, threshold, sort, active, updated_at)
+       VALUES ('hikes-test-1', 'hikes', 'First Verified Hike', 1, 0, 1, ?)`,
+      at,
+    )
+    // State left by an approval that saved the claim and attendance before failing.
+    run(
+      `INSERT INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, created_at, reviewed_at, reviewed_by)
+       VALUES ('failed-1', 'past-1', 'amina', 'attendance_verification', 'accepted', ?, ?, 'admin@example.com')`,
+      at,
+      at,
+    )
+    run(`INSERT INTO hike_attendance (id, trip_id, hiker_sub, created_at) VALUES ('failed-att', 'past-1', 'amina', ?)`, at)
+    run(
+      `INSERT INTO trip_attendance_status (trip_id, hiker_sub, status, note, recorded_by, recorded_at, updated_at, source)
+       VALUES ('past-1', 'amina', 'present', 'Admin-verified attendance', 'admin@example.com', ?, ?, 'attendance_verification')`,
+      at,
+      at,
+    )
+
+    const repair = (user = admin) =>
+      request(
+        user,
+        '/api/admin/requests/attendance_verification/repair',
+        { method: 'POST', headers: ORIGIN, body: JSON.stringify({ requestIds: ['failed-1'] }) },
+        undefined,
+        EMAIL_ENV,
+      )
+
+    expect((await repair(member)).status).toBe(403)
+    const mail = stubEmail()
+    const first = await repair()
+    expect(first.status).toBe(200)
+    const firstBody = (await first.json()) as any
+    expect(firstBody).toMatchObject({
+      ok: true,
+      missingRequestIds: [],
+      counts: { notificationsCreated: 1, auditsCreated: 1, emailsSent: 1 },
+    })
+    expect(firstBody.items[0]).toMatchObject({ notification: 'created', audit: 'created', email: 'sent' })
+
+    expect(
+      db
+        .prepare(`SELECT type, title, body, link FROM notifications WHERE recipient_sub = 'amina' AND type = 'attendance_verified'`)
+        .get(),
+    ).toMatchObject({
+      type: 'attendance_verified',
+      title: 'Attendance verified',
+      body: 'Your attendance for "Past Hike past-1" has been verified.',
+      link: '/schedule/past-1',
+    })
+    expect(
+      db
+        .prepare(`SELECT action, target_type, target_id, target_label, details FROM audit_log WHERE action = 'trip.attendance_verified'`)
+        .get(),
+    ).toMatchObject({ action: 'trip.attendance_verified', target_type: 'trip', target_id: 'past-1', target_label: 'Past Hike past-1' })
+    expect(String((db.prepare(`SELECT details FROM audit_log WHERE action = 'trip.attendance_verified'`).get() as { details: string }).details)).toContain('"hikerSub":"amina"')
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM hall_recognitions WHERE member_sub = 'amina' AND award_key = 'hikes-test-1'`).get() as { n: number }).n,
+    ).toBe(1)
+    expect(
+      (db.prepare(`SELECT COUNT(*) AS n FROM passport_achievements WHERE hiker_sub = 'amina' AND key = 'first-hike'`).get() as { n: number }).n,
+    ).toBe(1)
+    expect(sentEmails(mail)).toHaveLength(1)
+    expect(sentEmails(mail)[0]).toMatchObject({ to: ['amina@example.com'], subject: 'Attendance verified: Past Hike past-1' })
+
+    const second = await repair()
+    expect(second.status).toBe(200)
+    const secondBody = (await second.json()) as any
+    expect(secondBody).toMatchObject({
+      ok: true,
+      counts: { notificationsCreated: 0, auditsCreated: 0, emailsSent: 0 },
+    })
+    expect(secondBody.items[0]).toMatchObject({ notification: 'exists', audit: 'exists', email: 'skipped_existing' })
+    expect(sentEmails(mail)).toHaveLength(1)
+    expect((db.prepare(`SELECT COUNT(*) AS n FROM notifications WHERE recipient_sub = 'amina' AND type = 'attendance_verified'`).get() as { n: number }).n).toBe(1)
+    expect((db.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE action = 'trip.attendance_verified'`).get() as { n: number }).n).toBe(1)
+  })
+})
