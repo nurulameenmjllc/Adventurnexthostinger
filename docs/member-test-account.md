@@ -101,6 +101,29 @@ It uses a dedicated disposable member and a master admin session.
 Do not put admin credentials in the repository, workflow files, or chat.
 The script never uses a real member account and refuses non-HTTPS remote targets.
 
+## Quick live check after each deploy
+
+Run the shorter deploy check after each production deploy:
+
+```sh
+SMOKE_ADMIN_COOKIE="..." npm run smoke:deploy
+```
+
+It checks the pending join, WhatsApp link hidden before approval, WhatsApp link
+shown after approval, and attendance request approval. It creates one disposable
+member and one disposable hike, then removes both through the smoke cleanup
+endpoint. The run does not touch real member data or real hikes.
+
+The GitHub workflow `.github/workflows/deploy-smoke.yml` runs this check
+automatically after each push to `main`, once the live site reports the new
+commit. Add one repository secret to enable it:
+
+- `SMOKE_ADMIN_COOKIE`, or
+- `SMOKE_ADMIN_EMAIL` and `SMOKE_ADMIN_PASSWORD` for a master admin account.
+
+If no secret is set, the workflow skips the live check and shows a notice. It
+does not fail the push.
+
 ## Why this is safe
 
 - Admin rights come only from `ADMIN_EMAILS`, `MASTER_ADMIN_EMAIL`, or a
