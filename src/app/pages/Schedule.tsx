@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Check, ChevronDown, Clock, MapPin, Plus, ShieldAlert, Trash2, Users, MessageCircle } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, ChevronDown, Clock, MapPin, Plus, ShieldAlert, Trash2, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
@@ -28,7 +28,6 @@ import {
   type TripScope,
 } from '../../shared/types'
 import { mapsLabel } from '../../shared/maps'
-import { isConfirmedParticipation, normalizeWhatsAppInvite } from '../../shared/whatsapp'
 
 /** Same window the overdue sweep alerts within: a past hike is only overdue for 7 days. */
 const OVERDUE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
@@ -646,8 +645,8 @@ export function Schedule() {
                         <li key={trip.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-3 sm:flex-nowrap sm:gap-x-3 sm:px-4 sm:py-3.5">
                           <DateBlock ts={trip.meetAt} past={isPast} timeZone={trip.timezone} weekday className="self-start sm:self-center" />
                           <Link to={`/schedule/${trip.id}`} className="group min-w-0 flex-1">
-                            <p className="flex min-w-0 items-start gap-2 text-[14px] font-medium group-hover:underline">
-                              <span className="min-w-0 line-clamp-2">{trip.title}</span>
+                            <p className="flex min-w-0 flex-wrap items-start gap-2 text-[14px] font-medium group-hover:underline">
+                              <span className="min-w-0 flex-1 line-clamp-2">{trip.title}</span>
                               {trip.category !== 'hike' && (
                                 <span className="hidden shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold text-accent sm:inline-flex">{TRIP_CATEGORY_LABEL[trip.category]}</span>
                               )}
@@ -702,7 +701,7 @@ export function Schedule() {
                               {!isPast && <span>· {untilLabel(trip.meetAt)}</span>}
                             </p>
                           </Link>
-                          <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:basis-auto">
+                          <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:basis-full">
                           <div className="shrink-0 items-center gap-2 sm:flex">
                             <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={24} />
                             {trip.host && trip.host.sub && (
@@ -718,16 +717,6 @@ export function Schedule() {
                               </span>
                             )}
                             {trip.category !== 'social' && trip.trail && <DifficultyChip difficulty={trip.trail.difficulty} />}
-                            {isConfirmedParticipation(trip.myRsvpStatus) && normalizeWhatsAppInvite(trip.whatsappUrl) && (
-                                <a
-                                  href={normalizeWhatsAppInvite(trip.whatsappUrl) ?? undefined}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-fg"
-                                >
-                                  <MessageCircle className="size-3" /> Join WhatsApp Group
-                                </a>
-                              )}
                           </div>
                           {isMasterAdminUser && (
                             <Button
