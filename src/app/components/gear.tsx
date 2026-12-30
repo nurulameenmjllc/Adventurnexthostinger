@@ -150,7 +150,7 @@ export function GearOption({
         (checked ? 'border-accent bg-accent-soft/60 text-fg' : 'border-line bg-surface hover:bg-surface-2')
       }
     >
-      <input type="checkbox" className="sr-only" checked={checked} onChange={onToggle} />
+      <input type="checkbox" className="sr-only text-[16px]" checked={checked} onChange={onToggle} />
       <span className={'grid size-11 shrink-0 place-items-center rounded-[10px] ' + (checked ? 'bg-surface text-accent' : 'bg-surface-2 text-muted')}>
         <GearGlyph gear={gear} className="size-8" />
       </span>

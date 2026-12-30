@@ -108,7 +108,7 @@ export function Checkbox({ className, ...rest }: ComponentPropsWithoutRef<'input
     <span className={cx('relative inline-grid size-4.5 shrink-0 place-items-center', className)}>
       <input
         type="checkbox"
-        className="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[6px] border border-line-strong bg-surface transition-colors checked:border-fg checked:bg-fg disabled:cursor-default"
+        className="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[6px] border border-line-strong bg-surface text-[16px] transition-colors checked:border-fg checked:bg-fg disabled:cursor-default"
         {...rest}
       />
       <svg viewBox="0 0 16 16" className="pointer-events-none relative size-3 opacity-0 transition-opacity peer-checked:opacity-100" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -260,7 +260,7 @@ function useOverlay(open: boolean, onClose: () => void) {
     document.addEventListener('keydown', onKey)
     const previous = document.activeElement as HTMLElement | null
     const timer = window.setTimeout(() => {
-      const first = ref.current?.querySelector<HTMLElement>('input, textarea, select, button:not([data-close])')
+      const first = ref.current?.querySelector<HTMLElement>('button:not([data-close]), input:not(.sr-only):not([type="hidden"]), textarea, select')
       first?.focus()
     }, 30)
     return () => {
