@@ -443,12 +443,12 @@ export function Schedule() {
                     <p className="mt-0.5 text-[11.5px] text-faint">
                       {trip.going}
                       {trip.capacity ? `/${trip.capacity}` : ''} going · {past ? 'past' : untilLabel(trip.meetAt)}
-                      {trip.host && trip.host.sub && (
+                      {trip.host && trip.host.sub && trip.host.sub !== trip.organizer.sub && (
                         <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
                           <Avatar name={trip.host.name} hue={trip.host.hue} src={avatarUrl(trip.host) ?? trip.host.picture} size={12} /> {trip.host.name}
                         </span>
                       )}
-                      {trip.lead && trip.lead.sub && (
+                      {trip.lead && trip.lead.sub && trip.lead.sub !== trip.organizer.sub && (
                         <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Led by: ${trip.lead.name}`}>
                           <Avatar name={trip.lead.name} hue={trip.lead.hue} src={avatarUrl(trip.lead) ?? trip.lead.picture} size={12} /> {trip.lead.name}
                         </span>
