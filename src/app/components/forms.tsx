@@ -574,6 +574,13 @@ export function nextWeekAt(hour = 8): number {
   return date.getTime()
 }
 
+/** Today at `hour` on this device's clock. Used only as the default start of a brand-new plan. */
+export function todayAt(hour = 8): number {
+  const date = new Date()
+  date.setHours(hour, 0, 0, 0)
+  return date.getTime()
+}
+
 /** Zones offered at the top of the picker; the rest of the world follows. */
 const FAVOURITE_ZONES = ['Asia/Dubai', 'Asia/Muscat', 'Asia/Riyadh', 'Asia/Karachi', 'Asia/Kolkata', 'Europe/London', 'Asia/Bangkok', 'America/New_York', 'America/Los_Angeles', 'UTC']
 
@@ -660,7 +667,7 @@ function blankTrip(initial?: Trip, defaultTrailId?: string, defaultCategory?: Tr
     trailId: initial?.trailId ?? initial?.trail?.id ?? defaultTrailId ?? '',
     category: initial?.category ?? defaultCategory ?? 'hike',
     title: initial?.title ?? '',
-    when: toZonedDateTimeInput(initial?.meetAt ?? nextWeekAt(), timezone),
+    when: toZonedDateTimeInput(initial?.meetAt ?? todayAt(), timezone),
     ends: initial?.endsAt ? toZonedDateTimeInput(initial.endsAt, timezone) : '',
     timezone,
     repeat: 'none',
@@ -744,6 +751,14 @@ export function applyStartChange(form: TripFormState, next: string): TripFormSta
     }
   }
   return { ...form, when: next }
+}
+
+/**
+ * The end field only ever writes `ends`. It must never touch `when`, no matter
+ * how it is changed (typing, the calendar icon, or the time picker).
+ */
+export function applyEndChange(form: TripFormState, next: string): TripFormState {
+  return { ...form, ends: next }
 }
 
 export function validateTrip(state: TripFormState, newTrail: NewTrailDraft): TripErrors {
@@ -845,7 +860,12 @@ export function TripForm({
       setWhatsappSetupOpen(false)
       if (posterInputRef.current) posterInputRef.current.value = ''
     }
-  }, [open, initial, defaultTrailId, defaultCategory, duplicate])
+    // `initial` is often rebuilt on every parent render (for example while a
+    // hike detail page refreshes). Resetting on its identity would throw away
+    // the dates the organiser just picked. Reset only when the dialog opens or
+    // switches to a different hike.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initial?.id, defaultTrailId, defaultCategory, duplicate])
   // A new hike shows its trail's name in the title until the organiser types
   // their own. The title is derived, never copied into the form, so nothing can
   // overwrite what they typed. An edited hike keeps its stored title.
@@ -1244,7 +1264,7 @@ export function TripForm({
               required
               name="when"
               value={form.when}
-              onChange={(next) => setForm(applyStartChange(form, next))}
+              onChange={(next) => setForm((prev) => applyStartChange(prev, next))}
             />
           </Field>
           <Field
@@ -1256,7 +1276,7 @@ export function TripForm({
               required
               name="ends"
               value={form.ends}
-              onChange={(next) => setForm({ ...form, ends: next })}
+              onChange={(next) => setForm((prev) => applyEndChange(prev, next))}
             />
           </Field>
         </div>

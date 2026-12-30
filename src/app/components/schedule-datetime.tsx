@@ -45,6 +45,16 @@ export function ScheduleDateTimeInput({
   const [selectedAmPm, setSelectedAmPm] = useState('AM')
   const [confirmedTime, setConfirmedTime] = useState(timeText)
   const lastEmitted = useRef(value)
+  // Latest values for listeners attached once (the native calendar input).
+  // Without these the change listener would call a stale `onChange` from the
+  // first render and overwrite the form with old values (for example the old
+  // start date).
+  const dateTextRef = useRef(dateText)
+  const timeTextRef = useRef(timeText)
+  const onChangeRef = useRef(onChange)
+  dateTextRef.current = dateText
+  timeTextRef.current = timeText
+  onChangeRef.current = onChange
 
   useEffect(() => {
     if (value !== lastEmitted.current) {
@@ -60,7 +70,7 @@ export function ScheduleDateTimeInput({
     const hm = timeInputToHm(nextTime)
     const next = isoDate && hm ? isoDate + 'T' + hm : ''
     lastEmitted.current = next
-    onChange(next)
+    onChangeRef.current(next)
   }
 
   // Open the native calendar when the user clicks the calendar icon.
@@ -81,12 +91,14 @@ export function ScheduleDateTimeInput({
       if (hiddenDate.value) {
         const dmy = isoDateToDmyInput(hiddenDate.value)
         setDateText(dmy)
-        emit(dmy, timeText)
+        emit(dmy, timeTextRef.current)
       }
     }
     hiddenDate.addEventListener('change', onDateChange)
     return () => hiddenDate.removeEventListener('change', onDateChange)
-  }, [dateText, timeText])
+    // `emit` reads the latest values through refs, so bind the listener once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const openPicker = () => {
     if (disabled) return
