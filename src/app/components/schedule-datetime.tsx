@@ -227,8 +227,8 @@ export function ScheduleDateTimeInput({
       <input type="hidden" name={name ? `${name}-date` : undefined} value={dmyInputToIso(dateText) || ''} />
       <input type="hidden" name={name ? `${name}-time` : undefined} value={timeInputToHm(timeText) || ''} />
       {timePickerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Time picker">
-          <div className="w-full max-w-[300px] rounded-lg bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-fg/30 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label="Time picker">
+          <div className="w-full max-w-[300px] rounded-dialog bg-surface p-6 shadow-dialog">
             <div className="mb-4 text-center">
               <p className="text-sm font-medium uppercase tracking-[0.1em] text-faint">Select time</p>
               <p className="mt-2 text-3xl font-bold leading-none tabular-nums text-fg">
@@ -243,7 +243,7 @@ export function ScheduleDateTimeInput({
                     key={h}
                     type="button"
                     onClick={() => setSelectedHour(h)}
-                    className="rounded bg-faint text-center text-base font-medium py-2 transition-colors hover:bg-fg"
+                    className={cx('rounded py-2 text-center text-base font-medium transition-colors', selectedHour === h ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-fg hover:bg-raised')}
                   >
                     {h}
                   </button>
@@ -258,7 +258,7 @@ export function ScheduleDateTimeInput({
                     key={m}
                     type="button"
                     onClick={() => setSelectedMinute(m)}
-                    className="rounded bg-faint text-center text-base font-medium py-2 transition-colors hover:bg-fg"
+                    className={cx('rounded py-2 text-center text-base font-medium transition-colors', selectedMinute === m ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-fg hover:bg-raised')}
                   >
                     {String(m).padStart(2, '0')}
                   </button>
@@ -270,7 +270,7 @@ export function ScheduleDateTimeInput({
                 type="button"
                 onClick={() => setSelectedAmPm('AM')}
                 className="rounded px-4 py-2 text-base font-medium transition-colors"
-                style={{ backgroundColor: selectedAmPm === 'AM' ? 'var(--color-accent)' : 'transparent', color: selectedAmPm === 'AM' ? 'white' : 'inherit' }}
+                style={{ backgroundColor: selectedAmPm === 'AM' ? 'var(--color-accent)' : 'transparent', color: selectedAmPm === 'AM' ? 'var(--color-accent-ink)' : 'inherit' }}
               >
                 AM
               </button>
@@ -278,7 +278,7 @@ export function ScheduleDateTimeInput({
                 type="button"
                 onClick={() => setSelectedAmPm('PM')}
                 className="rounded px-4 py-2 text-base font-medium transition-colors"
-                style={{ backgroundColor: selectedAmPm === 'PM' ? 'var(--color-accent)' : 'transparent', color: selectedAmPm === 'PM' ? 'white' : 'inherit' }}
+                style={{ backgroundColor: selectedAmPm === 'PM' ? 'var(--color-accent)' : 'transparent', color: selectedAmPm === 'PM' ? 'var(--color-accent-ink)' : 'inherit' }}
               >
                 PM
               </button>
@@ -287,7 +287,7 @@ export function ScheduleDateTimeInput({
               <button
                 type="button"
                 onClick={handleCancel}
-                className="rounded bg-white border border-faint text-base font-medium text-fg px-6 py-3 hover:bg-fg transition-colors"
+                className="rounded border border-line bg-surface px-6 py-3 text-base font-medium text-fg transition-colors hover:bg-surface-2"
               >
                 Cancel
               </button>
