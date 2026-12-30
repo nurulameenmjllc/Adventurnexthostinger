@@ -260,7 +260,7 @@ function useOverlay(open: boolean, onClose: () => void) {
     document.addEventListener('keydown', onKey)
     const previous = document.activeElement as HTMLElement | null
     const timer = window.setTimeout(() => {
-      const first = ref.current?.querySelector<HTMLElement>('button:not([data-close]), input:not(.sr-only):not([type="hidden"]), textarea, select')
+      const first = ref.current?.querySelector<HTMLElement>('input:not(.sr-only), textarea, select, button:not([data-close])')
       first?.focus()
     }, 30)
     return () => {
