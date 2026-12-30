@@ -295,7 +295,7 @@ export function Schedule() {
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
             <Check className="mt-0.5 size-3.5 shrink-0" />
-            <span className="min-w-0 break-words text-left">Already confirmed your participation</span>
+            <span className="min-w-0 break-words text-left">Confirmed</span>
           </span>
           <Button
             size="sm"
@@ -680,7 +680,7 @@ export function Schedule() {
                                 <Users className="size-3" /> {trip.going}
                                 {trip.capacity ? `/${trip.capacity}` : ''} going
                               </span>
-                              <Under18Chip policy={trip.under18} className="h-5 px-2 text-[10px]" />
+                              <Under18Chip policy={trip.under18} className="h-5 px-2 text-[10px] ml-1" />
                               <TripForecast
                                 variant="compact"
                                 meetingPoint={trip.meetingPoint}
@@ -706,15 +706,15 @@ export function Schedule() {
                             <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={24} />
                             {trip.category !== 'social' && trip.trail && <DifficultyChip difficulty={trip.trail.difficulty} />}
                           </div>
-                          {(trip.host && trip.host.sub) || (trip.lead && trip.lead.sub) ? (
+                          {(trip.host && trip.host.sub && trip.host.sub !== trip.organizer.sub) || (trip.lead && trip.lead.sub && trip.lead.sub !== trip.organizer.sub) ? (
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              {trip.host && trip.host.sub && (
+                              {trip.host && trip.host.sub && trip.host.sub !== trip.organizer.sub && (
                                 <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
                                   <Avatar name={trip.host.name} hue={trip.host.hue} src={avatarUrl(trip.host) ?? trip.host.picture} size={16} />
                                   {trip.host.name}
                                 </span>
                               )}
-                              {trip.lead && trip.lead.sub && (
+                              {trip.lead && trip.lead.sub && trip.lead.sub !== trip.organizer.sub && (
                                 <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Led by: ${trip.lead.name}`}>
                                   <Avatar name={trip.lead.name} hue={trip.lead.hue} src={avatarUrl(trip.lead) ?? trip.lead.picture} size={16} />
                                   {trip.lead.name}

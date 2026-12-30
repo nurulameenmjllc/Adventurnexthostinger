@@ -199,7 +199,7 @@ describe('Past Hikes list I Was on This Hike flow', () => {
     hooks.attendanceClick = undefined
     hooks.cancelClick = undefined
     const html = renderSchedule(pastTrip({ meetAt: Date.now() - DAY_MS, myAttendance: true }), unregisteredMemberMe())
-    expect(html).toContain('Already confirmed your participation')
+    expect(html).toContain('Confirmed')
     expect(html).toContain('Cancel Confirmation')
     expect(html).not.toContain('I Was on This Hike')
     expect(hooks.attendanceClick).toBeUndefined()
