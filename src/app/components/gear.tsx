@@ -144,13 +144,15 @@ export function GearOption({
 }) {
   const item = GEAR_ITEMS.find((entry) => entry.key === gear)!
   return (
-    <label
+    <button
+      type="button"
+      aria-pressed={checked}
+      onClick={onToggle}
       className={
-        'flex cursor-pointer items-center gap-3 rounded-tile border p-3 transition-colors ' +
+        'flex w-full cursor-pointer items-center gap-3 rounded-tile border p-3 text-left transition-colors ' +
         (checked ? 'border-accent bg-accent-soft/60 text-fg' : 'border-line bg-surface hover:bg-surface-2')
       }
     >
-      <input type="checkbox" className="sr-only" checked={checked} onChange={onToggle} />
       <span className={'grid size-11 shrink-0 place-items-center rounded-[10px] ' + (checked ? 'bg-surface text-accent' : 'bg-surface-2 text-muted')}>
         <GearGlyph gear={gear} className="size-8" />
       </span>
@@ -166,6 +168,6 @@ export function GearOption({
           <path d="M4 10.5l4 4 8-9" />
         </svg>
       </span>
-    </label>
+    </button>
   )
 }
