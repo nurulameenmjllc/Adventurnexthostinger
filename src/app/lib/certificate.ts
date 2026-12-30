@@ -14,15 +14,24 @@ const SOFT = '#C7D5D9'
 
 let logoPromise: Promise<HTMLImageElement | null> | null = null
 
-function loadLogo(): Promise<HTMLImageElement | null> {
-  if (logoPromise) return logoPromise
-  logoPromise = new Promise((resolve) => {
+function loadLogoOnce(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
     const image = new Image()
     image.decoding = 'async'
     image.onload = () => resolve(image)
     image.onerror = () => resolve(null)
-    image.src = LOGO_SRC
+    image.src = src
   })
+}
+
+/** Load the logo once. A failed load is not cached, so the next certificate can try again. */
+function loadLogo(): Promise<HTMLImageElement | null> {
+  if (logoPromise) return logoPromise
+  logoPromise = (async () => {
+    const image = (await loadLogoOnce(LOGO_SRC)) ?? (await loadLogoOnce(`${LOGO_SRC}?retry=1`))
+    if (!image) logoPromise = null
+    return image
+  })()
   return logoPromise
 }
 

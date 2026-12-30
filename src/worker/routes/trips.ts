@@ -2265,6 +2265,19 @@ trips.post('/:id/claim', async (c) => {
   return privateJson(c, { ok: true, status: 'pending' as AscentClaimStatus })
 })
 
+async function refreshMemberAwards(db: D1Database, sub: string, reviewer: string, at: number) {
+  try {
+    await syncMemberHall(db, sub, reviewer)
+  } catch (error) {
+    console.error('[trips] Hall refresh after self-confirmed attendance failed', error)
+  }
+  try {
+    await recalculatePassportAwards(db, sub, 'Attendance self-confirmed', at)
+  } catch (error) {
+    console.error('[trips] Passport refresh after self-confirmed attendance failed', error)
+  }
+}
+
 /**
  * "I Was on This Hike": any signed-in member confirms their own participation
  * on a hike that has moved into Past Hikes (meet_at has passed). It writes the
@@ -2280,9 +2293,9 @@ trips.post('/:id/attendance', async (c) => {
   const viewer = user.sub
   const tripId = c.req.param('id')
   const trip = await db
-    .prepare(`SELECT id, title, meet_at, organizer_sub, under_18, supervision, min_age, max_age, status FROM trips WHERE id = ?`)
+    .prepare(`SELECT id, title, meet_at, organizer_sub, under_18, supervision, min_age, max_age, status, completed_at FROM trips WHERE id = ?`)
     .bind(tripId)
-    .first<{ id: string; title: string; meet_at: number; organizer_sub: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null; status: string }>()
+    .first<{ id: string; title: string; meet_at: number; organizer_sub: string; under_18: string | null; supervision: string | null; min_age: number | null; max_age: number | null; status: string; completed_at: number | null }>()
   if (!trip) return c.json({ error: 'Not found.' }, 404)
   if (Number(trip.meet_at) >= now()) return c.json({ error: 'This hike has not happened yet.' }, 409)
 
@@ -2292,6 +2305,23 @@ trips.post('/:id/attendance', async (c) => {
     .bind(tripId, viewer)
     .first<{ ok: number }>()
   if (existingAttendance) {
+    // A past hike that was never marked completed only counts through an
+    // accepted attendance_verification row. A direct self-confirmation from an
+    // admin or the organiser made before this fix has none, so repair it here.
+    if (trip.completed_at == null && (trip.organizer_sub === viewer || isAdminUser(c.env, user))) {
+      const repairReviewer = user.email?.trim().toLowerCase() || viewer
+      const repairAt = now()
+      const repairResult = await db
+        .prepare(
+          `INSERT OR IGNORE INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+           VALUES (?, ?, ?, 'attendance_verification', 'accepted', 'Self-confirmed attendance', ?, ?, ?)`,
+        )
+        .bind(id(), tripId, viewer, repairAt, repairAt, repairReviewer)
+        .run()
+      if (Number(repairResult.meta.changes ?? 0) === 1) {
+        await refreshMemberAwards(db, viewer, repairReviewer, repairAt)
+      }
+    }
     return privateJson(c, { ok: true, myAttendance: true, verificationStatus: 'approved' as const })
   }
 
@@ -2337,6 +2367,18 @@ trips.post('/:id/attendance', async (c) => {
       .prepare(`INSERT OR IGNORE INTO hike_attendance (id, trip_id, hiker_sub, created_at) VALUES (?, ?, ?, ?)`)
       .bind(id(), tripId, viewer, at)
       .run()
+    // A past hike that was never marked completed counts only through an
+    // accepted attendance_verification row (see approvedAttendanceTripSql).
+    // Without it the direct self-confirmation stays out of the hike count.
+    if (trip.completed_at == null) {
+      await db
+        .prepare(
+          `INSERT OR IGNORE INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+           VALUES (?, ?, ?, 'attendance_verification', 'accepted', 'Self-confirmed attendance', ?, ?, ?)`,
+        )
+        .bind(id(), tripId, viewer, at, at, reviewer)
+        .run()
+    }
     const existingStatus = await db
       .prepare(`SELECT status, note, source FROM trip_attendance_status WHERE trip_id = ? AND hiker_sub = ?`)
       .bind(tripId, viewer)
@@ -2354,16 +2396,7 @@ trips.post('/:id/attendance', async (c) => {
         .bind(tripId, viewer, 'Self-confirmed attendance', reviewer, at, at)
         .run()
     }
-    try {
-      await syncMemberHall(db, viewer, reviewer)
-    } catch (error) {
-      console.error('[trips] Hall refresh after self-confirmed attendance failed', error)
-    }
-    try {
-      await recalculatePassportAwards(db, viewer, 'Attendance self-confirmed', at)
-    } catch (error) {
-      console.error('[trips] Passport refresh after self-confirmed attendance failed', error)
-    }
+    await refreshMemberAwards(db, viewer, reviewer, at)
     await recordAudit(db, {
       actor: user as never,
       action: 'trip.attendance_self_confirmed',

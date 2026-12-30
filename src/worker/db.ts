@@ -1894,6 +1894,82 @@ export async function recoverHistoricalAttendanceConfirmations(db: D1Database): 
 }
 
 /**
+ * Backfills an accepted attendance_verification claim for every direct
+ * self-confirmation (admin or organiser) recorded on a past hike that was
+ * never marked completed. Without this claim those hikes never reach the
+ * profile hike count or the passport, because approvedAttendanceTripSql only
+ * counts completed trips or approved claims. Idempotent.
+ */
+export async function backfillSelfConfirmedAttendanceClaims(db: D1Database): Promise<number> {
+  const at = Date.now()
+  // Collect the affected members before inserting, so Hall of Fame and
+  // passport awards can be refreshed for exactly those members afterwards.
+  const candidates = await db
+    .prepare(
+      `SELECT DISTINCT s.hiker_sub AS sub
+       FROM trip_attendance_status s
+       JOIN trips p ON p.id = s.trip_id
+       WHERE s.source = 'self_confirmed'
+         AND p.completed_at IS NULL
+         AND p.meet_at < ?
+         AND NOT EXISTS (
+           SELECT 1 FROM ascent_claims c
+           WHERE c.trip_id = s.trip_id AND c.hiker_sub = s.hiker_sub
+             AND c.request_type = 'attendance_verification'
+             AND c.status IN ('pending', 'accepted', 'approved')
+         )`,
+    )
+    .bind(at)
+    .all<{ sub: string }>()
+  const affectedSubs = (candidates.results ?? []).map((row) => String(row.sub))
+
+  const result = await db
+    .prepare(
+      `INSERT OR IGNORE INTO ascent_claims (id, trip_id, hiker_sub, request_type, status, note, created_at, reviewed_at, reviewed_by)
+       SELECT 'self-confirm-backfill:' || s.trip_id || ':' || s.hiker_sub,
+              s.trip_id, s.hiker_sub, 'attendance_verification', 'accepted',
+              'Self-confirmed attendance',
+              COALESCE(s.recorded_at, ?), COALESCE(s.recorded_at, ?),
+              COALESCE(s.recorded_by, s.hiker_sub)
+       FROM trip_attendance_status s
+       JOIN trips p ON p.id = s.trip_id
+       WHERE s.source = 'self_confirmed'
+         AND p.completed_at IS NULL
+         AND p.meet_at < ?
+         AND NOT EXISTS (
+           SELECT 1 FROM ascent_claims c
+           WHERE c.trip_id = s.trip_id AND c.hiker_sub = s.hiker_sub
+             AND c.request_type = 'attendance_verification'
+             AND c.status IN ('pending', 'accepted', 'approved')
+         )`,
+    )
+    .bind(at, at, at)
+    .run()
+  const changed = Number(result.meta.changes ?? 0)
+
+  // Refresh Hall of Fame and passport awards so they do not lag behind the
+  // newly inserted accepted claims. Best effort: a failure here must not
+  // block schema setup.
+  if (changed > 0) {
+    const { syncMemberHall } = await import('./hall')
+    const { recalculatePassportAwards } = await import('./passport')
+    for (const sub of affectedSubs) {
+      try {
+        await syncMemberHall(db, sub, 'system:backfill')
+      } catch (error) {
+        console.error('[db] Hall refresh after backfill failed', sub, error)
+      }
+      try {
+        await recalculatePassportAwards(db, sub, 'Attendance self-confirmed backfill', at)
+      } catch (error) {
+        console.error('[db] Passport refresh after backfill failed', sub, error)
+      }
+    }
+  }
+  return changed
+}
+
+/**
  * Repairs admin request notifications that still say pending after their
  * attendance_verification request was already approved or rejected. An older
  * approval could save the request and then fail before it updated the shared
@@ -1996,6 +2072,11 @@ async function runSchema(db: D1Database): Promise<void> {
     await db.prepare(`UPDATE trails SET terrain_types = json_array(terrain) WHERE terrain_types IS NULL AND terrain IS NOT NULL AND trim(terrain) <> ''`).run()
   } catch {
     // Ignore: json1 may be unavailable on some hosts; mapTrail falls back to terrain.
+  }
+  try {
+    await backfillSelfConfirmedAttendanceClaims(db)
+  } catch (error) {
+    console.error('[db] self-confirmed attendance claim backfill failed', error)
   }
   // Capacity guard trigger: prevents reserved_seats from exceeding seats on an
   // offer. Aborts the transaction if a reservation would overbook, so the
