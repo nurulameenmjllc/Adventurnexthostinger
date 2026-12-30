@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Trip } from '../../shared/types'
-import { adminAttendanceForTrip, applyStartChange, canChooseAdminAttendance, validateTrip, type TripFormState } from './forms'
+import { adminAttendanceForTrip, applyEndChange, applyStartChange, canChooseAdminAttendance, validateTrip, type TripFormState } from './forms'
 
 const NEW_TRAIL = '__new__'
 
@@ -260,6 +260,13 @@ describe('applyStartChange (start/end date and time independence)', () => {
     expect(next.ends).toBe('2026-12-07T14:30')
   })
 
+  it('keeps a chosen end date when the start date changes (15 Jan / 20 Jan 2027)', () => {
+    const form = { ...base(), when: '2027-01-15T08:00', ends: '2027-01-20T10:00' }
+    const next = applyStartChange(form, '2027-01-16T09:00')
+    expect(next.when).toBe('2027-01-16T09:00')
+    expect(next.ends).toBe('2027-01-20T10:00')
+  })
+
   it('does not sync on an incomplete start value', () => {
     const form = base()
     const next = applyStartChange(form, '2026-12-10T09')
@@ -267,4 +274,44 @@ describe('applyStartChange (start/end date and time independence)', () => {
     expect(next.ends).toBe(form.ends)
   })
 
+})
+
+describe('applyEndChange (end date never changes the start date)', () => {
+  const base = (): TripFormState => ({
+    trailId: 'trail-1',
+    category: 'hike',
+    title: 'Sunrise on the ridge',
+    when: '2027-01-15T08:00',
+    ends: '',
+    timezone: 'Asia/Dubai',
+    repeat: 'none',
+    repeatUntil: '',
+    meetingPoint: '',
+    whatsapp: '',
+    hostSub: '',
+    leadSub: '',
+    adminAttending: '',
+    pace: 'steady',
+    capacity: '',
+    approvalRequired: false,
+    isSunriseHike: false,
+    under18: 'parent_accompanying',
+    supervision: 'parent_mandatory',
+    minAge: '',
+    maxAge: '',
+    requiredGear: [],
+    details: '',
+  })
+
+  it('keeps the selected start date when the end date is selected', () => {
+    const next = applyEndChange(base(), '2027-01-20T10:00')
+    expect(next.when).toBe('2027-01-15T08:00')
+    expect(next.ends).toBe('2027-01-20T10:00')
+  })
+
+  it('keeps the start date when the end date is cleared or changed again', () => {
+    const withEnd = applyEndChange(base(), '2027-01-20T10:00')
+    expect(applyEndChange(withEnd, '').when).toBe('2027-01-15T08:00')
+    expect(applyEndChange(withEnd, '2027-01-25T12:00').when).toBe('2027-01-15T08:00')
+  })
 })
