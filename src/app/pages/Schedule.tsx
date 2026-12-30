@@ -647,37 +647,38 @@ export function Schedule() {
                         <li key={trip.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-3 sm:flex-nowrap sm:gap-x-3 sm:px-4 sm:py-3.5">
                           <DateBlock ts={trip.meetAt} past={isPast} timeZone={trip.timezone} weekday className="self-start sm:self-center" />
                           <Link to={`/schedule/${trip.id}`} className="group min-w-0 flex-1">
-                            <p className="flex min-w-0 flex-wrap items-start gap-2 text-[14px] font-medium group-hover:underline">
-                              <span className="min-w-0 flex-1 line-clamp-2">{trip.title}</span>
-                              {trip.category !== 'hike' && (
-                                <span className="hidden shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold text-accent sm:inline-flex">{TRIP_CATEGORY_LABEL[trip.category]}</span>
-                              )}
-                              {trip.recurrence !== 'none' && (
-                                <span className="hidden shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] font-semibold text-muted sm:inline-flex">{RECURRENCE_LABEL[trip.recurrence]}</span>
-                              )}
-                              {trip.provenance === 'generated' && (
-                                <span
-                                  title="Archive placeholder, not a recorded event"
-                                  className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] font-semibold text-faint"
-                                >
-                                  Generated
-                                </span>
-                              )}
+                            <p className="text-[14px] font-medium leading-snug group-hover:underline line-clamp-2">
+                              {trip.title}
                             </p>
+                            {(trip.category !== 'hike' || trip.recurrence !== 'none' || trip.provenance === 'generated') && (
+                              <p className="mt-1 flex flex-wrap items-center gap-1.5">
+                                {trip.category !== 'hike' && (
+                                  <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold text-accent">{TRIP_CATEGORY_LABEL[trip.category]}</span>
+                                )}
+                                {trip.recurrence !== 'none' && (
+                                  <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] font-semibold text-muted">{RECURRENCE_LABEL[trip.recurrence]}</span>
+                                )}
+                                {trip.provenance === 'generated' && (
+                                  <span
+                                    title="Archive placeholder, not a recorded event"
+                                    className="rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] font-semibold text-faint"
+                                  >
+                                    Generated
+                                  </span>
+                                )}
+                              </p>
+                            )}
                             <p className="mt-0.5 line-clamp-2 text-[12.5px] text-muted">
                               {trip.trail?.name && !repeatsTrailName ? `${trip.trail.name} · ` : null}
                               {timeLabel(trip)} · {trip.category === 'social' ? TRIP_CATEGORY_LABEL.social : <span className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-fg">{paceLabel(trip)} pace</span>}
                             </p>
-                            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-faint">
-                              {trip.meetingPoint && (
-                                // Meeting points are long ("Hatta Region or RAK — confirmed
-                                // closer to the date"); give them their own line on a phone
-                                // and two lines of room, instead of an ellipsis mid-place.
-                                <span className="inline-flex w-full min-w-0 items-start gap-1 sm:w-auto sm:items-center">
-                                  <MapPin className="mt-0.5 size-3 shrink-0 sm:mt-0" />{' '}
-                                  <span className="line-clamp-2 sm:truncate">{mapsLabel(trip.meetingPoint)}</span>
-                                </span>
-                              )}
+                            {trip.meetingPoint && (
+                              <p className="mt-1 flex items-start gap-1 text-[11.5px] text-faint">
+                                <MapPin className="mt-0.5 size-3 shrink-0" />{' '}
+                                <span className="line-clamp-2">{mapsLabel(trip.meetingPoint)}</span>
+                              </p>
+                            )}
+                            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-faint">
                               <span className="inline-flex shrink-0 items-center gap-1">
                                 <Users className="size-3" /> {trip.going}
                                 {trip.capacity ? `/${trip.capacity}` : ''} going
@@ -690,40 +691,45 @@ export function Schedule() {
                                 meetAt={trip.meetAt}
                                 timezone={trip.timezone}
                               />
-                              {trip.endsAt && trip.endsAt !== trip.meetAt && (
-                                <span className="text-[11.5px] text-faint">
-                                  · ends {timeOfDayIn(trip.endsAt, trip.timezone)}
-                                </span>
-                              )}
-                              {trip.category !== 'social' && trip.trail?.durationMin ? (
-                                <span className="text-[11.5px] text-faint">
-                                  · {duration(trip.trail.durationMin)} on trail
-                                </span>
-                              ) : null}
-                              {!isPast && <span>· {untilLabel(trip.meetAt)}</span>}
                             </p>
+                            {(trip.endsAt && trip.endsAt !== trip.meetAt) || (trip.category !== 'social' && trip.trail?.durationMin) || !isPast ? (
+                              <p className="mt-0.5 text-[11.5px] text-faint">
+                                {trip.endsAt && trip.endsAt !== trip.meetAt && (
+                                  <span>ends {timeOfDayIn(trip.endsAt, trip.timezone)}</span>
+                                )}
+                                {trip.category !== 'social' && trip.trail?.durationMin ? (
+                                  <span>{trip.endsAt && trip.endsAt !== trip.meetAt ? ' · ' : ''}{duration(trip.trail.durationMin)} on trail</span>
+                                ) : null}
+                                {!isPast && (
+                                  <span>{(trip.endsAt && trip.endsAt !== trip.meetAt) || (trip.category !== 'social' && trip.trail?.durationMin) ? ' · ' : ''}{untilLabel(trip.meetAt)}</span>
+                                )}
+                              </p>
+                            ) : null}
                           </Link>
-                          <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:basis-full">
-                          <div className="shrink-0 items-center gap-2 sm:flex">
-                            <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={24} />
-                            {trip.category !== 'social' && trip.trail && <DifficultyChip difficulty={trip.trail.difficulty} />}
-                          </div>
-                          {showHost || showLead ? (
-                            <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              {showHost && trip.host && (
-                                <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
-                                  <Avatar name={trip.host.name} hue={trip.host.hue} src={avatarUrl(trip.host) ?? trip.host.picture} size={16} />
-                                  {trip.host.name}
-                                </span>
-                              )}
-                              {showLead && trip.lead && (
-                                <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Led by: ${trip.lead.name}`}>
-                                  <Avatar name={trip.lead.name} hue={trip.lead.hue} src={avatarUrl(trip.lead) ?? trip.lead.picture} size={16} />
-                                  {trip.lead.name}
-                                </span>
-                              )}
+                          <div className="flex min-w-0 basis-full flex-col gap-2 sm:basis-full">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <div className="flex shrink-0 items-center gap-2">
+                                <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={24} />
+                                <span className="text-[11.5px] text-faint">{trip.organizer.name}</span>
+                              </div>
+                              {trip.category !== 'social' && trip.trail && <DifficultyChip difficulty={trip.trail.difficulty} />}
                             </div>
-                          ) : null}
+                            {showHost || showLead ? (
+                              <div className="flex flex-wrap items-center gap-2">
+                                {showHost && trip.host && (
+                                  <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
+                                    <Avatar name={trip.host.name} hue={trip.host.hue} src={avatarUrl(trip.host) ?? trip.host.picture} size={16} />
+                                    {trip.host.name}
+                                  </span>
+                                )}
+                                {showLead && trip.lead && (
+                                  <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Led by: ${trip.lead.name}`}>
+                                    <Avatar name={trip.lead.name} hue={trip.lead.hue} src={avatarUrl(trip.lead) ?? trip.lead.picture} size={16} />
+                                    {trip.lead.name}
+                                  </span>
+                                )}
+                              </div>
+                            ) : null}
                           {isMasterAdminUser && (
                             <Button
                               size="sm"
