@@ -641,6 +641,8 @@ export function Schedule() {
                       // Imported past hikes are titled after their trail, so only
                       // show the trail when it adds something.
                       const repeatsTrailName = trip.trail ? trip.trail.name.trim().toLowerCase() === trip.title.trim().toLowerCase() : false
+                      const showHost = Boolean(trip.host?.sub && trip.host.sub !== trip.organizer.sub)
+                      const showLead = Boolean(trip.lead?.sub && trip.lead.sub !== trip.organizer.sub)
                       return (
                         <li key={trip.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-3 sm:flex-nowrap sm:gap-x-3 sm:px-4 sm:py-3.5">
                           <DateBlock ts={trip.meetAt} past={isPast} timeZone={trip.timezone} weekday className="self-start sm:self-center" />
@@ -706,15 +708,15 @@ export function Schedule() {
                             <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={24} />
                             {trip.category !== 'social' && trip.trail && <DifficultyChip difficulty={trip.trail.difficulty} />}
                           </div>
-                          {(trip.host && trip.host.sub && trip.host.sub !== trip.organizer.sub) || (trip.lead && trip.lead.sub && trip.lead.sub !== trip.organizer.sub) ? (
+                          {showHost || showLead ? (
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              {trip.host && trip.host.sub && trip.host.sub !== trip.organizer.sub && (
+                              {showHost && trip.host && (
                                 <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
                                   <Avatar name={trip.host.name} hue={trip.host.hue} src={avatarUrl(trip.host) ?? trip.host.picture} size={16} />
                                   {trip.host.name}
                                 </span>
                               )}
-                              {trip.lead && trip.lead.sub && trip.lead.sub !== trip.organizer.sub && (
+                              {showLead && trip.lead && (
                                 <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Led by: ${trip.lead.name}`}>
                                   <Avatar name={trip.lead.name} hue={trip.lead.hue} src={avatarUrl(trip.lead) ?? trip.lead.picture} size={16} />
                                   {trip.lead.name}
