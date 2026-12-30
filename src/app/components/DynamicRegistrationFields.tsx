@@ -273,7 +273,9 @@ export function RegistrationFieldControl({ field, value, onChange, disabled, pre
     case 'radio': {
       const opts = optionsFor(field)
       return (
-        <Field label={fieldLabel(field)} hint={field.help || undefined}>
+        <div className="space-y-1">
+          <span className="text-[13px] font-medium text-fg">{fieldLabel(field)}</span>
+          {field.help && <span className="text-[12px] text-muted">{field.help}</span>}
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={field.label}>
             {opts.map((o) => {
               const active = asString(value) === o
@@ -292,14 +294,16 @@ export function RegistrationFieldControl({ field, value, onChange, disabled, pre
               )
             })}
           </div>
-        </Field>
+        </div>
       )
     }
     case 'multi_select': {
       const opts = optionsFor(field)
       const current = asArray(value)
       return (
-        <Field label={fieldLabel(field)} hint={field.help || undefined}>
+        <div className="space-y-1">
+          <span className="text-[13px] font-medium text-fg">{fieldLabel(field)}</span>
+          {field.help && <span className="text-[12px] text-muted">{field.help}</span>}
           <div className="flex flex-wrap gap-2">
             {opts.map((o) => {
               const active = current.includes(o)
@@ -316,7 +320,7 @@ export function RegistrationFieldControl({ field, value, onChange, disabled, pre
               )
             })}
           </div>
-        </Field>
+        </div>
       )
     }
     case 'checkbox':
@@ -332,7 +336,9 @@ export function RegistrationFieldControl({ field, value, onChange, disabled, pre
     case 'yes_no': {
       const opts = field.options.length ? field.options : ['Yes', 'No']
       return (
-        <Field label={fieldLabel(field)} hint={field.help || undefined}>
+        <div className="space-y-1">
+          <span className="text-[13px] font-medium text-fg">{fieldLabel(field)}</span>
+          {field.help && <span className="text-[12px] text-muted">{field.help}</span>}
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={field.label}>
             {opts.map((o) => {
               const active = asString(value) === o
@@ -351,7 +357,7 @@ export function RegistrationFieldControl({ field, value, onChange, disabled, pre
               )
             })}
           </div>
-        </Field>
+        </div>
       )
     }
     case 'file':

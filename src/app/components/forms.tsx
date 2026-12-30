@@ -158,7 +158,9 @@ function TerrainField({
     onChange(value.includes(option) ? value.filter((item) => item !== option) : [...value, option])
   }
   return (
-    <Field label="Terrain" hint="Select all terrain types found on this trail.">
+    <div className="space-y-1">
+      <span className="text-[13px] font-medium text-fg">Terrain</span>
+      <span className="text-[12px] text-muted">Select all terrain types found on this trail.</span>
       <div ref={ref} className="relative">
         <button
           type="button"
@@ -204,7 +206,7 @@ function TerrainField({
       {value.includes('Other') && (
         <Input className="mt-2" value={other} onChange={(e) => onOtherChange(e.target.value)} placeholder="Describe the terrain" maxLength={80} />
       )}
-    </Field>
+    </div>
   )
 }
 
