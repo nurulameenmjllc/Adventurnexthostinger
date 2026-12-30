@@ -1729,7 +1729,7 @@ export function TripDetail() {
               {myAttendance ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <p className="text-[12px] text-muted">
-                    Verified: Already confirmed your participation
+                    Verified: Confirmed
                   </p>
                   <Button
                     variant="secondary"
