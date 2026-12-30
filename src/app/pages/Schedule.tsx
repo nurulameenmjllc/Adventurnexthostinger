@@ -27,7 +27,7 @@ import {
   type TripCategory,
   type TripScope,
 } from '../../shared/types'
-import { mapsLabel } from '../../shared/maps'
+import { mapsHref, mapsLabel } from '../../shared/maps'
 
 /** Same window the overdue sweep alerts within: a past hike is only overdue for 7 days. */
 const OVERDUE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
@@ -644,12 +644,14 @@ export function Schedule() {
                       const showHost = Boolean(trip.host?.sub && trip.host.sub !== trip.organizer.sub)
                       const showLead = Boolean(trip.lead?.sub && trip.lead.sub !== trip.organizer.sub)
                       return (
-                        <li key={trip.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-3 sm:flex-nowrap sm:gap-x-3 sm:px-4 sm:py-3.5">
-                          <DateBlock ts={trip.meetAt} past={isPast} timeZone={trip.timezone} weekday className="self-start sm:self-center" />
-                          <Link to={`/schedule/${trip.id}`} className="group min-w-0 flex-1">
-                            <p className="text-[14px] font-medium leading-snug group-hover:underline line-clamp-2">
-                              {trip.title}
-                            </p>
+                        <li key={trip.id} className="flex flex-wrap items-start gap-x-2.5 gap-y-2 px-3.5 py-3 sm:flex-nowrap sm:gap-x-3 sm:px-4 sm:py-3.5">
+                          <DateBlock ts={trip.meetAt} past={isPast} timeZone={trip.timezone} weekday className="self-start sm:self-center shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <Link to={`/schedule/${trip.id}`} className="group block">
+                              <p className="text-[14px] font-medium leading-snug group-hover:underline line-clamp-2">
+                                {trip.title}
+                              </p>
+                            </Link>
                             {(trip.category !== 'hike' || trip.recurrence !== 'none' || trip.provenance === 'generated') && (
                               <p className="mt-1 flex flex-wrap items-center gap-1.5">
                                 {trip.category !== 'hike' && (
@@ -673,10 +675,15 @@ export function Schedule() {
                               {timeLabel(trip)} · {trip.category === 'social' ? TRIP_CATEGORY_LABEL.social : <span className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-fg">{paceLabel(trip)} pace</span>}
                             </p>
                             {trip.meetingPoint && (
-                              <p className="mt-1 flex items-start gap-1 text-[11.5px] text-faint">
-                                <MapPin className="mt-0.5 size-3 shrink-0" />{' '}
+                              <a
+                                href={mapsHref(trip.meetingPoint)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-1 inline-flex items-start gap-1 text-[11.5px] text-faint hover:text-fg"
+                              >
+                                <MapPin className="mt-0.5 size-3 shrink-0" />
                                 <span className="line-clamp-2">{mapsLabel(trip.meetingPoint)}</span>
-                              </p>
+                              </a>
                             )}
                             <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-faint">
                               <span className="inline-flex shrink-0 items-center gap-1">
@@ -700,61 +707,72 @@ export function Schedule() {
                               if (parts.length === 0) return null
                               return <p className="mt-0.5 text-[11.5px] text-faint">{parts.join(' · ')}</p>
                             })()}
-                          </Link>
-                          <div className="flex min-w-0 basis-full flex-col gap-2 sm:basis-full">
-                            <div className="flex flex-wrap items-center gap-2">
+                          </div>
+                          <div className="flex min-w-0 basis-full flex-col gap-2 sm:basis-auto sm:items-end">
+                            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                               <div className="flex shrink-0 items-center gap-2">
                                 <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={24} />
                               </div>
                               {trip.category !== 'social' && trip.trail && <DifficultyChip difficulty={trip.trail.difficulty} />}
                             </div>
-                            {showHost || showLead ? (
-                              <div className="flex flex-wrap items-center gap-2">
+                            {(showHost || showLead) && (
+                              <p className="text-[11.5px] text-faint sm:text-right">
                                 {showHost && trip.host && (
-                                  <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
-                                    <Avatar name={trip.host.name} hue={trip.host.hue} src={avatarUrl(trip.host) ?? trip.host.picture} size={16} />
-                                    {trip.host.name}
-                                  </span>
+                                  <span><span className="font-medium text-muted">Host:</span> {trip.host.name}</span>
                                 )}
+                                {showHost && showLead && <span className="mx-1.5 text-faint">|</span>}
                                 {showLead && trip.lead && (
-                                  <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Led by: ${trip.lead.name}`}>
-                                    <Avatar name={trip.lead.name} hue={trip.lead.hue} src={avatarUrl(trip.lead) ?? trip.lead.picture} size={16} />
-                                    {trip.lead.name}
-                                  </span>
+                                  <span><span className="font-medium text-muted">Hike Lead:</span> {trip.lead.name}</span>
                                 )}
-                              </div>
-                            ) : null}
-                          {isMasterAdminUser && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              loading={remove.isPending && remove.variables === trip.id}
-                              onClick={() => {
-                                if (window.confirm('Delete this hike? This cannot be undone.')) remove.mutate(trip.id)
-                              }}
-                              aria-label="Delete hike"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </Button>
-                          )}
-                          {isPast &&
-                            trip.status === 'open' &&
-                            !trip.safeAt &&
-                            (me?.user.isAdmin || trip.isOrganizer) &&
-                            tripEnd < nowMs &&
-                            tripEnd >= nowMs - OVERDUE_WINDOW_MS && (
-                            <span
-                              title="The hike end time has passed and the group is not marked safe. Open this hike to mark the group safe and stop the overdue alert."
-                              className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-warning-soft px-2.5 py-1.5 text-[11.5px] font-medium text-warning"
-                            >
-                              <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                              <span className="min-w-0 break-words text-left">Safety check overdue — group not marked safe</span>
-                            </span>
-                          )}
-                          {isPast ? (
-                            <>
-                              {me && attendanceControls(trip)}
-                              {trip.isOrganizer ? (
+                              </p>
+                            )}
+                            {isMasterAdminUser && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                loading={remove.isPending && remove.variables === trip.id}
+                                onClick={() => {
+                                  if (window.confirm('Delete this hike? This cannot be undone.')) remove.mutate(trip.id)
+                                }}
+                                aria-label="Delete hike"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </Button>
+                            )}
+                            {isPast &&
+                              trip.status === 'open' &&
+                              !trip.safeAt &&
+                              (me?.user.isAdmin || trip.isOrganizer) &&
+                              tripEnd < nowMs &&
+                              tripEnd >= nowMs - OVERDUE_WINDOW_MS && (
+                              <span
+                                title="The hike end time has passed and the group is not marked safe. Open this hike to mark the group safe and stop the overdue alert."
+                                className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-warning-soft px-2.5 py-1.5 text-[11.5px] font-medium text-warning"
+                              >
+                                <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                                <span className="min-w-0 break-words text-left">Safety check overdue — group not marked safe</span>
+                              </span>
+                            )}
+                            {isPast ? (
+                              <>
+                                {me && attendanceControls(trip)}
+                                {trip.isOrganizer ? (
+                                  <>
+                                    <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
+                                    {trip.isGoing && (
+                                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                        <Check className="size-3.5" /> Going
+                                      </span>
+                                    )}
+                                  </>
+                                ) : trip.isGoing ? (
+                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                    <Check className="size-3.5" /> Going
+                                  </span>
+                                ) : null}
+                              </>
+                            ) : (
+                              trip.isOrganizer ? (
                                 <>
                                   <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
                                   {trip.isGoing && (
@@ -767,44 +785,28 @@ export function Schedule() {
                                 <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
                                   <Check className="size-3.5" /> Going
                                 </span>
-                              ) : null}
-                            </>
-                          ) : (
-                            trip.isOrganizer ? (
-                              <>
-                                <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
-                                {trip.isGoing && (
-                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                                    <Check className="size-3.5" /> Going
-                                  </span>
-                                )}
-                              </>
-                            ) : trip.isGoing ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-                                <Check className="size-3.5" /> Going
-                              </span>
-                            ) : trip.myRsvpStatus === 'pending' ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-warning-soft px-2.5 py-1.5 text-[11.5px] font-medium text-warning">
-                                <Clock className="size-3.5" /> Approval pending
-                              </span>
-                            ) : !registered ? (
-                              <Link to="/register" className="shrink-0">
-                                <Button size="sm" variant="secondary">
-                                  Register to join
+                              ) : trip.myRsvpStatus === 'pending' ? (
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-warning-soft px-2.5 py-1.5 text-[11.5px] font-medium text-warning">
+                                  <Clock className="size-3.5" /> Approval pending
+                                </span>
+                              ) : !registered ? (
+                                <Link to="/register" className="shrink-0">
+                                  <Button size="sm" variant="secondary">
+                                    Register to join
+                                  </Button>
+                                </Link>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant={canJoin ? 'primary' : 'secondary'}
+                                  disabled={!canJoin}
+                                  loading={join.isPending && join.variables?.tripId === trip.id}
+                                  onClick={() => startJoin(trip)}
+                                >
+                                  {full ? 'Full' : trip.approvalRequired ? 'Request' : 'Join this Hike'}
                                 </Button>
-                              </Link>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant={canJoin ? 'primary' : 'secondary'}
-                                disabled={!canJoin}
-                                loading={join.isPending && join.variables?.tripId === trip.id}
-                                onClick={() => startJoin(trip)}
-                              >
-                                {full ? 'Full' : trip.approvalRequired ? 'Request' : 'Join this Hike'}
-                              </Button>
-                            )
-                          )}
+                              )
+                            )}
                           </div>
                         </li>
 
