@@ -692,25 +692,19 @@ export function Schedule() {
                                 timezone={trip.timezone}
                               />
                             </p>
-                            {(trip.endsAt && trip.endsAt !== trip.meetAt) || (trip.category !== 'social' && trip.trail?.durationMin) || !isPast ? (
-                              <p className="mt-0.5 text-[11.5px] text-faint">
-                                {trip.endsAt && trip.endsAt !== trip.meetAt && (
-                                  <span>ends {timeOfDayIn(trip.endsAt, trip.timezone)}</span>
-                                )}
-                                {trip.category !== 'social' && trip.trail?.durationMin ? (
-                                  <span>{trip.endsAt && trip.endsAt !== trip.meetAt ? ' · ' : ''}{duration(trip.trail.durationMin)} on trail</span>
-                                ) : null}
-                                {!isPast && (
-                                  <span>{(trip.endsAt && trip.endsAt !== trip.meetAt) || (trip.category !== 'social' && trip.trail?.durationMin) ? ' · ' : ''}{untilLabel(trip.meetAt)}</span>
-                                )}
-                              </p>
-                            ) : null}
+                            {(() => {
+                              const parts: string[] = []
+                              if (trip.endsAt && trip.endsAt !== trip.meetAt) parts.push(`ends ${timeOfDayIn(trip.endsAt, trip.timezone)}`)
+                              if (trip.category !== 'social' && trip.trail?.durationMin) parts.push(`${duration(trip.trail.durationMin)} on trail`)
+                              if (!isPast) parts.push(untilLabel(trip.meetAt))
+                              if (parts.length === 0) return null
+                              return <p className="mt-0.5 text-[11.5px] text-faint">{parts.join(' · ')}</p>
+                            })()}
                           </Link>
                           <div className="flex min-w-0 basis-full flex-col gap-2 sm:basis-full">
                             <div className="flex flex-wrap items-center gap-2">
                               <div className="flex shrink-0 items-center gap-2">
                                 <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={24} />
-                                <span className="text-[11.5px] text-faint">{trip.organizer.name}</span>
                               </div>
                               {trip.category !== 'social' && trip.trail && <DifficultyChip difficulty={trip.trail.difficulty} />}
                             </div>
