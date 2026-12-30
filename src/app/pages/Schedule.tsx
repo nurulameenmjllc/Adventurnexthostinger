@@ -678,11 +678,11 @@ export function Schedule() {
                                   <span className="line-clamp-2 sm:truncate">{mapsLabel(trip.meetingPoint)}</span>
                                 </span>
                               )}
-                              <span className="inline-flex items-center gap-1">
+                              <span className="inline-flex shrink-0 items-center gap-1">
                                 <Users className="size-3" /> {trip.going}
                                 {trip.capacity ? `/${trip.capacity}` : ''} going
                               </span>
-                              <Under18Chip policy={trip.under18} className="h-5 px-2 text-[10px] ml-1" />
+                              <Under18Chip policy={trip.under18} className="h-5 px-2 text-[10px]" />
                               <TripForecast
                                 variant="compact"
                                 meetingPoint={trip.meetingPoint}
