@@ -1127,7 +1127,9 @@ export function TripForm({
       }
     >
       <form id="trip-form" onSubmit={submit} noValidate className="grid gap-4">
-        <Field label="What kind of event is it?" hint={TRIP_CATEGORIES.find((c) => c.key === form.category)?.hint}>
+        <div className="space-y-2">
+          <span className="text-[13px] font-medium text-fg">What kind of event is it?</span>
+          <span className="text-[12px] text-muted">{TRIP_CATEGORIES.find((c) => c.key === form.category)?.hint}</span>
           <div className="grid gap-2 sm:grid-cols-3">
             {TRIP_CATEGORIES.map((category) => {
               const active = form.category === category.key
@@ -1150,7 +1152,7 @@ export function TripForm({
               )
             })}
           </div>
-        </Field>
+        </div>
         {form.category !== 'urban' && (
         <TrailPicker
           label={form.category === 'social' ? 'Trail or area' : 'Trail'}
@@ -1341,7 +1343,10 @@ export function TripForm({
         </div>
         {/* Admin and organiser attendance confirmation */}
         {canChooseAttendance && (
-          <Field label="Will you personally attend this hike?" hint="Required. Choose Yes or No." error={errors.adminAttending}>
+          <div className="space-y-2">
+            <span className="text-[13px] font-medium text-fg">Will you personally attend this hike?</span>
+            <span className="text-[12px] text-muted">Required. Choose Yes or No.</span>
+            {errors.adminAttending && <span className="text-[12px] text-danger">{errors.adminAttending}</span>}
             <div className="grid gap-2 sm:grid-cols-2">
               <button
                 type="button"
@@ -1375,7 +1380,7 @@ export function TripForm({
             {form.adminAttending === '' && (
               <p className="mt-1 text-[12px] text-danger">Please choose Yes or No.</p>
             )}
-          </Field>
+          </div>
         )}
         <Field
           label="Age eligibility (18+ and Junior Hikers)"
@@ -1485,22 +1490,27 @@ export function TripForm({
             </div>
           )}
         {form.category === 'hike' && (
-          <Field label="Join approval" hint="Hikers ask to join; you accept or decline each request. Turning this off accepts any request already waiting.">
-            <Checkbox name="approvalRequired" checked={form.approvalRequired} onChange={(e) => setForm({ ...form, approvalRequired: e.target.checked })} />
-            Require approval to join
-          </Field>
+          <div className="space-y-1">
+            <label className="flex items-center gap-2 text-[12.5px] text-fg">
+              <Checkbox name="approvalRequired" checked={form.approvalRequired} onChange={(e) => setForm({ ...form, approvalRequired: e.target.checked })} />
+              Require approval to join
+            </label>
+            <span className="text-[12px] text-muted">Hikers ask to join; you accept or decline each request. Turning this off accepts any request already waiting.</span>
+          </div>
         )}
         {form.category === 'hike' && (
-          <Field label="Sunrise hike" hint="Tick only when this hike is planned as a sunrise hike. Members who complete it earn the Sunrise Explorer badge. An early start alone does not count.">
-            <Checkbox name="isSunriseHike" checked={form.isSunriseHike} onChange={(e) => setForm({ ...form, isSunriseHike: e.target.checked })} />
-            This is a sunrise hike
-          </Field>
+          <div className="space-y-1">
+            <label className="flex items-center gap-2 text-[12.5px] text-fg">
+              <Checkbox name="isSunriseHike" checked={form.isSunriseHike} onChange={(e) => setForm({ ...form, isSunriseHike: e.target.checked })} />
+              This is a sunrise hike
+            </label>
+            <span className="text-[12px] text-muted">Tick only when this hike is planned as a sunrise hike. Members who complete it earn the Sunrise Explorer badge. An early start alone does not count.</span>
+          </div>
         )}
-        <Field
-          label="WhatsApp group link"
-          hint="Optional. Paste the invite link from this hike's WhatsApp group — hikers see a Join WhatsApp Group button. Example: https://chat.whatsapp.com/…"
-          error={errors.whatsapp}
-        >
+        <div className="space-y-2">
+          <span className="text-[13px] font-medium text-fg">WhatsApp group link</span>
+          <span className="text-[12px] text-muted">Optional. Paste the invite link from this hike's WhatsApp group — hikers see a Join WhatsApp Group button. Example: https://chat.whatsapp.com/…</span>
+          {errors.whatsapp && <span className="text-[12px] text-danger">{errors.whatsapp}</span>}
           <FieldInput
             name="whatsapp"
             value={form.whatsapp}
@@ -1519,7 +1529,7 @@ export function TripForm({
               <WhatsAppGroupPreview info={whatsappInfo} />
             </div>
           )}
-        </Field>
+        </div>
         {!initial && (
           <div className="rounded-control border border-line bg-surface-2/60 p-3">
             <div className="grid gap-3 sm:grid-cols-2">
