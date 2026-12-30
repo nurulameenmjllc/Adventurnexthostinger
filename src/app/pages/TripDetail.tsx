@@ -2351,7 +2351,7 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
         <label className="flex items-start gap-2 text-[12.5px] leading-relaxed">
           <input
             type="checkbox"
-            className="mt-0.5 text-[16px]"
+            className="mt-0.5"
             checked={allAccounted}
             onChange={(e) => setAllAccounted(e.target.checked)}
           />
@@ -2392,7 +2392,7 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
         </div>
 
         <label className="flex items-start gap-2 text-[12.5px] leading-relaxed">
-          <input type="checkbox" className="mt-0.5 text-[16px]" checked={incidents} onChange={(e) => setIncidents(e.target.checked)} />
+          <input type="checkbox" className="mt-0.5" checked={incidents} onChange={(e) => setIncidents(e.target.checked)} />
           <span>Incidents or injuries recorded</span>
         </label>
         {incidents && (
@@ -2408,7 +2408,7 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
         )}
 
         <label className="flex items-start gap-2 text-[12.5px] leading-relaxed">
-          <input type="checkbox" className="mt-0.5 text-[16px]" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} />
+          <input type="checkbox" className="mt-0.5" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} />
           <span>Follow-up action required</span>
         </label>
         {followUp && (
