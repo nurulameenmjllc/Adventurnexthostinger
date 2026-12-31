@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSiteContent, useMe, api } from '../lib/api'
 import { DEFAULT_SITE_CONTENT } from '../../shared/site-content'
 import { useTrips } from '../lib/api'
+import { directionsCompatible, locationsCompatible } from '../lib/carpool-match'
 
 interface CarpoolOffer {
   id: string
@@ -254,7 +255,9 @@ function FindRide() {
     e.preventDefault()
     setError('')
     if (!requestingOffer) return
+    const available = (requestingOffer.seats ?? 0) - (requestingOffer.reserved_seats ?? 0)
     if (seats < 1) { setError('At least one seat is required.'); return }
+    if (seats > available) { setError('Only ' + available + ' seat(s) are available.'); return }
 
     requestMutation.mutate({
       tripId: requestingOffer.trip_id,
@@ -409,6 +412,9 @@ function FindRide() {
                 className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
                 required
               />
+              <p className="mt-1 text-[11px] text-muted">
+                {(requestingOffer.seats ?? 0) - (requestingOffer.reserved_seats ?? 0)} seat(s) available.
+              </p>
             </div>
 
             <div>
@@ -1072,10 +1078,21 @@ function AutoMatch() {
     queryKey: ['carpool', 'requests', 'incoming'],
     queryFn: () => api<{ requests: any[] }>('/carpool/requests/incoming'),
   })
+  const { data: tripsData } = useTrips({ scope: 'upcoming' } as any)
+  const upcomingTrips = ((tripsData as any)?.items ?? []).filter((t: any) => t.meetAt > Date.now() && t.myAttendance)
 
   const offers = offersData?.offers ?? []
   const myRequests = myRequestsData?.requests ?? []
   const incomingRequests = incomingData?.requests ?? []
+
+  // Proactive suggestions: active offers for hikes the member is confirmed to attend
+  const proactiveMatches: { trip: any; offers: any[] }[] = []
+  for (const trip of upcomingTrips) {
+    const tripOffers = offers.filter((o: any) => (o.trip_id ?? o.tripId) === trip.id && (o.seats ?? 0) - (o.reserved_seats ?? o.reservedSeats ?? 0) > 0)
+    if (tripOffers.length > 0) {
+      proactiveMatches.push({ trip, offers: tripOffers })
+    }
+  }
 
   const [requestingOffer, setRequestingOffer] = useState<any>(null)
   const [seats, setSeats] = useState(1)
@@ -1119,33 +1136,6 @@ function AutoMatch() {
   })
 
   // Matching helpers
-  function directionsCompatible(offerDir: string, reqDir: string): boolean {
-    if (offerDir === 'both' || reqDir === 'both') return true
-    return offerDir === reqDir
-  }
-
-  function locationsCompatible(offer: any, req: any): boolean {
-    // Check pickup locations
-    const offerPickup = (offer.pickup_location ?? offer.pickupLocation ?? '').toLowerCase().trim()
-    const reqPickup = (req.pickup ?? '').toLowerCase().trim()
-    if (offerPickup && reqPickup) {
-      if (!offerPickup.includes(reqPickup) && !reqPickup.includes(offerPickup)) return false
-    }
-    // Check meeting points
-    const offerMeeting = (offer.meeting_point ?? offer.meetingPoint ?? '').toLowerCase().trim()
-    const reqMeeting = (req.meeting_point ?? req.meetingPoint ?? '').toLowerCase().trim()
-    if (offerMeeting && reqMeeting) {
-      if (!offerMeeting.includes(reqMeeting) && !reqMeeting.includes(offerMeeting)) return false
-    }
-    // Check start locations
-    const offerStart = (offer.start_location ?? offer.startLocation ?? '').toLowerCase().trim()
-    const reqStart = (req.start_location ?? req.startLocation ?? '').toLowerCase().trim()
-    if (offerStart && reqStart) {
-      if (!offerStart.includes(reqStart) && !reqStart.includes(offerStart)) return false
-    }
-    return true
-  }
-
   function matchesOfferAndRequest(offer: any, req: any): boolean {
     if (offer.trip_id !== req.trip_id && offer.tripId !== req.tripId) return false
     const tripIdOffer = offer.trip_id ?? offer.tripId
@@ -1192,8 +1182,9 @@ function AutoMatch() {
 
   const hasRiderMatches = riderMatches.length > 0
   const hasDriverMatches = incomingRequests.length > 0
+  const hasProactiveMatches = proactiveMatches.length > 0
 
-  if (!hasRiderMatches && !hasDriverMatches) {
+  if (!hasRiderMatches && !hasDriverMatches && !hasProactiveMatches) {
     return (
       <section className="rounded-card border bg-surface p-5 sm:p-6">
         <h2 className="text-[15px] font-semibold text-fg">Auto-Matching</h2>
@@ -1203,7 +1194,7 @@ function AutoMatch() {
         <div className="mt-6 rounded-control border border-dashed border-line bg-surface-2/40 p-6 text-center">
           <p className="text-[13px] text-muted">No suitable matches found at this time.</p>
           <p className="mt-1 text-[11px] text-faint">
-            Matches appear when there are compatible ride offers and requests for the same hike.
+            Matches appear when there are compatible ride offers and requests for the same hike. Browse existing rides in Find a Ride or offer a seat in Offer a Ride.
           </p>
         </div>
       </section>
@@ -1221,6 +1212,62 @@ function AutoMatch() {
         <div className="rounded-control border border-green-500/30 bg-green-500/10 px-3 py-2 text-[12px] text-green-400">
           {success}
         </div>
+      )}
+
+      {/* Proactive suggestions */}
+      {hasProactiveMatches && (
+        <section className="rounded-card border bg-surface p-5 sm:p-6">
+          <h2 className="text-[15px] font-semibold text-fg">Available Rides for Your Upcoming Hikes</h2>
+          <p className="mt-1 text-[12px] text-muted">
+            Ride offers available for hikes you are confirmed to attend.
+          </p>
+          <div className="mt-4 space-y-4">
+            {proactiveMatches.map(({ trip, offers: matchOffers }) => (
+              <div key={trip.id} className="rounded-control border border-line bg-surface-2/60 p-4">
+                <p className="text-[13px] font-medium text-fg">
+                  {trip.title ?? 'Hike'} — {formatDateTime(trip.meetAt)}
+                </p>
+                <div className="mt-3 space-y-2">
+                  {matchOffers.map((offer: any) => {
+                    const available = (offer.seats ?? 0) - (offer.reserved_seats ?? offer.reservedSeats ?? 0)
+                    return (
+                      <div key={offer.id} className="rounded-control border border-line bg-surface p-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1">
+                            <p className="text-[12px] font-medium text-fg">
+                              Driver: {offer.driver_name ?? offer.driverName ?? 'Unknown'}
+                            </p>
+                            <p className="mt-1 text-[11px] text-muted">
+                              From: {offer.start_location ?? offer.startLocation ?? 'N/A'}
+                              {offer.pickup_location || offer.pickupLocation ? ' / Pickup: ' + (offer.pickup_location ?? offer.pickupLocation) : ''}
+                              {offer.meeting_point || offer.meetingPoint ? ' / Meeting: ' + (offer.meeting_point ?? offer.meetingPoint) : ''}
+                            </p>
+                            <p className="mt-1 text-[11px] text-muted">
+                              Available: {available} of {offer.seats} seats
+                              {' / Direction: ' + (DIRECTION_LABELS[offer.direction] ?? offer.direction)}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRequestingOffer(offer)
+                              setSeats(1)
+                              setError('')
+                            }}
+                            disabled={available < 1}
+                            className="shrink-0 rounded-control bg-pine px-3 py-1.5 text-[11px] font-medium text-white disabled:opacity-50"
+                          >
+                            Request a Seat
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Rider matches */}
@@ -1373,7 +1420,9 @@ function AutoMatch() {
           <form onSubmit={(e) => {
             e.preventDefault()
             setError('')
+            const available = (requestingOffer.seats ?? 0) - (requestingOffer.reserved_seats ?? requestingOffer.reservedSeats ?? 0)
             if (seats < 1) { setError('At least one seat is required.'); return }
+            if (seats > available) { setError('Only ' + available + ' seat(s) are available.'); return }
             requestMutation.mutate({
               tripId: requestingOffer.trip_id ?? requestingOffer.tripId,
               offerId: requestingOffer.id,
@@ -1393,6 +1442,9 @@ function AutoMatch() {
                 className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
                 required
               />
+              <p className="mt-1 text-[11px] text-muted">
+                {(requestingOffer.seats ?? 0) - (requestingOffer.reserved_seats ?? requestingOffer.reservedSeats ?? 0)} seat(s) available.
+              </p>
             </div>
             <div>
               <label className="block text-[12px] font-medium text-fg mb-1">Note (optional)</label>
