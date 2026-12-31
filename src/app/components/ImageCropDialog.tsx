@@ -217,6 +217,51 @@ export function ImageCropDialog({
     setOffset((o) => clamp(o.x, o.y, z))
   }
 
+  function handleKeyDown(e: React.KeyboardEvent) {
+    const PAN_STEP = 10
+    switch (e.key) {
+      case 'ArrowUp':
+        e.preventDefault()
+        setOffset((o) => clamp(o.x, o.y - PAN_STEP))
+        break
+      case 'ArrowDown':
+        e.preventDefault()
+        setOffset((o) => clamp(o.x, o.y + PAN_STEP))
+        break
+      case 'ArrowLeft':
+        e.preventDefault()
+        setOffset((o) => clamp(o.x - PAN_STEP, o.y))
+        break
+      case 'ArrowRight':
+        e.preventDefault()
+        setOffset((o) => clamp(o.x + PAN_STEP, o.y))
+        break
+      case '+':
+      case '=':
+        e.preventDefault()
+        changeZoom(zoom + 0.1)
+        break
+      case '-':
+      case '_':
+        e.preventDefault()
+        changeZoom(zoom - 0.1)
+        break
+      case 'Enter':
+        e.preventDefault()
+        if (!busy) void confirm()
+        break
+      case 'Escape':
+        e.preventDefault()
+        if (!busy) onCancel()
+        break
+      case 'Home':
+        e.preventDefault()
+        setZoom(1)
+        setOffset({ x: 0, y: 0 })
+        break
+    }
+  }
+
   async function confirm() {
     const img = imgRef.current
     const fw = frameSize.w
@@ -272,12 +317,16 @@ export function ImageCropDialog({
           </div>
           <div
             ref={frameRef}
-            className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-tile bg-raised touch-none select-none"
+            className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-tile bg-raised touch-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
             style={{ aspectRatio: `${aspect.value}` }}
+            tabIndex={0}
+            role="application"
+            aria-label="Photo crop area. Use arrow keys to pan, plus and minus to zoom, Enter to confirm, Escape to cancel."
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
+            onKeyDown={handleKeyDown}
           >
             <img
               ref={imgRef}
@@ -312,7 +361,8 @@ export function ImageCropDialog({
             <button type="button" aria-label="Zoom out" disabled={busy || zoom <= 1} onClick={() => changeZoom(zoom - 0.1)} className="grid size-9 place-items-center rounded-control border border-line-strong bg-surface text-[16px] font-medium disabled:opacity-40">−</button>
             <input type="range" min={1} max={3} step={0.01} value={zoom} disabled={busy} onChange={(e) => changeZoom(Number(e.target.value))} className="h-2 min-w-0 flex-1 cursor-pointer accent-pine" aria-label="Zoom" />
             <button type="button" aria-label="Zoom in" disabled={busy || zoom >= 3} onClick={() => changeZoom(zoom + 0.1)} className="grid size-9 place-items-center rounded-control border border-line-strong bg-surface text-[16px] font-medium disabled:opacity-40">+</button>
-            <span className="w-12 text-right text-[12px] tabular-nums text-muted">{Math.round(zoom * 100)}%</span>
+            <span className="w-12 text-right text-[12px] tabular-nums text-muted" aria-hidden>{Math.round(zoom * 100)}%</span>
+            <span className="sr-only" aria-live="polite" aria-atomic="true">Zoom {Math.round(zoom * 100)} percent</span>
             <Button
               type="button"
               variant="secondary"
@@ -378,7 +428,7 @@ export function ImageCropDialog({
           </div>
         </div>
         <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3 sm:px-5">
-          <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>Cancel</Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={onCancel} aria-label="Cancel photo crop">Cancel</Button>
           <Button type="button" variant="primary" disabled={busy || !imgSize.w || loadError} loading={busy} onClick={() => void confirm()}>{confirmLabel}</Button>
         </div>
       </div>

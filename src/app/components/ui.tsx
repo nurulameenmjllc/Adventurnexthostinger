@@ -205,7 +205,7 @@ export function Avatar({
   return (
     <img
       src={src}
-      alt=""
+      alt={name}
       onError={() => setBroken(true)}
       onLoad={() => setLoaded(true)}
       loading="lazy"
