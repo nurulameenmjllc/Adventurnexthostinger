@@ -167,7 +167,7 @@ export function Register() {
 
   if (!me || !form) return null
 
-  const photo = avatarUrl(me.hiker) ?? me.hiker.picture
+  const photo = avatarUrl(me.hiker, 64) ?? me.hiker.picture
 
   const values: RegistrationValues = {
     name: form.name,

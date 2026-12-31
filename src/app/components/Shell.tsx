@@ -255,7 +255,7 @@ export function Shell() {
                 drawer ? 'min-h-11 py-1' : 'py-2',
               )}
             >
-              <Avatar name={me.hiker.name} hue={me.hiker.hue} src={avatarUrl(me.hiker) ?? me.hiker.picture} size={drawer ? 26 : 30} />
+              <Avatar name={me.hiker.name} hue={me.hiker.hue} src={avatarUrl(me.hiker, 32) ?? me.hiker.picture} size={drawer ? 26 : 30} />
               <span className="min-w-0">
                 <span className={cx('block text-[13px] font-medium', drawer ? 'truncate' : 'break-words leading-snug')}>{me.hiker.name}</span>
                 {!drawer && hikingYearsLabelForStored(me.hiker.hikingYears) && <span className="block truncate text-[11.5px] text-faint">{hikingYearsLabelForStored(me.hiker.hikingYears)}</span>}
@@ -301,7 +301,7 @@ export function Shell() {
           </div>
           <ThemeToggle compact />
           <Link to={`/hikers/${encodeURIComponent(me?.hiker.sub ?? '')}`} aria-label="Your profile" className="grid size-8 place-items-center">
-            {me ? <Avatar name={me.hiker.name} hue={me.hiker.hue} src={avatarUrl(me.hiker) ?? me.hiker.picture} size={26} /> : <span className="size-6" />}
+            {me ? <Avatar name={me.hiker.name} hue={me.hiker.hue} src={avatarUrl(me.hiker, 32) ?? me.hiker.picture} size={26} /> : <span className="size-6" />}
           </Link>
         </div>
       </div>

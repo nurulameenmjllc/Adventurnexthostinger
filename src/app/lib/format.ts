@@ -195,8 +195,10 @@ export const monthDayIn = (ts: number, zone?: string | null) => {
 export const dayNumberIn = (ts: number, zone?: string | null) =>
   String(Number(new Date(ts).toLocaleDateString('en-US', { day: 'numeric', ...(zone ? { timeZone: zone } : {}) })))
 
-export function avatarUrl(hiker: { sub: string; avatarKey?: string | null }): string | null {
-  return hiker.avatarKey
-    ? `/api/avatars/${encodeURIComponent(hiker.sub)}?v=${hiker.avatarKey.split('/').at(-1) ?? ''}`
-    : null
+export function avatarUrl(hiker: { sub: string; avatarKey?: string | null }, size?: number): string | null {
+  if (!hiker.avatarKey) return null
+  const params = new URLSearchParams()
+  params.set('v', hiker.avatarKey.split('/').at(-1) ?? '')
+  if (size && [32, 64, 128, 256].includes(size)) params.set('size', String(size))
+  return `/api/avatars/${encodeURIComponent(hiker.sub)}?${params.toString()}`
 }

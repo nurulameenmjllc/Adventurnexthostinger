@@ -248,7 +248,7 @@ function MemberDialog({ sub, onClose }: { sub: string | null; onClose: () => voi
         : (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <Avatar name={profile.name} hue={profile.hue} src={avatarUrl(profile as never) ?? profile.picture ?? undefined} size={56} />
+              <Avatar name={profile.name} hue={profile.hue} src={avatarUrl(profile as never, 64) ?? profile.picture ?? undefined} size={56} />
               <div className="min-w-0">
                 <p className="truncate text-[16px] font-semibold">{profile.name}</p>
                 <p className="text-[12px] text-muted">

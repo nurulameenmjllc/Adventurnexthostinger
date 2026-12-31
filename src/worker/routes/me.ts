@@ -893,24 +893,50 @@ me.put('/avatar', async (c) => {
   const file = form.get('file')
   if (!(file instanceof File) || !IMAGE_TYPES.has(file.type)) return c.json({ error: 'Choose a PNG, JPEG, WebP or GIF image.' }, 400)
   if (file.size > MAX_AVATAR) return c.json({ error: 'Photos are limited to 4 MB.' }, 400)
-  const key = `${sub}/avatar/${crypto.randomUUID()}`
+  const baseKey = `${sub}/avatar/${crypto.randomUUID()}`
   const body = await readImageUpload(file)
-  // Optimize image for Node hosts; on Cloudflare Workers fall back to original
-  // Attempt to optimize - on Node hosts with Sharp available
+  const avatarSizes = [32, 64, 128, 256]
+  // Store the original (sanitized) image
+  await bucket.put(baseKey, body, { httpMetadata: { contentType: file.type } })
+  // Generate and store resized variants using Sharp when available
   try {
-    // Store sanitized image and record optimization in DB
-    await bucket.put(key, body, { httpMetadata: { contentType: file.type } })
-    // Record optimization metadata in DB
+    const sharp = (await import('sharp')).default
+    const metadata = await sharp(Buffer.from(body)).metadata()
+    if (metadata.width && metadata.height) {
+      for (const size of avatarSizes) {
+        const variantKey = `${baseKey}-${size}`
+        const variantBody = await sharp(Buffer.from(body))
+          .rotate()
+          .resize(size, size, { fit: 'cover', position: 'centre' })
+          .webp({ quality: 80 })
+          .toBuffer()
+        await bucket.put(variantKey, new Uint8Array(variantBody), {
+          httpMetadata: { contentType: 'image/webp' },
+        })
+      }
+    }
+  } catch {
+    // Sharp unavailable (e.g. Cloudflare Workers) — variants not generated;
+    // the serve endpoint falls back to the original image.
+  }
+  // Record optimization metadata
+  try {
     await db.prepare(
       `INSERT INTO image_optimisations (stored_key, original_key, original_format, original_size_bytes, optimized_size_bytes, savings_bytes, savings_percent, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%s', 'now'))`
-    ).bind(key, key, file.type, body.length, body.length, 0, 0).run()
-  } catch (e) {
-    // Fallback: store sanitized image on Cloudflare Workers or if Sharp unavailable
-    await bucket.put(key, body, { httpMetadata: { contentType: file.type } })
+    ).bind(baseKey, baseKey, file.type, body.length, body.length, 0, 0).run()
+  } catch {
+    // Table may not exist; ignore
   }
-  await db.prepare(`UPDATE hikers SET avatar_key = ?, updated_at = ? WHERE sub = ?`).bind(key, now(), sub).run()
-  if (existing.avatar_key) await bucket.delete(existing.avatar_key)
+  await db.prepare(`UPDATE hikers SET avatar_key = ?, updated_at = ? WHERE sub = ?`).bind(baseKey, now(), sub).run()
+  // Clean up previous avatar (base + all variants)
+  if (existing.avatar_key) {
+    const oldBase = existing.avatar_key
+    await bucket.delete(oldBase)
+    for (const size of avatarSizes) {
+      await bucket.delete(`${oldBase}-${size}`)
+    }
+  }
   return privateJson(c, { ok: true })
 })
 
@@ -919,7 +945,12 @@ me.delete('/avatar', async (c) => {
   const sub = c.get('user').sub
   const existing = await db.prepare(`SELECT avatar_key FROM hikers WHERE sub = ?`).bind(sub).first<{ avatar_key: string | null }>()
   await db.prepare(`UPDATE hikers SET avatar_key = NULL, updated_at = ? WHERE sub = ?`).bind(now(), sub).run()
-  if (existing?.avatar_key && c.env.FILES) await c.env.FILES.delete(existing.avatar_key)
+  if (existing?.avatar_key && c.env.FILES) {
+    await c.env.FILES.delete(existing.avatar_key)
+    for (const size of [32, 64, 128, 256]) {
+      await c.env.FILES.delete(`${existing.avatar_key}-${size}`)
+    }
+  }
   return privateJson(c, { ok: true })
 })
 
@@ -950,7 +981,27 @@ avatars.get('/:sub', async (c) => {
   if (!c.env.FILES) return c.json({ error: 'Not found.' }, 404)
   const row = await c.get('db').prepare(`SELECT avatar_key FROM hikers WHERE sub = ?`).bind(sub).first<{ avatar_key: string | null }>()
   if (!row?.avatar_key) return c.json({ error: 'Not found.' }, 404)
-  const object = await c.env.FILES.get(row.avatar_key)
+
+  // Serve a resized variant when ?size= is requested (32, 64, 128, 256).
+  const sizeParam = c.req.query('size')
+  const allowedSizes = [32, 64, 128, 256]
+  let key = row.avatar_key
+  if (sizeParam && allowedSizes.includes(Number(sizeParam))) {
+    const variantKey = `${row.avatar_key}-${sizeParam}`
+    const variant = await c.env.FILES.get(variantKey)
+    if (variant) {
+      return new Response(variant.body, {
+        headers: {
+          'Content-Type': variant.httpMetadata?.contentType ?? 'image/webp',
+          'Cache-Control': 'private, max-age=31536000, immutable',
+          'ETag': `"${variantKey}"`,
+          'X-Content-Type-Options': 'nosniff',
+        },
+      })
+    }
+  }
+
+  const object = await c.env.FILES.get(key)
   if (!object) return c.json({ error: 'Not found.' }, 404)
   return new Response(object.body, {
     headers: {

@@ -611,7 +611,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
     setForm({ ...value, customFields: { ...value.customFields, [key]: next ?? null } })
   }
   const safetyValue = safety ?? safetyFrom(me.hiker)
-  const photo = avatarUrl(me.hiker) ?? me.hiker.picture
+  const photo = avatarUrl(me.hiker, 64) ?? me.hiker.picture
   const heroPreview = brand?.heroUrl || brand?.heroPhoto || null
   const categoryTiles = brand?.categoryTiles ?? DEFAULT_CATEGORY_TILES
   const homeLockup = brand?.homeLockup ?? 'wordmark'

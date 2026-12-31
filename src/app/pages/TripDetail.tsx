@@ -1264,7 +1264,7 @@ export function TripDetail() {
             <ul className="mt-3 space-y-3">
               {roster.map((person) => (
                 <li key={person.sub} className="flex items-start gap-2.5">
-                  <Avatar name={person.name} hue={person.hue} src={avatarUrl(person) ?? person.picture} size={30} />
+                  <Avatar name={person.name} hue={person.hue} src={avatarUrl(person, 32) ?? person.picture} size={30} />
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 truncate text-[13px] font-medium">
                       <Link to={`/hikers/${encodeURIComponent(person.sub)}`} className="hover:underline">
@@ -1344,7 +1344,7 @@ export function TripDetail() {
               <ul className="mt-3 space-y-2.5">
                 {pending.map((person) => (
                   <li key={person.sub} className="flex flex-wrap items-center gap-2">
-                    <Avatar name={person.name} hue={person.hue} src={avatarUrl(person) ?? person.picture} size={26} />
+                    <Avatar name={person.name} hue={person.hue} src={avatarUrl(person, 32) ?? person.picture} size={26} />
                     <Link
                       to={`/hikers/${encodeURIComponent(person.sub)}`}
                       className="min-w-0 flex-1 truncate text-[13px] font-medium hover:underline"
@@ -1389,7 +1389,7 @@ export function TripDetail() {
                 {waiting.map((person, index) => (
                   <li key={person.sub} className="flex flex-wrap items-center gap-2">
                     <span className="w-4 shrink-0 text-[11px] tabular-nums text-faint">{index + 1}</span>
-                    <Avatar name={person.name} hue={person.hue} src={avatarUrl(person) ?? person.picture} size={26} />
+                    <Avatar name={person.name} hue={person.hue} src={avatarUrl(person, 32) ?? person.picture} size={26} />
                     <Link
                       to={`/hikers/${encodeURIComponent(person.sub)}`}
                       className="min-w-0 flex-1 truncate text-[13px] font-medium hover:underline"
@@ -1882,7 +1882,7 @@ export function TripDetail() {
             <h2 className="text-[14px] font-semibold">Hike team</h2>
             <div className="mt-3 flex flex-col gap-2.5">
               <Link to={`/hikers/${encodeURIComponent(trip.organizer.sub)}`} className="flex items-center gap-2.5">
-                <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={38} />
+                <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer, 64) ?? trip.organizer.picture} size={38} />
                 <span className="min-w-0">
                   <span className="block text-[11px] font-semibold uppercase tracking-wider text-faint">Created by</span>
                   <span className="block truncate text-[13.5px] font-medium hover:underline">{trip.organizer.name}</span>
@@ -1924,7 +1924,7 @@ export function TripDetail() {
                   return (
                     <div key={driver.sub} className="min-w-0 overflow-hidden rounded-tile border border-line bg-surface p-3">
                       <div className="flex items-center gap-2">
-                        <Avatar name={driver.name} hue={driver.hue} src={avatarUrl(driver) ?? driver.picture} size={28} />
+                        <Avatar name={driver.name} hue={driver.hue} src={avatarUrl(driver, 32) ?? driver.picture} size={28} />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[12.5px] font-medium">{driver.name}</p>
                           <p className="truncate text-[11px] text-muted">

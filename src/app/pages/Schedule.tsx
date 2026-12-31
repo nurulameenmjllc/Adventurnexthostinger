@@ -445,12 +445,12 @@ export function Schedule() {
                       {trip.capacity ? `/${trip.capacity}` : ''} going · {past ? 'past' : untilLabel(trip.meetAt)}
                       {trip.host && trip.host.sub && trip.host.sub !== trip.organizer.sub && (
                         <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
-                          <Avatar name={trip.host.name} hue={trip.host.hue} src={avatarUrl(trip.host) ?? trip.host.picture} size={12} /> {trip.host.name}
+                          <Avatar name={trip.host.name} hue={trip.host.hue} src={avatarUrl(trip.host, 32) ?? trip.host.picture} size={12} /> {trip.host.name}
                         </span>
                       )}
                       {trip.lead && trip.lead.sub && trip.lead.sub !== trip.organizer.sub && (
                         <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Led by: ${trip.lead.name}`}>
-                          <Avatar name={trip.lead.name} hue={trip.lead.hue} src={avatarUrl(trip.lead) ?? trip.lead.picture} size={12} /> {trip.lead.name}
+                          <Avatar name={trip.lead.name} hue={trip.lead.hue} src={avatarUrl(trip.lead, 32) ?? trip.lead.picture} size={12} /> {trip.lead.name}
                         </span>
                       )}
                   </p>
@@ -711,7 +711,7 @@ export function Schedule() {
                           <div className="flex min-w-0 basis-full flex-col gap-2 sm:basis-auto sm:items-end">
                             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                               <div className="flex shrink-0 items-center gap-2">
-                                <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer) ?? trip.organizer.picture} size={24} />
+                                <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer, 32) ?? trip.organizer.picture} size={24} />
                               </div>
                               {trip.category !== 'social' && trip.trail && <DifficultyChip difficulty={trip.trail.difficulty} />}
                             </div>

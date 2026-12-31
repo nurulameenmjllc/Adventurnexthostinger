@@ -400,7 +400,7 @@ export function TrailDetail() {
 
       {creator && (
         <div className="mt-4 flex items-center gap-2 text-[12px] text-faint">
-          <Avatar name={creator.name} hue={creator.hue} src={avatarUrl(creator) ?? creator.picture} size={20} />
+          <Avatar name={creator.name} hue={creator.hue} src={avatarUrl(creator, 32) ?? creator.picture} size={20} />
           Added to the library by {creator.name}
         </div>
       )}

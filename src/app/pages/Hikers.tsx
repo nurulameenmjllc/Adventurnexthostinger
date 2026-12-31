@@ -141,7 +141,7 @@ export function Hikers() {
                   <Avatar
                     name={hiker.name}
                     hue={hiker.hue}
-                    src={avatarUrl(hiker) ?? hiker.picture}
+                    src={avatarUrl(hiker, 64) ?? hiker.picture}
                     size={56}
                   />
                   <div className="min-w-0 flex-1">

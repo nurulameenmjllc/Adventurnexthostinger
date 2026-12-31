@@ -205,7 +205,7 @@ export function HikerProfile() {
         </div>
         <div className="relative z-10 px-1 sm:px-3">
           <div className="flex flex-wrap items-start gap-4">
-            <Avatar name={hiker.name} hue={hiker.hue} src={avatarUrl(hiker) ?? hiker.picture} size={78} className="-mt-9 ring-4 ring-surface" />
+            <Avatar name={hiker.name} hue={hiker.hue} src={avatarUrl(hiker, 128) ?? hiker.picture} size={78} className="-mt-9 ring-4 ring-surface" />
             <div className="min-w-0 flex-1 pb-1">
               <h1 className="display truncate text-[27px] font-semibold leading-tight tracking-[-0.02em]">{hiker.name} <span className="text-[16px] font-medium text-muted">· {count(hiker.stats.hikes)} {hiker.stats.hikes === 1 ? 'hike' : 'hikes'}</span></h1>
               <BadgeChips badges={hiker.badges ?? []} className="mt-1.5" />
