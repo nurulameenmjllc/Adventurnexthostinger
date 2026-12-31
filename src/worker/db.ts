@@ -2181,6 +2181,25 @@ async function runSchema(db: D1Database): Promise<void> {
       throw error
     }
   }
+  // A trail was renamed (or merged) to a mistaken composite name, and the
+  // realign step above propagated it to every generated historical hike that
+  // stood in for that trail. Restore the trail and those hikes to the name the
+  // archive was planned under. Runs once per database; the claim keeps it off
+  // later passes so a corrected name is never overwritten again.
+  const shawkhaTitleRepairClaim = await db
+    .prepare(`INSERT OR IGNORE INTO community_meta (key, value) VALUES ('shawkha_wrong_title_repair_v1', ?)`)
+    .bind(String(Date.now()))
+    .run()
+  if (Number(shawkhaTitleRepairClaim.meta.changes ?? 0) > 0) {
+    try {
+      await db.prepare(`UPDATE trails SET name = 'Wadi Shawkha Dam Hike - RAK', updated_at = ? WHERE name = 'Wadi Shawkha Dam to Pool and Wadi exploring Hike - RAK'`).bind(Date.now()).run()
+      await db.prepare(`UPDATE trips SET title = 'Wadi Shawkha Dam Hike - RAK', updated_at = ? WHERE title = 'Wadi Shawkha Dam to Pool and Wadi exploring Hike - RAK'`).bind(Date.now()).run()
+      await db.prepare(`UPDATE trips SET details = 'Historical past hike generated from Wadi Shawkha Dam Hike - RAK.' WHERE provenance = 'generated' AND details LIKE 'Historical past hike generated from Wadi Shawkha Dam to Pool and Wadi exploring Hike - RAK%'`).run()
+    } catch (error) {
+      await db.prepare(`DELETE FROM community_meta WHERE key = 'shawkha_wrong_title_repair_v1'`).run()
+      throw error
+    }
+  }
   // The country list used to hold one 'Congo' entry; it has since been split
   // into DR Congo and Republic of the Congo. Rows saved under the old name are
   // renamed once to the entry it stood for, so nobody's nationality or trail
