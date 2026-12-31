@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
 import { isAdminUser } from '../admin'
-import { referencedImageKeys } from '../backup'
+import { BACKUP_PREFIX, referencedImageKeys } from '../backup'
 import type { AppContext } from '../env'
 
 export const storageStatsRoutes = new Hono<AppContext>()
@@ -174,5 +174,104 @@ storageStatsRoutes.get('/shawkha-title-repair', async (c) => {
     rightTrails: Number(rightTrails?.n ?? 0),
     rightTrips: Number(rightTrips?.n ?? 0),
     distinctTitles,
+  })
+})
+
+interface BackupTripShape {
+  id?: unknown
+  title?: unknown
+  trail_id?: unknown
+}
+interface BackupTrailShape {
+  id?: unknown
+  name?: unknown
+}
+
+/**
+ * GET /api/admin/shawkha-title-repair/backup-compare - compares the newest
+ * backup file in the site's file store with the live trails and trips. Reports
+ * every title that differs, by stable id, so the broader rename damage can be
+ * checked against production. Admin-only; returns only ids and titles.
+ */
+storageStatsRoutes.get('/shawkha-title-repair/backup-compare', async (c) => {
+  if (!isAdminUser(c.env, c.get('user'))) {
+    return c.json({ error: 'forbidden', message: 'Only an admin can view this diagnostic.' }, 403)
+  }
+  const files = c.env.FILES
+  if (!files) return c.json({ error: 'storage_missing', message: 'The file store is not attached.' }, 503)
+  const listed = await files.list({ prefix: BACKUP_PREFIX, limit: 200 })
+  const names = (listed.objects ?? [])
+    .map((object) => object.key)
+    .filter((key) => key.endsWith('.json'))
+    .sort()
+  const newestKey = names[names.length - 1]
+  if (!newestKey) return c.json({ error: 'no_backups', message: 'No backup file exists in the file store.' }, 404)
+  const object = await files.get(newestKey)
+  if (!object) return c.json({ error: 'not_found', message: 'Could not read the newest backup file.' }, 404)
+  let parsed: { createdAt?: unknown; counts?: Record<string, unknown>; tables?: { trails?: unknown; trips?: unknown } }
+  try {
+    parsed = JSON.parse(await object.text()) as typeof parsed
+  } catch {
+    return c.json({ error: 'invalid_backup', message: 'The newest backup file is not valid JSON.' }, 500)
+  }
+
+  const backupTrails = new Map<string, string>()
+  for (const row of (parsed.tables?.trails ?? []) as BackupTrailShape[]) {
+    if (typeof row?.id === 'string') backupTrails.set(row.id, String(row.name ?? ''))
+  }
+  const backupTrips = new Map<string, { title: string; trailId: string | null }>()
+  for (const row of (parsed.tables?.trips ?? []) as BackupTripShape[]) {
+    if (typeof row?.id === 'string') {
+      backupTrips.set(row.id, {
+        title: String(row.title ?? ''),
+        trailId: typeof row.trail_id === 'string' ? row.trail_id : null,
+      })
+    }
+  }
+
+  const db = c.get('db')
+  const liveTrails = (await db.prepare(`SELECT id, name FROM trails`).all<{ id: string; name: string }>()).results ?? []
+  const liveTrips = (
+    await db.prepare(`SELECT id, title, trail_id FROM trips`).all<{ id: string; title: string; trail_id: string | null }>()
+  ).results ?? []
+
+  const liveTrailIds = new Set<string>()
+  const trailChanges: { id: string; backupName: string; liveName: string | null }[] = []
+  for (const row of liveTrails) {
+    liveTrailIds.add(row.id)
+    const old = backupTrails.get(row.id)
+    if (old !== undefined && old !== (row.name ?? '')) {
+      trailChanges.push({ id: row.id, backupName: old, liveName: row.name ?? '' })
+    }
+  }
+  const removedTrailIds = [...backupTrails.keys()].filter((id) => !liveTrailIds.has(id)).sort()
+
+  const liveTripIds = new Set<string>()
+  const tripChanges: { id: string; trailId: string | null; backupTitle: string; liveTitle: string | null }[] = []
+  const shawkhaTrips: { id: string; trailId: string | null; backupTitle: string | null }[] = []
+  for (const row of liveTrips) {
+    liveTripIds.add(row.id)
+    const old = backupTrips.get(row.id)
+    if (old !== undefined && old.title !== (row.title ?? '')) {
+      tripChanges.push({ id: row.id, trailId: row.trail_id ?? null, backupTitle: old.title, liveTitle: row.title ?? '' })
+    }
+    if (row.title === RIGHT_TITLE) {
+      shawkhaTrips.push({ id: row.id, trailId: row.trail_id ?? null, backupTitle: old ? old.title : null })
+    }
+  }
+  const removedTripIds = [...backupTrips.keys()].filter((id) => !liveTripIds.has(id)).sort()
+  const newTripIds = liveTrips.map((row) => row.id).filter((id) => !backupTrips.has(id)).sort()
+
+  return c.json({
+    backupName: newestKey.split('/').pop() ?? newestKey,
+    backupCreatedAt: typeof parsed.createdAt === 'number' ? new Date(parsed.createdAt).toISOString() : null,
+    backupCounts: { trails: Number(parsed.counts?.trails ?? backupTrails.size), trips: Number(parsed.counts?.trips ?? backupTrips.size) },
+    liveCounts: { trails: liveTrails.length, trips: liveTrips.length },
+    trailChanges,
+    removedTrailIds,
+    tripChanges,
+    removedTripIds,
+    newTripIds,
+    shawkhaTrips,
   })
 })
