@@ -196,5 +196,7 @@ export const dayNumberIn = (ts: number, zone?: string | null) =>
   String(Number(new Date(ts).toLocaleDateString('en-US', { day: 'numeric', ...(zone ? { timeZone: zone } : {}) })))
 
 export function avatarUrl(hiker: { sub: string; avatarKey?: string | null }): string | null {
-  return hiker.avatarKey ? `/api/avatars/${encodeURIComponent(hiker.sub)}` : null
+  return hiker.avatarKey
+    ? `/api/avatars/${encodeURIComponent(hiker.sub)}?v=${hiker.avatarKey.split('/').at(-1) ?? ''}`
+    : null
 }

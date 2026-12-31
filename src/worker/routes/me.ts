@@ -956,6 +956,7 @@ avatars.get('/:sub', async (c) => {
     headers: {
       'Content-Type': object.httpMetadata?.contentType ?? 'image/jpeg',
       'Cache-Control': 'private, max-age=300',
+      'ETag': `"${row.avatar_key}"`,
       'X-Content-Type-Options': 'nosniff',
     },
   })
