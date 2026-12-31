@@ -2357,6 +2357,49 @@ async function runSchema(db: D1Database): Promise<void> {
       throw error
     }
   }
+  // The owner asked to put the 18 generated hikes that were titled 'Pending' in
+  // the backup back to 'Pending'. Only their title changes, only when the row
+  // still carries the Shawkha title. Claim-gated so it runs once.
+  const shawkhaPendingTitlesClaim = await db
+    .prepare(`INSERT OR IGNORE INTO community_meta (key, value) VALUES ('shawkha_pending_titles_v1', ?)`)
+    .bind(String(Date.now()))
+    .run()
+  if (Number(shawkhaPendingTitlesClaim.meta.changes ?? 0) > 0) {
+    const pendingIds: readonly string[] = [
+      'historical-past-2020-06-26',
+      'historical-past-2020-07-03',
+      'historical-past-2020-07-17',
+      'historical-past-2020-07-24',
+      'historical-past-2020-07-31',
+      'historical-past-2021-04-02',
+      'historical-past-2024-09-01',
+      'historical-past-2024-12-29',
+      'historical-past-2025-01-19',
+      'historical-past-2025-01-26',
+      'historical-past-2025-07-13',
+      'historical-past-2025-07-20',
+      'historical-past-2025-07-27',
+      'historical-past-2025-08-03',
+      'historical-past-2025-08-10',
+      'historical-past-2025-08-17',
+      'historical-past-2025-12-21',
+      'historical-past-2025-12-28',
+    ]
+    try {
+      let renamed = 0
+      for (const tripId of pendingIds) {
+        const result = await db
+          .prepare(`UPDATE trips SET title = 'Pending', updated_at = ? WHERE id = ? AND title = 'Wadi Shawkha Dam Hike - RAK'`)
+          .bind(Date.now(), tripId)
+          .run()
+        renamed += Number(result.meta?.changes ?? 0)
+      }
+      console.log(`[shawkha-pending-titles] trips renamed to Pending: ${renamed}`)
+    } catch (error) {
+      await db.prepare(`DELETE FROM community_meta WHERE key = 'shawkha_pending_titles_v1'`).run()
+      throw error
+    }
+  }
   // The country list used to hold one 'Congo' entry; it has since been split
   // into DR Congo and Republic of the Congo. Rows saved under the old name are
   // renamed once to the entry it stood for, so nobody's nationality or trail
