@@ -175,29 +175,44 @@ export function Avatar({
   className?: string
 }) {
   const [broken, setBroken] = useState(false)
+  const [loaded, setLoaded] = useState(false)
   useEffect(() => setBroken(false), [src])
+  useEffect(() => setLoaded(false), [src])
   const style = { width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.36)) }
-  if (src && !broken) {
+  if (!src || broken) {
     return (
-      <img
-        src={src}
-        alt=""
-        onError={() => setBroken(true)}
-        loading="lazy"
-        decoding="async"
-        className={cx('round shrink-0 rounded-full object-cover', className)}
-        style={style}
-      />
+      <span
+        className={cx('round grid shrink-0 place-items-center rounded-full font-semibold text-white', className)}
+        style={{ ...style, background: `linear-gradient(135deg, hsl(${hue} 60% 62%), hsl(${hue + 35} 60% 48%))` }}
+        aria-hidden
+      >
+        {initials(name)}
+      </span>
+    )
+  }
+  if (!loaded) {
+    // Show initials/gradient placeholder while the image loads.
+    return (
+      <span
+        className={cx('round grid shrink-0 place-items-center rounded-full font-semibold text-white', className)}
+        style={{ ...style, background: `linear-gradient(135deg, hsl(${hue} 60% 62%), hsl(${hue + 35} 60% 48%))` }}
+        aria-hidden
+      >
+        {initials(name)}
+      </span>
     )
   }
   return (
-    <span
-      className={cx('round grid shrink-0 place-items-center rounded-full font-semibold text-white', className)}
-      style={{ ...style, background: `linear-gradient(135deg, hsl(${hue} 60% 62%), hsl(${hue + 35} 60% 48%))` }}
-      aria-hidden
-    >
-      {initials(name)}
-    </span>
+    <img
+      src={src}
+      alt=""
+      onError={() => setBroken(true)}
+      onLoad={() => setLoaded(true)}
+      loading="lazy"
+      decoding="async"
+      className={cx('round shrink-0 rounded-full object-cover', className)}
+      style={{ ...style, opacity: 1, transition: 'opacity 200ms ease-out' }}
+    />
   )
 }
 
