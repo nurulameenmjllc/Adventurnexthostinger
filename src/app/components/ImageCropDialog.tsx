@@ -167,7 +167,10 @@ export function ImageCropDialog({
     const mime = outputFormat === 'webp' ? 'image/webp' : 'image/jpeg'
     const ext = outputFormat === 'webp' ? 'webp' : 'jpg'
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, outputQuality))
-    if (!blob) return
+    if (!blob) {
+      // If canvas encoding fails, the image may be corrupt or unsupported
+      return
+    }
     onConfirm(new File([blob], `profile-photo.${ext}`, { type: mime }))
   }
 
@@ -228,7 +231,7 @@ export function ImageCropDialog({
             />
             {loadError ? (
               <div className="absolute inset-0 grid place-items-center bg-raised p-4 text-center text-[12.5px] text-muted">
-                This photo couldn't be loaded. Close this and pick a different photo.
+                This file is not a valid image or is corrupt. Close this dialog and pick a different photo.
               </div>
             ) : (
               imgSize.w === 0 && (

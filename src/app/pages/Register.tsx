@@ -64,6 +64,25 @@ export function Register() {
   const { data: publishedForm } = useRegistrationForm()
   const formConfig = publishedForm ?? DEFAULT_REGISTRATION_FORM
   const toast = useToast()
+
+  const AVATAR_MAX_BYTES = 4 * 1024 * 1024
+  const AVATAR_ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+
+  function validateAvatarFile(file: File): boolean {
+    if (!AVATAR_ALLOWED_TYPES.includes(file.type)) {
+      toast('Choose a PNG, JPEG, WebP or GIF image.', 'danger')
+      return false
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      toast('Photos are limited to 4 MB.', 'danger')
+      return false
+    }
+    if (file.size === 0) {
+      toast('The file appears to be empty.', 'danger')
+      return false
+    }
+    return true
+  }
   const navigate = useNavigate()
   const client = useQueryClient()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -282,7 +301,7 @@ export function Register() {
                   <Camera /> {photo ? 'Replace photo' : 'Upload photo'}
                 </Button>
                 {!photo && me.capabilities.files && field.required && <p className="mt-2 text-[12px] text-danger">Profile Photo Required</p>}
-                <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) upload.mutate(file); e.target.value = '' }} />
+                <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) { if (!validateAvatarFile(file)) { e.target.value = ''; return } upload.mutate(file) } e.target.value = '' }} />
               </div>
             </div>
           </div>

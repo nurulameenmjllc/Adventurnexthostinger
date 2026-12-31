@@ -289,6 +289,25 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
   const { data: site } = useSiteContent()
   const location = useLocation()
   const toast = useToast()
+
+  const AVATAR_MAX_BYTES = 4 * 1024 * 1024
+  const AVATAR_ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+
+  function validateAvatarFile(file: File): boolean {
+    if (!AVATAR_ALLOWED_TYPES.includes(file.type)) {
+      toast('Choose a PNG, JPEG, WebP or GIF image.', 'danger')
+      return false
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      toast('Photos are limited to 4 MB.', 'danger')
+      return false
+    }
+    if (file.size === 0) {
+      toast('The file appears to be empty.', 'danger')
+      return false
+    }
+    return true
+  }
   const client = useQueryClient()
   const fileInput = useRef<HTMLInputElement>(null)
   const [form, setForm] = useState<ProfileForm | null>(null)
@@ -996,6 +1015,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
               setIsDragging(false)
               const file = e.dataTransfer?.files?.[0]
               if (file && me.capabilities.files) {
+                if (!validateAvatarFile(file)) return
                 setAvatarEdit({ src: URL.createObjectURL(file), name: file.name, revoke: true })
               }
             }}
@@ -1032,7 +1052,10 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0]
-                  if (file) setAvatarEdit({ src: URL.createObjectURL(file), name: file.name, revoke: true })
+                  if (file) {
+                    if (!validateAvatarFile(file)) { e.target.value = ''; return }
+                    setAvatarEdit({ src: URL.createObjectURL(file), name: file.name, revoke: true })
+                  }
                   e.target.value = ''
                 }}
               />

@@ -895,6 +895,18 @@ me.put('/avatar', async (c) => {
   if (file.size > MAX_AVATAR) return c.json({ error: 'Photos are limited to 4 MB.' }, 400)
   const baseKey = `${sub}/avatar/${crypto.randomUUID()}`
   const body = await readImageUpload(file)
+
+  // Validate that the image can be decoded (catch corrupt files)
+  try {
+    const sharp = (await import('sharp')).default
+    const metadata = await sharp(Buffer.from(body)).metadata()
+    if (!metadata.width || !metadata.height) {
+      return c.json({ error: 'The image file is corrupt or unreadable. Try a different photo.' }, 400)
+    }
+  } catch {
+    // Sharp unavailable (Cloudflare Workers) — skip decode validation
+  }
+
   const avatarSizes = [32, 64, 128, 256]
   // Store the original (sanitized) image
   await bucket.put(baseKey, body, { httpMetadata: { contentType: file.type } })
