@@ -2246,6 +2246,117 @@ async function runSchema(db: D1Database): Promise<void> {
       throw error
     }
   }
+  // Cross-check against the newest production backup (2026-12-31T08:25:06Z):
+  // 74 historical hikes still carried the Shawkha title while the backup held
+  // their real trail names. Restore them by stable trip id. Rows whose backup
+  // title was only the placeholder 'Pending' (or the test typo '...RAKwerw')
+  // are left as the clean name. Claim-gated so it runs once.
+  const shawkhaOriginalTitlesV2Claim = await db
+    .prepare(`INSERT OR IGNORE INTO community_meta (key, value) VALUES ('shawkha_restore_original_titles_v2', ?)`)
+    .bind(String(Date.now()))
+    .run()
+  if (Number(shawkhaOriginalTitlesV2Claim.meta.changes ?? 0) > 0) {
+    const originalTitlesV2: ReadonlyArray<readonly [string, string]> = [
+      ['historical-past-2021-02-12', 'Wadi Al Hina - Dahir - Fujairah'],
+      ['historical-past-2021-02-26', 'Wadi Abadilah - Fujairah'],
+      ['historical-past-2021-03-05', 'Hatta Wadi Hub - Hatta Sign Summit Hike'],
+      ['historical-past-2021-03-26', 'Wadi Ghub - The Spectrum - Fujairah'],
+      ['historical-past-2021-04-09', 'Wadi Al Fara - Al Ghail - Fujairah'],
+      ['historical-past-2021-04-23', 'Fossil Rock - Iftar at Summit Hike'],
+      ['historical-past-2021-04-30', 'Al Aqah Ascent - Dibba Al Fujairah'],
+      ['historical-past-2021-05-07', 'Wadi Shawkha - Ras Al Khaimah'],
+      ['historical-past-2021-05-14', 'Jabal Al Bayd Hike - Masfout - Hatta'],
+      ['historical-past-2021-05-21', 'Al Rabi Hike'],
+      ['historical-past-2021-05-28', 'Al Tawyeen - Fujairah'],
+      ['historical-past-2021-06-04', 'Wadi Kub - RAS/FUJ'],
+      ['historical-past-2021-06-11', 'Wadi Maydaq - Fujairah'],
+      ['historical-past-2021-06-18', 'Hebs Stairs Hike - RAK'],
+      ['historical-past-2021-06-25', 'Yibir Caves Hike - Fujairah'],
+      ['historical-past-2021-07-02', 'Al Rams - Qurm - RAK'],
+      ['historical-past-2021-07-09', 'Wadi Tariqat Jad Hike - Dahir- Fujairah'],
+      ['historical-past-2021-07-16', 'Wadi Tayyibah Hike - Fujairah'],
+      ['historical-past-2021-07-23', 'Riyamah Hike - Fujairah'],
+      ['historical-past-2021-07-30', 'Spectrum - Wadi Ghub - Rainbow Trail'],
+      ['historical-past-2021-08-20', 'Masfout - Hatta Road'],
+      ['historical-past-2021-09-03', 'Wadi Minha (Lahzoom) - Kadra - RAK'],
+      ['historical-past-2021-10-01', 'Wadi Al Rabka Hike (Explor) - Munay - RAK'],
+      ['historical-past-2021-10-08', 'Wadi Al Rumani - Bulaydah - Fujairah'],
+      ['historical-past-2021-10-29', 'Sheri Village Hike - Wadi Naqab'],
+      ['historical-past-2022-05-22', 'Al Baha - Khulaybīyah - Masafi'],
+      ['historical-past-2022-09-04', 'Jabal Salhal - 605 - Summit - Wadi Dhaftah - RAK'],
+      ['historical-past-2022-09-11', 'Dahir - Tawi Al Haytha - Fuajirah'],
+      ['historical-past-2022-12-25', 'Mutaridah - Wadi Kub extended exploration'],
+      ['historical-past-2023-01-01', 'Lūlayyah - SECRET BEACH - KHORFAKKAN'],
+      ['historical-past-2023-01-08', 'Tawi al haytha - Dahir'],
+      ['historical-past-2023-01-15', 'Wadi Shah Parking - Lehsa - Musaibat Village - Shah summit - Hidden Oasis'],
+      ['historical-past-2023-01-22', 'Jais sledder to Lithyay Village to Highlander summit'],
+      ['historical-past-2023-05-14', 'Wadi Naqat Hike - Haqeel - Highlander trail'],
+      ['historical-past-2023-06-25', 'Wadi Daynah - Modayna Dam Hike'],
+      ['historical-past-2023-07-02', 'Jabal Qamr - ‘Ayīm'],
+      ['historical-past-2023-10-15', 'Jabal Sharab Summit - Filli side - Saabah - RAK - UAE'],
+      ['historical-past-2023-12-17', 'Jebel Qaada Summit Hike - Via Ghail Village - RAK'],
+      ['historical-past-2024-01-07', 'Muraytah - Al Ghayl - RAK - SOLO HIKE'],
+      ['historical-past-2024-01-14', 'Jebel Jais 7 Villages Hike'],
+      ['historical-past-2024-02-04', 'Jabal Al Qumr - North Summit - Adhan - ‘Ayīm'],
+      ['historical-past-2024-03-24', 'Al Rabi Peak from Rafā‘ - Khorfakkan - Sharjah'],
+      ['historical-past-2024-06-16', 'Wadi Kub Dam Hike - RAK - Khabākhib'],
+      ['historical-past-2024-07-28', 'Jabal Ghumayla Summit Hike - RAK - Exploration - Ayīm - Adhan'],
+      ['historical-past-2024-08-04', 'Suhaila Dam Hike - Hatta'],
+      ['historical-past-2024-08-11', 'Wadi Masfout Hike - Ajman (Hatta Side)'],
+      ['historical-past-2024-08-18', 'Al Suhub Peak Summit Hike - Khorfakkan - Sharjah'],
+      ['historical-past-2024-09-08', 'The Copper Hike - RAK'],
+      ['historical-past-2024-09-15', 'Wadi Al Lyat - Daynah - RAK'],
+      ['historical-past-2024-09-29', 'Jabal Daftah - Sharjah'],
+      ['historical-past-2024-11-03', 'Hatta Black Trail'],
+      ['historical-past-2024-11-17', 'Highlander Fujairah Lyra -2024'],
+      ['historical-past-2024-12-08', 'Ghaf summit from - Jais Sledder to Lithyay Village - Dafalas'],
+      ['historical-past-2025-01-05', 'Ain Al Sheria Extended hike'],
+      ['historical-past-2025-01-12', 'Adventur Next - Hatta Yaazar Suhayla Loop Trail'],
+      ['historical-past-2025-02-02', 'Hidden Oasis - RAK - Hike'],
+      ['historical-past-2025-02-09', 'Wal Al Lyat - RAK'],
+      ['historical-past-2025-04-13', 'Jabel Raham Summit Hike - Wadi Saham'],
+      ['historical-past-2025-05-04', 'Waeeb Al Henna Dahir'],
+      ['historical-past-2025-05-11', 'Wadi Al Milh - Khulaybīyah - Fujairah'],
+      ['historical-past-2025-05-18', 'Wadi Shawkha Hike - Sharīyah'],
+      ['historical-past-2025-05-25', 'Kholaiban Dam Hike - Masfout - Ajman'],
+      ['historical-past-2025-06-01', 'Jabel Qimah Summit Hike - Hatta'],
+      ['historical-past-2025-06-08', 'Mushrif Park Hiking Trail - Dubai'],
+      ['historical-past-2025-06-15', 'Jabel Sharab Peak Summit - Modayana - RAK'],
+      ['historical-past-2025-06-22', 'Wadi Tuwa Dam Hike - RAK'],
+      ['historical-past-2025-06-29', 'Jabel Abyad Summit Hike - Masfout - Ajman'],
+      ['historical-past-2025-07-06', 'Samar Trail - Lower Jabel Jais'],
+      ['historical-past-2025-08-24', 'Wadi Borak Hike - Shawkha RAK'],
+      ['historical-past-2025-08-31', 'Wadi Al Qor Hike'],
+      ['historical-past-2025-09-28', 'Wadi Umm Al Ghaff - Huwaylat - RAK'],
+      ['historical-past-2025-10-05', 'Wadi Shawakha Classic Trail - RAK'],
+      ['historical-past-2025-10-12', 'Hatta Sign extended Hike till Orax Farm'],
+      ['historical-past-2025-10-19', 'Wadi Shah Peak Summit Hike - Musaibat Village to Wadi Lehsa - RAK'],
+    ]
+    try {
+      let restored = 0
+      for (const [tripId, title] of originalTitlesV2) {
+        const result = await db
+          .prepare(
+            `UPDATE trips
+             SET title = ?,
+                 details = CASE
+                   WHEN details = 'Historical past hike generated from Wadi Shawkha Dam Hike - RAK.'
+                   THEN 'Historical past hike generated from ' || ? || '.'
+                   ELSE details
+                 END,
+                 updated_at = ?
+             WHERE id = ? AND title = 'Wadi Shawkha Dam Hike - RAK'`,
+          )
+          .bind(title, title, Date.now(), tripId)
+          .run()
+        restored += Number(result.meta?.changes ?? 0)
+      }
+      console.log(`[shawkha-original-title-restore-v2] trips restored: ${restored}`)
+    } catch (error) {
+      await db.prepare(`DELETE FROM community_meta WHERE key = 'shawkha_restore_original_titles_v2'`).run()
+      throw error
+    }
+  }
   // The country list used to hold one 'Congo' entry; it has since been split
   // into DR Congo and Republic of the Congo. Rows saved under the old name are
   // renamed once to the entry it stood for, so nobody's nationality or trail
