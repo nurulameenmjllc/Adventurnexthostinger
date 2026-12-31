@@ -465,6 +465,7 @@ export interface HikerWithStats extends Hiker {
 export interface Trail {
   id: string
   createdBy: string
+  creator: HikerRef | null
   name: string
   region: string
   country: string | null

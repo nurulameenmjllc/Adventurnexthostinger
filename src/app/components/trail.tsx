@@ -2,8 +2,9 @@ import { CalendarDays, Clock, MapPin, Route, Star, TrendingUp } from 'lucide-rea
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
+import { Avatar } from './ui'
 import { cx } from '../lib/cx'
-import { count, dayNumberIn, duration, km, metres, monthShortIn, timeOfDay, weekdayShortIn } from '../lib/format'
+import { avatarUrl, count, dayNumberIn, duration, km, metres, monthShortIn, timeOfDay, weekdayShortIn } from '../lib/format'
 import { DIFFICULTY_LABEL, FOUR_BY_FOUR_LABEL, TRAIL_MARKING_LABEL, TRAIL_TYPE_LABEL, type Difficulty, type Trail, type Under18Policy } from '../../shared/types'
 
 // Imported trails often have a name and region but no measured distance or
@@ -318,6 +319,12 @@ export function TrailCard({ trail, to }: { trail: Trail; to?: string }) {
           <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-muted">
             <CalendarDays className="size-3.5" /> {NO_ROUTE_LABEL}
           </p>
+        )}
+        {trail.creator && (
+          <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-muted">
+            <Avatar name={trail.creator.name} hue={trail.creator.hue} src={avatarUrl(trail.creator, 32) ?? trail.creator.picture} size={16} />
+            <span className="truncate">{trail.creator.name}</span>
+          </div>
         )}
         <div className="metric mt-auto flex items-center justify-between border-t border-line pt-2.5 text-[10.5px] uppercase tracking-[0.06em] text-faint">
           <span>

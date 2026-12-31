@@ -2763,6 +2763,9 @@ export function mapTrail(r: Row) {
     hikers: Number(r.hiker_count ?? 0),
     upcoming: Number(r.upcoming_count ?? 0),
     avgRating: r.avg_rating === null || r.avg_rating === undefined ? null : Math.round(Number(r.avg_rating) * 10) / 10,
+    creator: r.creator_name
+      ? { sub: r.created_by as string, name: r.creator_name as string, hue: Number(r.creator_hue ?? 140), avatarKey: (r.creator_avatar_key as string | null) ?? null, picture: (r.creator_picture as string | null) ?? null }
+      : null,
   }
 }
 
@@ -3342,8 +3345,10 @@ export const TRAIL_SELECT = `
     COALESCE(lc.log_count, 0) AS log_count,
     COALESCE(lc.hiker_count, 0) AS hiker_count,
     COALESCE(uc.upcoming_count, 0) AS upcoming_count,
-    lc.avg_rating
+    lc.avg_rating,
+    h.name AS creator_name, h.hue AS creator_hue, h.avatar_key AS creator_avatar_key, h.picture AS creator_picture
   FROM trails t
+  LEFT JOIN hikers h ON h.sub = t.created_by
   LEFT JOIN (
     SELECT trail_id,
            COUNT(*) AS log_count,
