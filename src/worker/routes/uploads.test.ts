@@ -269,7 +269,8 @@ describe('avatar', () => {
       .avatar_key
 
     expect(secondKey).not.toBe(firstKey)
-    expect(files.objects.has(firstKey)).toBe(false)
+    // Previous avatar is kept for 24h so the user can undo.
+    expect(files.objects.has(firstKey)).toBe(true)
     expect(files.objects.get(secondKey)).toBe('image/webp')
   })
 })

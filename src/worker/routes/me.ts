@@ -942,7 +942,7 @@ me.put('/avatar', async (c) => {
   }
   // Keep the previous avatar for 24 hours so the user can undo.
   const prevKey = existing.avatar_key
-  const expiresAt = prevKey ? now() + 24 * 60 * 60 : null
+  const expiresAt = prevKey ? now() + 24 * 60 * 60 * 1000 : null
   await db.prepare(`UPDATE hikers SET avatar_key = ?, previous_avatar_key = ?, previous_avatar_expires_at = ?, updated_at = ? WHERE sub = ?`).bind(baseKey, prevKey, expiresAt, now(), sub).run()
   // Delete old previous avatar if it exists and is expired
   if (existing.previous_avatar_key && existing.previous_avatar_expires_at && existing.previous_avatar_expires_at < now()) {
@@ -954,7 +954,6 @@ me.put('/avatar', async (c) => {
   }
   // Do NOT delete the current avatar yet — keep it as previous for undo.
   return privateJson(c, { ok: true, canUndo: Boolean(prevKey) })
-  return privateJson(c, { ok: true })
 })
 
 me.post('/avatar/undo', async (c) => {

@@ -1056,7 +1056,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
                     <Trash2 /> Remove
                   </Button>
                 )}
-                {me.hiker.previousAvatarKey && me.hiker.previousAvatarExpiresAt && me.hiker.previousAvatarExpiresAt > Date.now() / 1000 && (
+                {me.hiker.previousAvatarKey && me.hiker.previousAvatarExpiresAt && me.hiker.previousAvatarExpiresAt > Date.now() && (
                   <Button size="sm" variant="ghost" disabled={undo.isPending} loading={undo.isPending} onClick={() => undo.mutate()}>
                     ↶ Undo last change
                   </Button>
