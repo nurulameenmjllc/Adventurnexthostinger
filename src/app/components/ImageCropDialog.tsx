@@ -86,6 +86,20 @@ export function ImageCropDialog({
     return () => ro.disconnect()
   }, [zoom, imgSize.w, imgSize.h, clamp])
 
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [])
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !busy) onCancel()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [busy, onCancel])
+
   function onImageLoad() {
     const img = imgRef.current
     if (!img || !img.naturalWidth) return
@@ -291,7 +305,7 @@ export function ImageCropDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="w-full max-w-[720px] rounded-t-card border border-line bg-surface shadow-dialog sm:rounded-card">
+      <div className="w-full max-w-[720px] max-h-[90vh] overflow-y-auto rounded-t-card border border-line bg-surface shadow-dialog sm:rounded-card">
         <div className="border-b border-line px-4 py-3 sm:px-5">
           <h3 className="text-[15px] font-semibold">{title}</h3>
           <p className="mt-0.5 text-[12.5px] text-muted">{subtitle}</p>
@@ -320,6 +334,7 @@ export function ImageCropDialog({
             className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-tile bg-raised touch-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
             style={{ aspectRatio: `${aspect.value}` }}
             tabIndex={0}
+            autoFocus
             role="application"
             aria-label="Photo crop area. Use arrow keys to pan, plus and minus to zoom, Enter to confirm, Escape to cancel."
             onPointerDown={onPointerDown}
