@@ -2201,6 +2201,51 @@ async function runSchema(db: D1Database): Promise<void> {
       throw error
     }
   }
+  // The trail rename cascaded through realignGeneratedTitles and replaced the
+  // titles of historical hikes that stood in for OTHER trails. The pre-incident
+  // production backup (2026-12-12) holds their original titles keyed by stable
+  // trip id. Restore those titles only where the row still carries the Shawkha
+  // name. The test-renamed variants of the Shawkha name itself are left as the
+  // clean name, so only genuinely different hikes are listed here.
+  const shawkhaOriginalTitlesClaim = await db
+    .prepare(`INSERT OR IGNORE INTO community_meta (key, value) VALUES ('shawkha_restore_original_titles_v1', ?)`)
+    .bind(String(Date.now()))
+    .run()
+  if (Number(shawkhaOriginalTitlesClaim.meta.changes ?? 0) > 0) {
+    const originalTitles: ReadonlyArray<readonly [string, string]> = [
+      ['historical-past-2020-02-14', 'Hidden Oasis - Wadi Lehsa - Hike - Ras Al Kheimah'],
+      ['historical-past-2020-03-13', 'Al Rabi Tower - khorfakkan - Sharjah'],
+      ['historical-past-2020-09-11', 'Fossil Rock - Hike - Meliha Sharjah'],
+      ['historical-past-2020-10-09', 'Fossil Rock - Hike - Meliha Sharjah'],
+      ['historical-past-2024-08-25', 'Samar Trail - Lower Segment Jabel Jais - RAK'],
+      ['historical-past-2026-08-09', 'Wadi As Siwefah Hike'],
+      ['historical-past-2026-11-22', 'Jabel Al Abyad Hike - Masfout - Ajman'],
+    ]
+    try {
+      let restored = 0
+      for (const [tripId, title] of originalTitles) {
+        const result = await db
+          .prepare(
+            `UPDATE trips
+             SET title = ?,
+                 details = CASE
+                   WHEN details = 'Historical past hike generated from Wadi Shawkha Dam Hike - RAK.'
+                   THEN 'Historical past hike generated from ' || ? || '.'
+                   ELSE details
+                 END,
+                 updated_at = ?
+             WHERE id = ? AND title = 'Wadi Shawkha Dam Hike - RAK'`,
+          )
+          .bind(title, title, Date.now(), tripId)
+          .run()
+        restored += Number(result.meta?.changes ?? 0)
+      }
+      console.log(`[shawkha-original-title-restore] trips restored: ${restored}`)
+    } catch (error) {
+      await db.prepare(`DELETE FROM community_meta WHERE key = 'shawkha_restore_original_titles_v1'`).run()
+      throw error
+    }
+  }
   // The country list used to hold one 'Congo' entry; it has since been split
   // into DR Congo and Republic of the Congo. Rows saved under the old name are
   // renamed once to the entry it stood for, so nobody's nationality or trail
