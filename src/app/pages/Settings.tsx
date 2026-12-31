@@ -316,6 +316,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
   const [taglineDraft, setTaglineDraft] = useState<string | null>(null)
   const [heroEdit, setHeroEdit] = useState<HeroEdit | null>(null)
   const [avatarEdit, setAvatarEdit] = useState<ImageEdit | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
   const whatsappTest = useMutation({
     mutationFn: sendWhatsAppTest,
     onSuccess: () => toast('Test alert sent — check the admin phone.'),
@@ -986,12 +987,28 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
           }}
           className="mt-3 rounded-card border border-line p-4 sm:p-5"
         >
-          <div className="flex flex-wrap items-center gap-4">
-            <Avatar name={me.hiker.name} hue={me.hiker.hue} src={photo} size={56} />
+          <div className="flex flex-wrap items-center gap-4"
+            onDragEnter={e => { e.preventDefault(); setIsDragging(true) }}
+            onDragOver={e => { e.preventDefault() }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={e => {
+              e.preventDefault()
+              setIsDragging(false)
+              const file = e.dataTransfer?.files?.[0]
+              if (file && me.capabilities.files) {
+                setAvatarEdit({ src: URL.createObjectURL(file), name: file.name, revoke: true })
+              }
+            }}
+          >
+            <Avatar name={me.hiker.name} hue={me.hiker.hue} src={photo} size={56} className={isDragging ? "ring-2 ring-accent ring-offset-2" : ""} />
             <div className="min-w-0 flex-1">
               <p className="text-[13.5px] font-medium">Profile photo</p>
               <p className="text-[12px] text-muted">
-                {me.capabilities.files ? 'A square photo works best. PNG, JPEG or WebP up to 4 MB.' : 'Photo uploads need R2 storage attached.'}
+                {isDragging
+                  ? 'Drop the image here to crop it.'
+                  : me.capabilities.files
+                    ? 'A square photo works best. PNG, JPEG or WebP up to 4 MB. You can also drag and drop an image here.'
+                    : 'Photo uploads need R2 storage attached.'}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button
