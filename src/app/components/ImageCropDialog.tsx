@@ -51,6 +51,13 @@ export function ImageCropDialog({
   const [aspect, setAspect] = useState(aspects[0])
   const [loadError, setLoadError] = useState(false)
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
+  const pointers = useRef<Map<number, { x: number; y: number }>>(new Map())
+  const gesture = useRef<{
+    initialDistance: number
+    initialZoom: number
+    initialOffset: { x: number; y: number }
+    initialCenter: { x: number; y: number }
+  } | null>(null)
   const rafRef = useRef<number | null>(null)
 
   const clamp = useCallback(
@@ -90,20 +97,78 @@ export function ImageCropDialog({
     setZoom(1)
   }
 
+  function pointerDistance(a: { x: number; y: number }, b: { x: number; y: number }) {
+    return Math.hypot(a.x - b.x, a.y - b.y)
+  }
+
+  function pointerCenter(a: { x: number; y: number }, b: { x: number; y: number }) {
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+  }
+
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (busy) return
-    drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y }
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+
+    if (pointers.current.size === 1) {
+      drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y }
+      gesture.current = null
+    } else if (pointers.current.size === 2) {
+      // Switch to pinch gesture
+      drag.current = null
+      const pts = Array.from(pointers.current.values())
+      const dist = pointerDistance(pts[0], pts[1])
+      const center = pointerCenter(pts[0], pts[1])
+      gesture.current = {
+        initialDistance: dist,
+        initialZoom: zoom,
+        initialOffset: { x: offset.x, y: offset.y },
+        initialCenter: center,
+      }
+    }
   }
+
   function onPointerMove(e: PointerEvent<HTMLDivElement>) {
-    if (!drag.current) return
-    setOffset(clamp(drag.current.ox + e.clientX - drag.current.x, drag.current.oy + e.clientY - drag.current.y))
+    if (busy) return
+    const prev = pointers.current.get(e.pointerId)
+    if (!prev) return
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+
+    if (pointers.current.size === 1 && drag.current) {
+      setOffset(clamp(drag.current.ox + e.clientX - drag.current.x, drag.current.oy + e.clientY - drag.current.y))
+    } else if (pointers.current.size === 2 && gesture.current) {
+      const pts = Array.from(pointers.current.values())
+      const dist = pointerDistance(pts[0], pts[1])
+      const center = pointerCenter(pts[0], pts[1])
+      const g = gesture.current
+      // Zoom based on distance change
+      const scale = dist / g.initialDistance
+      const newZoom = Math.min(3, Math.max(1, g.initialZoom * scale))
+      // Pan based on center movement
+      const dx = center.x - g.initialCenter.x
+      const dy = center.y - g.initialCenter.y
+      const newOffset = clamp(g.initialOffset.x + dx, g.initialOffset.y + dy, newZoom)
+      setZoom(newZoom)
+      setOffset(newOffset)
+    }
   }
+
   function onPointerUp(e: PointerEvent<HTMLDivElement>) {
-    drag.current = null
+    pointers.current.delete(e.pointerId)
     try {
       ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
     } catch {}
+
+    if (pointers.current.size === 0) {
+      drag.current = null
+      gesture.current = null
+    } else if (pointers.current.size === 1) {
+      // Transition from pinch to single drag
+      gesture.current = null
+      const remaining = Array.from(pointers.current.entries())[0]
+      const pt = remaining[1]
+      drag.current = { x: pt.x, y: pt.y, ox: offset.x, oy: offset.y }
+    }
   }
 
   function getCropRect() {
