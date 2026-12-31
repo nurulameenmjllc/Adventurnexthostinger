@@ -331,7 +331,9 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
   const savedRef = useRef(saved)
   savedRef.current = saved
   useEffect(() => {
-    if (draft) applyTheme(values)
+    // Always re-apply the current values: this also restores the saved palette
+    // when the admin discards a draft instead of keeping the unsaved preview.
+    applyTheme(values)
   }, [draft, values])
   useEffect(() => () => applyTheme(savedRef.current), [])
 
@@ -464,6 +466,9 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
             <Button variant="secondary">Secondary action</Button>
             <Button variant="ghost">Ghost link</Button>
             <Button variant="danger">Danger action</Button>
+          </div>
+          <div className="mt-3 rounded-control border border-line bg-surface-2 px-3 py-2 text-[12px] text-fg">
+            Supporting surface example <span className="text-muted">with general text</span>
           </div>
           <div className="mt-3 space-y-2">
             <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">Error message example</div>

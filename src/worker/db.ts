@@ -2430,6 +2430,38 @@ async function runSchema(db: D1Database): Promise<void> {
     savings_percent INTEGER NOT NULL,
     created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
   )`).run()
+  // THE ADVENTUR NEXT MOMENTS: editorial stories, celebrations and memories.
+  // An archive never deletes a row: archived and expired posts stay here for
+  // the historical archive. Photos live in FILES under keys starting moments/.
+  await db.prepare(`CREATE TABLE IF NOT EXISTS moments (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    cover_key TEXT,
+    photo_keys TEXT NOT NULL DEFAULT '[]',
+    external_url TEXT,
+    trip_id TEXT,
+    moment_date INTEGER,
+    publish_at INTEGER,
+    publish_end_at INTEGER,
+    featured_from INTEGER,
+    featured_until INTEGER,
+    homepage_featured INTEGER NOT NULL DEFAULT 0,
+    is_featured INTEGER NOT NULL DEFAULT 0,
+    moment_of_month INTEGER NOT NULL DEFAULT 0,
+    show_upcoming INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'draft',
+    published_at INTEGER,
+    archived_from TEXT,
+    archived_at INTEGER,
+    created_by TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`).run()
+  await db.prepare(`CREATE INDEX IF NOT EXISTS moments_status ON moments(status, publish_at)`).run()
+  await db.prepare(`CREATE INDEX IF NOT EXISTS moments_date ON moments(moment_date)`).run()
 }
 /** The Hall of Fame starts with the suggested categories and ladder. Each row
  *  is created once; a renamed title or a switched-off step stays as the admin

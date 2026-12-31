@@ -155,6 +155,30 @@ export const SITE_FIELDS: SiteField[] = [
     type: 'color',
     value: '#a83a2a',
   },
+  {
+    key: 'themeSecondary',
+    group: 'theme',
+    label: 'Secondary action colour',
+    hint: 'Background of secondary buttons such as Cancel and Back. The Alpine value keeps the built-in light and dark surfaces.',
+    type: 'color',
+    value: '#ffffff',
+  },
+  {
+    key: 'themeText',
+    group: 'theme',
+    label: 'General text colour',
+    hint: 'Main headings and body text across the site. The Alpine value keeps the built-in light and dark text colours.',
+    type: 'color',
+    value: '#313432',
+  },
+  {
+    key: 'themeSurface',
+    group: 'theme',
+    label: 'Supporting surface colour',
+    hint: 'Quiet panels, hover rows and raised blocks behind content. The Alpine value keeps the built-in light and dark surfaces.',
+    type: 'color',
+    value: '#e3eaea',
+  },
 
   // Homepage sections
   { key: 'adventuresTitle', group: 'home', label: 'Adventure types heading', type: 'text', value: 'Choose your adventure', maxLength: 90 },

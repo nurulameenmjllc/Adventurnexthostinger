@@ -9,6 +9,7 @@ import {
   Mountain,
   Settings2,
   ShieldCheck,
+  Sparkles,
   Users,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -19,6 +20,7 @@ import { AdminCarpoolPanel } from './AdminCarpoolPanel'
 import { AdminCommunityPanel } from '../components/AdminCommunityPanel'
 import { AdminMasterPanel } from '../components/AdminMasterPanel'
 import { AdminNewsPanel } from '../components/AdminNewsPanel'
+import { AdminMomentsPanel } from '../components/AdminMomentsPanel'
 import { AdminReviewsPanel } from '../components/AdminReviewsPanel'
 import { AdminStoragePanel } from '../components/AdminStoragePanel'
 import { Button, ConfirmDialog, PageHeader, useToast } from '../components/ui'
@@ -39,6 +41,7 @@ type TabKey =
   | 'members'
   | 'hikes'
   | 'community'
+  | 'moments'
   | 'requests'
   | 'reports'
   | 'system'
@@ -57,6 +60,7 @@ const TABS: TabDef[] = [
   { key: 'members', label: 'Members & Access', icon: Users },
   { key: 'hikes', label: 'Hikes & Activities', icon: Mountain },
   { key: 'community', label: 'Community & Safety', icon: ShieldCheck },
+  { key: 'moments', label: 'Moments & Celebrations', icon: Sparkles },
   { key: 'requests', label: 'Requests & Notifications', icon: Bell },
   { key: 'reports', label: 'Reports & Data', icon: BarChart3 },
   { key: 'system', label: 'System Settings', icon: Settings2, masterOnly: true },
@@ -375,6 +379,16 @@ export function AdminPanel() {
             ) : (
               <MasterOnlyNote>the safety review of open hike safety records is shown to the Master Admin.</MasterOnlyNote>
             )}
+          </div>
+        )
+      case 'moments':
+        return (
+          <div className="space-y-6">
+            <TabIntro
+              title="Moments & Celebrations"
+              description="Write and schedule The Adventur Next Moments for the homepage and the public Moments page. Only Admin and Master Admin roles can manage them."
+            />
+            <AdminMomentsPanel />
           </div>
         )
       case 'requests':

@@ -122,6 +122,7 @@ export const BACKUP_TABLES = [
   'rambler_organisers',
   'rambler_announcements',
   'rambler_photos',
+  'moments',
 ] as const
 
 export type BackupTable = (typeof BACKUP_TABLES)[number]
@@ -321,7 +322,9 @@ export async function referencedImageKeys(db: D1Database): Promise<string[]> {
        UNION SELECT object_key FROM gallery_photos WHERE object_key <> ''
        UNION SELECT object_key FROM trip_photos WHERE object_key <> ''
        UNION SELECT object_key FROM achievement_media WHERE object_key IS NOT NULL AND object_key <> ''
-       UNION SELECT object_key FROM rambler_photos WHERE object_key <> ''`,
+       UNION SELECT object_key FROM rambler_photos WHERE object_key <> ''
+       UNION SELECT cover_key FROM moments WHERE cover_key IS NOT NULL AND cover_key <> ''
+       UNION SELECT json_each.value AS key FROM moments, json_each(moments.photo_keys) WHERE json_each.value IS NOT NULL AND json_each.value <> ''`,
     )
     .all<{ key: string }>()
   const keys = new Set((rows.results ?? []).map((row) => row.key).filter((key) => Boolean(key)))
@@ -539,6 +542,17 @@ export function keysInBackup(backup: BackupFile): string[] {
   for (const row of backup.tables.trip_photos ?? []) add(row.object_key)
   for (const row of backup.tables.achievement_media ?? []) add(row.object_key)
   for (const row of backup.tables.rambler_photos ?? []) add(row.object_key)
+  for (const row of backup.tables.moments ?? []) {
+    add(row.cover_key)
+    if (typeof row.photo_keys === 'string') {
+      try {
+        const parsed = JSON.parse(row.photo_keys) as unknown
+        if (Array.isArray(parsed)) for (const key of parsed) add(key)
+      } catch {
+        // Ignore a malformed row: the record itself still restores.
+      }
+    }
+  }
   for (const row of backup.tables.site_settings ?? []) {
     if (typeof row.key === 'string' && BRAND_IMAGE_SETTINGS.has(row.key)) add(storedImageKey(row.value))
   }

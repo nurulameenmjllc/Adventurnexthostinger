@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Component, lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 
+import { BrandMark } from './components/Brand'
 import { Shell } from './components/Shell'
 import { Spinner, ToastProvider } from './components/ui'
 import { ApiError, useBrand, useMe, useSiteContent } from './lib/api'
@@ -56,6 +57,8 @@ const loaders = {
   adminRegistrationForm: () => import('./pages/AdminRegistrationForm').then((m) => ({ default: m.AdminRegistrationFormPage })),
   adminImportExport: () => import('./pages/ImportExportAdmin').then((m) => ({ default: m.ImportExportAdmin })),
   analyticsDashboard: () => import('./pages/AnalyticsDashboard').then((m) => ({ default: m.AnalyticsDashboard })),
+  moments: () => import('./pages/Moments').then((m) => ({ default: m.Moments })),
+  momentDetail: () => import('./pages/MomentDetail').then((m) => ({ default: m.MomentDetail })),
 } satisfies Record<string, PageLoader>
 
 /** Exact paths, plus the profile/detail pages whose chunks one loader serves. */
@@ -90,6 +93,7 @@ const ROUTE_LOADERS: Record<string, PageLoader> = {
   '/admin/import-export': loaders.adminImportExport,
   '/admin/analytics': loaders.analyticsDashboard,
   '/admin/registration-form': loaders.adminRegistrationForm,
+  '/moments': loaders.moments,
 }
 const PREFIX_LOADERS: [string, PageLoader][] = [
   ['/hikes/', loaders.trailDetail],
@@ -97,6 +101,7 @@ const PREFIX_LOADERS: [string, PageLoader][] = [
   ['/hikers/', loaders.hikerProfile],
   ['/discover/trails/', loaders.discoverTrailLink],
   ['/passport/shared/', loaders.publicPassport],
+  ['/moments/', loaders.momentDetail],
 ]
 
 function loaderFor(path: string): PageLoader | undefined {
@@ -143,6 +148,8 @@ const SafetyReview = page(loaders.safetyReview)
 const AdminRegistrationForm = page(loaders.adminRegistrationForm)
 const ImportExportAdmin = page(loaders.adminImportExport)
 const AnalyticsDashboard = page(loaders.analyticsDashboard)
+const Moments = page(loaders.moments)
+const MomentDetail = page(loaders.momentDetail)
 
 /**
  * Warms the chunk behind a link the moment the pointer, the keyboard focus or a
@@ -289,6 +296,35 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   }
 }
 
+/**
+ * Public frame for THE ADVENTUR NEXT MOMENTS. A visitor who is not signed in
+ * sees the same quiet brand header as the public welcome page, with no member
+ * navigation or member data calls.
+ */
+function PublicMomentsFrame() {
+  return (
+    <div className="min-h-screen bg-bg text-fg">
+      <header className="border-b border-line bg-bg">
+        <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-3 px-5 py-3.5 sm:px-8">
+          <Link to="/" className="flex items-center gap-2.5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <BrandMark size={34} slot="login" />
+            <span className="display text-[17px] font-semibold">Adventur Next</span>
+          </Link>
+          <Link
+            to="/signin"
+            className="inline-flex h-10 items-center rounded-control border border-line-strong bg-surface px-3.5 text-[13px] font-semibold text-fg transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            Member login
+          </Link>
+        </div>
+      </header>
+      <main>
+        <Outlet />
+      </main>
+    </div>
+  )
+}
+
 function Gate() {
   const me = useMe()
   const location = useLocation()
@@ -313,6 +349,20 @@ function Gate() {
       <div className="grid h-full place-items-center">
         <Spinner />
       </div>
+    )
+  }
+  // Public Moments: published stories open for visitors without a sign-in.
+  // Signed-in members keep the normal member Shell below.
+  const publicMoments = location.pathname === '/moments' || location.pathname.startsWith('/moments/')
+  if (publicMoments && !me.data?.user) {
+    return (
+      <Routes>
+        <Route element={<PublicMomentsFrame />}>
+          <Route path="/moments" element={<Moments />} />
+          <Route path="/moments/:id" element={<MomentDetail />} />
+          <Route path="/moments/*" element={<Navigate to="/moments" replace />} />
+        </Route>
+      </Routes>
     )
   }
   // A signed-in member has nothing to sign in to: the schedule is the front page.
@@ -387,6 +437,8 @@ function Gate() {
         <Route path="admin/registration-form" element={<AdminRegistrationForm />} />
         <Route path="admin/import-export" element={<ImportExportAdmin />} />
         <Route path="admin/analytics" element={<AnalyticsDashboard />} />
+        <Route path="moments" element={<Moments />} />
+        <Route path="moments/:id" element={<MomentDetail />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<NotFound />} />
       </Route>

@@ -2,6 +2,7 @@ import type { Context } from 'hono'
 
 import { GROUP } from '../shared/community'
 import { LANDING_DESCRIPTION, LANDING_TITLE } from '../shared/landing'
+import { MOMENT_TAGLINE } from '../shared/moments'
 import { pageAccess } from './access'
 import type { AppContext } from './env'
 
@@ -38,6 +39,7 @@ export const PUBLIC_PAGE_PATHS = [
   '/contact',
   '/terms',
   '/privacy',
+  '/moments',
 ] as const
 
 const SITE_TITLE = 'Adventur Next · a hiking community'
@@ -76,6 +78,10 @@ const PAGE_COPY: Record<string, { title: string; description: string; noIndex?: 
   '/contact': { title: 'Contact · Adventur Next', description: 'Get in touch with Adventur Next.' },
   '/terms': { title: 'Terms · Adventur Next', description: 'Legal terms and conditions for Adventur Next.' },
   '/privacy': { title: 'Privacy · Adventur Next', description: 'Privacy policy for Adventur Next.' },
+  '/moments': {
+    title: 'Moments · Adventur Next',
+    description: `The Adventur Next Moments — ${MOMENT_TAGLINE}`,
+  },
   // A way in, not a page to find: links on the wall and a profile prompt send
   // people here, so it answers with the shell instead of a 404.
   '/signin': {
@@ -317,6 +323,14 @@ async function pageMetaFor(c: Context<AppContext>, origin: string): Promise<Page
   if (id && path.startsWith('/hikes/')) {
     return trailMeta(c, id, `${origin}${path}`)
   }
+  if (id && path.startsWith('/moments/')) {
+    return {
+      title: 'A moment · Adventur Next',
+      description: MOMENT_TAGLINE,
+      canonical: `${origin}${path}`,
+      type: 'article',
+    }
+  }
   if (path === '/schedule') return scheduleMeta(c, origin)
 
   const copy = PAGE_COPY[path] ?? { title: SITE_TITLE, description: SITE_DESCRIPTION }
@@ -427,7 +441,15 @@ export async function servePage(c: Context<AppContext>) {
   // The root is the public welcome page; a signed-in member gets the member
   // Home there from the same shell. The other paths are the sign-in and reset
   // pages, parental approval, and shared passports.
-  const open = pathname === '/' || pathname === '/signin' || pathname === '/reset-password' || pathname === '/junior-approve' || pathname === '/junior-alternative-approve' || pathname.startsWith('/passport/shared/')
+  const open =
+    pathname === '/' ||
+    pathname === '/signin' ||
+    pathname === '/reset-password' ||
+    pathname === '/junior-approve' ||
+    pathname === '/junior-alternative-approve' ||
+    pathname.startsWith('/passport/shared/') ||
+    pathname === '/moments' ||
+    pathname.startsWith('/moments/')
   if (!open) {
     const { status } = await pageAccess(c.env, c.req.raw, pathname)
     if (status === 'sign_in') {

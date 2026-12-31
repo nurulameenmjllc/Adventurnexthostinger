@@ -22,6 +22,7 @@ import { DateBlock, DifficultyChip, MountainScene, TrailCard, Under18Chip } from
 import { Card, EmptyState, Skeleton } from '../components/ui'
 import { KitChecklist } from '../components/WeatherWidget'
 import { HomeNewsSidebar } from '../components/HomeNewsSidebar'
+import { HomeMoments } from '../components/HomeMoments'
 import { useHallHome, useBrand, useHome, useMe, useGallery, usePhotoMonthHome, useSiteContent } from '../lib/api'
 import { cx } from '../lib/cx'
 import { count, formatDateDMY, fullDateIn, km, timeOfDayIn, untilLabel } from '../lib/format'
@@ -356,6 +357,9 @@ export function Home() {
       </section>
 
       <div className="mx-auto max-w-[1120px] px-5 sm:px-8">
+        {/* THE ADVENTUR NEXT MOMENTS — editorial section after the hero */}
+        <HomeMoments />
+
         {/* What we do */}
         <section className="mt-12">
           <Eyebrow>What we do</Eyebrow>

@@ -46,6 +46,7 @@ function publicApp() {
   app.get('/schedule/:id', servePage)
   // The real worker also registers the trail detail route (index.ts).
   app.get('/hikes/:id', servePage)
+  app.get('/moments/:id', servePage)
   app.get('/achievements/:id', servePage)
   app.get('/admin/site', servePage)
   return app
@@ -289,6 +290,17 @@ describe('a signed-out request', () => {
     const response = await publicApp().request(`${PUBLIC_ORIGIN}/hikes/trail-1`, {}, env(db))
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toBe('/signin?returnTo=%2Fhikes%2Ftrail-1')
+  })
+
+  it('opens the Moments list and story pages without a sign-in', async () => {
+    const db = await seeded()
+    for (const path of ['/moments', '/moments/story-1']) {
+      const response = await publicApp().request(`${PUBLIC_ORIGIN}${path}`, {}, env(db))
+      expect(response.status).toBe(200)
+      expect(response.headers.get('location')).toBeNull()
+      expect(response.headers.get('content-type')).toContain('text/html')
+      expect(await response.text()).toContain('<div id="root"></div>')
+    }
   })
 })
 

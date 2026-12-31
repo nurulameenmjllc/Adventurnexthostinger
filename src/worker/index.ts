@@ -28,6 +28,7 @@ import { logRepairRoutes } from './log-repair'
 import { leaderRoutes } from './routes/leader'
 import { hallRoutes } from './routes/hall'
 import { photoMonth } from './routes/photo-month'
+import { momentsAdmin, momentsPublic } from './routes/moments'
 import { describeError, environmentFor, logServerError, reportError } from './monitoring'
 import { BUILD_SHA, BUILD_TIME } from '../shared/build-info'
 import { PUBLIC_PAGE_PATHS, servePage, serveLlmsTxt, serveRobots, serveShellNotFound, serveSitemap } from './public-seo'
@@ -124,6 +125,7 @@ app.get('/admin/registration-form', servePage)
 // so its address must serve the shell like the other admin pages.
 app.get('/admin/dashboard', servePage)
 app.get('/admin/safety-review', servePage)
+app.get('/moments/:id', servePage)
 // The achievements wall and a profile prompt send a visitor here, so it is a
 // page of the shell, not a missing path. It stays out of the sitemap.
 app.get('/signin', servePage)
@@ -200,6 +202,10 @@ app.get('/api/health', async (c) => {
 app.use('/api/*', changeAlerts())
 
 app.route('/api/reviews', reviews)
+// THE ADVENTUR NEXT MOMENTS public reads: published posts only, no sign-in
+// gate beyond the site's own page rules. Admin management lives under the
+// authenticated /api router below.
+app.route('/api/moments', momentsPublic)
 app.route('/api/site-content', siteContent)
 // Members only: the published registration form stays readable so a member
 // with an open registration can finish it; the admin sub-router below
@@ -447,6 +453,7 @@ api.route('/carpool', carpool)
 api.route('/hall', hallRoutes)
 api.route('/leader', leaderRoutes)
 api.route('/photo-month', photoMonth)
+api.route('/moments', momentsAdmin)
 api.route('/rss-feeds', rssFeeds)
 api.route('/hikers', hikers)
 api.route('/analytics', analytics)

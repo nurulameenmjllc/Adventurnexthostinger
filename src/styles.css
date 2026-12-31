@@ -39,6 +39,9 @@
   --color-cta: #da6f4d;
   --color-cta-2: #cc6747;
   --color-cta-ink: #221803;
+  /* Secondary actions sit on a quiet surface with a strong border. */
+  --color-secondary: #ffffff;
+  --color-secondary-2: #e3eaea;
   --color-sand: #e9a23b;
   /* Greens as text sat at 4.06:1 on their soft chips. #256b58 passes
      everywhere in light: 6.32:1 white, 5.21:1 soft, 5.60:1 bg. */
@@ -89,6 +92,8 @@
     --color-cta: #da6f4d;
     --color-cta-2: #cc6747;
     --color-cta-ink: #221803;
+    --color-secondary: #0b2b38;
+    --color-secondary-2: #123543;
     --color-sand: #e9a23b;
     /* Brighter so green text clears 6:1 on dark surfaces (was 6.85:1;
        #7fd1b8 gives 8.27:1 surface, 8.01:1 soft). */
