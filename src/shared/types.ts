@@ -379,6 +379,8 @@ export interface HikerRef {
   name: string
   hue: number
   avatarKey: string | null
+  previousAvatarKey: string | null
+  previousAvatarExpiresAt: number | null
   picture: string | null
   dateOfBirth?: string | null
   /** Junior status for the Jr. display suffix; absent on older payloads. */

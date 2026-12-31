@@ -1262,6 +1262,8 @@ const HIKER_ALTERS = [
   // Meta requires opt-in before a business messages someone on WhatsApp.
   `ALTER TABLE hikers ADD COLUMN whatsapp_opt_in INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE hikers ADD COLUMN emergency_relation TEXT`,
+  `ALTER TABLE hikers ADD COLUMN previous_avatar_key TEXT`,
+  `ALTER TABLE hikers ADD COLUMN previous_avatar_expires_at INTEGER`,
   // JSON array of the gear keys ticked on the registration form.
   `ALTER TABLE hikers ADD COLUMN gear TEXT`,
   `ALTER TABLE hikers ADD COLUMN allergies TEXT`,
@@ -2603,6 +2605,8 @@ export function mapHiker(r: Row) {
     undertakingVersion: (r.undertaking_version as string | null) ?? null,
     undertakingAcceptedAt: r.undertaking_accepted_at == null ? null : Number(r.undertaking_accepted_at),
     avatarKey: (r.avatar_key as string | null) ?? null,
+    previousAvatarKey: (r.previous_avatar_key as string | null) ?? null,
+    previousAvatarExpiresAt: r.previous_avatar_expires_at == null ? null : Number(r.previous_avatar_expires_at),
     picture: (r.picture as string | null) ?? null,
     hue: Number(r.hue ?? 140),
     createdAt: Number(r.created_at),
@@ -2764,7 +2768,7 @@ export function mapTrail(r: Row) {
     upcoming: Number(r.upcoming_count ?? 0),
     avgRating: r.avg_rating === null || r.avg_rating === undefined ? null : Math.round(Number(r.avg_rating) * 10) / 10,
     creator: r.creator_name
-      ? { sub: r.created_by as string, name: r.creator_name as string, hue: Number(r.creator_hue ?? 140), avatarKey: (r.creator_avatar_key as string | null) ?? null, picture: (r.creator_picture as string | null) ?? null }
+      ? { sub: r.created_by as string, name: r.creator_name as string, hue: Number(r.creator_hue ?? 140), avatarKey: (r.creator_avatar_key as string | null) ?? null, previousAvatarKey: null, previousAvatarExpiresAt: null, picture: (r.creator_picture as string | null) ?? null }
       : null,
   }
 }
@@ -2849,6 +2853,8 @@ export function mapTrip(r: Row) {
       name: r.organizer_name == null ? 'Organiser' : displayNameWithJr(formatHikerName(r.organizer_name as string), (r.organizer_date_of_birth as string | null) ?? null, (r.organizer_junior_status as string | null) ?? null),
       hue: Number(r.organizer_hue ?? 140),
       avatarKey: (r.organizer_avatar as string | null) ?? null,
+      previousAvatarKey: null,
+      previousAvatarExpiresAt: null,
       picture: (r.organizer_picture as string | null) ?? null,
     },
     host: {
@@ -2856,6 +2862,8 @@ export function mapTrip(r: Row) {
       name: r.host_name != null ? displayNameWithJr(formatHikerName(r.host_name as string), null, null) : 'Organiser',
       hue: Number(r.host_hue ?? 140),
       avatarKey: (r.host_avatar as string | null) ?? null,
+      previousAvatarKey: null,
+      previousAvatarExpiresAt: null,
       picture: (r.host_picture as string | null) ?? null,
     },
     lead: {
@@ -2863,6 +2871,8 @@ export function mapTrip(r: Row) {
       name: r.lead_name != null ? displayNameWithJr(formatHikerName(r.lead_name as string), null, null) : 'Hiker',
       hue: Number(r.lead_hue ?? 140),
       avatarKey: (r.lead_avatar as string | null) ?? null,
+      previousAvatarKey: null,
+      previousAvatarExpiresAt: null,
       picture: (r.lead_picture as string | null) ?? null,
     },
   }

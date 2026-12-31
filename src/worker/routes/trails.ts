@@ -58,6 +58,8 @@ function mapTrailReport(row: Record<string, unknown>): TrailReport {
       name: String(row.hiker_name),
       hue: Number(row.hiker_hue ?? 140),
       avatarKey: (row.hiker_avatar as string | null) ?? null,
+      previousAvatarKey: null,
+      previousAvatarExpiresAt: null,
       picture: (row.hiker_picture as string | null) ?? null,
     },
   }

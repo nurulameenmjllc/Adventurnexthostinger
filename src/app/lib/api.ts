@@ -1219,6 +1219,10 @@ export async function uploadAvatar(file: File): Promise<void> {
   await api('/me/avatar', { method: 'PUT', body: form })
 }
 
+export async function undoAvatar(): Promise<void> {
+  await api('/me/avatar/undo', { method: 'POST' })
+}
+
 export async function uploadRegistrationFile(fieldKey: string, file: File): Promise<string> {
   const form = new FormData()
   form.set('fieldKey', fieldKey)

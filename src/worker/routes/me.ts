@@ -887,7 +887,7 @@ me.put('/avatar', async (c) => {
   if (!bucket) return c.json({ error: 'storage_missing', message: 'Photo uploads need R2 storage named FILES.' }, 503)
   const db = c.get('db')
   const sub = c.get('user').sub
-  const existing = await db.prepare(`SELECT avatar_key FROM hikers WHERE sub = ?`).bind(sub).first<{ avatar_key: string | null }>()
+  const existing = await db.prepare(`SELECT avatar_key, previous_avatar_key, previous_avatar_expires_at FROM hikers WHERE sub = ?`).bind(sub).first<{ avatar_key: string | null; previous_avatar_key: string | null; previous_avatar_expires_at: number | null }>()
   if (!existing) return c.json({ error: 'Not found.' }, 404)
   const form = await c.req.formData()
   const file = form.get('file')
@@ -940,13 +940,48 @@ me.put('/avatar', async (c) => {
   } catch {
     // Table may not exist; ignore
   }
-  await db.prepare(`UPDATE hikers SET avatar_key = ?, updated_at = ? WHERE sub = ?`).bind(baseKey, now(), sub).run()
-  // Clean up previous avatar (base + all variants)
-  if (existing.avatar_key) {
-    const oldBase = existing.avatar_key
-    await bucket.delete(oldBase)
+  // Keep the previous avatar for 24 hours so the user can undo.
+  const prevKey = existing.avatar_key
+  const expiresAt = prevKey ? now() + 24 * 60 * 60 : null
+  await db.prepare(`UPDATE hikers SET avatar_key = ?, previous_avatar_key = ?, previous_avatar_expires_at = ?, updated_at = ? WHERE sub = ?`).bind(baseKey, prevKey, expiresAt, now(), sub).run()
+  // Delete old previous avatar if it exists and is expired
+  if (existing.previous_avatar_key && existing.previous_avatar_expires_at && existing.previous_avatar_expires_at < now()) {
+    const oldPrev = existing.previous_avatar_key
+    await bucket.delete(oldPrev)
     for (const size of avatarSizes) {
-      await bucket.delete(`${oldBase}-${size}`)
+      await bucket.delete(`${oldPrev}-${size}`)
+    }
+  }
+  // Do NOT delete the current avatar yet — keep it as previous for undo.
+  return privateJson(c, { ok: true, canUndo: Boolean(prevKey) })
+  return privateJson(c, { ok: true })
+})
+
+me.post('/avatar/undo', async (c) => {
+  const bucket = c.env.FILES
+  if (!bucket) return c.json({ error: 'storage_missing', message: 'Photo uploads need R2 storage named FILES.' }, 503)
+  const db = c.get('db')
+  const sub = c.get('user').sub
+  const row = await db.prepare(`SELECT avatar_key, previous_avatar_key, previous_avatar_expires_at FROM hikers WHERE sub = ?`).bind(sub).first<{ avatar_key: string | null; previous_avatar_key: string | null; previous_avatar_expires_at: number | null }>()
+  if (!row) return c.json({ error: 'Not found.' }, 404)
+  if (!row.previous_avatar_key) return c.json({ error: 'Nothing to undo.' }, 400)
+  if (row.previous_avatar_expires_at && row.previous_avatar_expires_at < now()) {
+    // Expired — clean up and reject
+    await bucket.delete(row.previous_avatar_key)
+    for (const size of [32, 64, 128, 256]) {
+      await bucket.delete(`${row.previous_avatar_key}-${size}`)
+    }
+    await db.prepare(`UPDATE hikers SET previous_avatar_key = NULL, previous_avatar_expires_at = NULL, updated_at = ? WHERE sub = ?`).bind(now(), sub).run()
+    return c.json({ error: 'Undo window has expired.' }, 400)
+  }
+  // Swap: current becomes "deleted", previous becomes current
+  const currentKey = row.avatar_key
+  await db.prepare(`UPDATE hikers SET avatar_key = ?, previous_avatar_key = NULL, previous_avatar_expires_at = NULL, updated_at = ? WHERE sub = ?`).bind(row.previous_avatar_key, now(), sub).run()
+  // Delete the current (bad) avatar
+  if (currentKey) {
+    await bucket.delete(currentKey)
+    for (const size of [32, 64, 128, 256]) {
+      await bucket.delete(`${currentKey}-${size}`)
     }
   }
   return privateJson(c, { ok: true })
@@ -955,12 +990,18 @@ me.put('/avatar', async (c) => {
 me.delete('/avatar', async (c) => {
   const db = c.get('db')
   const sub = c.get('user').sub
-  const existing = await db.prepare(`SELECT avatar_key FROM hikers WHERE sub = ?`).bind(sub).first<{ avatar_key: string | null }>()
-  await db.prepare(`UPDATE hikers SET avatar_key = NULL, updated_at = ? WHERE sub = ?`).bind(now(), sub).run()
+  const existing = await db.prepare(`SELECT avatar_key, previous_avatar_key FROM hikers WHERE sub = ?`).bind(sub).first<{ avatar_key: string | null; previous_avatar_key: string | null }>()
+  await db.prepare(`UPDATE hikers SET avatar_key = NULL, previous_avatar_key = NULL, previous_avatar_expires_at = NULL, updated_at = ? WHERE sub = ?`).bind(now(), sub).run()
   if (existing?.avatar_key && c.env.FILES) {
     await c.env.FILES.delete(existing.avatar_key)
     for (const size of [32, 64, 128, 256]) {
       await c.env.FILES.delete(`${existing.avatar_key}-${size}`)
+    }
+  }
+  if (existing?.previous_avatar_key && c.env.FILES) {
+    await c.env.FILES.delete(existing.previous_avatar_key)
+    for (const size of [32, 64, 128, 256]) {
+      await c.env.FILES.delete(`${existing.previous_avatar_key}-${size}`)
     }
   }
   return privateJson(c, { ok: true })

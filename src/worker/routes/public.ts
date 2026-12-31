@@ -112,7 +112,7 @@ function mapPublicTrip(row: Record<string, unknown>): Trip {
     details: null,
     // The organiser's name and photo are the club's own credit; their account id
     // and member-only avatar are not part of a public page.
-    organizer: { ...trip.organizer, sub: '', avatarKey: null },
+    organizer: { ...trip.organizer, sub: '', avatarKey: null, previousAvatarKey: null, previousAvatarExpiresAt: null },
   }
 }
 

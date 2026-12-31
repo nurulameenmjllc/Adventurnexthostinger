@@ -27,7 +27,7 @@ const report = (
   confirmedCount: 1,
   resolvedAt,
   resolvedBy: resolvedAt ? 'admin' : null,
-  author: { sub: 'hiker-1', name: 'Hiker', hue: 140, avatarKey: null, picture: null },
+  author: { sub: 'hiker-1', name: 'Hiker', hue: 140, avatarKey: null, previousAvatarKey: null, previousAvatarExpiresAt: null, picture: null },
 })
 
 describe('selectCurrentTrailReport', () => {

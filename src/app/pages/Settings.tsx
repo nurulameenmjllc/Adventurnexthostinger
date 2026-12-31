@@ -29,6 +29,7 @@ import {
   saveSiteContent,
   sendWhatsAppTest,
   setHeroPhoto,
+  undoAvatar,
   uploadAvatar,
   uploadHeroImage,
   useApiMutation,
@@ -408,6 +409,17 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
     mutationFn: uploadAvatar,
     onSuccess: async () => {
       toast('Photo updated')
+      await client.invalidateQueries({ queryKey: ['me'] })
+      await client.invalidateQueries({ queryKey: ['hikers'] })
+      await client.invalidateQueries({ queryKey: ['hiker'] })
+    },
+    onError: (error: Error) => toast(error.message, 'danger'),
+  })
+
+  const undo = useMutation({
+    mutationFn: undoAvatar,
+    onSuccess: async () => {
+      toast('Photo reverted')
       await client.invalidateQueries({ queryKey: ['me'] })
       await client.invalidateQueries({ queryKey: ['hikers'] })
       await client.invalidateQueries({ queryKey: ['hiker'] })
@@ -1042,6 +1054,11 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
                 {(me.hiker.avatarKey || me.hiker.picture) && (
                   <Button size="sm" variant="ghost" disabled={!me.hiker.avatarKey || removePhoto.isPending} onClick={() => removePhoto.mutate(undefined)}>
                     <Trash2 /> Remove
+                  </Button>
+                )}
+                {me.hiker.previousAvatarKey && me.hiker.previousAvatarExpiresAt && me.hiker.previousAvatarExpiresAt > Date.now() / 1000 && (
+                  <Button size="sm" variant="ghost" disabled={undo.isPending} loading={undo.isPending} onClick={() => undo.mutate()}>
+                    ↶ Undo last change
                   </Button>
                 )}
               </div>
