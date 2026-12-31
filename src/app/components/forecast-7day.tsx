@@ -40,7 +40,7 @@ export function Forecast7DayPanel({ meetingPoint, region, timezone }: Props) {
                 {day.maxC}° / {day.minC}°
               </span>
               {day.precipitationMm > 0 && (
-                <span className="flex items-center gap-0.5 text-[9.5px] text-blue-500">
+                <span className="flex items-center gap-0.5 text-[9.5px] text-info">
                   <Droplets className="size-3" /> {day.precipitationMm}mm
                 </span>
               )}

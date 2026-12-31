@@ -10,6 +10,10 @@ describe('theme overrides', () => {
     // The Alpine tokens must stay in charge, including their dark-mode variants.
     expect(DEFAULT_SITE_CONTENT.themeAccent).toBe('#15803d')
     expect(DEFAULT_SITE_CONTENT.themeHeader).toBe('#166534')
+    expect(DEFAULT_SITE_CONTENT.themeCta).toBe('#da6f4d')
+    expect(DEFAULT_SITE_CONTENT.themeSuccess).toBe('#256b58')
+    expect(DEFAULT_SITE_CONTENT.themeWarning).toBe('#b4551f')
+    expect(DEFAULT_SITE_CONTENT.themeDanger).toBe('#a83a2a')
     expect(themeOverrideCss(alpine)).toBe('')
   })
 
@@ -32,6 +36,15 @@ describe('theme overrides', () => {
     const css = themeOverrideCss({ ...alpine, themeHeader: '#14532d' })
     expect(css).toContain('--color-accent:#15803d')
     expect(css).toContain('--color-pine:#14532d')
+  })
+
+  it('overrides cta, success, warning and danger vars when customised', () => {
+    const css = themeOverrideCss({ ...alpine, themeCta: '#ff0000', themeSuccess: '#00ff00', themeWarning: '#ffff00', themeDanger: '#0000ff' })
+    expect(css).toContain('--color-cta:#ff0000')
+    expect(css).toContain('--color-success:#00ff00')
+    expect(css).toContain('--color-warning:#ffff00')
+    expect(css).toContain('--color-danger:#0000ff')
+    expect(css).toContain('.dark')
   })
 
   it('falls back to Alpine for an invalid hex rather than emitting broken CSS', () => {

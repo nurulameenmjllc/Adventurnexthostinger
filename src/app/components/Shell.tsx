@@ -43,7 +43,7 @@ function SidebarGroup({
             <span className="size-1 shrink-0 rounded-full bg-current opacity-40" aria-hidden />
             <span className="truncate">{item.label}</span>
             {isMasterAdmin && isPageUnpublished(item.key, content) && (
-              <span className="ml-auto shrink-0 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-amber-700 dark:text-amber-300">
+              <span className="ml-auto shrink-0 rounded-full bg-warning-soft/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-warning dark:text-warning">
                 Not Published
               </span>
             )}
@@ -217,7 +217,7 @@ export function Shell() {
               <Icon className="size-4 shrink-0" />
               {entry.labelKey ? site?.[entry.labelKey] || entry.label : entry.label}
               {isMasterAdmin && isPageUnpublished((entry as { key?: string }).key, site ?? {}) && (
-                <span className="ml-auto shrink-0 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-amber-700 dark:text-amber-300">
+                <span className="ml-auto shrink-0 rounded-full bg-warning-soft/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-warning dark:text-warning">
                   Not Published
                 </span>
               )}

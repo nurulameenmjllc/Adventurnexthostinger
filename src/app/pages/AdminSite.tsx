@@ -453,6 +453,31 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
 
       {activeGroup && <p className="mt-3 text-[12.5px] text-muted">{activeGroup.hint}</p>}
 
+      {group === 'theme' && (
+        <section className="rounded-card border border-line bg-surface p-4 sm:p-5">
+          <h2 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">Live preview</h2>
+          <p className="mb-3 text-[12px] text-muted">
+            These elements update as you change the colours above. Save changes to make them live for every visitor.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="primary">Primary action</Button>
+            <Button variant="secondary">Secondary action</Button>
+            <Button variant="ghost">Ghost link</Button>
+            <Button variant="danger">Danger action</Button>
+          </div>
+          <div className="mt-3 space-y-2">
+            <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">Error message example</div>
+            <div className="rounded-control border border-success/30 bg-success-soft px-3 py-2 text-[12px] text-success">Success message example</div>
+            <div className="rounded-control border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-warning">Warning message example</div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-pine/25 bg-pine/10 px-2.5 py-1 text-[11px] font-semibold text-pine">Success badge</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-warning/30 bg-warning-soft px-2.5 py-1 text-[11px] font-semibold text-warning">Warning badge</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-danger/30 bg-danger-soft px-2.5 py-1 text-[11px] font-semibold text-danger">Danger badge</span>
+          </div>
+        </section>
+      )}
+
       <div className="mt-3 space-y-3">
         {group === 'navigation' && <SidebarPreview values={values} />}
         {blocks.map((block, blockIndex) => (

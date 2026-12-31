@@ -266,8 +266,8 @@ export function HikerProfile() {
                   </>
                 )}
                  {(hiker.dateOfBirth && (() => { const dob = new Date(hiker.dateOfBirth); const today = new Date(); let age = today.getFullYear() - dob.getFullYear(); const m = today.getMonth() - dob.getMonth(); if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--; return age >= 10 && age <= 17; })()) ? (
-                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-700 ring-1 ring-inset ring-amber-300 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider">
-                     <span className="round size-1.5 bg-amber-500" /> Junior Hiker
+                   <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft text-warning ring-1 ring-inset ring-warning/30 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider">
+                     <span className="round size-1.5 bg-warning" /> Junior Hiker
                    </span>
                  ) : null}
                 {/* Assigned by the master admin. The public payload omits it, so

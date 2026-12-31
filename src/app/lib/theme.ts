@@ -11,6 +11,10 @@ const STYLE_ID = 'site-theme-overrides'
 
 const DWARF_ACCENT = '62%'
 const DWARF_HEADER = '80%'
+const DWARF_CTA = '62%'
+const DWARF_SUCCESS = '62%'
+const DWARF_WARNING = '62%'
+const DWARF_DANGER = '62%'
 
 /**
  * Admin colours are an override of the built-in palette, not a replacement for
@@ -31,10 +35,22 @@ const DWARF_HEADER = '80%'
 export function themeOverrideCss(content: SiteContent): string {
   const accent = colour(content.themeAccent, DEFAULT_SITE_CONTENT.themeAccent)
   const header = colour(content.themeHeader, DEFAULT_SITE_CONTENT.themeHeader)
-  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
-  if (same(accent, DEFAULT_SITE_CONTENT.themeAccent) && same(header, DEFAULT_SITE_CONTENT.themeHeader)) return ''
+  const cta = colour(content.themeCta, DEFAULT_SITE_CONTENT.themeCta)
+  const success = colour(content.themeSuccess, DEFAULT_SITE_CONTENT.themeSuccess)
+  const warning = colour(content.themeWarning, DEFAULT_SITE_CONTENT.themeWarning)
+  const danger = colour(content.themeDanger, DEFAULT_SITE_CONTENT.themeDanger)
 
-  const vars = (a: string, h: string, tint: string) =>
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+  const allDefault =
+    same(accent, DEFAULT_SITE_CONTENT.themeAccent) &&
+    same(header, DEFAULT_SITE_CONTENT.themeHeader) &&
+    same(cta, DEFAULT_SITE_CONTENT.themeCta) &&
+    same(success, DEFAULT_SITE_CONTENT.themeSuccess) &&
+    same(warning, DEFAULT_SITE_CONTENT.themeWarning) &&
+    same(danger, DEFAULT_SITE_CONTENT.themeDanger)
+  if (allDefault) return ''
+
+  const vars = (a: string, h: string, c: string, s: string, w: string, d: string, tint: string) =>
     [
       `--color-accent:${a}`,
       `--color-info:${a}`,
@@ -43,14 +59,29 @@ export function themeOverrideCss(content: SiteContent): string {
       `--color-sand:${tint}`,
       `--color-pine:${h}`,
       `--color-pine-2:color-mix(in srgb, ${h} 88%, var(--color-surface))`,
+      `--color-cta:${c}`,
+      `--color-cta-2:color-mix(in srgb, ${c} 88%, var(--color-surface))`,
+      `--color-success:${s}`,
+      `--color-success-soft:color-mix(in srgb, ${s} 14%, var(--color-surface))`,
+      `--color-warning:${w}`,
+      `--color-warning-soft:color-mix(in srgb, ${w} 14%, var(--color-surface))`,
+      `--color-danger:${d}`,
+      `--color-danger-soft:color-mix(in srgb, ${d} 14%, var(--color-surface))`,
     ].join(';')
 
   const lightTint = `color-mix(in srgb, ${accent} 14%, var(--color-surface))`
   const darkAccent = `color-mix(in srgb, ${accent} ${DWARF_ACCENT}, white)`
   const darkHeader = `color-mix(in srgb, ${header} ${DWARF_HEADER}, white)`
   const darkTint = `color-mix(in srgb, ${accent} 22%, var(--color-surface))`
+  const darkCta = `color-mix(in srgb, ${cta} ${DWARF_CTA}, white)`
+  const darkSuccess = `color-mix(in srgb, ${success} ${DWARF_SUCCESS}, white)`
+  const darkWarning = `color-mix(in srgb, ${warning} ${DWARF_WARNING}, white)`
+  const darkDanger = `color-mix(in srgb, ${danger} ${DWARF_DANGER}, white)`
 
-  return `:root:not(.dark){${vars(accent, header, lightTint)}}.dark{${vars(darkAccent, darkHeader, darkTint)}}`
+  const light = vars(accent, header, cta, success, warning, danger, lightTint)
+  const dark = vars(darkAccent, darkHeader, darkCta, darkSuccess, darkWarning, darkDanger, darkTint)
+
+  return `:root:not(.dark){${light}}.dark{${dark}}`
 }
 
 /** Applies (or clears) the override stylesheet. Safe to call on every render. */

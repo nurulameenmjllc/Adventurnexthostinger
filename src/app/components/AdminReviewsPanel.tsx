@@ -12,8 +12,8 @@ function Status({ tone, children }: { tone: 'ok' | 'warn' | 'bad'; children: Rea
     tone === 'ok'
       ? 'border-pine/25 bg-pine/10 text-pine'
       : tone === 'warn'
-        ? 'border-amber-500/30 bg-amber-500/10 text-amber-700'
-        : 'border-red-500/30 bg-red-500/10 text-red-700'
+        ? 'border-warning/30 bg-warning-soft text-warning'
+        : 'border-danger/30 bg-danger-soft text-danger'
   const Icon = tone === 'ok' ? CheckCircle2 : tone === 'warn' ? Clock : CircleAlert
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${styles}`}>
@@ -99,7 +99,7 @@ export function AdminReviewsPanel() {
       </div>
 
       {!data.configured && (
-        <div className="mt-3 rounded-tile border border-amber-500/30 bg-amber-500/5 p-3 text-[12.5px] leading-relaxed text-fg/85">
+        <div className="mt-3 rounded-tile border border-warning/30 bg-warning-soft/60 p-3 text-[12.5px] leading-relaxed text-fg/85">
           <p className="font-semibold">Live reviews need a Google Places API key.</p>
           <ol className="mt-1.5 list-decimal space-y-1 pl-4">
             <li>In Google Cloud, enable <strong>Places API</strong> and create an API key, restricted to that API.</li>
@@ -118,12 +118,12 @@ export function AdminReviewsPanel() {
       )}
 
       {data.lastError && (
-        <p className="mt-3 rounded-tile border border-red-500/30 bg-red-500/5 px-3 py-2 text-[12.5px] text-fg/85">
+        <p className="mt-3 rounded-tile border border-danger/30 bg-danger-soft/60 px-3 py-2 text-[12.5px] text-fg/85">
           <span className="font-semibold">Google said:</span> {data.lastError}
         </p>
       )}
       {sync.isError && (
-        <p className="mt-3 rounded-tile border border-red-500/30 bg-red-500/5 px-3 py-2 text-[12.5px] text-fg/85">
+        <p className="mt-3 rounded-tile border border-danger/30 bg-danger-soft/60 px-3 py-2 text-[12.5px] text-fg/85">
           {sync.error instanceof Error ? sync.error.message : 'The sync request failed.'}
         </p>
       )}

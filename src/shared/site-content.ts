@@ -37,7 +37,7 @@ export interface SiteField {
 export const SITE_GROUPS: { key: SiteGroupKey; label: string; hint: string }[] = [
   { key: 'identity', label: 'Brand & hero', hint: 'The site name, tagline and the first thing a visitor reads.' },
   { key: 'analytics', label: 'Analytics', hint: 'Google Analytics 4 tracking for public pages.' },
-  { key: 'theme', label: 'Colours', hint: 'The accent and header colours used across the whole site.' },
+  { key: 'theme', label: 'Colours', hint: 'The accent, header and semantic colours (primary CTA, success, warning, danger) used across the whole site.' },
   { key: 'home', label: 'Homepage', hint: 'Headings and copy for each section of the homepage.' },
   { key: 'trails', label: 'Trails', hint: 'Headings and copy on the Trails page.' },
   { key: 'schedule', label: 'Schedule', hint: 'Headings and copy on the Schedule page.' },
@@ -122,6 +122,38 @@ export const SITE_FIELDS: SiteField[] = [
     hint: 'Page headers, hero panels and brand accents. Any saved value overrides both light and dark themes.',
     type: 'color',
     value: '#166534',
+  },
+  {
+    key: 'themeCta',
+    group: 'theme',
+    label: 'Primary / Main CTA colour',
+    hint: 'Primary action buttons and call-to-action links. The Alpine value keeps the built-in terracotta palette.',
+    type: 'color',
+    value: '#da6f4d',
+  },
+  {
+    key: 'themeSuccess',
+    group: 'theme',
+    label: 'Success colour',
+    hint: 'Success messages, confirmations and positive status indicators.',
+    type: 'color',
+    value: '#256b58',
+  },
+  {
+    key: 'themeWarning',
+    group: 'theme',
+    label: 'Warning colour',
+    hint: 'Warning messages and caution indicators.',
+    type: 'color',
+    value: '#b4551f',
+  },
+  {
+    key: 'themeDanger',
+    group: 'theme',
+    label: 'Danger / Error colour',
+    hint: 'Error messages, destructive actions and danger indicators.',
+    type: 'color',
+    value: '#a83a2a',
   },
 
   // Homepage sections

@@ -134,7 +134,7 @@ function LogoSlotCard({
       {stagedUrl && (
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           <div className="rounded-tile bg-white p-3">
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">Desktop header · light</p>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Desktop header · light</p>
             <div className="flex items-center gap-2">
               <img src={stagedUrl} alt="" className="h-8 w-auto max-w-[150px] object-contain" />
               <img src={stagedUrl} alt="" className="h-8 w-auto max-w-[110px] object-contain sm:hidden" />
@@ -153,9 +153,9 @@ function LogoSlotCard({
             </div>
           </div>
           <div className="rounded-tile bg-white p-3">
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">Mobile header · light</p>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Mobile header · light</p>
             <div className="flex items-center gap-2">
-              <span className="grid size-8 place-items-center rounded-control border border-line text-neutral-600">☰</span>
+              <span className="grid size-8 place-items-center rounded-control border border-line text-faint">☰</span>
               <img src={stagedUrl} alt="" className="h-8 w-auto max-w-[130px] object-contain" />
               <span className="display text-[14px] font-bold tracking-[-0.02em] text-[#0a3248]">
                 ADVENTUR <span className="text-cta">NEXT</span>

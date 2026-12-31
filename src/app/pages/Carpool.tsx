@@ -279,12 +279,12 @@ function FindRide() {
         </p>
 
         {error && (
-          <div className="mt-3 rounded-control border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-400">
+          <div className="mt-3 rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
             {error}
           </div>
         )}
         {success && (
-          <div className="mt-3 rounded-control border border-green-500/30 bg-green-500/10 px-3 py-2 text-[12px] text-green-400">
+          <div className="mt-3 rounded-control border border-success/30 bg-success-soft px-3 py-2 text-[12px] text-success">
             {success}
           </div>
         )}
@@ -395,7 +395,7 @@ function FindRide() {
           )}
 
           {error && (
-            <div className="rounded-control border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-400">
+            <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
               {error}
             </div>
           )}
@@ -549,12 +549,12 @@ function OfferRideForm() {
       </p>
 
       {error && (
-        <div className="rounded-control border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-400">
+        <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-control border border-green-500/30 bg-green-500/10 px-3 py-2 text-[12px] text-green-400">
+        <div className="rounded-control border border-success/30 bg-success-soft px-3 py-2 text-[12px] text-success">
           Ride offer created successfully.
         </div>
       )}
@@ -754,12 +754,12 @@ function RequestRideForm() {
       </p>
 
       {error && (
-        <div className="rounded-control border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-400">
+        <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-control border border-green-500/30 bg-green-500/10 px-3 py-2 text-[12px] text-green-400">
+        <div className="rounded-control border border-success/30 bg-success-soft px-3 py-2 text-[12px] text-success">
           Your ride request has been submitted successfully.
         </div>
       )}
@@ -969,7 +969,7 @@ function MyActivities() {
                       type="button"
                       onClick={() => cancelOfferMutation.mutate(offer.id)}
                       disabled={cancelOfferMutation.isPending}
-                      className="shrink-0 rounded-control border border-red-500/30 px-3 py-1.5 text-[11px] font-medium text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+                      className="shrink-0 rounded-control border border-danger/30 px-3 py-1.5 text-[11px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
                     >
                       Cancel
                     </button>
@@ -1021,7 +1021,7 @@ function MyActivities() {
                       type="button"
                       onClick={() => cancelRequestMutation.mutate(req.id)}
                       disabled={cancelRequestMutation.isPending}
-                      className="shrink-0 rounded-control border border-red-500/30 px-3 py-1.5 text-[11px] font-medium text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+                      className="shrink-0 rounded-control border border-danger/30 px-3 py-1.5 text-[11px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
                     >
                       Cancel
                     </button>
@@ -1204,12 +1204,12 @@ function AutoMatch() {
   return (
     <div className="space-y-6">
       {error && (
-        <div className="rounded-control border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-400">
+        <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-control border border-green-500/30 bg-green-500/10 px-3 py-2 text-[12px] text-green-400">
+        <div className="rounded-control border border-success/30 bg-success-soft px-3 py-2 text-[12px] text-success">
           {success}
         </div>
       )}
@@ -1375,13 +1375,13 @@ function AutoMatch() {
                     type="button"
                     onClick={() => declineMutation.mutate(r.id)}
                     disabled={declineMutation.isPending}
-                    className="rounded-control border border-red-500/30 px-3 py-1.5 text-[11px] font-medium text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+                    className="rounded-control border border-danger/30 px-3 py-1.5 text-[11px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
                   >
                     Decline
                   </button>
                 </div>
-                {acceptMutation.isError && <p className="mt-2 text-[11px] text-red-400">{acceptMutation.error?.message}</p>}
-                {declineMutation.isError && <p className="mt-2 text-[11px] text-red-400">{declineMutation.error?.message}</p>}
+                {acceptMutation.isError && <p className="mt-2 text-[11px] text-danger">{acceptMutation.error?.message}</p>}
+                {declineMutation.isError && <p className="mt-2 text-[11px] text-danger">{declineMutation.error?.message}</p>}
               </div>
             ))}
           </div>
@@ -1412,7 +1412,7 @@ function AutoMatch() {
           ) : null}
 
           {error && (
-            <div className="rounded-control border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-400">
+            <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
               {error}
             </div>
           )}
@@ -1541,13 +1541,13 @@ function DriverInbox() {
               type="button"
               onClick={() => declineMutation.mutate(r.id)}
               disabled={declineMutation.isPending}
-              className="rounded-control border border-red-500/30 px-3 py-1.5 text-[11px] font-medium text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+              className="rounded-control border border-danger/30 px-3 py-1.5 text-[11px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
             >
               Decline
             </button>
           </div>
-          {acceptMutation.isError && <p className="mt-2 text-[11px] text-red-400">{acceptMutation.error?.message}</p>}
-          {declineMutation.isError && <p className="mt-2 text-[11px] text-red-400">{declineMutation.error?.message}</p>}
+          {acceptMutation.isError && <p className="mt-2 text-[11px] text-danger">{acceptMutation.error?.message}</p>}
+          {declineMutation.isError && <p className="mt-2 text-[11px] text-danger">{declineMutation.error?.message}</p>}
         </div>
       ))}
     </div>

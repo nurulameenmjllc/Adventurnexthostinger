@@ -155,7 +155,7 @@ export function Hikers() {
                         if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--
                         return age >= 10 && age <= 17
                       })() ? (
-                        <span className="rounded-full bg-amber-100 text-amber-700 text-[7.5px] font-bold uppercase tracking-wider px-1.5 ml-1.5">
+                        <span className="rounded-full bg-warning-soft text-warning text-[7.5px] font-bold uppercase tracking-wider px-1.5 ml-1.5">
                           Junior Hiker
                         </span>
                       ) : null}

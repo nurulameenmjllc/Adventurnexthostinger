@@ -1271,7 +1271,7 @@ export function TripDetail() {
                         {person.name}
                       </Link>
                       {person.dateOfBirth && (() => { const dob = new Date(person.dateOfBirth); const today = new Date(); let age = today.getFullYear() - dob.getFullYear(); const m = today.getMonth() - dob.getMonth(); if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--; return age >= 10 && age <= 17; })() ? (
-                        <span className="rounded-[6px] bg-amber-100 text-amber-700 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5">Junior Hiker</span>
+                        <span className="rounded-[6px] bg-warning-soft text-warning text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5">Junior Hiker</span>
                       ) : null}
                       {trip.host?.sub && person.sub === trip.host.sub && (
                         <span className="rounded-[6px] bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">Host</span>
