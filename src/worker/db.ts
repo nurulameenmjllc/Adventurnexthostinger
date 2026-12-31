@@ -2187,16 +2187,17 @@ async function runSchema(db: D1Database): Promise<void> {
   // archive was planned under. Runs once per database; the claim keeps it off
   // later passes so a corrected name is never overwritten again.
   const shawkhaTitleRepairClaim = await db
-    .prepare(`INSERT OR IGNORE INTO community_meta (key, value) VALUES ('shawkha_wrong_title_repair_v1', ?)`)
+    .prepare(`INSERT OR IGNORE INTO community_meta (key, value) VALUES ('shawkha_wrong_title_repair_v2', ?)`)
     .bind(String(Date.now()))
     .run()
   if (Number(shawkhaTitleRepairClaim.meta.changes ?? 0) > 0) {
     try {
-      await db.prepare(`UPDATE trails SET name = 'Wadi Shawkha Dam Hike - RAK', updated_at = ? WHERE name = 'Wadi Shawkha Dam to Pool and Wadi exploring Hike - RAK'`).bind(Date.now()).run()
-      await db.prepare(`UPDATE trips SET title = 'Wadi Shawkha Dam Hike - RAK', updated_at = ? WHERE title = 'Wadi Shawkha Dam to Pool and Wadi exploring Hike - RAK'`).bind(Date.now()).run()
+      const trailsResult = await db.prepare(`UPDATE trails SET name = 'Wadi Shawkha Dam Hike - RAK', updated_at = ? WHERE name = 'Wadi Shawkha Dam to Pool and Wadi exploring Hike - RAK'`).bind(Date.now()).run()
+      const tripsResult = await db.prepare(`UPDATE trips SET title = 'Wadi Shawkha Dam Hike - RAK', updated_at = ? WHERE title = 'Wadi Shawkha Dam to Pool and Wadi exploring Hike - RAK'`).bind(Date.now()).run()
       await db.prepare(`UPDATE trips SET details = 'Historical past hike generated from Wadi Shawkha Dam Hike - RAK.' WHERE provenance = 'generated' AND details LIKE 'Historical past hike generated from Wadi Shawkha Dam to Pool and Wadi exploring Hike - RAK%'`).run()
+      console.log(`[shawkha-title-repair] trails changed: ${Number(trailsResult.meta?.changes ?? 0)}, trips changed: ${Number(tripsResult.meta?.changes ?? 0)}`)
     } catch (error) {
-      await db.prepare(`DELETE FROM community_meta WHERE key = 'shawkha_wrong_title_repair_v1'`).run()
+      await db.prepare(`DELETE FROM community_meta WHERE key = 'shawkha_wrong_title_repair_v2'`).run()
       throw error
     }
   }

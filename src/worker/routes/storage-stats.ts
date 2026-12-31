@@ -142,3 +142,37 @@ storageStatsRoutes.get('/storage-stats', async (c) => {
     largeUnoptimizedImages,
   })
 })
+
+const WRONG_TITLE = 'Wadi Shawkha Dam to Pool and Wadi exploring Hike - RAK'
+const RIGHT_TITLE = 'Wadi Shawkha Dam Hike - RAK'
+
+/**
+ * GET /api/admin/shawkha-title-repair - how many rows still carry the mistaken
+ * Shawkha composite title (should be 0 after the repair ran) and how many carry
+ * the restored title. Admin-only.
+ */
+storageStatsRoutes.get('/shawkha-title-repair', async (c) => {
+  if (!isAdminUser(c.env, c.get('user'))) {
+    return c.json({ error: 'forbidden', message: 'Only an admin can view this diagnostic.' }, 403)
+  }
+  const db = c.get('db')
+  const wrongTrails = await db.prepare(`SELECT COUNT(*) AS n FROM trails WHERE name = ?`).bind(WRONG_TITLE).first<{ n: number }>()
+  const wrongTrips = await db.prepare(`SELECT COUNT(*) AS n FROM trips WHERE title = ?`).bind(WRONG_TITLE).first<{ n: number }>()
+  const rightTrails = await db.prepare(`SELECT COUNT(*) AS n FROM trails WHERE name = ?`).bind(RIGHT_TITLE).first<{ n: number }>()
+  const rightTrips = await db.prepare(`SELECT COUNT(*) AS n FROM trips WHERE title = ?`).bind(RIGHT_TITLE).first<{ n: number }>()
+  // Distinct trip titles with counts, so an admin can spot other renamed/wrong names.
+  const titleRows = await db
+    .prepare(`SELECT title, COUNT(*) AS n FROM trips WHERE title IS NOT NULL AND TRIM(title) <> '' GROUP BY title ORDER BY n DESC, title COLLATE NOCASE LIMIT 200`)
+    .all<{ title: string; n: number }>()
+  const distinctTitles = (titleRows.results ?? []).map((r) => ({ title: String(r.title), count: Number(r.n ?? 0) }))
+
+  return c.json({
+    wrongTitle: WRONG_TITLE,
+    rightTitle: RIGHT_TITLE,
+    wrongTrails: Number(wrongTrails?.n ?? 0),
+    wrongTrips: Number(wrongTrips?.n ?? 0),
+    rightTrails: Number(rightTrails?.n ?? 0),
+    rightTrips: Number(rightTrips?.n ?? 0),
+    distinctTitles,
+  })
+})
