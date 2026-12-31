@@ -193,6 +193,8 @@ export function ImageCropDialog({
       const img = imgRef.current
       const crop = getCropRect()
       if (!canvas || !img || !crop) return
+      // Preview at a fixed 640px width. The crop rect (getCropRect) is identical
+      // to what confirm() uses, so the preview shows the exact same region.
       const w = 640
       const h = Math.max(1, Math.round(w * (crop.sh / crop.sw)))
       if (canvas.width !== w || canvas.height !== h) {
@@ -346,6 +348,31 @@ export function ImageCropDialog({
                 <div className="relative isolate h-[120px] w-[120px] mx-auto overflow-hidden rounded-full bg-raised">
                   <canvas ref={previewRef} className="absolute inset-0 h-full w-full object-cover object-center" aria-hidden />
                 </div>
+                <p className="mt-2 text-center text-[11px] text-muted">
+                  The preview shows the exact crop that will be saved. Below is how it looks at list size.
+                </p>
+                <div className="mt-2 flex justify-center">
+                  <div className="relative isolate h-[64px] w-[64px] overflow-hidden rounded-full bg-raised">
+                    <canvas
+                      ref={(el) => {
+                        if (!el) return
+                        const ctx = el.getContext('2d')
+                        const img = imgRef.current
+                        const crop = getCropRect()
+                        if (!ctx || !img || !crop) return
+                        el.width = 64
+                        el.height = 64
+                        ctx.clearRect(0, 0, 64, 64)
+                        ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, 64, 64)
+                      }}
+                      className="absolute inset-0 h-full w-full object-cover object-center"
+                      aria-hidden
+                    />
+                  </div>
+                </div>
+                <p className="mt-1 text-center text-[10.5px] text-muted">
+                  In headers and lists the photo appears at 26–78 px.
+                </p>
               </>
             )}
           </div>
