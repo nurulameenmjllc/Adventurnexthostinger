@@ -850,7 +850,19 @@ trips.get('/', async (c) => {
   const year = Number.isInteger(requestedYear) && requestedYear >= 2000 && requestedYear <= 2100 ? requestedYear : null
   const page = pageNumber(c.req.query('page'))
   const pageSize = pageSizeNumber(c.req.query('pageSize'), scope === 'past' ? 50 : MAX_PAGE_SIZE)
+  // The schedule search box sends its text as `q`. Match it against the hike
+  // title, its notes, its meeting point and its trail name.
+  const q = (c.req.query('q') ?? '').trim().slice(0, 100)
   const t = now()
+
+  const applySearch = (parts: string[], values: unknown[]) => {
+    if (!q) return
+    const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`
+    parts.push(
+      `(p.title LIKE ? ESCAPE '\\' OR p.details LIKE ? ESCAPE '\\' OR p.meeting_point LIKE ? ESCAPE '\\' OR p.trail_id IN (SELECT id FROM trails WHERE name LIKE ? ESCAPE '\\'))`,
+    )
+    values.push(like, like, like, like)
+  }
 
   // Placeholders are historical only: they are read as archive records, never as
   // rows on a list, so every list built here leaves them out.
@@ -879,6 +891,7 @@ trips.get('/', async (c) => {
       values.push(validCategory)
     }
     applyDifficulty(parts, values)
+    applySearch(parts, values)
     return { parts, values }
   }
 
@@ -911,6 +924,7 @@ trips.get('/', async (c) => {
       values.push(validCategory)
     }
     applyDifficulty(parts, values)
+    applySearch(parts, values)
     return { where: parts.join(' AND '), binds: values }
   }
 
