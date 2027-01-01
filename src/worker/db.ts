@@ -2400,6 +2400,25 @@ async function runSchema(db: D1Database): Promise<void> {
       throw error
     }
   }
+  // The owner asked to rename the remaining 50 historical hikes that still
+  // carry the Shawkha title to 'Pending'. Only trips with that title change.
+  // Claim-gated so it runs once.
+  const shawkhaPendingTitlesV2Claim = await db
+    .prepare(`INSERT OR IGNORE INTO community_meta (key, value) VALUES ('shawkha_pending_titles_v2', ?)`)
+    .bind(String(Date.now()))
+    .run()
+  if (Number(shawkhaPendingTitlesV2Claim.meta.changes ?? 0) > 0) {
+    try {
+      const result = await db
+        .prepare(`UPDATE trips SET title = 'Pending', updated_at = ? WHERE title = 'Wadi Shawkha Dam Hike - RAK'`)
+        .bind(Date.now())
+        .run()
+      console.log(`[shawkha-pending-titles-v2] trips renamed to Pending: ${Number(result.meta?.changes ?? 0)}`)
+    } catch (error) {
+      await db.prepare(`DELETE FROM community_meta WHERE key = 'shawkha_pending_titles_v2'`).run()
+      throw error
+    }
+  }
   // The country list used to hold one 'Congo' entry; it has since been split
   // into DR Congo and Republic of the Congo. Rows saved under the old name are
   // renamed once to the entry it stood for, so nobody's nationality or trail
