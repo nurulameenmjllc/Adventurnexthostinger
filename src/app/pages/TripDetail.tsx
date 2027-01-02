@@ -543,8 +543,13 @@ export function TripDetail() {
   // first, so this list is already the queue in join order.
   const pending = attendees.filter((a) => a.rsvpStatus === 'pending')
   // Requests in flight are answered in their own card, not shown as if they were
-  // part of the group.
-  const roster = attendees.filter((a) => a.rsvpStatus !== 'pending')
+  // part of the group. Rejected and refused hikers stay visible only to the
+  // organiser and admins, matching the server filter.
+  const roster = attendees.filter(
+    (a) =>
+      a.rsvpStatus !== 'pending' &&
+      (canManageAttendance || (a.rsvpStatus !== 'rejected' && a.gateStatus !== 'refused')),
+  )
   const { people: gatePeople, counts: gateCounts } = meetingPoint(roster)
   const waiting = roster.filter((a) => a.rsvpStatus === 'waiting')
   const isWaiting = myRsvpStatus === 'waiting'

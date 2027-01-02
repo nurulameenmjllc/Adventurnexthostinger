@@ -1179,12 +1179,16 @@ trips.get('/:id', async (c) => {
   const organizer = await db.prepare(`SELECT * FROM hikers WHERE sub = ?`).bind(trip.organizer.sub).first<Record<string, unknown>>()
   const admin = isAdminUser(c.env, c.get('user'))
   const canAddPhoto = admin || trip.isOrganizer || trip.isGoing
-  // Pending requests are between the hiker and the organiser. One list drives
-  // the roster, the notes and the readiness badge, so a request cannot leak
-  // through a side door that forgot the filter.
-  const visibleAttendees = going.filter(
-    (r) => admin || trip.isOrganizer || rsvpStatus(r.rsvp_status) !== 'pending',
-  )
+  // Pending requests and rejected/refused hikers are between the hiker and the
+  // organiser. One list drives the roster, the notes and the readiness badge,
+  // so they cannot leak through a side door that forgot the filter. The
+  // organiser and admins still see every row.
+  const privilegedView = admin || trip.isOrganizer
+  const visibleAttendees = going.filter((r) => {
+    if (privilegedView) return true
+    const status = rsvpStatus(r.rsvp_status)
+    return status !== 'pending' && status !== 'rejected' && r.gate_status !== 'refused'
+  })
   // A hike created by a repeating plan carries a series id; the other dates in
   // the plan are what makes it a series, so the page can show them together.
   const seriesRows = trip.seriesId
