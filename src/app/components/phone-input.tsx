@@ -276,12 +276,72 @@ const CALLING_CODES: CountryCode[] = RAW_CALLING_CODES
 
 const SORTED_CODES = [...CALLING_CODES].sort((a, b) => b.dial.length - a.dial.length)
 
+// Countries that share a calling code need their own label after a reload,
+// because the saved value holds only the number. These rules read the start of
+// the national number (area code or mobile prefix).
+const PLUS_ONE_AREA: Record<string, string> = {
+  // Caribbean and Atlantic territories
+  '242': 'BS', '246': 'BB', '264': 'AI', '268': 'AG', '284': 'VG', '340': 'VI', '345': 'KY',
+  '441': 'BM', '473': 'GD', '649': 'TC', '658': 'JM', '664': 'MS', '670': 'MP', '671': 'GU',
+  '684': 'AS', '721': 'SX', '758': 'LC', '767': 'DM', '784': 'VC', '787': 'PR', '809': 'DO',
+  '829': 'DO', '849': 'DO', '868': 'TT', '869': 'KN', '876': 'JM', '939': 'PR',
+  // Canadian area codes; every other code stays United States
+  '204': 'CA', '226': 'CA', '236': 'CA', '249': 'CA', '250': 'CA', '257': 'CA', '263': 'CA',
+  '289': 'CA', '306': 'CA', '343': 'CA', '354': 'CA', '365': 'CA', '367': 'CA', '368': 'CA',
+  '382': 'CA', '387': 'CA', '403': 'CA', '416': 'CA', '418': 'CA', '428': 'CA', '431': 'CA',
+  '437': 'CA', '438': 'CA', '450': 'CA', '468': 'CA', '474': 'CA', '506': 'CA', '514': 'CA',
+  '519': 'CA', '548': 'CA', '579': 'CA', '581': 'CA', '584': 'CA', '587': 'CA', '604': 'CA',
+  '613': 'CA', '639': 'CA', '647': 'CA', '672': 'CA', '683': 'CA', '705': 'CA', '709': 'CA',
+  '742': 'CA', '753': 'CA', '778': 'CA', '780': 'CA', '782': 'CA', '807': 'CA', '819': 'CA',
+  '825': 'CA', '867': 'CA', '873': 'CA', '879': 'CA', '902': 'CA', '905': 'CA', '942': 'CA',
+}
+
+function countryForNational(dial: string, national: string): string | undefined {
+  switch (dial) {
+    case '1':
+      return PLUS_ONE_AREA[national.slice(0, 3)]
+    case '7':
+      // Kazakhstan numbers start with 6 or 7; Russian ones use other digits.
+      return /^[67]/.test(national) ? 'KZ' : 'RU'
+    case '44':
+      if (national.startsWith('1481')) return 'GG'
+      if (national.startsWith('1534')) return 'JE'
+      if (national.startsWith('1624')) return 'IM'
+      return 'GB'
+    case '358':
+      return national.startsWith('18') ? 'AX' : 'FI'
+    case '47':
+      return national.startsWith('79') ? 'SJ' : 'NO'
+    case '61':
+      if (national.startsWith('89164')) return 'CX'
+      if (national.startsWith('89162')) return 'CC'
+      return 'AU'
+    case '262':
+      return national.startsWith('269') ? 'YT' : 'RE'
+    case '39':
+      return national.startsWith('06698') ? 'VA' : 'IT'
+    case '212':
+      return /^528[89]/.test(national) ? 'EH' : 'MA'
+    default:
+      return undefined
+  }
+}
+
 function parsePhone(value: string): { code: string; dial: string; national: string } {
   const raw = normalizePhone(value) ?? ''
   const digits = raw.startsWith('+') ? raw.slice(1) : raw.replace(/\D/g, '')
   if (!digits) return { code: 'AE', dial: '971', national: '' }
   const match = SORTED_CODES.find((c) => digits.startsWith(c.dial))
-  if (match) return { code: match.code, dial: match.dial, national: digits.slice(match.dial.length) }
+  if (match) {
+    const national = digits.slice(match.dial.length)
+    const shared = CALLING_CODES.some((c) => c.dial === match.dial && c.code !== match.code)
+    if (shared) {
+      const code = countryForNational(match.dial, national)
+      const country = code ? CALLING_CODES.find((c) => c.code === code && c.dial === match.dial) : undefined
+      if (country) return { code: country.code, dial: country.dial, national }
+    }
+    return { code: match.code, dial: match.dial, national }
+  }
   // Unknown code: keep the full number so existing data is not lost.
   if (raw.startsWith('+')) return { code: '', dial: '', national: digits }
   return { code: 'AE', dial: '971', national: digits }
