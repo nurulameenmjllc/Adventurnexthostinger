@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 
 import { BrandLockup } from '../components/Brand'
+import { InternationalPhoneInput } from '../components/phone-input'
 import { Button, Field, Input } from '../components/ui'
 import { formatDateTimeDMY } from '../lib/format'
 import { api } from '../lib/api'
@@ -200,8 +201,8 @@ export function JuniorAlternativeApprove() {
             <Field label="Relationship to the Junior Hiker">
               <Input value={relationship} onChange={(e) => setRelationship(e.target.value)} placeholder={guardian.relationship ?? 'Parent'} required />
             </Field>
-            <Field label="Mobile (with country code)">
-              <Input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder={guardian.mobile ?? '+971…'} />
+            <Field label="Mobile (with country code)" hint="Choose a country code, then enter the number without spaces.">
+              <InternationalPhoneInput value={mobile} onChange={setMobile} placeholder={guardian.mobile ?? '501234567'} />
             </Field>
             <Field label="Verified email">
               <Input value={guardian.email} disabled />

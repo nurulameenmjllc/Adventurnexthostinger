@@ -8,6 +8,7 @@ import { AdminBackupPanel } from '../components/AdminBackupPanel'
 import { AdminStoragePanel } from '../components/AdminStoragePanel'
 import { AdminLogRepairPanel, type RepairSelection } from '../components/AdminLogRepairPanel'
 import { AdminMasterPanel } from '../components/AdminMasterPanel'
+import { InternationalPhoneInput } from '../components/phone-input'
 import { Button, Card, ConfirmDialog, ConsentLinkBox, Field, Input, PageHeader, Skeleton, useToast } from '../components/ui'
 import {
   mergeDuplicateTrip,
@@ -188,7 +189,7 @@ function JuniorManagementPanel({ master }: { master: boolean }) {
                   <Field label="Guardian full name"><Input value={guardianDraft.name} maxLength={120} onChange={(e) => setGuardianDraft({ ...guardianDraft, name: e.target.value })} /></Field>
                   <Field label="Relationship"><Input value={guardianDraft.relationship} maxLength={60} onChange={(e) => setGuardianDraft({ ...guardianDraft, relationship: e.target.value })} /></Field>
                   <Field label="Guardian email"><Input type="email" value={guardianDraft.email} onChange={(e) => setGuardianDraft({ ...guardianDraft, email: e.target.value })} /></Field>
-                  <Field label="Guardian mobile"><Input value={guardianDraft.mobile} onChange={(e) => setGuardianDraft({ ...guardianDraft, mobile: e.target.value })} /></Field>
+                  <Field label="Guardian mobile"><InternationalPhoneInput value={guardianDraft.mobile} onChange={(value) => setGuardianDraft({ ...guardianDraft, mobile: value })} /></Field>
                   <div className="flex gap-2 sm:col-span-2">
                     <Button size="sm" variant="primary" disabled={act.isPending} onClick={() => act.mutate({ sub: j.sub, kind: 'guardian' })}>Save and resend link if pending</Button>
                     <Button size="sm" variant="secondary" disabled={act.isPending} onClick={() => setGuardianFor(null)}>Cancel</Button>

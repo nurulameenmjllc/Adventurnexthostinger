@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router'
 import { Avatar, Button, Dialog, Field, Input, useToast } from '../components/ui'
 import { BrandLockup } from '../components/Brand'
 import { DynamicRegistrationFields, type RegistrationValues } from '../components/DynamicRegistrationFields'
+import { InternationalPhoneInput } from '../components/phone-input'
 import { canonicalCountry } from '../../shared/community'
 import { UndertakingSections } from '../components/undertaking'
 import { api, uploadAvatar, uploadRegistrationFile, useMe, useRegistrationForm } from '../lib/api'
@@ -418,8 +419,12 @@ export function Register() {
                 <Field label="Parent/guardian email *">
                   <Input type="email" value={form.guardianEmail} placeholder="parent@example.com" onChange={(e) => setForm({ ...form, guardianEmail: e.target.value })} />
                 </Field>
-                <Field label="Parent/guardian mobile *">
-                  <Input value={form.guardianMobile} placeholder="+971…" onChange={(e) => setForm({ ...form, guardianMobile: e.target.value })} />
+                <Field label="Parent/guardian mobile *" hint="Choose a country code, then enter the number without spaces.">
+                  <InternationalPhoneInput
+                    required
+                    value={form.guardianMobile}
+                    onChange={(value) => setForm({ ...form, guardianMobile: value })}
+                  />
                 </Field>
               </div>
               <p className="text-[12px] leading-relaxed text-muted">
