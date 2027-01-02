@@ -14,7 +14,7 @@ const dayLabel = (ms: number) => formatDateDMY(ms, 'Asia/Dubai')
 
 function Stat({ label, value, icon }: { label: string; value: string; icon: ReactNode }) {
   return (
-    <div className="rounded-card border border-line bg-surface p-3.5 shadow-card">
+    <div className="rounded-card border border-line bg-surface p-4 shadow-card">
       <span className="grid size-8 place-items-center rounded-tile bg-surface-2 text-muted">{icon}</span>
       <p className="display mt-2 text-[20px] font-semibold leading-none tabular-nums">{value}</p>
       <p className="mt-1 text-[11px] uppercase tracking-[0.08em] text-faint">{label}</p>
@@ -30,7 +30,7 @@ function Tag({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neut
         ? 'bg-warning-soft text-warning'
         : 'bg-surface-2 text-muted'
   return (
-    <span className={`inline-flex rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${toneClass}`}>
+    <span className={`inline-flex rounded-[6px] px-2 py-1 text-[10px] font-semibold uppercase tracking-wide ${toneClass}`}>
       {children}
     </span>
   )
@@ -39,7 +39,7 @@ function Tag({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neut
 function Note({ label, text }: { label: string; text: string | null }) {
   if (!text?.trim()) return null
   return (
-    <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+    <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
       <span className="font-semibold text-fg">{label}: </span>
       {text.trim()}
     </p>
@@ -55,13 +55,13 @@ function SafetyRow({ item }: { item: SafetyReviewItem }) {
           <Link to={`/schedule/${encodeURIComponent(item.tripId)}`} className="text-[14px] font-semibold hover:underline">
             {item.title}
           </Link>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
+          <p className="mt-1 text-[12px] leading-relaxed text-muted">
             {slotLabel(item.meetAt)}
             {item.trailName ? ` · ${item.trailName}` : ''}
             {item.organizerName ? ` · Organiser ${item.organizerName}` : ''}
           </p>
         </div>
-        <span className="flex flex-wrap gap-1.5">
+        <span className="flex flex-wrap gap-2">
           {item.closingMissing && <Tag tone="warning">Closing checklist missing</Tag>}
           {item.notAccounted && <Tag tone="danger">Not accounted for</Tag>}
           {item.hasIncidents && <Tag tone="danger">Incident recorded</Tag>}
@@ -70,7 +70,7 @@ function SafetyRow({ item }: { item: SafetyReviewItem }) {
       </div>
 
       {closing ? (
-        <div className="mt-3 rounded-tile border border-line p-3">
+        <div className="mt-4 rounded-tile border border-line p-4">
           <p className="text-[12.5px] font-semibold">
             Closing checklist · {HIKE_OUTCOME_LABEL[closing.outcome]} · saved {dayLabel(closing.closedAt)}
           </p>
@@ -84,15 +84,15 @@ function SafetyRow({ item }: { item: SafetyReviewItem }) {
           <Note label="Follow-up still needed" text={closing.followUpNotes} />
         </div>
       ) : (
-        <p className="mt-3 rounded-tile border border-warning/30 bg-warning-soft p-3 text-[12.5px] leading-relaxed text-warning">
+        <p className="mt-4 rounded-tile border border-warning/30 bg-warning-soft p-4 text-[12.5px] leading-relaxed text-warning">
           No closing checklist is saved for this hike yet. Ask the organiser to complete it on the hike page.
         </p>
       )}
 
       {item.incidents.length > 0 && (
-        <div className="mt-3 space-y-2">
+        <div className="mt-4 space-y-2">
           {item.incidents.map((incident) => (
-            <div key={incident.id} className="rounded-tile border border-line p-3">
+            <div key={incident.id} className="rounded-tile border border-line p-4">
               <p className="text-[12.5px] font-semibold">
                 {incident.category} · {dayLabel(incident.occurredAt)}
                 {incident.createdByName ? ` · recorded by ${incident.createdByName}` : ''}
@@ -107,7 +107,7 @@ function SafetyRow({ item }: { item: SafetyReviewItem }) {
         </div>
       )}
 
-      <p className="mt-3">
+      <p className="mt-4">
         <Link
           to={`/schedule/${encodeURIComponent(item.tripId)}`}
           className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-accent hover:underline"
@@ -128,7 +128,7 @@ export function SafetyReview({ embedded = false }: { embedded?: boolean } = {}) 
 
   if (me && !master) {
     return (
-      <div className="mx-auto max-w-[640px] px-5 py-10 sm:px-8">
+      <div className="mx-auto max-w-[640px] px-6 py-10 sm:px-8">
         <PageHeader title="Safety review" subtitle="Only the master admin can open this page." />
         <Link to="/" className="mt-4 inline-flex text-[13px] font-semibold text-accent">
           Back to home
@@ -138,7 +138,7 @@ export function SafetyReview({ embedded = false }: { embedded?: boolean } = {}) 
   }
 
   return (
-    <div className={embedded ? '' : 'mx-auto max-w-[900px] px-5 py-6 sm:px-8 sm:py-8'}>
+    <div className={embedded ? '' : 'mx-auto max-w-[900px] px-6 py-6 sm:px-8 sm:py-8'}>
       {!embedded && (
         <PageHeader
           title="Safety review"
@@ -146,42 +146,42 @@ export function SafetyReview({ embedded = false }: { embedded?: boolean } = {}) 
         />
       )}
 
-      <section className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      <section className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Stat label="Open hikes" value={counts ? String(counts.hikes) : '—'} icon={<ShieldAlert className="size-4" aria-hidden />} />
         <Stat label="Missing closing checklist" value={counts ? String(counts.missingClosing) : '—'} icon={<ClipboardList className="size-4" aria-hidden />} />
         <Stat label="With follow-up open" value={counts ? String(counts.withFollowUp) : '—'} icon={<AlertTriangle className="size-4" aria-hidden />} />
       </section>
 
       {review.isLoading ? (
-        <div className="mt-5 grid gap-2.5">
+        <div className="mt-6 grid gap-2">
           {Array.from({ length: 3 }).map((_, index) => (
             <Skeleton key={index} className="h-[150px] rounded-card" />
           ))}
         </div>
       ) : review.error ? (
-        <p className="mt-5 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+        <p className="mt-6 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
           {review.error instanceof Error ? review.error.message : 'Could not load the safety review.'}
         </p>
       ) : items.length === 0 ? (
-        <div className="mt-5 flex items-start gap-3 rounded-card border border-line bg-surface p-4">
-          <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
+        <div className="mt-6 flex items-start gap-4 rounded-card border border-line bg-surface p-4">
+          <CheckCircle2 className="mt-1 size-5 shrink-0 text-accent" aria-hidden />
           <div>
             <p className="text-[13.5px] font-semibold">Nothing is open</p>
-            <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
+            <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
               Every started hike has a closing checklist, everyone is accounted for, and no follow-up action is still open.
             </p>
           </div>
         </div>
       ) : (
         <>
-          <p className="mt-5 text-[12.5px] leading-relaxed text-muted">
+          <p className="mt-6 text-[12.5px] leading-relaxed text-muted">
             {counts?.notAccounted ? `${counts.notAccounted} hike${counts.notAccounted === 1 ? '' : 's'} not fully accounted for. ` : ''}
             {counts?.withIncidents
               ? `${counts.withIncidents} hike${counts.withIncidents === 1 ? '' : 's'} with an incident recorded (${counts.incidents} report${counts.incidents === 1 ? '' : 's'}). `
               : ''}
             Newest hike first.
           </p>
-          <div className="mt-3 grid gap-2.5">
+          <div className="mt-4 grid gap-2">
             {items.map((item) => (
               <SafetyRow key={item.tripId} item={item} />
             ))}

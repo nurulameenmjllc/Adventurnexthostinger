@@ -16,7 +16,7 @@ function Status({ tone, children }: { tone: 'ok' | 'warn' | 'bad'; children: Rea
         : 'border-danger/30 bg-danger-soft text-danger'
   const Icon = tone === 'ok' ? CheckCircle2 : tone === 'warn' ? Clock : CircleAlert
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${styles}`}>
+    <span className={`inline-flex items-center gap-2 rounded-full border px-2 py-1 text-[11px] font-semibold ${styles}`}>
       <Icon className="size-3.5" aria-hidden />
       {children}
     </span>
@@ -41,11 +41,11 @@ export function AdminReviewsPanel() {
       ]),
   })
 
-  if (isPending) return <Skeleton className="mt-7 h-40 w-full" />
+  if (isPending) return <Skeleton className="mt-8 h-40 w-full" />
 
   if (isError || !data) {
     return (
-      <section className="mt-7 rounded-card border border-line bg-surface p-4 sm:p-5">
+      <section className="mt-8 rounded-card border border-line bg-surface p-4 sm:p-6">
         <h2 className="type-eyebrow text-faint">Google reviews</h2>
         <p className="mt-2 text-[12.5px] text-muted">
           Diagnostics could not load{error instanceof Error ? `: ${error.message}` : '.'}
@@ -86,7 +86,7 @@ export function AdminReviewsPanel() {
   ]
 
   return (
-    <section className="mt-7 rounded-card border border-line bg-surface p-4 sm:p-5">
+    <section className="mt-8 rounded-card border border-line bg-surface p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Star className="size-4 text-[#d99a2b]" aria-hidden />
@@ -99,9 +99,9 @@ export function AdminReviewsPanel() {
       </div>
 
       {!data.configured && (
-        <div className="mt-3 rounded-tile border border-warning/30 bg-warning-soft/60 p-3 text-[12.5px] leading-relaxed text-fg/85">
+        <div className="mt-4 rounded-tile border border-warning/30 bg-warning-soft/60 p-4 text-[12.5px] leading-relaxed text-fg/85">
           <p className="font-semibold">Live reviews need a Google Places API key.</p>
-          <ol className="mt-1.5 list-decimal space-y-1 pl-4">
+          <ol className="mt-2 list-decimal space-y-1 pl-4">
             <li>In Google Cloud, enable <strong>Places API</strong> and create an API key, restricted to that API.</li>
             <li>Add it under <strong>Sites → Secrets</strong> as <code className="text-[11.5px]">GOOGLE_PLACES_API_KEY</code>.</li>
             <li>
@@ -110,7 +110,7 @@ export function AdminReviewsPanel() {
             </li>
             <li>Deploy again so the key reaches the Worker, then press <strong>Sync now</strong>.</li>
           </ol>
-          <p className="mt-1.5 text-faint">
+          <p className="mt-2 text-faint">
             Until then the page shows the group’s written testimonials. A failed sync never removes the last good
             snapshot.
           </p>
@@ -118,26 +118,26 @@ export function AdminReviewsPanel() {
       )}
 
       {data.lastError && (
-        <p className="mt-3 rounded-tile border border-danger/30 bg-danger-soft/60 px-3 py-2 text-[12.5px] text-fg/85">
+        <p className="mt-4 rounded-tile border border-danger/30 bg-danger-soft/60 px-4 py-2 text-[12.5px] text-fg/85">
           <span className="font-semibold">Google said:</span> {data.lastError}
         </p>
       )}
       {sync.isError && (
-        <p className="mt-3 rounded-tile border border-danger/30 bg-danger-soft/60 px-3 py-2 text-[12.5px] text-fg/85">
+        <p className="mt-4 rounded-tile border border-danger/30 bg-danger-soft/60 px-4 py-2 text-[12.5px] text-fg/85">
           {sync.error instanceof Error ? sync.error.message : 'The sync request failed.'}
         </p>
       )}
 
-      <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-[12.5px] sm:grid-cols-2">
+      <dl className="mt-4 grid gap-x-6 gap-y-2 text-[12.5px] sm:grid-cols-2">
         {rows.map((row) => (
-          <div key={row.label} className="flex items-baseline justify-between gap-3 border-b border-line/60 pb-1">
+          <div key={row.label} className="flex items-baseline justify-between gap-4 border-b border-line/60 pb-1">
             <dt className="text-faint">{row.label}</dt>
             <dd className="min-w-0 text-right font-medium">{row.value}</dd>
           </div>
         ))}
       </dl>
 
-      <p className="mt-2.5 text-[11.5px] leading-relaxed text-faint">{data.note}</p>
+      <p className="mt-2 text-[11.5px] leading-relaxed text-faint">{data.note}</p>
     </section>
   )
 }

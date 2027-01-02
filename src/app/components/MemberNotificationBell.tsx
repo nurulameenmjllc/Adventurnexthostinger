@@ -66,7 +66,7 @@ export function MemberNotificationBell() {
 
       {open && createPortal(
         <div ref={menuRef} className="fixed right-0 top-4 left-1/2 -translate-x-1/2 max-h-[calc(100vh-4rem)] overflow-y-auto rounded-card border border-line bg-bg shadow-dialog z-50 w-[min(22rem,calc(100vw-1.5rem))]">
-          <div className="flex items-center justify-between border-b border-line px-3 py-2">
+          <div className="flex items-center justify-between border-b border-line px-4 py-2">
             <span className="text-[13px] font-semibold">Notifications</span>
             <button
               type="button"
@@ -79,7 +79,7 @@ export function MemberNotificationBell() {
           </div>
 
           {items.length === 0 ? (
-            <div className="px-3 py-5 text-center text-[12.5px] text-muted">
+            <div className="px-4 py-6 text-center text-[12.5px] text-muted">
               No notifications yet.
             </div>
           ) : (
@@ -89,7 +89,7 @@ export function MemberNotificationBell() {
                   <Link
                     to={n.link || '/schedule'}
                     onClick={() => void handleNotificationClick(n.id)}
-                    className="block px-3 py-2.5 transition-colors hover:bg-raised/40"
+                    className="block px-4 py-2 transition-colors hover:bg-raised/40"
                   >
                     <div className="flex items-start gap-2">
                       <span
@@ -101,7 +101,7 @@ export function MemberNotificationBell() {
                       <div className="min-w-0 flex-1">
                         <p className="text-[12.5px] font-medium leading-snug">{n.title}</p>
                         {n.body && (
-                          <p className="mt-0.5 text-[12px] text-muted leading-snug">{n.body}</p>
+                          <p className="mt-1 text-[12px] text-muted leading-snug">{n.body}</p>
                         )}
                         <p className="mt-1 text-[11px] text-faint">{formatDateTimeDMY(n.createdAt)}</p>
                       </div>
@@ -120,7 +120,7 @@ export function MemberNotificationBell() {
                   queryClient.invalidateQueries({ queryKey: ['member', 'notifications', 'unread-count'] })
                 })
               }}
-              className="block w-full border-t border-line px-3 py-2 text-[12px] font-medium text-pine hover:underline"
+              className="block w-full border-t border-line px-4 py-2 text-[12px] font-medium text-pine hover:underline"
             >
               Mark all as read
             </button>

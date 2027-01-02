@@ -11,7 +11,7 @@ export function NotFound() {
   return (
     <Card className="mx-auto mt-6 max-w-[520px] p-8 text-center">
       <p className="text-[15px] font-semibold">Page not found</p>
-      <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+      <p className="mt-2 text-[13px] leading-relaxed text-muted">
         The link may be broken, or the page may have moved.
       </p>
       <Link to="/" className="mt-4 inline-flex">

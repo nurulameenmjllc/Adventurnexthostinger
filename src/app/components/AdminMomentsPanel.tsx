@@ -172,7 +172,7 @@ function StatusBadge({ status }: { status: MomentStatus }) {
     archived: 'border-line bg-surface-2 text-faint',
   }
   return (
-    <span className={cx('inline-flex items-center rounded-full border px-2.5 py-1 text-[10.5px] font-semibold', tone[status])}>
+    <span className={cx('inline-flex items-center rounded-full border px-2 py-1 text-[10.5px] font-semibold', tone[status])}>
       {MOMENT_STATUS_LABEL[status]}
     </span>
   )
@@ -183,31 +183,31 @@ function PreviewModal({ form, onClose }: { form: MomentForm; onClose: () => void
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:p-8" role="dialog" aria-modal="true" aria-label="Moment preview">
       <div className="mx-auto max-w-[860px] overflow-hidden rounded-card border border-line bg-bg shadow-pop">
-        <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3">
+        <div className="flex items-center justify-between gap-4 border-b border-line bg-surface px-4 py-4">
           <p className="text-[12.5px] font-semibold text-fg">Preview — as visitors will see it</p>
           <Button variant="ghost" size="sm" onClick={onClose}>
             <X className="size-4" /> Close
           </Button>
         </div>
-        <article className="p-5 sm:p-8">
+        <article className="p-6 sm:p-8">
           <div className="flex flex-wrap items-center gap-2">
             <MomentCategoryPill category={form.category} />
             {form.isFeatured && (
-              <span className="rounded-full bg-pine/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-pine">
+              <span className="rounded-full bg-pine/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-pine">
                 Featured Moment
               </span>
             )}
             {form.momentOfMonth && (
-              <span className="rounded-full bg-cta/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-cta">
+              <span className="rounded-full bg-cta/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-cta">
                 Moment of the Month
               </span>
             )}
           </div>
-          <h1 className="display mt-3 max-w-[26ch] text-[30px] font-semibold leading-[1.05] tracking-[-0.03em] text-fg sm:text-[40px]">
+          <h1 className="display mt-4 max-w-[26ch] text-[30px] font-semibold leading-[1.05] tracking-[-0.03em] text-fg sm:text-[40px]">
             {form.title || 'Untitled moment'}
           </h1>
           {form.summary && <p className="mt-2 max-w-[64ch] text-[14px] leading-relaxed text-muted">{form.summary}</p>}
-          <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="mt-4 flex flex-wrap items-center gap-4">
             <MomentDateLabel momentDate={input.momentDate} />
             <span className="text-[11.5px] text-faint">{MOMENT_CATEGORY_LABEL[form.category] ?? 'Moment'}</span>
           </div>
@@ -216,8 +216,8 @@ function PreviewModal({ form, onClose }: { form: MomentForm; onClose: () => void
               <MomentCover src={form.coverUrl} alt={form.title || 'Moment'} className="absolute inset-0" />
             </div>
           </div>
-          <MomentStory body={form.body} className="mt-5" />
-          {!form.body && <p className="mt-5 text-[12.5px] text-faint">The full story has not been written yet.</p>}
+          <MomentStory body={form.body} className="mt-6" />
+          {!form.body && <p className="mt-6 text-[12.5px] text-faint">The full story has not been written yet.</p>}
           {form.externalUrl && <p className="mt-4 text-[12.5px] text-accent">Reference link: {form.externalUrl}</p>}
           {input.tripId && <p className="mt-2 text-[12.5px] text-pine">Related hike or event attached.</p>}
           <p className="mt-6 text-[12px] italic text-muted">{MOMENT_TAGLINE}</p>
@@ -373,9 +373,9 @@ export function AdminMomentsPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">
+          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">
             <Sparkles className="size-3.5" aria-hidden /> The Adventur Next Moments
           </p>
           <p className="mt-1 max-w-[70ch] text-[12.5px] leading-relaxed text-muted">
@@ -396,8 +396,8 @@ export function AdminMomentsPanel() {
       </div>
 
       {form && (
-        <section className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5" aria-label="Moment editor">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+        <section className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6" aria-label="Moment editor">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="type-subheading text-fg">{form.id ? 'Edit moment' : 'New moment'}</h3>
               {form.id && <StatusBadge status={form.status} />}
@@ -405,7 +405,7 @@ export function AdminMomentsPanel() {
                 <span className="text-[11.5px] text-warning">To publish, add: {requiredMissing.join(', ')}</span>
               )}
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               <Button variant="ghost" size="sm" onClick={() => setPreview(form)}>
                 <Eye className="size-3.5" /> Preview
               </Button>
@@ -426,7 +426,7 @@ export function AdminMomentsPanel() {
 
           <div className="mt-4 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
             {/* Content */}
-            <div className="space-y-3">
+            <div className="space-y-4">
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-faint">Content</p>
               <Field label="Title">
                 <Input value={form.title} maxLength={160} onChange={(e) => patch({ title: e.target.value })} placeholder="New Year celebrations at the top of the ridge" />
@@ -449,11 +449,11 @@ export function AdminMomentsPanel() {
 
               <div>
                 <p className="mb-1 text-[12px] font-medium text-fg">Main cover photograph</p>
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-4">
                   <div className="h-24 w-36 overflow-hidden rounded-tile border border-line bg-surface-2">
                     <MomentCover src={form.coverUrl} alt="Cover preview" sizes="144px" />
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     <input
                       ref={coverInput}
                       type="file"
@@ -532,7 +532,7 @@ export function AdminMomentsPanel() {
 
             {/* Dates and display */}
             <div className="space-y-4">
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-faint">Dates</p>
                 <Field label="Event or celebration date" hint="Separate from publication dates. For example, New Year's Day.">
                   <DateInput value={form.momentDate} onChange={(value) => patch({ momentDate: value })} />
@@ -551,7 +551,7 @@ export function AdminMomentsPanel() {
                 </Field>
               </div>
 
-              <div className="space-y-2 rounded-tile border border-line bg-surface-2/50 p-3">
+              <div className="space-y-2 rounded-tile border border-line bg-surface-2/50 p-4">
                 <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-faint">Display settings</p>
                 {(
                   [
@@ -561,12 +561,12 @@ export function AdminMomentsPanel() {
                     ['showUpcoming', 'Show in the upcoming collection', 'Hide it from upcoming lists when the date is not an upcoming celebration.'],
                   ] as const
                 ).map(([key, label, hint]) => (
-                  <label key={key} className="flex items-start gap-2.5 text-[12.5px]">
+                  <label key={key} className="flex items-start gap-2 text-[12.5px]">
                     <input
                       type="checkbox"
                       checked={Boolean(form[key])}
                       onChange={(e) => patch({ [key]: e.target.checked } as Partial<MomentForm>)}
-                      className="mt-0.5 size-4 rounded border-line-strong"
+                      className="mt-1 size-4 rounded border-line-strong"
                     />
                     <span>
                       <span className="block font-medium text-fg">{label}</span>
@@ -576,7 +576,7 @@ export function AdminMomentsPanel() {
                 ))}
               </div>
 
-              <div className="rounded-tile border border-line bg-surface-2/50 p-3">
+              <div className="rounded-tile border border-line bg-surface-2/50 p-4">
                 <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-faint">Publication status</p>
                 <p className="mt-1 text-[12.5px] text-fg">
                   {form.status === 'archived'
@@ -588,7 +588,7 @@ export function AdminMomentsPanel() {
                         : 'Draft — visible to admins only.'}
                 </p>
                 {form.id && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-2">
                     {form.status === 'published' && (
                       <Button
                         variant="secondary"
@@ -625,14 +625,14 @@ export function AdminMomentsPanel() {
       )}
 
       {/* Dashboard */}
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Moment status">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Moment status">
         <button
           type="button"
           role="tab"
           aria-selected={statusFilter === 'all'}
           onClick={() => setStatusFilter('all')}
           className={cx(
-            'h-8 rounded-control px-3 text-[12.5px] font-medium transition-colors',
+            'h-8 rounded-control px-4 text-[12.5px] font-medium transition-colors',
             statusFilter === 'all' ? 'bg-pine text-white' : 'border border-line-strong bg-surface text-muted hover:text-fg',
           )}
         >
@@ -646,7 +646,7 @@ export function AdminMomentsPanel() {
             aria-selected={statusFilter === status}
             onClick={() => setStatusFilter(status)}
             className={cx(
-              'h-8 rounded-control px-3 text-[12.5px] font-medium transition-colors',
+              'h-8 rounded-control px-4 text-[12.5px] font-medium transition-colors',
               statusFilter === status ? 'bg-pine text-white' : 'border border-line-strong bg-surface text-muted hover:text-fg',
             )}
           >
@@ -664,7 +664,7 @@ export function AdminMomentsPanel() {
       ) : (
         <ul className="space-y-2">
           {filtered.map((moment) => (
-            <li key={moment.id} className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-card">
+            <li key={moment.id} className="flex flex-wrap items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-card">
               <div className="h-16 w-24 shrink-0 overflow-hidden rounded-tile border border-line bg-surface-2">
                 <MomentCover src={moment.coverUrl} alt={moment.title} sizes="96px" />
               </div>
@@ -673,7 +673,7 @@ export function AdminMomentsPanel() {
                   <p className="truncate text-[13.5px] font-semibold text-fg">{moment.title}</p>
                   <StatusBadge status={moment.status} />
                 </div>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-muted">
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted">
                   <span>{MOMENT_CATEGORY_LABEL[moment.category] ?? 'Moment'}</span>
                   {moment.momentDate && <span>· {formatDateDMY(moment.momentDate)}</span>}
                   {moment.isFeatured && <span>· Featured</span>}
@@ -681,7 +681,7 @@ export function AdminMomentsPanel() {
                   {moment.homepageFeatured && <span>· Homepage</span>}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="ghost" size="sm" onClick={() => setPreview(formFromMoment(moment))}>
                   <Eye className="size-3.5" /> Preview
                 </Button>

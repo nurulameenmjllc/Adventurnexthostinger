@@ -49,7 +49,7 @@ export function CategoryTabs({
             aria-selected={active}
             onClick={() => onChange(key)}
             className={cx(
-              'inline-flex h-8 items-center gap-1.5 rounded-[7px] px-3 text-[12.5px] transition-colors',
+              'inline-flex h-8 items-center gap-2 rounded-[7px] px-4 text-[12.5px] transition-colors',
               active ? cx('font-semibold shadow-sm', tone.active) : cx('font-medium', tone.idle),
             )}
           >

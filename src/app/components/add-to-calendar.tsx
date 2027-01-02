@@ -14,7 +14,7 @@ export function AddToCalendarLink({ tripId, compact = false }: { tripId: string;
       className={
         compact
           ? 'inline-flex h-7 shrink-0 items-center gap-1 rounded-[7px] border border-line bg-surface-2 px-2 text-[11.5px] font-semibold text-muted transition-colors hover:border-accent/40 hover:text-accent'
-          : 'mt-1 inline-flex items-center gap-1.5 rounded-control border border-line bg-surface-2 px-2.5 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:border-accent/40 hover:text-accent'
+          : 'mt-1 inline-flex items-center gap-2 rounded-control border border-line bg-surface-2 px-2 py-2 text-[12px] font-semibold text-muted transition-colors hover:border-accent/40 hover:text-accent'
       }
     >
       <CalendarPlus className="size-3" aria-hidden />

@@ -107,10 +107,10 @@ function LogoSlotCard({
 
   return (
     <div className="rounded-card border border-line bg-surface p-4 shadow-card">
-      <div className="flex flex-wrap items-start gap-3">
+      <div className="flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
           <p className="text-[13.5px] font-medium">{meta.title}</p>
-          <p className="mt-0.5 text-[12.5px] text-muted">{meta.hint}</p>
+          <p className="mt-1 text-[12.5px] text-muted">{meta.hint}</p>
           <p className="mt-1 text-[12px] text-faint">{meta.recommended}</p>
           <p className="mt-1 text-[12px] text-faint">
             {liveUrl
@@ -133,7 +133,7 @@ function LogoSlotCard({
 
       {stagedUrl && (
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <div className="rounded-tile bg-white p-3">
+          <div className="rounded-tile bg-white p-4">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Desktop header · light</p>
             <div className="flex items-center gap-2">
               <img src={stagedUrl} alt="" className="h-8 w-auto max-w-[150px] object-contain" />
@@ -143,7 +143,7 @@ function LogoSlotCard({
               </span>
             </div>
           </div>
-          <div className="rounded-tile bg-[#0a141f] p-3">
+          <div className="rounded-tile bg-[#0a141f] p-4">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/60">Desktop header · dark</p>
             <div className="flex items-center gap-2">
               <img src={stagedUrl} alt="" className="h-8 w-auto max-w-[150px] object-contain" />
@@ -152,7 +152,7 @@ function LogoSlotCard({
               </span>
             </div>
           </div>
-          <div className="rounded-tile bg-white p-3">
+          <div className="rounded-tile bg-white p-4">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Mobile header · light</p>
             <div className="flex items-center gap-2">
               <span className="grid size-8 place-items-center rounded-control border border-line text-faint">☰</span>
@@ -162,7 +162,7 @@ function LogoSlotCard({
               </span>
             </div>
           </div>
-          <div className="rounded-tile bg-[#0a141f] p-3">
+          <div className="rounded-tile bg-[#0a141f] p-4">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/60">Mobile header · dark</p>
             <div className="flex items-center gap-2">
               <span className="grid size-8 place-items-center rounded-control border border-white/25 text-white/80">☰</span>
@@ -172,7 +172,7 @@ function LogoSlotCard({
               </span>
             </div>
           </div>
-          <div className="rounded-tile border border-line p-3 sm:col-span-2">
+          <div className="rounded-tile border border-line p-4 sm:col-span-2">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">
               {slot === 'favicon' ? 'Browser tab' : 'Light and dark at larger size'}
             </p>
@@ -180,7 +180,7 @@ function LogoSlotCard({
               <img src={stagedUrl} alt="" className={cx('rounded-tile bg-white object-contain p-2', slot === 'favicon' ? 'size-12' : 'h-14 w-auto max-w-[260px]')} />
               <img src={stagedUrl} alt="" className={cx('rounded-tile bg-[#0a141f] object-contain p-2', slot === 'favicon' ? 'size-12' : 'h-14 w-auto max-w-[260px]')} />
               {slot === 'favicon' && (
-                <span className="inline-flex items-center gap-1.5 rounded-tile bg-surface-2 px-2 py-1 text-[12px] text-muted">
+                <span className="inline-flex items-center gap-2 rounded-tile bg-surface-2 px-2 py-1 text-[12px] text-muted">
                   <img src={stagedUrl} alt="" className="size-4 rounded-sm object-contain" /> Adventur Next – hiking…
                 </span>
               )}
@@ -200,7 +200,7 @@ function LogoSlotCard({
             e.target.value = ''
           }}
         />
-        <Button type="button" variant="secondary" className="gap-1.5" disabled={busyAny} onClick={() => inputRef.current?.click()}>
+        <Button type="button" variant="secondary" className="gap-2" disabled={busyAny} onClick={() => inputRef.current?.click()}>
           <ImagePlus className="size-4" /> {busy === 'stage' ? 'Uploading…' : stagedUrl ? 'Choose a different file' : liveUrl ? 'Replace logo' : 'Upload logo'}
         </Button>
         {stagedUrl && (
@@ -220,7 +220,7 @@ function LogoSlotCard({
           <Button
             type="button"
             variant="secondary"
-            className="gap-1.5"
+            className="gap-2"
             loading={busy === 'restore'}
             disabled={busyAny && busy !== 'restore'}
             onClick={() =>
@@ -234,7 +234,7 @@ function LogoSlotCard({
           <Button
             type="button"
             variant="danger"
-            className="gap-1.5"
+            className="gap-2"
             loading={busy === 'remove'}
             disabled={busyAny && busy !== 'remove'}
             onClick={() => {
@@ -291,7 +291,7 @@ export function LogoManager() {
 
   const bySlot = new Map(slots.map((s) => [s.slot, s]))
   return (
-    <div className="grid gap-2.5">
+    <div className="grid gap-2">
       {(Object.keys(SLOT_META) as LogoSlotKey[]).map((slot) => (
         <LogoSlotCard key={slot} slot={slot} state={bySlot.get(slot)} onDone={load} />
       ))}

@@ -48,20 +48,20 @@ const HOURS = (minutes: number | null) => {
 
 function Stat({ label, value, hint, icon }: { label: string; value: string; hint?: string; icon: React.ReactNode }) {
   return (
-    <div className="rounded-card border border-[#1d3a2c]/60 bg-[#0f2a1e]/70 p-3.5 backdrop-blur-sm">
-      <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#c9b273]">
+    <div className="rounded-card border border-[#1d3a2c]/60 bg-[#0f2a1e]/70 p-4 backdrop-blur-sm">
+      <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#c9b273]">
         {icon}
         {label}
       </div>
-      <p className="mt-1.5 text-[19px] font-semibold leading-tight text-[#f6f1e4]">{value}</p>
-      {hint && <p className="mt-0.5 text-[11.5px] text-[#a8bdb0]">{hint}</p>}
+      <p className="mt-2 text-[19px] font-semibold leading-tight text-[#f6f1e4]">{value}</p>
+      {hint && <p className="mt-1 text-[11.5px] text-[#a8bdb0]">{hint}</p>}
     </div>
   )
 }
 
 function Stamp({ hike }: { hike: PassportHike }) {
   const inner = (
-    <div className="group relative h-full overflow-hidden rounded-[14px] border border-[#d9c68d]/45 bg-[linear-gradient(160deg,#14352a,#0d2419)] p-3 text-left shadow-[0_10px_24px_-18px_rgba(0,0,0,0.9)] transition-transform duration-200 group-hover:-translate-y-0.5">
+    <div className="group relative h-full overflow-hidden rounded-[14px] border border-[#d9c68d]/45 bg-[linear-gradient(160deg,#14352a,#0d2419)] p-4 text-left shadow-[0_10px_24px_-18px_rgba(0,0,0,0.9)] transition-transform duration-200 group-hover:-translate-y-0.5">
       <div className="absolute inset-0 opacity-[0.16] [background-image:repeating-linear-gradient(45deg,#d9c68d_0_1px,transparent_1px_9px)]" />
       <div className="relative flex h-16 items-center justify-center overflow-hidden rounded-[9px] bg-[#0a1d15]">
         {hike.photoUrl ? (
@@ -104,7 +104,7 @@ const PLACE_GROUP: { kind: PassportPlace['kind']; title: string }[] = [
 function Bars({ rows, field, unit }: { rows: { year: number; value: number }[]; field: string; unit: string }) {
   const max = Math.max(1, ...rows.map((row) => row.value))
   return (
-    <div className="space-y-1.5" aria-label={field}>
+    <div className="space-y-2" aria-label={field}>
       {rows.map((row) => (
         <div key={row.year} className="flex items-center gap-2 text-[11.5px]">
           <span className="w-10 shrink-0 tabular-nums text-muted">{row.year}</span>
@@ -217,7 +217,7 @@ export function Passport() {
     .join('\n')
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         title="My Adventure Passport"
         subtitle="Your personal record of every hike, mountain and milestone with ADVENTUR NEXT."
@@ -229,7 +229,7 @@ export function Passport() {
       />
 
       {/* The passport cover: the part worth showing off. */}
-      <section className="relative overflow-hidden rounded-[22px] border border-[#1d3a2c] bg-[radial-gradient(120%_120%_at_10%_-10%,#1b4a35_0%,#0f2a1e_45%,#081a13_100%)] p-5 text-[#f6f1e4] shadow-[0_24px_60px_-32px_rgba(8,26,19,0.9)] sm:p-7">
+      <section className="relative overflow-hidden rounded-[22px] border border-[#1d3a2c] bg-[radial-gradient(120%_120%_at_10%_-10%,#1b4a35_0%,#0f2a1e_45%,#081a13_100%)] p-6 text-[#f6f1e4] shadow-[0_24px_60px_-32px_rgba(8,26,19,0.9)] sm:p-8">
         <div className="pointer-events-none absolute -right-10 -top-10 size-56 rounded-full border border-[#d9c68d]/25" />
         <div className="pointer-events-none absolute -right-4 top-10 size-36 rounded-full border border-[#d9c68d]/15" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(0deg,rgba(8,26,19,0.9),transparent)]" />
@@ -239,44 +239,44 @@ export function Passport() {
             <h1 className="mt-1 font-serif text-[26px] leading-tight sm:text-[32px]">Adventure Passport</h1>
             <p className="mt-1 text-[10.5px] font-semibold uppercase tracking-[0.34em] text-[#a8bdb0]">{TAGLINE}</p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c9b273]/40 px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#c9b273]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#c9b273]/40 px-4 py-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#c9b273]">
             <Lock className="size-3" /> Private
           </span>
         </div>
 
-        <div className="relative mt-5 flex flex-wrap items-center gap-4">
-          <div className="rounded-full border-2 border-[#c9b273]/60 p-0.5">
+        <div className="relative mt-6 flex flex-wrap items-center gap-4">
+          <div className="rounded-full border-2 border-[#c9b273]/60 p-1">
             <Avatar name={identity.name} hue={140} src={identity.picture} size={72} />
           </div>
           <div className="min-w-0">
             <p className="text-[20px] font-semibold leading-tight sm:text-[23px]">{identity.name}</p>
-            <p className="mt-0.5 text-[12.5px] text-[#a8bdb0]">
+            <p className="mt-1 text-[12.5px] text-[#a8bdb0]">
               {identity.membershipNumber ? `AN Member ${identity.membershipNumber}` : 'AN member number not set yet'}
             </p>
           </div>
         </div>
 
-        <dl className="relative mt-5 grid grid-cols-2 gap-3 text-[12px] sm:grid-cols-4">
+        <dl className="relative mt-6 grid grid-cols-2 gap-4 text-[12px] sm:grid-cols-4">
           {[
             ['Member since', DATE(identity.joinedAt)],
             ['Passport issued', DATE(identity.issuedAt)],
             ['Hikes completed', String(stats.hikes)],
             ['Places explored', String(stats.places)],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-[10px] border border-[#d9c68d]/20 bg-[#0b2118]/60 px-3 py-2">
+            <div key={label} className="rounded-[10px] border border-[#d9c68d]/20 bg-[#0b2118]/60 px-4 py-2">
               <dt className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#c9b273]">{label}</dt>
-              <dd className="mt-0.5 font-medium">{value}</dd>
+              <dd className="mt-1 font-medium">{value}</dd>
             </div>
           ))}
         </dl>
       </section>
 
       {/* Statistics */}
-      <section className="rounded-[18px] border border-[#1d3a2c] bg-[linear-gradient(150deg,#12372a,#0b2118_60%,#081a13)] p-4 sm:p-5">
+      <section className="rounded-[18px] border border-[#1d3a2c] bg-[linear-gradient(150deg,#12372a,#0b2118_60%,#081a13)] p-4 sm:p-6">
         <h2 className="type-eyebrow flex items-center gap-2 text-[#c9b273]">
           <TrendingUp className="size-4" /> Your hike record
         </h2>
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           <Stat label="Completed hikes" value={String(stats.hikes)} icon={<Footprints className="size-3" />} />
           <Stat label="Distance" value={KM(stats.distanceKm)} icon={<Compass className="size-3" />} />
           <Stat label="Elevation gain" value={METRES(stats.elevationM)} icon={<Mountain className="size-3" />} />
@@ -299,14 +299,14 @@ export function Passport() {
             icon={<Mountain className="size-3" />}
           />
         </div>
-        <p className="mt-3 text-[11px] leading-relaxed text-[#8ea697]">
+        <p className="mt-4 text-[11px] leading-relaxed text-[#8ea697]">
           Distance, elevation and time come from your own hike logs, or from the trail record when a hike was marked and the
           organiser completed it. A number the club never recorded shows as “Not recorded” — it is never filled in with a guess.
         </p>
       </section>
 
       {/* Stamps */}
-      <Card className="p-4 sm:p-5">
+      <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="type-card flex items-center gap-2">
             <Award className="size-4 text-pine" /> Passport stamps
@@ -314,11 +314,11 @@ export function Passport() {
           <p className="text-[12px] text-muted">{passport.hikes.length} collected · newest last</p>
         </div>
         {passport.hikes.length === 0 ? (
-          <p className="mt-3 text-[13px] text-muted">
+          <p className="mt-4 text-[13px] text-muted">
             No stamps yet. Your first stamp appears here when an organiser verifies you on a completed group hike.
           </p>
         ) : (
-          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {passport.hikes.map((hike) => (
               <Stamp key={hike.id} hike={hike} />
             ))}
@@ -327,25 +327,25 @@ export function Passport() {
       </Card>
 
       {/* Places */}
-      <Card className="p-4 sm:p-5">
+      <Card className="p-4 sm:p-6">
         <h2 className="type-card flex items-center gap-2">
           <MapPin className="size-4 text-pine" /> Places I've explored
         </h2>
         {places.length === 0 ? (
-          <p className="mt-3 text-[13px] text-muted">Places appear as soon as a completed hike has a trail.</p>
+          <p className="mt-4 text-[13px] text-muted">Places appear as soon as a completed hike has a trail.</p>
         ) : (
-          <div className="mt-3 space-y-4">
+          <div className="mt-4 space-y-4">
             {PLACE_GROUP.map((group) => {
               const items = places.filter((place) => place.kind === group.kind)
               if (!items.length) return null
               return (
                 <div key={group.kind}>
                   <h3 className="type-eyebrow text-faint">{group.title}</h3>
-                  <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                  <ul className="mt-2 flex flex-wrap gap-2">
                     {items.map((place) => (
                       <li
                         key={place.key}
-                        className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[12px]"
+                        className="rounded-full border border-line bg-surface-2 px-2 py-1 text-[12px]"
                         title={`First explored ${DATE(place.firstOn)}`}
                       >
                         {place.name}
@@ -361,7 +361,7 @@ export function Passport() {
       </Card>
 
       {/* Achievements */}
-      <Card className="p-4 sm:p-5">
+      <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="type-card flex items-center gap-2">
             <Award className="size-4 text-pine" /> Achievements
@@ -375,18 +375,18 @@ export function Passport() {
           {nextHikeBadge ? ` · Next milestone: ${nextHikeBadge.label} (${nextHikeBadge.progress ?? 0} of ${nextHikeBadge.threshold} hikes)` : ''}
         </p>
         {badges.length === 0 ? (
-          <p className="mt-3 text-[13px] text-muted">Your first achievement unlocks with your first completed hike.</p>
+          <p className="mt-4 text-[13px] text-muted">Your first achievement unlocks with your first completed hike.</p>
         ) : (
-          <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {badges.map((badge) => (
               <li
                 key={badge.key}
-                className="relative overflow-hidden rounded-[14px] border border-[#d9c68d]/50 bg-[linear-gradient(160deg,#14352a,#0b2118)] p-3 text-[#f6f1e4]"
+                className="relative overflow-hidden rounded-[14px] border border-[#d9c68d]/50 bg-[linear-gradient(160deg,#14352a,#0b2118)] p-4 text-[#f6f1e4]"
               >
                 <div className="absolute -right-4 -top-4 size-14 rounded-full border border-[#d9c68d]/25" />
                 <Award className="size-5 text-[#c9b273]" />
-                <p className="mt-1.5 text-[12.5px] font-semibold leading-snug">{badge.label}</p>
-                <p className="mt-0.5 text-[10.5px] leading-snug text-[#a8bdb0]">{badge.detail}</p>
+                <p className="mt-2 text-[12.5px] font-semibold leading-snug">{badge.label}</p>
+                <p className="mt-1 text-[10.5px] leading-snug text-[#a8bdb0]">{badge.detail}</p>
                 <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#c9b273]">
                   {badge.earnedOn ? `Earned ${DATE(badge.earnedOn)}` : ''}
                 </p>
@@ -397,7 +397,7 @@ export function Passport() {
       </Card>
 
       {/* Nature Guardians */}
-      <Card className="p-4 sm:p-5">
+      <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="type-card flex items-center gap-2">
             <Leaf className="size-4 text-pine" /> Nature Guardian stamps
@@ -408,23 +408,23 @@ export function Passport() {
           {(stats.envTotal ?? 0)} verified environmental contribution{(stats.envTotal ?? 0) === 1 ? '' : 's'} · Our Mountains. Our Responsibility.
           Registration alone never earns a stamp — an organiser must verify your participation.
         </p>
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
             ['Clean-up activities', stats.envCleanup ?? 0],
             ['Wadi activities', stats.envWadi ?? 0],
             ['Mountain conservation', stats.envMountain ?? 0],
             ['Awareness activities', stats.envAwareness ?? 0],
           ].map(([label, value]) => (
-            <div key={label as string} className="rounded-[10px] border border-line bg-surface-2/60 px-3 py-2.5 text-center">
+            <div key={label as string} className="rounded-[10px] border border-line bg-surface-2/60 px-4 py-2 text-center">
               <p className="display text-xl font-semibold">{value}</p>
-              <p className="mt-0.5 text-[11px] text-muted">{label}</p>
+              <p className="mt-1 text-[11px] text-muted">{label}</p>
             </div>
           ))}
         </div>
         {(stats.envTotal ?? 0) === 0 ? (
-          <p className="mt-3 text-[13px] text-muted">No Nature Guardian stamp yet. Join a clean-up or conservation activity and your verified contribution will appear here, together with its badge.</p>
+          <p className="mt-4 text-[13px] text-muted">No Nature Guardian stamp yet. Join a clean-up or conservation activity and your verified contribution will appear here, together with its badge.</p>
         ) : (
-          <p className="mt-3 text-[12.5px] text-muted">
+          <p className="mt-4 text-[12.5px] text-muted">
             Your environmental badges are in your <Link to="/badges" className="font-semibold text-pine underline">badge collection</Link>{' '}
             and your verified history is on the Leave No Trace programme.
           </p>
@@ -432,7 +432,7 @@ export function Passport() {
       </Card>
 
       {/* Journey */}
-      <Card className="p-4 sm:p-5">
+      <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="type-card flex items-center gap-2">
             <Compass className="size-4 text-pine" /> My hiking journey
@@ -457,13 +457,13 @@ export function Passport() {
           </div>
         </div>
         {journey.length === 0 ? (
-          <p className="mt-3 text-[13px] text-muted">No completed hikes match this filter.</p>
+          <p className="mt-4 text-[13px] text-muted">No completed hikes match this filter.</p>
         ) : (
-          <ol className="mt-3 space-y-3 border-l border-line pl-4">
+          <ol className="mt-4 space-y-4 border-l border-line pl-4">
             {journey.map((hike) => (
               <li key={hike.id} className="relative">
                 <span className="absolute -left-[21px] top-2 size-2.5 rounded-full border-2 border-surface bg-pine" />
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   {hike.tripId ? (
                     <Link to={`/schedule/${hike.tripId}`} className="text-[13.5px] font-medium hover:underline">
                       {hike.title}
@@ -477,7 +477,7 @@ export function Passport() {
                   )}
                   <span className="text-[11.5px] text-muted">{DATE(hike.date)}</span>
                 </div>
-                <p className="mt-0.5 text-[11.5px] text-faint">
+                <p className="mt-1 text-[11.5px] text-faint">
                   {hike.region ?? 'Region not recorded'} · {hike.distanceKm === null ? 'distance not recorded' : `${hike.distanceKm} km`}
                   {hike.elevationM !== null ? ` · ${hike.elevationM} m up` : ''}
                   {hike.source === 'attendance' ? ' · verified attendance' : ''}
@@ -489,7 +489,7 @@ export function Passport() {
       </Card>
 
       {/* Membership */}
-      <Card className="p-4 sm:p-5">
+      <Card className="p-4 sm:p-6">
         <h2 className="type-card flex items-center gap-2">
           <CalendarDays className="size-4 text-pine" /> Membership milestones
         </h2>
@@ -497,9 +497,9 @@ export function Passport() {
           Member since {DATE(identity.joinedAt)} · {milestones.length} membership year{milestones.length === 1 ? '' : 's'} with
           ADVENTUR NEXT. Membership years are counted from your joining date; hikes are counted from the day you were on the trail.
         </p>
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
           {milestones.map((milestone) => (
-            <li key={milestone.yearNumber} className="rounded-[10px] border border-line bg-surface-2/60 px-3 py-2 text-[12.5px]">
+            <li key={milestone.yearNumber} className="rounded-[10px] border border-line bg-surface-2/60 px-4 py-2 text-[12.5px]">
               <span className="font-medium">Year {milestone.yearNumber}</span>
               <span className="text-muted"> · {DATE(milestone.from)} to {DATE(milestone.to)}</span>
               <span className="ml-1 text-muted">· {milestone.hikes} hike{milestone.hikes === 1 ? '' : 's'}</span>
@@ -509,28 +509,28 @@ export function Passport() {
       </Card>
 
       {/* Progress */}
-      <Card className="p-4 sm:p-5">
+      <Card className="p-4 sm:p-6">
         <h2 className="type-card flex items-center gap-2">
           <TrendingUp className="size-4 text-pine" /> Progress by year
         </h2>
         {byYear.length === 0 ? (
-          <p className="mt-3 text-[13px] text-muted">Your progress appears after your first completed hike.</p>
+          <p className="mt-4 text-[13px] text-muted">Your progress appears after your first completed hike.</p>
         ) : (
-          <div className="mt-3 grid gap-5 sm:grid-cols-2">
+          <div className="mt-4 grid gap-6 sm:grid-cols-2">
             <div>
-              <h3 className="type-eyebrow mb-1.5 text-faint">Completed hikes</h3>
+              <h3 className="type-eyebrow mb-2 text-faint">Completed hikes</h3>
               <Bars rows={byYear.map((row) => ({ year: row.year, value: row.hikes }))} field="hikes by year" unit="hikes" />
             </div>
             <div>
-              <h3 className="type-eyebrow mb-1.5 text-faint">Distance covered</h3>
+              <h3 className="type-eyebrow mb-2 text-faint">Distance covered</h3>
               <Bars rows={byYear.map((row) => ({ year: row.year, value: row.distanceKm }))} field="distance by year" unit="km" />
             </div>
             <div>
-              <h3 className="type-eyebrow mb-1.5 text-faint">Elevation gained</h3>
+              <h3 className="type-eyebrow mb-2 text-faint">Elevation gained</h3>
               <Bars rows={byYear.map((row) => ({ year: row.year, value: row.elevationM }))} field="elevation by year" unit="m" />
             </div>
             <div>
-              <h3 className="type-eyebrow mb-1.5 text-faint">New trails explored</h3>
+              <h3 className="type-eyebrow mb-2 text-faint">New trails explored</h3>
               <Bars rows={byYear.map((row) => ({ year: row.year, value: row.newTrails }))} field="new trails by year" unit="trails" />
             </div>
           </div>
@@ -539,7 +539,7 @@ export function Passport() {
 
       {/* Admin: members, review report, thresholds */}
       {isAdmin && (
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-6">
           <h2 className="type-card flex items-center gap-2">
             <Lock className="size-4 text-pine" /> Passport admin
           </h2>
@@ -547,9 +547,9 @@ export function Passport() {
             {members.length} member passports · {needingReview} with logs that have no distance and need review.
           </p>
           {issues.length > 0 && (
-            <div className="mt-3 rounded-[10px] border border-warning/40 bg-warning-soft/60 p-3">
+            <div className="mt-4 rounded-[10px] border border-warning/40 bg-warning-soft/60 p-4">
               <p className="text-[12px] font-semibold text-warning-ink">Your records needing review</p>
-              <ul className="mt-1 space-y-0.5 text-[11.5px] text-warning-ink">
+              <ul className="mt-1 space-y-1 text-[11.5px] text-warning-ink">
                 {issues.slice(0, 8).map((issue, index) => (
                   <li key={`${issue.date}-${index}`}>
                     {DATE(issue.date)} · {issue.hikeTitle} · {issue.issue}
@@ -558,31 +558,31 @@ export function Passport() {
               </ul>
             </div>
           )}
-          <div className="mt-3 overflow-x-auto">
+          <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[520px] text-left text-[12.5px]">
               <thead className="text-[10.5px] uppercase tracking-[0.1em] text-faint">
                 <tr>
-                  <th className="py-1.5">Member</th>
-                  <th className="py-1.5">AN number</th>
-                  <th className="py-1.5">Logs</th>
-                  <th className="py-1.5">Marks</th>
-                  <th className="py-1.5">Needs review</th>
-                  <th className="py-1.5" />
+                  <th className="py-2">Member</th>
+                  <th className="py-2">AN number</th>
+                  <th className="py-2">Logs</th>
+                  <th className="py-2">Marks</th>
+                  <th className="py-2">Needs review</th>
+                  <th className="py-2" />
                 </tr>
               </thead>
               <tbody>
                 {members.map((member) => (
                   <tr key={member.sub} className="border-t border-line">
-                    <td className="py-1.5">
+                    <td className="py-2">
                       <Link to={`/hikers/${member.sub}`} className="hover:underline">
                         {member.name}
                       </Link>
                     </td>
-                    <td className="py-1.5 text-muted">{member.membershipNumber ?? '—'}</td>
-                    <td className="py-1.5 tabular-nums">{member.logs}</td>
-                    <td className="py-1.5 tabular-nums">{member.marks}</td>
-                    <td className="py-1.5 tabular-nums">{member.logsWithoutDistance || '—'}</td>
-                    <td className="py-1.5 text-right">
+                    <td className="py-2 text-muted">{member.membershipNumber ?? '—'}</td>
+                    <td className="py-2 tabular-nums">{member.logs}</td>
+                    <td className="py-2 tabular-nums">{member.marks}</td>
+                    <td className="py-2 tabular-nums">{member.logsWithoutDistance || '—'}</td>
+                    <td className="py-2 text-right">
                       <Button
                         size="sm"
                         variant="secondary"
@@ -609,7 +609,7 @@ export function Passport() {
           </div>
 
           {me.data?.user?.isMasterAdmin && (
-            <p className="mt-3 text-[12.5px]">
+            <p className="mt-4 text-[12.5px]">
               <Link to="/badges" className="font-medium text-pine hover:underline">
                 Manage achievement thresholds on the My Achievements &amp; Badges page →
               </Link>
@@ -625,12 +625,12 @@ export function Passport() {
         description="Sharing is your choice. Nothing is public until you switch it on."
         width={520}
       >
-        <div className="space-y-3 px-6 pb-6 pt-3 text-[13px]">
-          <label className="flex items-center justify-between gap-3 rounded-[10px] border border-line px-3 py-2">
+        <div className="space-y-4 px-6 pb-6 pt-4 text-[13px]">
+          <label className="flex items-center justify-between gap-4 rounded-[10px] border border-line px-4 py-2">
             <span>Share my passport</span>
             <input type="checkbox" checked={shareOn} onChange={(event) => void saveShare({ enabled: event.target.checked })} disabled={saving} />
           </label>
-          <label className="flex items-center justify-between gap-3 rounded-[10px] border border-line px-3 py-2">
+          <label className="flex items-center justify-between gap-4 rounded-[10px] border border-line px-4 py-2">
             <span>Show my photo</span>
             <input
               type="checkbox"
@@ -642,7 +642,7 @@ export function Passport() {
               disabled={!shareOn || saving}
             />
           </label>
-          <label className="flex items-center justify-between gap-3 rounded-[10px] border border-line px-3 py-2">
+          <label className="flex items-center justify-between gap-4 rounded-[10px] border border-line px-4 py-2">
             <span>Show my AN membership number</span>
             <input
               type="checkbox"
@@ -654,7 +654,7 @@ export function Passport() {
               disabled={!shareOn || saving}
             />
           </label>
-          <label className="flex items-center justify-between gap-3 rounded-[10px] border border-line px-3 py-2">
+          <label className="flex items-center justify-between gap-4 rounded-[10px] border border-line px-4 py-2">
             <span>Show my hike list</span>
             <input
               type="checkbox"
@@ -673,7 +673,7 @@ export function Passport() {
 
           <div className="rounded-[12px] border border-[#d9c68d]/50 bg-[linear-gradient(160deg,#14352a,#0b2118)] p-4 text-[#f6f1e4]">
             <p className="text-[9.5px] font-semibold uppercase tracking-[0.28em] text-[#c9b273]">ADVENTUR NEXT</p>
-            <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#a8bdb0]">{TAGLINE}</p>
+            <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#a8bdb0]">{TAGLINE}</p>
             <div className="mt-2 flex items-center gap-2">
               {photoOn && <Avatar name={identity.name} hue={140} src={identity.picture} size={40} />}
               <div>

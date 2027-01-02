@@ -9,7 +9,7 @@ export function MomentCategoryPill({ category, className }: { category: string; 
   return (
     <span
       className={cx(
-        'inline-flex items-center rounded-full border border-accent/25 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-accent',
+        'inline-flex items-center rounded-full border border-accent/25 bg-accent/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-accent',
         className,
       )}
     >
@@ -32,7 +32,7 @@ export function MomentDateLabel({
   const ts = momentDate ?? publishedAt ?? null
   if (!ts) return null
   return (
-    <span className={cx('inline-flex items-center gap-1.5 text-[11.5px] font-medium text-muted', className)}>
+    <span className={cx('inline-flex items-center gap-2 text-[11.5px] font-medium text-muted', className)}>
       {withIcon && <CalendarDays className="size-3.5" aria-hidden />}
       {formatDateDMY(ts)}
     </span>
@@ -93,7 +93,7 @@ export function MomentCountdown({ target, className }: { target: number; classNa
   return (
     <div className={cx('inline-flex items-center gap-2', className)} aria-label="Countdown to this moment">
       <Clock3 className="size-3.5 text-accent" aria-hidden />
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
         {cells.map((cell) => (
           <span key={cell.label} className="flex items-baseline gap-1 rounded-tile border border-line bg-surface px-2 py-1">
             <span className="display text-[15px] font-semibold leading-none tabular-nums text-fg">{cell.value}</span>

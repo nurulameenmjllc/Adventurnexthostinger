@@ -13,9 +13,9 @@ export function UndertakingSections({ compact }: { compact?: boolean }) {
   return (
     <div className={compact ? 'text-[12px] leading-relaxed text-muted' : 'text-[13.5px] leading-[1.75] text-muted'}>
       {DISCLAIMER_SECTIONS.map((s) => (
-        <div key={s.heading} className={compact ? 'mb-3 last:mb-0' : 'mb-5 border-b border-line pb-4 last:mb-0 last:border-0 last:pb-0'}>
+        <div key={s.heading} className={compact ? 'mb-4 last:mb-0' : 'mb-6 border-b border-line pb-4 last:mb-0 last:border-0 last:pb-0'}>
           <p className="font-semibold text-fg">{s.heading}</p>
-          <p className="mt-1.5">{s.body}</p>
+          <p className="mt-2">{s.body}</p>
         </div>
       ))}
     </div>
@@ -67,10 +67,10 @@ export function UndertakingDialog({
         </>
       }
     >
-      <p className="rounded-tile border-l-2 border-warning bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-fg">
+      <p className="rounded-tile border-l-2 border-warning bg-warning-soft px-4 py-2 text-[12px] leading-relaxed text-fg">
         {DISCLAIMER_REVIEW_NOTE}
       </p>
-      <div className="scrollbar-thin mt-3 max-h-[52vh] overflow-y-auto rounded-tile border border-line bg-surface p-4">
+      <div className="scrollbar-thin mt-4 max-h-[52vh] overflow-y-auto rounded-tile border border-line bg-surface p-4">
         <UndertakingSections />
       </div>
       {accept.error && <p className="mt-2 text-[12.5px] text-danger">{accept.error.message}</p>}
@@ -94,7 +94,7 @@ export function UndertakingPrompt() {
   if (!stale || location.pathname === '/register' || location.pathname === '/settings') return null
   return (
     <>
-      <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-warning/25 bg-warning-soft px-4 py-2 sm:px-6">
+      <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-warning/25 bg-warning-soft px-4 py-2 sm:px-6">
         <ShieldAlert className="size-4 shrink-0 text-warning" />
         <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-fg">
           <span className="font-semibold">The participant undertaking has been updated.</span>{' '}

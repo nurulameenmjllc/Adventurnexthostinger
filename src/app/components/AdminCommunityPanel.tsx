@@ -110,11 +110,11 @@ export function AdminCommunityPanel() {
     setReasonText('')
   }
 
-  if (isPending) return <Skeleton className="mt-7 h-48 w-full" />
+  if (isPending) return <Skeleton className="mt-8 h-48 w-full" />
 
   if (isError || !data) {
     return (
-      <section className="mt-7 rounded-card border border-line bg-surface p-4 sm:p-5" aria-label="Community Management">
+      <section className="mt-8 rounded-card border border-line bg-surface p-4 sm:p-6" aria-label="Community Management">
         <h2 className="type-eyebrow flex items-center gap-2 text-faint"><ShieldCheck className="size-4" /> Community Management</h2>
         <p className="mt-2 text-[12.5px] text-muted">Community data could not load{error instanceof Error ? `: ${error.message}` : '.'}</p>
       </section>
@@ -128,26 +128,26 @@ export function AdminCommunityPanel() {
   const moderation: ModerationRow[] = data.moderation ?? []
 
   return (
-    <section className="mt-7 rounded-card border border-line bg-surface p-4 sm:p-5" aria-label="Community Management">
+    <section className="mt-8 rounded-card border border-line bg-surface p-4 sm:p-6" aria-label="Community Management">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="type-eyebrow flex items-center gap-2 text-faint">
           <ShieldCheck className="size-4" /> Community Management — Adventure Stories
         </h2>
         <Badge tone="neutral">{reports.length} open report{reports.length === 1 ? '' : 's'}</Badge>
       </div>
-      <p className="mt-1.5 text-[12.5px] text-muted">
+      <p className="mt-2 text-[12.5px] text-muted">
         Approve or reject new stories, act on reports, hide or restore content, and temporarily restrict posting. Every action is recorded with its reason.
       </p>
 
-      <div className="mt-5 flex flex-col gap-6">
+      <div className="mt-6 flex flex-col gap-6">
         <div>
           <SectionTitle>Stories waiting for approval ({pendingPosts.length})</SectionTitle>
           {pendingPosts.length === 0 ? (
-            <p className="mt-1.5 text-[12.5px] text-muted">Nothing is waiting.</p>
+            <p className="mt-2 text-[12.5px] text-muted">Nothing is waiting.</p>
           ) : (
             <ul className="mt-2 flex flex-col gap-2">
               {pendingPosts.map((post) => (
-                <li key={post.id} className="flex flex-wrap items-center gap-2 rounded-tile bg-surface-2/60 px-3 py-2.5">
+                <li key={post.id} className="flex flex-wrap items-center gap-2 rounded-tile bg-surface-2/60 px-4 py-2">
                   <span className="min-w-0 flex-1">
                     {post.title}
                     <span className="text-[12px] text-muted">{when(post.created_at)}</span>
@@ -167,11 +167,11 @@ export function AdminCommunityPanel() {
         <div>
           <SectionTitle>Open reports ({reports.length})</SectionTitle>
           {reports.length === 0 ? (
-            <p className="mt-1.5 text-[12.5px] text-muted">No open reports. Thank you, moderators.</p>
+            <p className="mt-2 text-[12.5px] text-muted">No open reports. Thank you, moderators.</p>
           ) : (
             <ul className="mt-2 flex flex-col gap-2">
               {reports.map((report) => (
-                <li key={report.id} className="rounded-tile bg-surface-2/60 px-3 py-2.5">
+                <li key={report.id} className="rounded-tile bg-surface-2/60 px-4 py-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Flag className="size-4 shrink-0 text-danger" />
                     <span className="text-[13px] font-medium text-fg">{report.reason}</span>
@@ -183,7 +183,7 @@ export function AdminCommunityPanel() {
                     {report.post_title ? <> on {report.post_title}</> : null}
                     {report.details ? <> — “{report.details}”</> : null}
                   </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     <Button size="sm" variant="primary" disabled={busy} onClick={() => void run(() => resolveStoryReport(report.id, 'actioned'), 'Report resolved — action taken.')}>
                       Mark actioned
                     </Button>
@@ -215,11 +215,11 @@ export function AdminCommunityPanel() {
         <div>
           <SectionTitle>Hidden stories ({hiddenPosts.length})</SectionTitle>
           {hiddenPosts.length === 0 ? (
-            <p className="mt-1.5 text-[12.5px] text-muted">Nothing is hidden.</p>
+            <p className="mt-2 text-[12.5px] text-muted">Nothing is hidden.</p>
           ) : (
             <ul className="mt-2 flex flex-col gap-2">
               {hiddenPosts.map((post) => (
-                <li key={post.id} className="flex flex-wrap items-center gap-2 rounded-tile bg-surface-2/60 px-3 py-2.5">
+                <li key={post.id} className="flex flex-wrap items-center gap-2 rounded-tile bg-surface-2/60 px-4 py-2">
                   <EyeOff className="size-4 shrink-0 text-muted" />
                   <span className="min-w-0 flex-1">
                     {post.title}
@@ -243,11 +243,11 @@ export function AdminCommunityPanel() {
         <div>
           <SectionTitle>Posting restrictions ({restrictions.length})</SectionTitle>
           {restrictions.length === 0 ? (
-            <p className="mt-1.5 text-[12.5px] text-muted">No member is currently restricted from posting.</p>
+            <p className="mt-2 text-[12.5px] text-muted">No member is currently restricted from posting.</p>
           ) : (
             <ul className="mt-2 flex flex-col gap-2">
               {restrictions.map((restriction) => (
-                <li key={restriction.hiker_sub} className="flex flex-wrap items-center gap-2 rounded-tile bg-surface-2/60 px-3 py-2.5">
+                <li key={restriction.hiker_sub} className="flex flex-wrap items-center gap-2 rounded-tile bg-surface-2/60 px-4 py-2">
                   <MessageCircleOff className="size-4 shrink-0 text-muted" />
                   <span className="min-w-0 flex-1 text-[13px] text-fg">
                     <strong>{restriction.hiker_name ?? 'A member'}</strong>
@@ -264,10 +264,10 @@ export function AdminCommunityPanel() {
 
         <div>
           <SectionTitle>
-            <span className="flex items-center gap-1.5"><History className="size-4" /> Moderation history</span>
+            <span className="flex items-center gap-2"><History className="size-4" /> Moderation history</span>
           </SectionTitle>
           {moderation.length === 0 ? (
-            <p className="mt-1.5 text-[12.5px] text-muted">No moderation actions recorded yet.</p>
+            <p className="mt-2 text-[12.5px] text-muted">No moderation actions recorded yet.</p>
           ) : (
             <ul className="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto pr-1">
               {moderation.map((row) => (

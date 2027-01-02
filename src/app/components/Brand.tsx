@@ -111,7 +111,7 @@ export function BrandLockup({
             'whitespace-nowrap font-extrabold uppercase leading-none',
             inverse ? 'text-white' : 'text-pine',
             'drop-shadow-[0_2px_8px_rgba(10,50,72,0.18)]',
-            hideMark ? 'tracking-[0.01em]' : 'mt-3 text-[21px] tracking-[-0.01em]',
+            hideMark ? 'tracking-[0.01em]' : 'mt-4 text-[21px] tracking-[-0.01em]',
             wordmarkClassName,
           )}
         >
@@ -122,7 +122,7 @@ export function BrandLockup({
       {!hideTagline && (
         <div
           className={cx(
-            'mt-2.5 flex w-full items-center gap-2 whitespace-nowrap text-[8.5px] font-semibold uppercase tracking-[0.22em]',
+            'mt-2 flex w-full items-center gap-2 whitespace-nowrap text-[8.5px] font-semibold uppercase tracking-[0.22em]',
             inverse ? 'text-white/60' : 'text-muted',
           )}
         >

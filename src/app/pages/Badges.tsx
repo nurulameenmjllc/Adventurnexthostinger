@@ -98,20 +98,20 @@ function BadgeCard({
         earned ? 'text-[#f6f1e4] shadow-[0_16px_36px_-24px_rgba(8,26,19,0.9)]' : 'text-[#c4d2c8] opacity-90'
       }`}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-4">
         <span className={`shrink-0 rounded-full border p-2 ${earned ? 'border-[#d9c68d]/50 bg-[#0a1d15]' : 'border-white/15 bg-black/30 grayscale'}`}>
           <BadgeIcon badge={badge} size={36} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-semibold leading-snug">{badge.label}</p>
-          <p className="mt-0.5 text-[11.5px] leading-snug opacity-80">{badge.detail}</p>
+          <p className="mt-1 text-[11.5px] leading-snug opacity-80">{badge.detail}</p>
           {earned ? (
-            <p className="mt-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#c9b273]">
+            <p className="mt-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#c9b273]">
               Earned {DATE(badge.earnedOn)}
               {badge.qualifyingTitle ? ` · ${badge.qualifyingTitle}` : ''}
             </p>
           ) : (
-            <p className="mt-1.5 flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] opacity-70">
+            <p className="mt-2 flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] opacity-70">
               <Lock className="size-3" /> Not yet earned
             </p>
           )}
@@ -128,7 +128,7 @@ function BadgeCard({
         </div>
       </div>
       {earned && (onShare || onCelebrate) && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           {onShare && (
             <Button size="sm" variant="secondary" onClick={() => onShare(badge)}>
               <Share2 className="size-3.5" /> Share card
@@ -141,7 +141,7 @@ function BadgeCard({
           )}
         </div>
       )}
-      <p className="mt-3 text-[8.5px] font-semibold uppercase tracking-[0.22em] opacity-50">ADVENTUR NEXT · {TAGLINE}</p>
+      <p className="mt-4 text-[8.5px] font-semibold uppercase tracking-[0.22em] opacity-50">ADVENTUR NEXT · {TAGLINE}</p>
     </li>
   )
 }
@@ -266,7 +266,7 @@ export function Badges() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         title="MY ACHIEVEMENTS & BADGES"
         subtitle="Every badge you earn with ADVENTUR NEXT, earned on verified completed hikes. LIVE • LOVE • HIKE"
@@ -277,22 +277,22 @@ export function Badges() {
         }
       />
 
-      <section className="relative overflow-hidden rounded-[22px] border border-[#1d3a2c] bg-[radial-gradient(120%_120%_at_10%_-10%,#1b4a35_0%,#0f2a1e_45%,#081a13_100%)] p-5 text-[#f6f1e4] sm:p-7">
+      <section className="relative overflow-hidden rounded-[22px] border border-[#1d3a2c] bg-[radial-gradient(120%_120%_at_10%_-10%,#1b4a35_0%,#0f2a1e_45%,#081a13_100%)] p-6 text-[#f6f1e4] sm:p-8">
         <p className="text-[10.5px] font-semibold uppercase tracking-[0.32em] text-[#c9b273]">ADVENTUR NEXT</p>
         <h2 className="type-card mt-1 font-serif">{passport.identity.name}</h2>
         <p className="mt-1 text-[12.5px] text-[#a8bdb0]">
           {earned.length} badge{earned.length === 1 ? '' : 's'} earned · {passport.stats.hikes} verified completed hikes · {TAGLINE}
         </p>
-        <dl className="mt-4 grid grid-cols-2 gap-3 text-[12px] sm:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-2 gap-4 text-[12px] sm:grid-cols-4">
           {[
             ['Badges earned', String(earned.length)],
             ['Kilometres recorded', passport.stats.distanceKm === null ? 'Not recorded' : `${passport.stats.distanceKm} km`],
             ['Emirates explored', String(passport.stats.emirates ?? 0)],
             ['Next hiking milestone', next ? `${next.label} — ${next.progress ?? 0} of ${next.threshold} hikes` : 'All milestones earned'],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-[10px] border border-[#d9c68d]/20 bg-[#0b2118]/60 px-3 py-2">
+            <div key={label} className="rounded-[10px] border border-[#d9c68d]/20 bg-[#0b2118]/60 px-4 py-2">
               <dt className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#c9b273]">{label}</dt>
-              <dd className="mt-0.5 font-medium">{value}</dd>
+              <dd className="mt-1 font-medium">{value}</dd>
             </div>
           ))}
         </dl>
@@ -308,7 +308,7 @@ export function Badges() {
       </section>
 
       {earned.length === 0 ? (
-        <Card className="p-5">
+        <Card className="p-6">
           <p className="text-[13.5px] text-muted">No badges yet — your first badge, <strong>First Hike</strong>, unlocks with your first verified completed hike.</p>
         </Card>
       ) : null}
@@ -322,7 +322,7 @@ export function Badges() {
               {group.key === 'milestone' ? <Footprints className="size-4 text-pine" /> : group.key === 'community' ? <HandHeart className="size-4 text-pine" /> : group.key === 'environment' ? <Leaf className="size-4 text-pine" /> : group.key === 'photography' ? <Camera className="size-4 text-pine" /> : <Mountain className="size-4 text-pine" />}
               {group.title}
             </h2>
-            <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((badge) => (
                 <BadgeCard key={badge.key} badge={badge} onShare={shareCard} onCelebrate={celebrate} />
               ))}
@@ -337,10 +337,10 @@ export function Badges() {
       </p>
 
       {isMaster && (
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-6">
           <h2 className="type-card flex items-center gap-2"><Award className="size-4 text-pine" /> Achievement &amp; Badge Management</h2>
           <p className="mt-1 text-[12.5px] text-muted">Master admin only. Activating, editing or awarding a badge is recorded in the audit log with your name, the reason and the previous status.</p>
-          <div className="mt-3 space-y-2">
+          <div className="mt-4 space-y-2">
             {(adminRules.length ? adminRules : collection).map((rule: PassportBadge) => (
               <BadgeAdminRow
                 key={rule.key}
@@ -402,12 +402,12 @@ function BadgeAdminRow({ rule, onArtwork }: { rule: PassportBadge; onArtwork: ()
   }
 
   return (
-    <div className="rounded-[12px] border border-line bg-surface-2/50 p-3">
+    <div className="rounded-[12px] border border-line bg-surface-2/50 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <BadgeIcon badge={rule} size={28} />
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{rule.label}</span>
         <span className="text-[11px] text-muted">{(rule as PassportBadge & { earners?: number }).earners ?? 0} earned</span>
-        <label className="flex items-center gap-1.5 text-[12px] text-muted">
+        <label className="flex items-center gap-2 text-[12px] text-muted">
           <input type="checkbox" checked={active} disabled={saving} onChange={(e) => void save({ active: e.target.checked })} className="size-4 accent-pine" />
           Active
         </label>
@@ -416,7 +416,7 @@ function BadgeAdminRow({ rule, onArtwork }: { rule: PassportBadge; onArtwork: ()
         <input className="h-8 rounded-lg border border-line bg-surface px-2 text-[12.5px]" value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Badge name" />
         <input className="h-8 rounded-lg border border-line bg-surface px-2 text-[12.5px]" value={detail} onChange={(e) => setDetail(e.target.value)} aria-label="Badge description" />
         <input type="number" min={1} className="h-8 rounded-lg border border-line bg-surface px-2 text-[12.5px]" value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} aria-label="Threshold" />
-        <div className="flex gap-1.5">
+        <div className="flex gap-2">
           <Button size="sm" variant="secondary" loading={saving} onClick={() => void save({ threshold, label, detail })}>Save</Button>
           <Button size="sm" variant="secondary" onClick={onArtwork}>Artwork</Button>
         </div>

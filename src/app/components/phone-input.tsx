@@ -441,7 +441,7 @@ export function InternationalPhoneInput({ value, onChange, required, disabled, i
           setNational(nextNational)
           emit(dial, nextNational)
         }}
-        className="h-9 min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-3 text-[13.5px] text-fg placeholder:text-faint transition-[border-color,box-shadow] focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15 disabled:opacity-60"
+        className="h-9 min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-4 text-[13.5px] text-fg placeholder:text-faint transition-[border-color,box-shadow] focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15 disabled:opacity-60"
       />
     </div>
   )

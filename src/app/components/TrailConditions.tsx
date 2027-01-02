@@ -115,9 +115,9 @@ export function TrailConditions({
   )
 
   return (
-    <Card className="p-5">
+    <Card className="p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="type-card flex items-center gap-1.5">
+        <h2 className="type-card flex items-center gap-2">
           <ShieldAlert className="size-4 text-accent" aria-hidden /> Trail conditions
         </h2>
         {current ? (
@@ -139,17 +139,17 @@ export function TrailConditions({
       </p>
 
       {current && (
-        <div className="mt-3 rounded-tile border border-line bg-surface-2 px-3 py-2.5 text-[12.5px] leading-relaxed">
+        <div className="mt-4 rounded-tile border border-line bg-surface-2 px-4 py-2 text-[12.5px] leading-relaxed">
           <span className="font-semibold">{label(current.condition)}</span>
           {current.note ? ` — ${current.note}` : ''}
-          <span className="mt-0.5 block text-[11.5px] text-faint">{provenance(current)}</span>
+          <span className="mt-1 block text-[11.5px] text-faint">{provenance(current)}</span>
         </div>
       )}
 
       {/* A lapsed report is still useful, but it is history: the trail page says
           so and offers the one tap that puts it back on the record. */}
       {lapsed && (
-        <div className="mt-3 rounded-tile border border-warning/30 bg-warning-soft px-3 py-2.5 text-[12.5px] leading-relaxed">
+        <div className="mt-4 rounded-tile border border-warning/30 bg-warning-soft px-4 py-2 text-[12.5px] leading-relaxed">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold">Unconfirmed — {label(lapsed.condition).toLowerCase()}</span>
             <span className="text-[11.5px] text-faint">last confirmed {ageLabel(lapsed.lastConfirmedAt)}</span>
@@ -164,11 +164,11 @@ export function TrailConditions({
       )}
 
       {reports.length > 0 && (
-        <ul className="mt-3 divide-y divide-line border-t border-line">
+        <ul className="mt-4 divide-y divide-line border-t border-line">
           {reports.slice(0, 5).map((report) => {
             const expired = !report.resolvedAt && isTrailReportExpired(report)
             return (
-              <li key={report.id} className="py-2.5">
+              <li key={report.id} className="py-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={report.resolvedAt ? 'neutral' : expired ? 'warning' : TONE[report.condition]}>
                     {expired ? `${label(report.condition)} · unconfirmed` : label(report.condition)}
@@ -201,7 +201,7 @@ export function TrailConditions({
       )}
 
       <form
-        className="mt-4 grid gap-2.5 border-t border-line pt-4 sm:grid-cols-[170px_1fr]"
+        className="mt-4 grid gap-2 border-t border-line pt-4 sm:grid-cols-[170px_1fr]"
         onSubmit={(event) => {
           event.preventDefault()
           if (!canPost) return

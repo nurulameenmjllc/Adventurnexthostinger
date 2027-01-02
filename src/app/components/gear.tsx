@@ -149,7 +149,7 @@ export function GearOption({
       aria-pressed={checked}
       onClick={onToggle}
       className={
-        'flex w-full cursor-pointer items-center gap-3 rounded-tile border p-3 text-left transition-colors ' +
+        'flex w-full cursor-pointer items-center gap-4 rounded-tile border p-4 text-left transition-colors ' +
         (checked ? 'border-accent bg-accent-soft/60 text-fg' : 'border-line bg-surface hover:bg-surface-2')
       }
     >

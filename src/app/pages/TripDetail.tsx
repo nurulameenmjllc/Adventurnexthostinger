@@ -447,7 +447,7 @@ export function TripDetail() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-[1120px] space-y-4 p-5 sm:p-8">
+      <div className="page-container space-y-4">
         <Skeleton className="h-4 w-28" />
         <Skeleton className="h-[210px] rounded-card" />
         <Skeleton className="h-[160px] rounded-card" />
@@ -457,7 +457,7 @@ export function TripDetail() {
 
   if (!data) {
     return (
-      <div className="mx-auto max-w-[1120px] p-5 sm:p-8">
+      <div className="page-container">
         <EmptyState icon={<CalendarDays />} title="Hike not found" description="It may have been cancelled." action={<Link to="/schedule"><Button>Back to schedule</Button></Link>} />
       </div>
     )
@@ -581,9 +581,9 @@ export function TripDetail() {
     canManageAttendance && trip.status === 'open' && effectiveEndsAt <= now
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link to="/schedule" className="inline-flex items-center gap-1.5 text-[12.5px] text-muted transition-colors hover:text-fg">
+        <Link to="/schedule" className="inline-flex items-center gap-2 text-[12.5px] text-muted transition-colors hover:text-fg">
           <ArrowLeft className="size-3.5" /> Back to schedule
         </Link>
         <LiveStatus notice={liveNotice} />
@@ -591,7 +591,7 @@ export function TripDetail() {
 
       {/* No overflow clipping here: the actions menu opens below the header and
           was cut off by it. Only the mountain banner needs its corners rounded. */}
-      <section className="mt-3 rounded-card bg-surface shadow-card">
+      <section className="mt-4 rounded-card bg-surface shadow-card">
         <div className="relative h-[120px] overflow-hidden rounded-t-card bg-pine">
           {trip.trail?.photoUrl ? (
             <img src={trip.trail.photoUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
@@ -635,8 +635,8 @@ export function TripDetail() {
           </div>
         </div>
 
-        <div className="px-5 pb-5 sm:px-7">
-          <div className="mt-4 grid grid-cols-[58px_minmax(0,1fr)] items-start gap-x-3.5 gap-y-3 sm:flex sm:flex-wrap sm:items-end sm:gap-4">
+        <div className="px-6 pb-6 sm:px-8">
+          <div className="mt-4 grid grid-cols-[58px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 sm:flex sm:flex-wrap sm:items-end sm:gap-4">
             <div className="flex w-[58px] shrink-0 flex-col items-center overflow-hidden rounded-[14px] border border-line bg-surface shadow-card sm:w-[62px]">
               <span className="w-full bg-pine dark:bg-pine-2 py-1 text-center text-[10px] font-semibold tracking-[0.14em] text-white dark:text-white">
                 {monthShortIn(trip.meetAt, trip.timezone)}
@@ -653,7 +653,7 @@ export function TripDetail() {
               </p>
               <h1 className="display mt-1 text-[23px] font-semibold leading-[1.14] tracking-[-0.02em] sm:text-[27px]">{trip.title}</h1>
               {(trip.trail || trip.category !== 'social') && (
-                <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                <p className="mt-2 text-[13px] leading-relaxed text-muted">
                   {trip.trail && (
                     <>
                       <Link to={`/hikes/${trip.trail.id}`} className="font-medium text-fg hover:underline">
@@ -664,7 +664,7 @@ export function TripDetail() {
                   )}
                   {trip.trail && trip.category !== 'social' ? ' · ' : null}
                   {trip.category !== 'social' && (
-                    <span className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-fg">{PACES.find((p) => p.key === trip.pace)?.label ?? 'Steady'} pace</span>
+                    <span className="inline-flex items-center gap-2 rounded-[6px] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.05em] text-fg">{PACES.find((p) => p.key === trip.pace)?.label ?? 'Steady'} pace</span>
                   )}
                 </p>
               )}
@@ -735,11 +735,11 @@ export function TripDetail() {
       {isWaiting && (
         <section
           className={
-            'mt-4 rounded-card border p-4 sm:p-5 ' +
+            'mt-4 rounded-card border p-4 sm:p-6 ' +
             (hasWaitlistOffer ? 'border-warning/40 bg-warning-soft' : 'border-line bg-surface')
           }
         >
-          <div className="flex flex-wrap items-start gap-3">
+          <div className="flex flex-wrap items-start gap-4">
             <span
               className={
                 'grid size-9 shrink-0 place-items-center rounded-[10px] ' +
@@ -759,7 +759,7 @@ export function TripDetail() {
                   ? `Claim it by ${fullDateIn(myWaitlistOfferExpiresAt, trip.timezone)} at ${timeOfDayIn(myWaitlistOfferExpiresAt, trip.timezone)}. If you do not, it goes to the next hiker.`
                   : "We'll let you know as soon as a place opens up. You will be confirmed automatically."}
               </p>
-              {claimPlace.error && <p className="mt-1.5 text-[12px] text-danger">{claimPlace.error.message}</p>}
+              {claimPlace.error && <p className="mt-2 text-[12px] text-danger">{claimPlace.error.message}</p>}
             </div>
             {hasWaitlistOffer && (
               <Button variant="primary" onClick={() => claimPlace.mutate(undefined)} loading={claimPlace.isPending}>
@@ -782,27 +782,27 @@ export function TripDetail() {
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="space-y-4">
-          <Card className="p-5">
+          <Card className="p-6">
             <h2 className="type-card">The plan</h2>
             {trip.details ? (
-              <p className="mt-2.5 whitespace-pre-line break-words text-[13.5px] leading-relaxed text-muted">{trip.details}</p>
+              <p className="mt-2 whitespace-pre-line break-words text-[13.5px] leading-relaxed text-muted">{trip.details}</p>
             ) : (
-              <p className="mt-2.5 text-[13px] text-muted">The organiser has not added extra notes yet.</p>
+              <p className="mt-2 text-[13px] text-muted">The organiser has not added extra notes yet.</p>
             )}
             {/* The same chip the list rows show, so the policy reads identically
                 everywhere; a plan with no answer keeps its own quiet label, since
                 the chip draws nothing rather than claiming a policy. */}
             {trip.under18 === 'allowed' || trip.under18 === 'not_allowed' || trip.under18 === 'parent_accompanying' || trip.under18 === 'supervised' || trip.minAge != null || trip.maxAge != null ? (
-              <div className="mt-3">
+              <div className="mt-4">
                 <Under18Chip policy={trip.under18} minAge={trip.minAge} maxAge={trip.maxAge} />
               </div>
             ) : (
-              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-[11.5px] font-medium text-fg">
+              <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-surface-2 px-2 py-1 text-[11.5px] font-medium text-fg">
                 Adults only – 18+ (not stated)
               </p>
             )}
             {juniorAgeBlock && (
-              <p className="mt-2 rounded-tile border border-warning bg-warning-soft px-3 py-2 text-[12px] font-medium leading-relaxed text-fg">
+              <p className="mt-2 rounded-tile border border-warning bg-warning-soft px-4 py-2 text-[12px] font-medium leading-relaxed text-fg">
                 {juniorAgeBlock}
               </p>
             )}
@@ -816,9 +816,9 @@ export function TripDetail() {
                 A parent or legal guardian must accompany you on this hike. Your parent/guardian needs to join first.
               </p>
             )}
-            <dl className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
-              <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-muted"><MapPin className="size-4" /></span>
+            <dl className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+              <div className="flex items-start gap-2">
+                <span className="mt-1 grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-muted"><MapPin className="size-4" /></span>
                 <div>
                   <dt className="text-[11.5px] text-faint">Meeting point</dt>
                   <dd className="text-[13px] font-medium">
@@ -842,7 +842,7 @@ export function TripDetail() {
                     {/* The same file a visitor can download, so a member keeps the
                         meet time in the calendar they already use. It sits with
                         the map directions, and shows even before one is set. */}
-                    <span className="mt-1.5 flex">
+                    <span className="mt-2 flex">
                       <AddToCalendarLink tripId={trip.id} compact />
                     </span>
                     <TripForecast
@@ -854,8 +854,8 @@ export function TripDetail() {
                   </dd>
                 </div>
               </div>
-              <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-muted"><Users className="size-4" /></span>
+              <div className="flex items-start gap-2">
+                <span className="mt-1 grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-muted"><Users className="size-4" /></span>
                 <div>
                   <dt className="text-[11.5px] text-faint">Hikers</dt>
                   <dd className="text-[13px] font-medium">
@@ -868,8 +868,8 @@ export function TripDetail() {
                 </div>
               </div>
               {trip.approvalRequired && (
-                <div className="flex items-start gap-2.5">
-                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-muted"><ShieldCheck className="size-4" /></span>
+                <div className="flex items-start gap-2">
+                  <span className="mt-1 grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-muted"><ShieldCheck className="size-4" /></span>
                   <div>
                     <dt className="text-[11.5px] text-faint">Joining</dt>
                     <dd className="text-[13px] font-medium">
@@ -879,8 +879,8 @@ export function TripDetail() {
                 </div>
               )}
               {trip.category !== 'social' && trip.trail && (
-                <div className="flex items-start gap-2.5">
-                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-muted"><Mountain className="size-4" /></span>
+                <div className="flex items-start gap-2">
+                  <span className="mt-1 grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-muted"><Mountain className="size-4" /></span>
                   <div>
                     <dt className="text-[11.5px] text-faint">Hiking level</dt>
                     <dd className="text-[13px] font-medium">
@@ -889,8 +889,8 @@ export function TripDetail() {
                   </div>
                 </div>
               )}
-              <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-muted"><Clock className="size-4" /></span>
+              <div className="flex items-start gap-2">
+                <span className="mt-1 grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-muted"><Clock className="size-4" /></span>
                 <div>
                   <dt className="text-[11.5px] text-faint">When</dt>
                   <dd className="text-[13px] font-medium">
@@ -910,7 +910,7 @@ export function TripDetail() {
                 href={whatsappInvite}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-4 flex items-center gap-3 rounded-tile border border-[#25D366]/40 bg-[#25D366]/10 px-3 py-2.5 transition-colors hover:bg-[#25D366]/20"
+                className="mt-4 flex items-center gap-4 rounded-tile border border-[#25D366]/40 bg-[#25D366]/10 px-4 py-2 transition-colors hover:bg-[#25D366]/20"
               >
                 <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-[#25D366] text-white">
                   <MessageCircle className="size-4" />
@@ -923,7 +923,7 @@ export function TripDetail() {
               </a>
             )}
             {(isMine || isAdmin) && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-tile border border-line bg-surface-2/60 px-3 py-2.5">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-tile border border-line bg-surface-2/60 px-4 py-2">
                 <span className="min-w-0">
                   <span className="block text-[12.5px] font-medium">WhatsApp group for this hike</span>
                   <span className="block text-[11.5px] text-muted">
@@ -935,15 +935,15 @@ export function TripDetail() {
                 </Button>
               </div>
             )}
-            {!past && <p className="mt-3 text-[12px] text-faint">{untilLabel(trip.meetAt)}</p>}
+            {!past && <p className="mt-4 text-[12px] text-faint">{untilLabel(trip.meetAt)}</p>}
           </Card>
 
           {/* The trail's shared recording, so hikers can study the route and the
               climb before they turn up on the day. */}
           {trip.trail?.wikilocUrl && (
-            <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+            <Card className="flex flex-wrap items-center justify-between gap-4 p-6">
               <div className="min-w-0">
-                <h2 className="type-card flex items-center gap-1.5">
+                <h2 className="type-card flex items-center gap-2">
                   <Route className="size-4 text-faint" aria-hidden /> GPS track
                 </h2>
                 <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -954,7 +954,7 @@ export function TripDetail() {
                 href={trip.trail?.wikilocUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-control bg-pine px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-pine-2"
+                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-control bg-pine px-4 text-[13px] font-semibold text-white transition-colors hover:bg-pine-2"
               >
                 Open on Wikiloc
               </a>
@@ -964,29 +964,29 @@ export function TripDetail() {
           {/* One plan can put several dates on the calendar, each with its own
               join list. Show the rest of them so this page is not a dead end. */}
           {seriesEvents.length > 1 && (
-            <Card className="p-5">
+            <Card className="p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="type-card">This hike repeats</h2>
                 <span className="text-[12px] text-faint">
                   {RECURRENCE_LABEL[trip.recurrence]} · {seriesEvents.length} dates
                 </span>
               </div>
-              <p className="mt-1.5 text-[12.5px] text-muted">Join the ones you can make.</p>
+              <p className="mt-2 text-[12.5px] text-muted">Join the ones you can make.</p>
               <ul className="mt-2 divide-y divide-line">
                 {seriesEvents.map((event) =>
                   event.id === trip.id ? (
-                    <li key={event.id} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+                    <li key={event.id} className="flex items-center justify-between gap-4 py-2 text-[13px]">
                       <span className="font-medium">
                         {fullDateIn(event.meetAt, trip.timezone)}
-                        <span className="ml-1.5 font-normal text-faint">{timeOfDayIn(event.meetAt, trip.timezone)}</span>
+                        <span className="ml-2 font-normal text-faint">{timeOfDayIn(event.meetAt, trip.timezone)}</span>
                       </span>
-                      <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-accent">
+                      <span className="inline-flex shrink-0 items-center gap-2 text-[12px] font-medium text-accent">
                         <Check className="size-3.5" aria-hidden /> This hike
                       </span>
                     </li>
                   ) : (
                     <li key={event.id}>
-                      <Link to={`/schedule/${event.id}`} className="flex items-center justify-between gap-3 py-2 text-[13px] hover:underline">
+                      <Link to={`/schedule/${event.id}`} className="flex items-center justify-between gap-4 py-2 text-[13px] hover:underline">
                         <span>{fullDateIn(event.meetAt, trip.timezone)}</span>
                         <span className="shrink-0 text-[12px] text-faint">
                           {timeOfDayIn(event.meetAt, trip.timezone)}
@@ -1001,7 +1001,7 @@ export function TripDetail() {
           )}
 
           {trip.trail && (
-            <Card className="p-5">
+            <Card className="p-6">
               <div className="flex items-center justify-between">
                 <h2 className="type-card">{trip.category === 'social' ? 'The area' : 'The trail'}</h2>
                 <Link to={`/hikes/${trip.trail.id}`} className="text-[12.5px] text-muted hover:text-fg">
@@ -1009,30 +1009,30 @@ export function TripDetail() {
                 </Link>
               </div>
               <p className="display mt-2 text-[18px] font-semibold">{trip.trail.name}</p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted">
+              <p className="mt-1 flex items-center gap-2 text-[12.5px] text-muted">
                 <Mountain className="size-3.5" /> {trip.trail.region}
               </p>
               {trip.category !== 'social' && (
                 <>
-                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] text-muted">
-                    <span className="inline-flex items-center gap-1.5"><Route className="size-4" /> {km(trip.trail.distanceKm)}</span>
-                    <span className="inline-flex items-center gap-1.5"><TrendingUp className="size-4" /> {metres(trip.trail.elevationM)}</span>
-                    <span className="inline-flex items-center gap-1.5"><Clock className="size-4" /> {duration(trip.trail.durationMin)}</span>
+                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12.5px] text-muted">
+                    <span className="inline-flex items-center gap-2"><Route className="size-4" /> {km(trip.trail.distanceKm)}</span>
+                    <span className="inline-flex items-center gap-2"><TrendingUp className="size-4" /> {metres(trip.trail.elevationM)}</span>
+                    <span className="inline-flex items-center gap-2"><Clock className="size-4" /> {duration(trip.trail.durationMin)}</span>
                     {trip.endsAt && (
-                      <span className="inline-flex items-center gap-1.5 text-[11.5px] text-faint">
+                      <span className="inline-flex items-center gap-2 text-[11.5px] text-faint">
                         <Clock className="size-3.5" /> {untilLabel(trip.endsAt)}
                       </span>
                     )}
                   </div>
                   {(trip.trail.familyFriendly || trip.trail.fourByFour || trip.trail.parkingUrl) && (
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
                       {trip.trail.familyFriendly && (
-                        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft px-2.5 text-[11px] font-medium text-accent">
+                        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft px-2 text-[11px] font-medium text-accent">
                           <Users className="size-3" /> Family friendly
                         </span>
                       )}
                       {trip.trail.fourByFour && (
-                        <span className="inline-flex h-6 items-center rounded-full bg-surface-2 px-2.5 text-[11px] font-medium text-muted">
+                        <span className="inline-flex h-6 items-center rounded-full bg-surface-2 px-2 text-[11px] font-medium text-muted">
                           {FOUR_BY_FOUR_LABEL[trip.trail.fourByFour]}
                         </span>
                       )}
@@ -1041,14 +1041,14 @@ export function TripDetail() {
                           href={trip.trail.parkingUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex h-6 items-center gap-1 rounded-full bg-surface-2 px-2.5 text-[11px] font-medium text-muted transition-colors hover:text-fg"
+                          className="inline-flex h-6 items-center gap-1 rounded-full bg-surface-2 px-2 text-[11px] font-medium text-muted transition-colors hover:text-fg"
                         >
                           <MapPin className="size-3" /> Parking location <span aria-hidden>↗</span>
                         </a>
                       )}
                     </div>
                   )}
-                  <div className="mt-3">
+                  <div className="mt-4">
                     <ElevationProfile name={trip.trail.name} height={92} />
                   </div>
                 </>
@@ -1057,12 +1057,12 @@ export function TripDetail() {
           )}
 
           {trip.requiredGear.length > 0 && (
-            <Card className="p-5">
+            <Card className="p-6">
               <h2 className="type-card">Mandatory gear</h2>
               <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
                 Every joiner confirms this list before taking a place. Bring each item on the day.
               </p>
-              <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {GEAR_ITEMS.filter((item) => trip.requiredGear.includes(item.key)).map((item) => (
                   <li key={item.key} className="rounded-tile border border-line bg-surface-2/60 p-2">
                     <span className="grid h-12 place-items-center text-pine dark:text-accent">
@@ -1075,7 +1075,7 @@ export function TripDetail() {
             </Card>
           )}
 
-          <Card className="p-5">
+          <Card className="p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="type-card flex items-center gap-2"><Camera className="size-4 text-faint" /> Hike photos</h2>
@@ -1086,15 +1086,15 @@ export function TripDetail() {
                 </p>
               </div>
               {canAddPhoto && (
-                <Button type="button" variant="primary" size="sm" className="gap-1.5" disabled={photoBusy} onClick={() => setPhotoDialogOpen(true)}>
+                <Button type="button" variant="primary" size="sm" className="gap-2" disabled={photoBusy} onClick={() => setPhotoDialogOpen(true)}>
                   <Plus className="size-4" /> {photoBusy ? 'Uploading…' : 'Add photo'}
                 </Button>
               )}
             </div>
             {photos.length === 0 ? (
-              <p className="mt-3 text-[13px] text-muted">No photos yet.{canAddPhoto ? ' Be the first to share a moment from this hike.' : ''}</p>
+              <p className="mt-4 text-[13px] text-muted">No photos yet.{canAddPhoto ? ' Be the first to share a moment from this hike.' : ''}</p>
             ) : (
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {photos.map((photo: GalleryPhoto, i: number) => (
                   <div key={photo.id} className="overflow-hidden rounded-tile bg-raised">
                     <button type="button" className="group block w-full text-left" onClick={() => setPhotoView(i)} aria-label={`View hike photo ${i + 1}`}>
@@ -1112,7 +1112,7 @@ export function TripDetail() {
           </Card>
 
           {/* Hike reviews */}
-          <Card className="p-5" data-testid="hike-reviews-section">
+          <Card className="p-6" data-testid="hike-reviews-section">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="type-card flex items-center gap-2"><Star className="size-4 text-[#d99a2b]" /> Hike reviews</h2>
@@ -1122,12 +1122,12 @@ export function TripDetail() {
               </div>
             </div>
             {reviewError && <p className="text-[10px] text-danger mt-2">{reviewError}</p>}
-            <div className="mt-3 space-y-3">
+            <div className="mt-4 space-y-4">
               {(reviewsData?.items ?? []).length === 0 ? (
                 <p className="text-[13px] text-muted">No reviews yet. Verified attendees can share their experience after the hike.</p>
               ) : (
                 (reviewsData?.items ?? []).map((r: any) => (
-                  <div key={r.id} className="rounded-tile border border-line bg-surface-2/60 p-3">
+                  <div key={r.id} className="rounded-tile border border-line bg-surface-2/60 p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="text-[13px] font-semibold">{r.hikerName}</span>
@@ -1152,9 +1152,9 @@ export function TripDetail() {
             {/* Review form: only for verified attendees after hike ended */}
             {trip.meetAt < Date.now() && (myAttendance || me?.user?.isAdmin) && (
               <div className="mt-4 rounded-card border border-line bg-surface p-4" data-testid="review-form">
-                <h3 className="type-subheading text-muted mb-3">Leave a hike review</h3>
+                <h3 className="type-subheading text-muted mb-4">Leave a hike review</h3>
                 <form onSubmit={(e) => { e.preventDefault(); void submitReview() }}>
-                  <div className="mb-3">
+                  <div className="mb-4">
                     <label className="text-[10px] text-faint mb-1">Your rating (1–5)</label>
                     <div className="flex items-center gap-1">
                       {[1, 2, 3, 4, 5].map((n) => (
@@ -1170,7 +1170,7 @@ export function TripDetail() {
                       ))}
                     </div>
                   </div>
-                  <div className="mb-3">
+                  <div className="mb-4">
                     <label className="text-[10px] text-faint mb-1">Review text</label>
                     <textarea
                       value={reviewText}
@@ -1183,7 +1183,7 @@ export function TripDetail() {
                   <button
                     type="submit"
                     disabled={reviewSubmitting}
-                    className="w-full rounded-card bg-pine text-white py-2.5 text-[12px] font-medium hover:bg-pine/90 transition-colors"
+                    className="w-full rounded-card bg-pine text-white py-2 text-[12px] font-medium hover:bg-pine/90 transition-colors"
                   >
                     {reviewSubmitting ? "Submitting..." : "Submit review"}
                   </button>
@@ -1196,7 +1196,7 @@ export function TripDetail() {
         <aside className="space-y-4">
           {(isMine || me?.user.isMasterAdmin) && <LeaderManifest tripId={trip.id} />}
           {(poster || canManagePoster) && (
-            <Card className="p-5">
+            <Card className="p-6">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="type-card">Hike poster</h2>
                 {poster && canManagePoster && (
@@ -1215,7 +1215,7 @@ export function TripDetail() {
                   href={poster.src}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-2.5 block overflow-hidden rounded-tile border border-line bg-surface-2"
+                  className="mt-2 block overflow-hidden rounded-tile border border-line bg-surface-2"
                   title="Open the full poster"
                 >
                   <img
@@ -1242,7 +1242,7 @@ export function TripDetail() {
                   />
                   <Button
                     size="sm"
-                    className="mt-3 w-full"
+                    className="mt-4 w-full"
                     loading={posterBusy}
                     onClick={() => posterInputRef.current?.click()}
                   >
@@ -1252,7 +1252,7 @@ export function TripDetail() {
               )}
             </Card>
           )}
-          <Card className="p-5">
+          <Card className="p-6">
             <div className="flex items-center justify-between">
               <h2 className="type-card">Who's coming</h2>
               <span className="text-[12px] text-faint">
@@ -1262,32 +1262,32 @@ export function TripDetail() {
               </span>
             </div>
             {trip.capacity && (
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-2">
+              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-2">
                 <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (trip.going / trip.capacity) * 100)}%` }} />
               </div>
             )}
-            <ul className="mt-3 space-y-3">
+            <ul className="mt-4 space-y-4">
               {roster.map((person) => (
-                <li key={person.sub} className="flex items-start gap-2.5">
+                <li key={person.sub} className="flex items-start gap-2">
                   <Avatar name={person.name} hue={person.hue} src={avatarUrl(person, 32) ?? person.picture} size={30} />
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 truncate text-[13px] font-medium">
+                    <p className="flex items-center gap-2 truncate text-[13px] font-medium">
                       <Link to={`/hikers/${encodeURIComponent(person.sub)}`} className="hover:underline">
                         {person.name}
                       </Link>
                       {person.dateOfBirth && (() => { const dob = new Date(person.dateOfBirth); const today = new Date(); let age = today.getFullYear() - dob.getFullYear(); const m = today.getMonth() - dob.getMonth(); if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--; return age >= 10 && age <= 17; })() ? (
-                        <span className="rounded-[6px] bg-warning-soft text-warning text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5">Junior Hiker</span>
+                        <span className="rounded-[6px] bg-warning-soft text-warning text-[9px] font-bold uppercase tracking-wider px-2 py-1">Junior Hiker</span>
                       ) : null}
                       {trip.host?.sub && person.sub === trip.host.sub && (
-                        <span className="rounded-[6px] bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">Host</span>
+                        <span className="rounded-[6px] bg-accent-soft px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-accent">Host</span>
                       )}
                     </p>
                     {noteFor(person.sub) && <p className="text-[11.5px] text-faint">{noteFor(person.sub)}</p>}
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
                       {person.rsvpStatus !== 'accepted' && (
                         <span
                           className={
-                            'inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ' +
+                            'inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[10px] font-semibold uppercase tracking-wide ' +
                             RSVP_TONE[person.rsvpStatus]
                           }
                         >
@@ -1296,12 +1296,12 @@ export function TripDetail() {
                         </span>
                       )}
                       {person.gateStatus === 'equipment_issue' && (
-                        <span className="inline-flex items-center gap-1 rounded-[6px] bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">
+                        <span className="inline-flex items-center gap-1 rounded-[6px] bg-warning-soft px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-warning">
                           <ShieldAlert className="size-3" aria-hidden /> Equipment issue
                         </span>
                       )}
                       {person.gateStatus === 'refused' && (
-                        <span className="inline-flex items-center gap-1 rounded-[6px] bg-danger-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger">
+                        <span className="inline-flex items-center gap-1 rounded-[6px] bg-danger-soft px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-danger">
                           <ShieldAlert className="size-3" aria-hidden /> Refused – safety
                         </span>
                       )}
@@ -1314,7 +1314,7 @@ export function TripDetail() {
                           value={PLACE_SELECT_VALUE[person.rsvpStatus]}
                           disabled={setAttendance.isPending && setAttendance.variables?.sub === person.sub}
                           onChange={(e) => setAttendance.mutate({ sub: person.sub, status: e.target.value as RsvpStatus })}
-                          className="h-6 rounded-[6px] border border-line bg-surface px-1.5 text-[11px] font-medium text-muted focus:border-pine focus:outline-none"
+                          className="h-6 rounded-[6px] border border-line bg-surface px-2 text-[11px] font-medium text-muted focus:border-pine focus:outline-none"
                         >
                           {RSVP_PLACE_STATUSES.map((option) => (
                             <option key={option.key} value={option.key}>
@@ -1330,15 +1330,15 @@ export function TripDetail() {
 
             </ul>
             {trip.spotsLeft !== null && trip.spotsLeft > 0 && !past && (
-              <p className="mt-3 border-t border-line pt-3 text-[11.5px] text-faint">
+              <p className="mt-4 border-t border-line pt-4 text-[11.5px] text-faint">
                 {trip.spotsLeft} {trip.spotsLeft === 1 ? 'space' : 'spaces'} left
               </p>
             )}
-            {isMine && <p className="mt-3 border-t border-line pt-3 text-[11.5px] text-faint">You are organising this hike.</p>}
+            {isMine && <p className="mt-4 border-t border-line pt-4 text-[11.5px] text-faint">You are organising this hike.</p>}
           </Card>
 
           {canManageAttendance && pending.length > 0 && (
-            <Card className="p-5">
+            <Card className="p-6">
               <div className="flex items-center justify-between">
                 <h2 className="type-card">Join requests</h2>
                 <span className="text-[12px] text-faint">{pending.length} awaiting approval</span>
@@ -1346,7 +1346,7 @@ export function TripDetail() {
               <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
                 This hike requires approval. Accepting gives them a place (or the waitlist if it is full); declining turns the request down.
               </p>
-              <ul className="mt-3 space-y-2.5">
+              <ul className="mt-4 space-y-2">
                 {pending.map((person) => (
                   <li key={person.sub} className="flex flex-wrap items-center gap-2">
                     <Avatar name={person.name} hue={person.hue} src={avatarUrl(person, 32) ?? person.picture} size={26} />
@@ -1356,7 +1356,7 @@ export function TripDetail() {
                     >
                       {person.name}
                     </Link>
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-2">
                       <Button
                         size="sm"
                         variant="primary"
@@ -1382,7 +1382,7 @@ export function TripDetail() {
           )}
 
           {canManageAttendance && waiting.length > 0 && (
-            <Card className="p-5">
+            <Card className="p-6">
               <div className="flex items-center justify-between">
                 <h2 className="type-card">Waitlist</h2>
                 <span className="text-[12px] text-faint">{waiting.length} waiting</span>
@@ -1390,7 +1390,7 @@ export function TripDetail() {
               <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
                 In the order they joined. When a place frees up, the next hiker is confirmed automatically and notified.
               </p>
-              <ul className="mt-3 space-y-2.5">
+              <ul className="mt-4 space-y-2">
                 {waiting.map((person, index) => (
                   <li key={person.sub} className="flex flex-wrap items-center gap-2">
                     <span className="w-4 shrink-0 text-[11px] tabular-nums text-faint">{index + 1}</span>
@@ -1402,7 +1402,7 @@ export function TripDetail() {
                       {person.name}
                     </Link>
                     {person.offerExpiresAt ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-[10.5px] font-semibold text-warning">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-1 text-[10.5px] font-semibold text-warning">
                         <Clock className="size-3" /> Offer sent
                       </span>
                     ) : null}
@@ -1419,7 +1419,7 @@ export function TripDetail() {
                 ))}
               </ul>
               {full && (
-                <p className="mt-3 border-t border-line pt-3 text-[11.5px] text-faint">
+                <p className="mt-4 border-t border-line pt-4 text-[11.5px] text-faint">
                   No place is free yet. Offering one opens when someone drops out.
                 </p>
               )}
@@ -1432,7 +1432,7 @@ export function TripDetail() {
                     {/* One leader flow, in hike order: before, juniors, meeting point, after.
                         Detail is unchanged; only the card borders are gone. */}
           {canManageAttendance && (checklist || data.juniorSupervision) && (
-            <Card className="p-5 @container">
+            <Card className="p-6 @container">
               {checklist && (<>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1441,7 +1441,7 @@ export function TripDetail() {
                 </div>
                 <span
                   className={
-                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
+                    'inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ' +
                     (checklist.incomplete ? 'bg-warning-soft text-warning' : 'bg-accent-soft text-pine dark:text-accent')
                   }
                 >
@@ -1449,31 +1449,31 @@ export function TripDetail() {
                   {checklist.incomplete ? `${checklist.incomplete} need attention` : 'All requirements met'}
                 </span>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 @sm:grid-cols-4">
-                <div className="rounded-tile bg-surface-2 p-2.5">
+              <div className="mt-4 grid grid-cols-2 gap-2 @sm:grid-cols-4">
+                <div className="rounded-tile bg-surface-2 p-2">
                   <p className="text-[17px] font-semibold tabular-nums">{checklist.totalRegistered}</p>
                   <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted break-words">Registered</p>
-                  <p className="mt-0.5 text-[11px] text-muted">
+                  <p className="mt-1 text-[11px] text-muted">
                     {checklist.confirmed} confirmed
                     {checklist.pendingRequests ? ` · ${checklist.pendingRequests} pending` : ''}
                     {checklist.waiting ? ` · ${checklist.waiting} waiting` : ''}
                   </p>
                 </div>
-                <div className="rounded-tile bg-surface-2 p-2.5">
+                <div className="rounded-tile bg-surface-2 p-2">
                   <p className="text-[17px] font-semibold tabular-nums">
                     {checklist.safetyAcknowledged}
                     <span className="text-[12px] font-normal text-muted">/{checklist.confirmed}</span>
                   </p>
                   <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted break-words">Safety acknowledged</p>
-                  <p className="mt-0.5 text-[11px] text-muted">Current participant undertaking</p>
+                  <p className="mt-1 text-[11px] text-muted">Current participant undertaking</p>
                 </div>
-                <div className="rounded-tile bg-surface-2 p-2.5">
+                <div className="rounded-tile bg-surface-2 p-2">
                   <p className="text-[17px] font-semibold tabular-nums">
                     {checklist.juniorsSupervisionConfirmed}
                     <span className="text-[12px] font-normal text-muted">/{checklist.juniors}</span>
                   </p>
                   <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted break-words">Junior supervision</p>
-                  <p className="mt-0.5 text-[11px] text-muted">
+                  <p className="mt-1 text-[11px] text-muted">
                     {checklist.juniors === 0
                       ? 'No Junior Hikers'
                       : checklist.juniorsSupervisionConfirmed < checklist.juniors
@@ -1481,14 +1481,14 @@ export function TripDetail() {
                         : 'All confirmed'}
                   </p>
                 </div>
-                <div className="rounded-tile bg-surface-2 p-2.5">
+                <div className="rounded-tile bg-surface-2 p-2">
                   <p className="text-[17px] font-semibold tabular-nums">{checklist.incomplete}</p>
                   <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted break-words">Incomplete</p>
-                  <p className="mt-0.5 text-[11px] text-muted">Requirements still open</p>
+                  <p className="mt-1 text-[11px] text-muted">Requirements still open</p>
                 </div>
               </div>
               {checklist.gaps.length > 0 && (
-                <ul className="mt-3 divide-y divide-line border-t border-line">
+                <ul className="mt-4 divide-y divide-line border-t border-line">
                   {checklist.gaps.map((gap) => (
                     <li key={gap.sub} className="py-2 text-[12px] leading-relaxed">
                       <span className="font-medium">{gap.name}</span>
@@ -1497,7 +1497,7 @@ export function TripDetail() {
                   ))}
                 </ul>
               )}
-              <p className="mt-3 border-t border-line pt-3 text-[11.5px] leading-relaxed text-muted">
+              <p className="mt-4 border-t border-line pt-4 text-[11.5px] leading-relaxed text-muted">
                 Emergency contacts on record: <span className="font-semibold text-fg">{checklist.emergencyContactsAvailable}</span> of {checklist.confirmed}
                 {checklist.emergencyContactsAvailable < checklist.confirmed
                   ? `. ${checklist.confirmed - checklist.emergencyContactsAvailable} still missing one — ask them to add it in Settings.`
@@ -1505,7 +1505,7 @@ export function TripDetail() {
               </p>
               </>)}
 
-              <div className="mt-5 border-t border-line pt-4">
+              <div className="mt-6 border-t border-line pt-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">2</span>
                   <h3 className="type-subheading">Junior supervision</h3>
@@ -1532,12 +1532,12 @@ export function TripDetail() {
           )}
 
                     {canManageAttendance && (
-            <Card className="p-5">
+            <Card className="p-6">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">3</span>
                 <h2 className="type-card">At the meeting point</h2>
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              <div className="mt-4 grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-tile bg-surface-2 p-2">
                   <p className="text-[17px] font-semibold tabular-nums">{gateCounts.accepted}</p>
                   <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">Accepted</p>
@@ -1551,25 +1551,25 @@ export function TripDetail() {
                   <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted">No-show</p>
                 </div>
               </div>
-              <p className="mt-2.5 text-[11.5px] leading-relaxed text-muted">
+              <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
                 Mark each participant when they arrive. “Present” records them as checked in. An equipment issue keeps them present but flagged. A refusal for safety removes their place. Emergency and medical details live on each hiker’s profile.
               </p>
-              <ul className="mt-3 space-y-2.5">
+              <ul className="mt-4 space-y-2">
                 {gatePeople.map((person) => {
                     const current = gateResultLabel(person.rsvpStatus, person.gateStatus)
                     const busy = setGate.isPending && setGate.variables?.sub === person.sub
                     return (
-                      <li key={person.sub} className="rounded-tile border border-line p-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
+                      <li key={person.sub} className="rounded-tile border border-line p-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium">
                             <span className="truncate">{person.name}</span>
                             {trip.host?.sub && person.sub === trip.host.sub && (
-                              <span className="rounded-[6px] bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">Host</span>
+                              <span className="rounded-[6px] bg-accent-soft px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-accent">Host</span>
                             )}
                           </span>
                           <span
                             className={
-                              'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ' +
+                              'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-semibold ' +
                               (person.gateStatus === 'refused'
                                 ? 'bg-danger-soft text-danger'
                                 : person.gateStatus === 'equipment_issue'
@@ -1584,7 +1584,7 @@ export function TripDetail() {
                             {current ?? 'Not checked yet'}
                           </span>
                         </div>
-                        <div className="mt-2 grid grid-cols-2 gap-1.5">
+                        <div className="mt-2 grid grid-cols-2 gap-2">
                           {GATE_CHOICES.map((choice) => {
                             const active =
                               choice.key === 'absent'
@@ -1614,14 +1614,14 @@ export function TripDetail() {
                 })}
               </ul>
               {gatePeople.length === 0 && (
-                <p className="mt-3 text-[11.5px] text-faint">Nobody is confirmed for this hike yet.</p>
+                <p className="mt-4 text-[11.5px] text-faint">Nobody is confirmed for this hike yet.</p>
               )}
               {setGate.error && <p className="mt-2 text-[12px] text-danger">{setGate.error.message}</p>}
             </Card>
           )}
 
           {canManageAttendance && (trip.meetAt <= now || showGroupCheckIn || showCompletedControl) && (
-            <Card className="p-5">
+            <Card className="p-6">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">4</span>
                 <h2 className="type-card">After the hike</h2>
@@ -1630,10 +1630,10 @@ export function TripDetail() {
                 <ClosingChecklist key={closing?.updatedAt ?? 'new'} tripId={trip.id} closing={closing} />
               )}
               {(showGroupCheckIn || showCompletedControl) && (
-                <div className="mt-5 border-t border-line pt-4">
+                <div className="mt-6 border-t border-line pt-4">
               {showGroupCheckIn && (
                 <>
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-4">
                 <div>
                   <h3 className="type-subheading">Group check-in</h3>
                   <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
@@ -1655,12 +1655,12 @@ export function TripDetail() {
                 ) : null}
               </div>
               {trip.safeAt != null ? (
-                <p className="mt-3 border-t border-accent/20 pt-3 text-[12px] font-medium">
+                <p className="mt-4 border-t border-accent/20 pt-4 text-[12px] font-medium">
                   Marked safe on {fullDateIn(trip.safeAt, trip.timezone)} at {timeOfDayIn(trip.safeAt, trip.timezone)}.
                 </p>
               ) : (
                 <>
-                  <p className="mt-2.5 text-[11.5px] leading-relaxed text-muted">
+                  <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
                     {overdueAt
                       ? 'The organiser and master admins are alerted automatically if this is still unmarked. The alert includes the roster and emergency contacts.'
                       : 'This is separate from attendance: it tells the overdue sweep that the whole group is safely off the trail.'}
@@ -1668,7 +1668,7 @@ export function TripDetail() {
                   <Button
                     variant={overdueAt ? 'primary' : 'secondary'}
                     size="sm"
-                    className="mt-3"
+                    className="mt-4"
                     onClick={() => markSafe.mutate(undefined)}
                     loading={markSafe.isPending}
                   >
@@ -1694,7 +1694,7 @@ export function TripDetail() {
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="mt-3"
+                        className="mt-4"
                         onClick={() => setCompleted.mutate(false)}
                         loading={setCompleted.isPending}
                       >
@@ -1712,7 +1712,7 @@ export function TripDetail() {
                       <Button
                         variant="primary"
                         size="sm"
-                        className="mt-3"
+                        className="mt-4"
                         onClick={() => setCompleted.mutate(true)}
                         loading={setCompleted.isPending}
                       >
@@ -1729,7 +1729,7 @@ export function TripDetail() {
           )}
 
           {past && (
-            <Card className="p-5">
+            <Card className="p-6">
               <h2 className="type-card">Your attendance</h2>
               {myAttendance ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -1768,7 +1768,7 @@ export function TripDetail() {
                   <Button
                     variant="primary"
                     size="sm"
-                    className="mt-3"
+                    className="mt-4"
                     onClick={() => markOnHike.mutate(undefined)}
                     loading={markOnHike.isPending}
                   >
@@ -1779,7 +1779,7 @@ export function TripDetail() {
                 <Button
                   variant="primary"
                   size="sm"
-                  className="mt-3"
+                  className="mt-4"
                   onClick={() => markOnHike.mutate(undefined)}
                   loading={markOnHike.isPending}
                 >
@@ -1790,17 +1790,17 @@ export function TripDetail() {
           )}
 
           {past && !isMine && (
-            <Card className="p-5">
+            <Card className="p-6">
               <h2 className="type-card">Past hike credit</h2>
               {myClaim === null ? (
                 <>
-                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                  <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
                     Ask to be credited for this hike. An admin will review your request.
                   </p>
                   <Button
                     variant="primary"
                     size="sm"
-                    className="mt-3"
+                    className="mt-4"
                     onClick={() => claimHike.mutate(undefined)}
                     loading={claimHike.isPending}
                   >
@@ -1809,15 +1809,15 @@ export function TripDetail() {
                   {claimHike.error && <p className="mt-2 text-[12px] text-danger">{claimHike.error.message}</p>}
                 </>
               ) : myClaim === 'pending' ? (
-                <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
                   Your credit request is waiting for review.
                 </p>
               ) : myClaim === 'accepted' ? (
-                <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
                   Your credit request was approved.
                 </p>
               ) : (
-                <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
                   Your credit request was not approved.
                 </p>
               )}
@@ -1827,12 +1827,12 @@ export function TripDetail() {
           {/* The viewer's own open pre-hike items. Only their own gaps are sent
               (myChecklist); other people's gaps stay with the organiser panel. */}
           {myChecklist && !past && (
-            <Card className="p-5">
+            <Card className="p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="type-card">Before the hike — your open items</h2>
                 <span
                   className={
-                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
+                    'inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ' +
                     (myChecklist.missing.length ? 'bg-warning-soft text-warning' : 'bg-accent-soft text-pine dark:text-accent')
                   }
                 >
@@ -1846,16 +1846,16 @@ export function TripDetail() {
                 </p>
               ) : (
                 <>
-                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                  <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
                     Please finish these before the day. Each one opens the page where it is fixed.
                   </p>
-                  <ul className="mt-3 divide-y divide-line border-t border-line">
+                  <ul className="mt-4 divide-y divide-line border-t border-line">
                     {myChecklist.missing.map((item) => {
                       const isGear = item.startsWith('Gear:')
                       const isUndertaking = item.startsWith('Safety acknowledgement')
                       const isSupervision = item.startsWith('Junior supervision')
                       return (
-                        <li key={item} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[13px] leading-relaxed">
+                        <li key={item} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13px] leading-relaxed">
                           <span className="min-w-0">
                             <span className="font-medium">{item}</span>
                           </span>
@@ -1883,10 +1883,10 @@ export function TripDetail() {
             </Card>
           )}
 
-          <Card className="p-5">
+          <Card className="p-6">
             <h2 className="type-card">Hike team</h2>
-            <div className="mt-3 flex flex-col gap-2.5">
-              <Link to={`/hikers/${encodeURIComponent(trip.organizer.sub)}`} className="flex items-center gap-2.5">
+            <div className="mt-4 flex flex-col gap-2">
+              <Link to={`/hikers/${encodeURIComponent(trip.organizer.sub)}`} className="flex items-center gap-2">
                 <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer, 64) ?? trip.organizer.picture} size={38} />
                 <span className="min-w-0">
                   <span className="block text-[11px] font-semibold uppercase tracking-wider text-faint">Created by</span>
@@ -1909,7 +1909,7 @@ export function TripDetail() {
       </div>
 
       {canManageAttendance && (rideDrivers.length > 0 || rideRiders.length > 0) && (
-          <div className="rounded-tile border border-line bg-surface-2/50 p-3.5">
+          <div className="rounded-tile border border-line bg-surface-2/50 p-4">
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="type-subheading">Who is driving whom</h3>
               {rideUnassigned.length > 0 && (
@@ -1920,14 +1920,14 @@ export function TripDetail() {
               Assign each rider to a car. A driver cannot take more seats than they offered.
             </p>
             {rideDrivers.length === 0 ? (
-              <p className="mt-3 text-[12px] text-muted">No one has offered seats yet.</p>
+              <p className="mt-4 text-[12px] text-muted">No one has offered seats yet.</p>
             ) : (
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {rideDrivers.map((driver) => {
                   const assigned = rideRiders.filter((r) => r.driverSub === driver.sub)
                   const used = assigned.reduce((sum, r) => sum + r.needRide, 0)
                   return (
-                    <div key={driver.sub} className="min-w-0 overflow-hidden rounded-tile border border-line bg-surface p-3">
+                    <div key={driver.sub} className="min-w-0 overflow-hidden rounded-tile border border-line bg-surface p-4">
                       <div className="flex items-center gap-2">
                         <Avatar name={driver.name} hue={driver.hue} src={avatarUrl(driver, 32) ?? driver.picture} size={28} />
                         <div className="min-w-0 flex-1">
@@ -1938,12 +1938,12 @@ export function TripDetail() {
                         </div>
                         <span className="shrink-0 text-[10.5px] font-semibold tabular-nums text-muted">{used}/{driver.seats}</span>
                       </div>
-                      <div className="mt-2 space-y-1.5">
+                      <div className="mt-2 space-y-2">
                         {assigned.length === 0 ? (
                           <p className="text-[11.5px] text-muted">No riders assigned.</p>
                         ) : (
                           assigned.map((rider) => (
-                            <div key={rider.sub} className="flex items-center gap-2 rounded-[7px] bg-surface-2 px-2 py-1.5">
+                            <div key={rider.sub} className="flex items-center gap-2 rounded-[7px] bg-surface-2 px-2 py-2">
                               <span className="min-w-0 flex-1 truncate text-[11.5px]">
                                 {rider.name} · {rider.needRide} seat{rider.needRide === 1 ? '' : 's'} · {rider.pickup || 'Pickup not set'}
                               </span>
@@ -1966,7 +1966,7 @@ export function TripDetail() {
               </div>
             )}
             {rideUnassigned.length > 0 && (
-              <div className="mt-3 border-t border-line pt-3">
+              <div className="mt-4 border-t border-line pt-4">
                 <p className="text-[11.5px] font-semibold">Still need a seat</p>
                 <div className="mt-2 space-y-2">
                   {rideUnassigned.map((rider) => (
@@ -2063,7 +2063,7 @@ export function TripDetail() {
           </>
         }
       >
-        <div className="grid gap-3">
+        <div className="grid gap-4">
           <input
             ref={photoInputRef}
             type="file"
@@ -2073,7 +2073,7 @@ export function TripDetail() {
           {roster.length > 0 && (
             <div>
               <p className="text-[12px] font-semibold text-muted">Tag hikers</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {roster.map((person) => {
                   const selected = photoTags.has(person.sub)
                   return (
@@ -2089,7 +2089,7 @@ export function TripDetail() {
                         })
                       }}
                       className={
-                        'rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors ' +
+                        'rounded-full px-2 py-1 text-[11.5px] font-medium transition-colors ' +
                         (selected ? 'bg-pine text-white' : 'bg-surface-2 text-muted hover:text-fg')
                       }
                     >
@@ -2104,7 +2104,7 @@ export function TripDetail() {
       </Dialog>
 
       {photoView !== null && photos[photoView] && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-3 sm:p-6" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4 sm:p-6" role="dialog" aria-modal="true">
           <button type="button" className="absolute right-3 top-3 grid size-10 place-items-center rounded-control bg-white/10 text-white hover:bg-white/20" onClick={() => setPhotoView(null)} aria-label="Close">
             <X className="size-5" />
           </button>
@@ -2121,7 +2121,7 @@ export function TripDetail() {
           <div className="max-h-full max-w-[min(1100px,100%)]">
             <img src={photos[photoView].src} alt={photos[photoView].caption || 'Hike photo'} className="max-h-[78vh] w-auto max-w-full rounded-tile object-contain shadow-xl" />
 
-            <p className="mt-3 text-center text-[12px] text-white/60">{(photoView ?? 0) + 1} / {photos.length}</p>
+            <p className="mt-4 text-center text-[12px] text-white/60">{(photoView ?? 0) + 1} / {photos.length}</p>
           </div>
         </div>
       )}
@@ -2158,13 +2158,13 @@ function LeaderManifest({ tripId }: { tripId: string }) {
   }
 
   return (
-    <Card className="p-5">
+    <Card className="p-6">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="type-card flex items-center gap-1.5">
+          <h2 className="type-card flex items-center gap-2">
             <ShieldAlert className="size-4 text-accent" /> Leader manifest
           </h2>
-          <p className="mt-0.5 text-[12px] leading-snug text-muted">
+          <p className="mt-1 text-[12px] leading-snug text-muted">
             Everyone going, with the details they gave at registration. Only you and the master admin can see this.
           </p>
         </div>
@@ -2174,30 +2174,30 @@ function LeaderManifest({ tripId }: { tripId: string }) {
       </div>
 
       {isLoading ? (
-        <div className="mt-3 space-y-2">
+        <div className="mt-4 space-y-2">
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-12 w-full" />
         </div>
       ) : isError && saved ? (
         // Offline or the request failed: show the cached copy rather than nothing.
-        <div className="mt-3 rounded-tile border border-warning/30 bg-warning-soft p-3">
-          <p className="flex items-center gap-1.5 text-[12px] font-medium">
+        <div className="mt-4 rounded-tile border border-warning/30 bg-warning-soft p-4">
+          <p className="flex items-center gap-2 text-[12px] font-medium">
             <WifiOff className="size-3.5" /> Saved copy from {formatDmyDate(saved.savedAt)}
           </p>
           <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-[11.5px] leading-relaxed">{saved.text}</pre>
         </div>
       ) : isError ? (
-        <p className="mt-3 text-[12.5px] text-danger">Could not load the manifest. Check your connection and try again.</p>
+        <p className="mt-4 text-[12.5px] text-danger">Could not load the manifest. Check your connection and try again.</p>
       ) : !data || data.people.length === 0 ? (
-        <p className="mt-3 text-[12.5px] text-muted">Nobody has joined yet. The manifest fills as members RSVP.</p>
+        <p className="mt-4 text-[12.5px] text-muted">Nobody has joined yet. The manifest fills as members RSVP.</p>
       ) : (
         <>
-          <ul className="mt-3 divide-y divide-line">
+          <ul className="mt-4 divide-y divide-line">
             {data.people.map((person) => (
               <ManifestRow key={`${person.name}-${person.mobileNumber ?? person.phone ?? ''}`} person={person} requiredGear={data.trip.requiredGear ?? []} />
             ))}
           </ul>
-          <p className="mt-3 text-[11.5px] text-faint">
+          <p className="mt-4 text-[11.5px] text-faint">
             {data.people.filter((person) => person.status === 'no_show' || person.gateStatus === 'refused').length > 0
               ? `${data.people.length} people · ${data.people.filter((person) => person.status === 'no_show' || person.gateStatus === 'refused').length} not present · saved on this device for offline use`
               : `${data.people.length} going · saved on this device for offline use`}
@@ -2214,34 +2214,34 @@ function ManifestRow({ person, requiredGear }: { person: ManifestPerson; require
   const emergency = [person.emergencyName, person.emergencyRelation].filter(Boolean).join(' · ')
   const missing = (requiredGear ?? []).filter((key) => !(person.gear ?? []).includes(key))
   return (
-    <li className="py-2.5 first:pt-0 last:pb-0">
-      <p className="flex flex-wrap items-center gap-1.5 text-[13px] font-medium">
+    <li className="py-2 first:pt-0 last:pb-0">
+      <p className="flex flex-wrap items-center gap-2 text-[13px] font-medium">
         {person.name}
         {person.gender && (
-          <span className="rounded-[6px] bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
+          <span className="rounded-[6px] bg-surface-2 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
             {person.gender === 'male' ? 'Male' : 'Female'}
           </span>
         )}
         {person.status === 'no_show' || person.gateStatus === 'refused' ? (
-          <span className="rounded-[6px] bg-danger-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger">
+          <span className="rounded-[6px] bg-danger-soft px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-danger">
             {gateResultLabel(person.status, person.gateStatus)}
           </span>
         ) : person.gateStatus === 'equipment_issue' ? (
-          <span className="rounded-[6px] bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">
+          <span className="rounded-[6px] bg-warning-soft px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-warning">
             {gateResultLabel(person.status, person.gateStatus)}
           </span>
         ) : person.gateStatus === 'cleared' || person.status === 'checked_in' ? (
-          <span className="rounded-[6px] bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
+          <span className="rounded-[6px] bg-accent-soft px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-accent">
             {gateResultLabel(person.status, person.gateStatus)}
           </span>
         ) : (
-          <span className="rounded-[6px] bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
+          <span className="rounded-[6px] bg-surface-2 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
             Not checked yet
           </span>
         )}
       </p>
-      <div className="mt-0.5 space-y-0.5 text-[12px] text-muted">
-        <p className="flex items-center gap-1.5">
+      <div className="mt-1 space-y-1 text-[12px] text-muted">
+        <p className="flex items-center gap-2">
           <Phone className="size-3 shrink-0" />
           {phone ? (
             <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="hover:underline">
@@ -2251,7 +2251,7 @@ function ManifestRow({ person, requiredGear }: { person: ManifestPerson; require
             <span className="text-danger">no mobile number on record</span>
           )}
         </p>
-        <p className="flex items-center gap-1.5">
+        <p className="flex items-center gap-2">
           <Phone className="size-3 shrink-0" />
           {whatsapp ? (
             <a href={`https://wa.me/${whatsapp.replace(/[^\d+]/g, '')}`} target="_blank" rel="noreferrer" className="hover:underline">
@@ -2268,13 +2268,13 @@ function ManifestRow({ person, requiredGear }: { person: ManifestPerson; require
           Blood {person.bloodType || '—'} · Medical {person.medicalNotes || '—'}
         </p>
         {person.gear && person.gear.length > 0 && (
-          <p className="flex flex-wrap items-center gap-1.5">
+          <p className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-medium text-faint">Gear:</span>
             {person.gear
               .map((key) => GEAR_ITEMS.find((g) => g.key === key))
               .filter((item): item is typeof GEAR_ITEMS[number] => !!item)
               .map((item) => (
-                <span key={item.key} className="inline-flex items-center gap-1 rounded-[6px] bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
+                <span key={item.key} className="inline-flex items-center gap-1 rounded-[6px] bg-surface-2 px-2 py-1 text-[10px] font-medium text-muted">
                   <GearGlyph gear={item.key} className="size-3.5" />
                   {item.label}
                 </span>
@@ -2282,8 +2282,8 @@ function ManifestRow({ person, requiredGear }: { person: ManifestPerson; require
           </p>
         )}
         {missing.length > 0 && (
-          <p className="flex items-center gap-1.5 mt-1.5 text-[11px] font-medium text-warning">
-            <span className="rounded-[5px] bg-warning-soft px-2 py-0.5 text-[9px] font-medium">
+          <p className="flex items-center gap-2 mt-2 text-[11px] font-medium text-warning">
+            <span className="rounded-[5px] bg-warning-soft px-2 py-1 text-[9px] font-medium">
               Gap: {missing
                 .map((key) => {
                   const item = GEAR_ITEMS.find((g) => g.key === key)
@@ -2333,11 +2333,11 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
   )
 
   return (
-    <div className={closing ? 'rounded-tile border border-accent/40 p-3' : ''}>
+    <div className={closing ? 'rounded-tile border border-accent/40 p-4' : ''}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="type-subheading">Closing checklist</h3>
         {closing && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-pine dark:text-accent">
+          <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-1 text-[11px] font-semibold text-pine dark:text-accent">
             <Check className="size-3" aria-hidden /> Saved
           </span>
         )}
@@ -2347,7 +2347,7 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
       </p>
 
       <form
-        className="mt-3 space-y-3"
+        className="mt-4 space-y-4"
         onSubmit={(e) => {
           e.preventDefault()
           save.mutate()
@@ -2356,7 +2356,7 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
         <label className="flex items-start gap-2 text-[12.5px] leading-relaxed">
           <input
             type="checkbox"
-            className="mt-0.5"
+            className="mt-1"
             checked={allAccounted}
             onChange={(e) => setAllAccounted(e.target.checked)}
           />
@@ -2376,7 +2376,7 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
 
         <div>
           <span className="mb-1 block text-[11.5px] font-medium text-muted">How did the hike end?</span>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-2">
             {(['completed', 'stopped_early'] as const).map((key) => (
               <button
                 key={key}
@@ -2397,7 +2397,7 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
         </div>
 
         <label className="flex items-start gap-2 text-[12.5px] leading-relaxed">
-          <input type="checkbox" className="mt-0.5" checked={incidents} onChange={(e) => setIncidents(e.target.checked)} />
+          <input type="checkbox" className="mt-1" checked={incidents} onChange={(e) => setIncidents(e.target.checked)} />
           <span>Incidents or injuries recorded</span>
         </label>
         {incidents && (
@@ -2413,7 +2413,7 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
         )}
 
         <label className="flex items-start gap-2 text-[12.5px] leading-relaxed">
-          <input type="checkbox" className="mt-0.5" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} />
+          <input type="checkbox" className="mt-1" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} />
           <span>Follow-up action required</span>
         </label>
         {followUp && (

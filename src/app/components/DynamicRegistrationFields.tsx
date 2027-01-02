@@ -192,7 +192,7 @@ export function RegistrationFieldControl({ field, value, onChange, disabled, pre
                 aria-checked={active}
                 disabled={ro}
                 onClick={() => set(lower)}
-                className={`inline-flex h-9 items-center rounded-control border px-3 text-[13px] font-medium transition-colors ${active ? 'border-pine bg-pine text-white' : 'border-line-strong bg-surface text-muted'}`}
+                className={`inline-flex h-9 items-center rounded-control border px-4 text-[13px] font-medium transition-colors ${active ? 'border-pine bg-pine text-white' : 'border-line-strong bg-surface text-muted'}`}
               >
                 {o}
               </button>
@@ -287,7 +287,7 @@ export function RegistrationFieldControl({ field, value, onChange, disabled, pre
                   aria-checked={active}
                   disabled={ro}
                   onClick={() => set(o)}
-                  className={`inline-flex h-9 items-center rounded-control border px-3 text-[13px] font-medium transition-colors ${active ? 'border-pine bg-pine text-white' : 'border-line-strong bg-surface text-muted'}`}
+                  className={`inline-flex h-9 items-center rounded-control border px-4 text-[13px] font-medium transition-colors ${active ? 'border-pine bg-pine text-white' : 'border-line-strong bg-surface text-muted'}`}
                 >
                   {o}
                 </button>
@@ -308,7 +308,7 @@ export function RegistrationFieldControl({ field, value, onChange, disabled, pre
             {opts.map((o) => {
               const active = current.includes(o)
               return (
-                <label key={o} className={`inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-[12.5px] ${active ? 'border-pine bg-pine/[0.06]' : 'border-line'}`}>
+                <label key={o} className={`inline-flex items-center gap-2 rounded-control border px-2 py-2 text-[12.5px] ${active ? 'border-pine bg-pine/[0.06]' : 'border-line'}`}>
                   <input
                     type="checkbox"
                     disabled={ro}
@@ -325,11 +325,11 @@ export function RegistrationFieldControl({ field, value, onChange, disabled, pre
     }
     case 'checkbox':
       return (
-        <label className="flex items-start gap-2.5 text-[13px]">
-          <input type="checkbox" disabled={ro} checked={isChecked(value)} onChange={(e) => set(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-pine" />
+        <label className="flex items-start gap-2 text-[13px]">
+          <input type="checkbox" disabled={ro} checked={isChecked(value)} onChange={(e) => set(e.target.checked)} className="mt-1 size-4 shrink-0 accent-pine" />
           <span>
             <span className="block font-medium">{fieldLabel(field)}</span>
-            {field.help && <span className="mt-0.5 block text-[12.5px] leading-relaxed text-muted">{field.help}</span>}
+            {field.help && <span className="mt-1 block text-[12.5px] leading-relaxed text-muted">{field.help}</span>}
           </span>
         </label>
       )
@@ -350,7 +350,7 @@ export function RegistrationFieldControl({ field, value, onChange, disabled, pre
                   aria-checked={active}
                   disabled={ro}
                   onClick={() => set(o)}
-                  className={`inline-flex h-9 items-center rounded-control border px-3 text-[13px] font-medium transition-colors ${active ? 'border-pine bg-pine text-white' : 'border-line-strong bg-surface text-muted'}`}
+                  className={`inline-flex h-9 items-center rounded-control border px-4 text-[13px] font-medium transition-colors ${active ? 'border-pine bg-pine text-white' : 'border-line-strong bg-surface text-muted'}`}
                 >
                   {o}
                 </button>
@@ -364,7 +364,7 @@ export function RegistrationFieldControl({ field, value, onChange, disabled, pre
     case 'photo':
       return (
         <Field label={fieldLabel(field)} hint={field.help || `PDF, DOC, JPG or PNG up to ${field.maxSizeMb} MB.`}>
-          <div className="rounded-tile border border-dashed border-line bg-surface-2/40 px-4 py-5 text-center text-[12.5px] text-muted">
+          <div className="rounded-tile border border-dashed border-line bg-surface-2/40 px-4 py-6 text-center text-[12.5px] text-muted">
             {preview ? `Upload: ${field.label}` : 'Use the upload control on this form.'}
           </div>
         </Field>
@@ -386,7 +386,7 @@ export function DynamicRegistrationFields({ fields, values, onChange, renderCore
       {groups.map((group) => (
         <section key={group.section} className="mt-6 first:mt-0">
           <h2 className="type-card">{group.section}</h2>
-          <div className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-x-4 gap-y-4 sm:grid-cols-2">
             {group.fields.map((field) => {
               const wide =
                 field.key === 'profilePhoto' ||

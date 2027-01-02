@@ -91,7 +91,7 @@ const HEAT_RULES = [
 function LevelCard({ level }: { level: HikingLevel }) {
   const colour = bandColour(level.band)
   return (
-    <div className="rounded-card border border-line bg-surface p-3.5 shadow-card">
+    <div className="rounded-card border border-line bg-surface p-4 shadow-card">
       <div className="flex items-center gap-2">
         <span
           className="display grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold text-white tabular-nums"
@@ -110,29 +110,29 @@ function LevelCard({ level }: { level: HikingLevel }) {
 
       <p className="mt-2 text-[12.5px] leading-relaxed text-muted">{level.description}</p>
 
-      <dl className="mt-2.5 grid grid-cols-3 gap-1.5">
+      <dl className="mt-2 grid grid-cols-3 gap-2">
         {[
           ['Distance', level.distance],
           ['Gain', level.gain],
           ['Time', level.time],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-tile bg-surface-2 px-2 py-1.5 text-center">
+          <div key={label} className="rounded-tile bg-surface-2 px-2 py-2 text-center">
             <dt className="text-[9.5px] uppercase tracking-[0.08em] text-muted">{label}</dt>
-            <dd className="mt-0.5 text-[11.5px] font-semibold leading-tight">{value}</dd>
+            <dd className="mt-1 text-[11.5px] font-semibold leading-tight">{value}</dd>
           </div>
         ))}
       </dl>
 
-      <p className="mt-2.5 flex gap-1.5 text-[11.5px] leading-snug text-muted">
+      <p className="mt-2 flex gap-2 text-[11.5px] leading-snug text-muted">
         <span aria-hidden>🙋</span>
         <span>{level.who}</span>
       </p>
-      <p className="mt-1 flex gap-1.5 text-[11.5px] leading-snug text-muted">
+      <p className="mt-1 flex gap-2 text-[11.5px] leading-snug text-muted">
         <span aria-hidden>🪨</span>
         <span>{level.terrain}</span>
       </p>
 
-      <div className="mt-2.5 flex gap-1" aria-hidden>
+      <div className="mt-2 flex gap-1" aria-hidden>
         {Array.from({ length: 10 }).map((_, index) => (
           <span
             key={index}
@@ -276,25 +276,25 @@ const EXTRA_SECTIONS: ExtraSection[] = [
 
 export function HikingLevels() {
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       {/* Hero */}
       <section className="relative isolate overflow-hidden rounded-card">
         <img src={thumb(14, 960)} alt="" className="absolute inset-0 size-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-pine/95 via-pine/85 to-pine/55" />
-        <div className="relative px-5 py-8 sm:px-8 sm:py-10">
-          <span className="inline-flex items-center gap-2 rounded-[6px] border border-white/20 bg-white/10 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/90">
+        <div className="relative px-6 py-8 sm:px-8 sm:py-10">
+          <span className="inline-flex items-center gap-2 rounded-[6px] border border-white/20 bg-white/10 px-2 py-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/90">
             <Compass className="size-3.5" aria-hidden /> Difficulty guide
           </span>
-          <h1 className="display mt-3 text-[30px] font-semibold leading-[1.05] tracking-[-0.03em] text-white sm:text-[40px]">
+          <h1 className="display mt-4 text-[30px] font-semibold leading-[1.05] tracking-[-0.03em] text-white sm:text-[40px]">
             Hiking levels <span aria-hidden>🏔️</span>
           </h1>
-          <p className="mt-2.5 max-w-[50ch] text-[13.5px] leading-relaxed text-white/80">
+          <p className="mt-2 max-w-[50ch] text-[13.5px] leading-relaxed text-white/80">
             Our 1–10 guide, from a stroll in the park to a full day on the mountain. Every hike on the calendar carries a level, and the lead
             adds notes about the route, the heat and the pace.
           </p>
-          <div className="mt-4 flex flex-wrap gap-1.5">
+          <div className="mt-4 flex flex-wrap gap-2">
             {['1 = easiest · 10 = hardest', 'Three bands', 'Graded on distance, gain and terrain', 'Free to join, always'].map((chip) => (
-              <span key={chip} className="inline-flex items-center gap-1.5 rounded-[6px] border border-white/20 bg-white/10 px-2.5 py-1 text-[10.5px] font-medium text-white/85">
+              <span key={chip} className="inline-flex items-center gap-2 rounded-[6px] border border-white/20 bg-white/10 px-2 py-1 text-[10.5px] font-medium text-white/85">
                 <Compass className="size-3" aria-hidden />
                 {chip}
               </span>
@@ -308,10 +308,10 @@ export function HikingLevels() {
         <h2 className="type-section">
           The three bands <span aria-hidden>🌱🥾🏔️</span>
         </h2>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+        <p className="mt-2 text-[13px] leading-relaxed text-muted">
           Ten levels, grouped so you can pick a day that matches your energy.
         </p>
-        <div className="mt-3 grid gap-2.5 md:grid-cols-3">
+        <div className="mt-4 grid gap-2 md:grid-cols-3">
           {BAND_GUIDES.map((band: BandGuide) => (
             <div key={band.band} className="rounded-card border border-line bg-surface p-4 shadow-card">
               <div className="flex items-baseline gap-2">
@@ -332,18 +332,18 @@ export function HikingLevels() {
       {/* What shapes a level */}
       <section className="mt-8">
         <h2 className="type-section">What shapes a level</h2>
-        <div className="mt-3 grid gap-2.5 md:grid-cols-3">
+        <div className="mt-4 grid gap-2 md:grid-cols-3">
           {FACTS.map(({ title, body, icon: Icon }) => (
             <div key={title} className="rounded-card border border-line bg-surface p-4 shadow-card">
               <span className="grid size-9 place-items-center rounded-tile bg-surface-2 text-muted">
                 <Icon className="size-4" aria-hidden />
               </span>
-              <p className="mt-2.5 text-[13px] font-semibold">{title}</p>
+              <p className="mt-2 text-[13px] font-semibold">{title}</p>
               <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{body}</p>
             </div>
           ))}
         </div>
-        <p className="mt-3 rounded-card border border-line bg-surface-2 p-3.5 text-[12.5px] leading-relaxed text-muted">
+        <p className="mt-4 rounded-card border border-line bg-surface-2 p-4 text-[12.5px] leading-relaxed text-muted">
           <span className="font-semibold text-fg">Planning shortcut we use:</span> Naismith&rsquo;s rule — about 5 km/h on the flat, plus an hour
           for every 600 m climbed, then add breaks, photos and heat. A 12 km route with 900 m of gain is roughly 4½ hours of walking before
           anyone stops.
@@ -358,7 +358,7 @@ export function HikingLevels() {
             <span className="display text-[17px] font-semibold tracking-[-0.01em]">{band.band}</span>
             <span className="text-[11.5px] text-faint">{band.range}</span>
           </h2>
-          <div className="mt-2.5 grid gap-2.5">
+          <div className="mt-2 grid gap-2">
             {levelsInBand(band.band).map((level) => (
               <LevelCard key={level.level} level={level} />
             ))}
@@ -367,11 +367,11 @@ export function HikingLevels() {
       ))}
 
       {/* Photo cards */}
-      <section className="mt-8 grid gap-3 sm:grid-cols-3">
+      <section className="mt-8 grid gap-4 sm:grid-cols-3">
         {PHOTOS.map((photo) => (
           <div key={photo.label} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
             <img src={photo.src} alt="" loading="lazy" decoding="async" className="h-36 w-full object-cover" />
-            <div className="p-3.5">
+            <div className="p-4">
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-accent">{photo.label}</p>
               <p className="mt-1 text-[13px] font-semibold leading-snug">{photo.title}</p>
               <p className="mt-1 text-[12px] leading-relaxed text-muted">{photo.body}</p>
@@ -385,10 +385,10 @@ export function HikingLevels() {
         <h2 className="type-section">
           Words on a hike post <span aria-hidden>📖</span>
         </h2>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-muted">The vocabulary that tells you most about the day ahead.</p>
-        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+        <p className="mt-2 text-[13px] leading-relaxed text-muted">The vocabulary that tells you most about the day ahead.</p>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {GLOSSARY.map((item) => (
-            <div key={item.term} className="rounded-card border border-line bg-surface p-3.5 shadow-card">
+            <div key={item.term} className="rounded-card border border-line bg-surface p-4 shadow-card">
               <p className="text-[12.5px] font-semibold">{item.term}</p>
               <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{item.body}</p>
             </div>
@@ -402,10 +402,10 @@ export function HikingLevels() {
           <h2 className="type-card flex items-center gap-2">
             <span aria-hidden>⚠️</span> Safety in the UAE heat <span aria-hidden>🌞</span>
           </h2>
-          <ul className="mt-2.5 grid gap-2">
+          <ul className="mt-2 grid gap-2">
             {HEAT_RULES.map(({ text, icon: Icon }) => (
               <li key={text} className="flex gap-2 text-[12.5px] leading-relaxed text-muted">
-                <Icon className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
+                <Icon className="mt-1 size-3.5 shrink-0 text-accent" aria-hidden />
                 <span>{text}</span>
               </li>
             ))}
@@ -415,11 +415,11 @@ export function HikingLevels() {
       </section>
 
       {/* Not sure where you stand */}
-      <section className="mt-8 rounded-card border border-line bg-surface p-5 shadow-card sm:p-6">
-        <span className="inline-flex items-center gap-2 rounded-[6px] bg-pine/10 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-pine">
+      <section className="mt-8 rounded-card border border-line bg-surface p-6 shadow-card sm:p-6">
+        <span className="inline-flex items-center gap-2 rounded-[6px] bg-pine/10 px-2 py-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-pine">
           <Footprints className="size-3.5" aria-hidden /> Where you stand
         </span>
-        <h2 className="type-card mt-3">
+        <h2 className="type-card mt-4">
           Not sure where you stand? <span aria-hidden>🤲</span>
         </h2>
         <p className="mt-2 max-w-[62ch] text-[13px] leading-relaxed text-muted">
@@ -441,22 +441,22 @@ export function HikingLevels() {
             <Clock className="size-4" aria-hidden /> See what is coming up
           </Link>
         </div>
-        <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
+        <p className="mt-4 text-[11.5px] leading-relaxed text-faint">
           Distances, gain and times above are typical ranges, not promises — the lead&rsquo;s notes for the hike always win.
         </p>
       </section>
 
       {/* Added information, one numbered point at a time */}
       {EXTRA_SECTIONS.map((section) => (
-        <section key={section.title} className="mt-9 border-t border-line pt-6">
+        <section key={section.title} className="mt-10 border-t border-line pt-6">
           <div className="flex items-center gap-2">
             <BookOpen className="size-4 text-pine" aria-hidden />
             <h2 className="type-section">{section.title}</h2>
           </div>
-          {section.intro && <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{section.intro}</p>}
-          <ol className="mt-3 grid gap-2.5">
+          {section.intro && <p className="mt-2 text-[13px] leading-relaxed text-muted">{section.intro}</p>}
+          <ol className="mt-4 grid gap-2">
             {section.items.map((item, index) => (
-              <li key={item.heading} className="flex gap-3 rounded-card border border-line bg-surface p-3.5 shadow-card">
+              <li key={item.heading} className="flex gap-4 rounded-card border border-line bg-surface p-4 shadow-card">
                 <span className="display grid size-7 shrink-0 place-items-center rounded-full bg-pine/10 text-[12px] font-semibold text-pine tabular-nums">
                   {index + 1}
                 </span>

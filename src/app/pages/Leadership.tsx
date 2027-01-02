@@ -72,7 +72,7 @@ export function Leadership() {
   }
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       <h1 className="text-2xl font-bold text-fg mb-6">
         Leadership Hierarchy
       </h1>
@@ -88,7 +88,7 @@ export function Leadership() {
             const rankLeaders = leaders.filter((h) => h.level === rank)
             return (
               <div key={rank} className="rounded-card bg-surface p-4 shadow-card">
-                <div className="text-center mb-3">
+                <div className="text-center mb-4">
                   <div className="w-12 h-12 mx-auto mb-2 flex items-center justify-center rounded-full bg-pine/[0.1] text-pine">
                     <Command className="size-5" />
                   </div>
@@ -100,14 +100,14 @@ export function Leadership() {
                 {rankLeaders.length === 0 ? (
                   <p className="text-[11px] text-muted text-center mt-2">No leaders yet</p>
                 ) : (
-                  <div className="space-y-2 mt-3 border-t border-line pt-3">
+                  <div className="space-y-2 mt-4 border-t border-line pt-4">
                     {rankLeaders.map((hiker) => (
                       <div
                         key={hiker.sub}
-                        className="rounded-[8px] bg-surface-2 p-2.5 transition duration-200 hover:bg-surface-2/80"
+                        className="rounded-[8px] bg-surface-2 p-2 transition duration-200 hover:bg-surface-2/80"
                       >
                         <div className="flex items-center gap-2">
-                          <Link to={`/hikers/${hiker.sub}`} className="flex w-full items-center justify-center rounded-[8px] bg-info px-2.5 py-1 text-[12px] font-medium text-white transition-colors hover:bg-info/90">{hiker.name}</Link>
+                          <Link to={`/hikers/${hiker.sub}`} className="flex w-full items-center justify-center rounded-[8px] bg-info px-2 py-1 text-[12px] font-medium text-white transition-colors hover:bg-info/90">{hiker.name}</Link>
                         </div>
                       </div>
                     ))}
@@ -121,8 +121,8 @@ export function Leadership() {
 
       {canPromote && (
         <form onSubmit={promote} className="mb-8 rounded-card bg-surface p-4 shadow-card">
-          <h2 className="type-card mb-3 text-fg">Promote a hiker</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <h2 className="type-card mb-4 text-fg">Promote a hiker</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Hiker">
               <Select value={hikerSub} onChange={(event) => setHikerSub(event.target.value)}>
                 <option value="">Choose a hiker…</option>
@@ -148,14 +148,14 @@ export function Leadership() {
             <p
               className={
                 notice.tone === 'ok'
-                  ? 'mt-3 rounded-card border border-accent/30 bg-accent-soft p-2.5 text-[12px] text-accent'
-                  : 'mt-3 rounded-card border border-danger/30 bg-danger-soft p-2.5 text-[12px] text-danger'
+                  ? 'mt-4 rounded-card border border-accent/30 bg-accent-soft p-2 text-[12px] text-accent'
+                  : 'mt-4 rounded-card border border-danger/30 bg-danger-soft p-2 text-[12px] text-danger'
               }
             >
               {notice.text}
             </p>
           )}
-          <Button type="submit" variant="primary" size="sm" className="mt-3" loading={saving}>
+          <Button type="submit" variant="primary" size="sm" className="mt-4" loading={saving}>
             Promote hiker
           </Button>
         </form>

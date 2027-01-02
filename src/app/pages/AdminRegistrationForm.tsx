@@ -230,7 +230,7 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
   if (!me) return null
   if (!isAdmin) {
     return (
-      <div className="mx-auto max-w-[820px] px-5 py-10 sm:px-8">
+      <div className="mx-auto max-w-[820px] px-6 py-10 sm:px-8">
         <PageHeader title="Hiker registration form" subtitle="This builder is for admins only." />
         <p className="mt-4 rounded-tile border border-line bg-surface p-4 text-[13px] text-muted">
           You need an Admin or Master Admin account to change the registration form. Members still fill in and update their own details as before.
@@ -241,7 +241,7 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
 
   if (isLoading || !draft) {
     return (
-      <div className="mx-auto max-w-[820px] px-5 py-16 text-center text-[13px] text-muted">
+      <div className="mx-auto max-w-[820px] px-6 py-16 text-center text-[13px] text-muted">
         {error ? 'Could not load the form builder. Refresh and try again.' : 'Loading the registration form…'}
       </div>
     )
@@ -254,7 +254,7 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
   }
 
   return (
-    <div className={embedded ? '' : 'mx-auto max-w-[1120px] px-5 py-8 sm:px-8'}>
+    <div className={embedded ? '' : 'mx-auto max-w-[1120px] px-6 py-8 sm:px-8'}>
       {!embedded && (
         <PageHeader
           title="Hiker registration form customisation"
@@ -262,8 +262,8 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
         />
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-tile border border-line bg-surface p-3 text-[12.5px] text-muted">
-        <span className="metric inline-flex h-6 items-center rounded-full border border-line bg-surface-2 px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.06em]">
+      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-tile border border-line bg-surface p-4 text-[12.5px] text-muted">
+        <span className="metric inline-flex h-6 items-center rounded-full border border-line bg-surface-2 px-2 text-[10.5px] font-semibold uppercase tracking-[0.06em]">
           Live: version {state?.published.version}
         </span>
         <span>{dirty ? 'Draft has unsaved changes.' : 'Draft matches the last save.'}</span>
@@ -293,8 +293,8 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
 
       <div className="mt-4 rounded-tile border border-line bg-surface p-4">
         <p className="text-[13px] font-semibold">Add a new field</p>
-        <p className="mt-0.5 text-[12.5px] text-muted">New questions save into a safe bag on the member record. Nothing already saved is moved or deleted.</p>
-        <div className="mt-3 flex flex-wrap items-end gap-2">
+        <p className="mt-1 text-[12.5px] text-muted">New questions save into a safe bag on the member record. Nothing already saved is moved or deleted.</p>
+        <div className="mt-4 flex flex-wrap items-end gap-2">
           <div className="min-w-[220px] flex-1">
             <Field label="Field label">
               <Input value={newLabel} maxLength={80} placeholder="e.g. Preferred contact method" onChange={(e) => setNewLabel(e.target.value)} />
@@ -318,12 +318,12 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
         <section className="rounded-tile border border-line bg-surface p-4">
           <h2 className="type-card">Fields in order</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted">Use the arrows to move a field. Disabled fields are hidden from new registrations; their saved values stay on member records.</p>
-          <div className="mt-3 space-y-2">
+          <p className="mt-1 text-[12.5px] text-muted">Use the arrows to move a field. Disabled fields are hidden from new registrations; their saved values stay on member records.</p>
+          <div className="mt-4 space-y-2">
             {fields.map((field, index) => {
               const active = selected?.id === field.id
               return (
-                <div key={field.id} className={`rounded-tile border p-3 ${active ? 'border-pine/40 bg-pine/[0.04]' : 'border-line'}`}>
+                <div key={field.id} className={`rounded-tile border p-4 ${active ? 'border-pine/40 bg-pine/[0.04]' : 'border-line'}`}>
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSelectedId(field.id)}>
                       <span className="block truncate text-[13px] font-medium">
@@ -344,12 +344,12 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
                       </Button>
                     </span>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-3 text-[12.5px]">
-                    <label className="inline-flex items-center gap-1.5">
+                  <div className="mt-2 flex flex-wrap items-center gap-4 text-[12.5px]">
+                    <label className="inline-flex items-center gap-2">
                       <input type="checkbox" checked={field.enabled} onChange={(e) => updateField(field.id, { enabled: e.target.checked })} className="size-4 accent-pine" />
                       Shown on the form
                     </label>
-                    <label className={`inline-flex items-center gap-1.5 ${lockedRequired(field) ? 'text-faint' : ''}`}>
+                    <label className={`inline-flex items-center gap-2 ${lockedRequired(field) ? 'text-faint' : ''}`}>
                       <input
                         type="checkbox"
                         checked={field.required}
@@ -376,10 +376,10 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
           {selected && (
             <section className="rounded-tile border border-line bg-surface p-4">
               <h2 className="type-card">Edit field</h2>
-              <p className="mt-0.5 text-[12px] text-muted">
+              <p className="mt-1 text-[12px] text-muted">
                 {selected.core ? 'Built-in field. Changing the label is safe — answers stay linked to this field.' : 'Custom question. Renaming the label is safe — answers stay linked by the hidden key.'}
               </p>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field label="Label">
                   <Input value={selected.label} maxLength={80} onChange={(e) => updateField(selected.id, { label: e.target.value })} />
                 </Field>
@@ -397,17 +397,17 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
                   </Select>
                 </Field>
               </div>
-              <div className="mt-3">
+              <div className="mt-4">
                 <Field label="Description / instructions" hint="Shown under the label to help the member answer.">
                   <Textarea rows={2} value={selected.help} maxLength={300} onChange={(e) => updateField(selected.id, { help: e.target.value })} />
                 </Field>
               </div>
 
               {(isOptionType(selected.type) || selected.options.length > 0) && (
-                <div className="mt-4 rounded-tile border border-line bg-surface-2/40 p-3">
+                <div className="mt-4 rounded-tile border border-line bg-surface-2/40 p-4">
                   <p className="text-[12.5px] font-semibold">Choices</p>
-                  <p className="mt-0.5 text-[12px] text-muted">One choice per line. Members pick from these exact words.</p>
-                  <div className="mt-2 space-y-1.5">
+                  <p className="mt-1 text-[12px] text-muted">One choice per line. Members pick from these exact words.</p>
+                  <div className="mt-2 space-y-2">
                     {selected.options.map((option, i) => (
                       <div key={i} className="flex items-center gap-2">
                         <Input value={option} maxLength={120} onChange={(e) => {
@@ -428,7 +428,7 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
               )}
 
               {(selected.type === 'number') && (
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <Field label="Minimum value">
                     <Input type="number" value={selected.min === null || selected.min === undefined ? '' : String(selected.min)} placeholder="No minimum" onChange={(e) => updateField(selected.id, { min: e.target.value === '' ? null : Number(e.target.value) })} />
                   </Field>
@@ -439,7 +439,7 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
               )}
 
               {(selected.type === 'file' || selected.type === 'photo') && (
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <Field label="Accepted file types" hint="Leave blank for images and common documents.">
                     <Input value={selected.accept} maxLength={200} placeholder="image/png,image/jpeg,.pdf" onChange={(e) => updateField(selected.id, { accept: e.target.value })} />
                   </Field>
@@ -449,7 +449,7 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
                 </div>
               )}
 
-              <p className="mt-3 text-[12px] text-faint">
+              <p className="mt-4 text-[12px] text-faint">
                 Hidden key: <span className="metric">{selected.key}</span>. This never changes when you rename the label.
               </p>
             </section>
@@ -544,12 +544,12 @@ function PreviewForm({
 }) {
   const renderOne = (widthClass: string, label: string) => (
     <div key={label} className={widthClass}>
-      <p className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">
+      <p className="mb-2 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">
         {label === 'Mobile' ? <Smartphone className="size-3.5" /> : <Monitor className="size-3.5" />} {label} preview
       </p>
       <div className="rounded-tile border border-line bg-surface-2/30 p-4">
         <p className="text-[13px] font-semibold">Complete your member registration</p>
-        <div className="mt-3">
+        <div className="mt-4">
           <DynamicRegistrationFields fields={config.fields} values={values} onChange={onChange} preview />
         </div>
       </div>

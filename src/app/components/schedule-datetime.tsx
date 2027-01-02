@@ -170,7 +170,7 @@ export function ScheduleDateTimeInput({
           required={required}
           id={id ?? fieldId}
           aria-label={ariaLabel ? `${ariaLabel} — date` : 'Date'}
-          className={cx('pr-9', className)}
+          className={cx('pr-10', className)}
         />
         <button
           type="button"
@@ -287,14 +287,14 @@ export function ScheduleDateTimeInput({
               <button
                 type="button"
                 onClick={handleCancel}
-                className="rounded border border-line bg-surface px-6 py-3 text-base font-medium text-fg transition-colors hover:bg-surface-2"
+                className="rounded border border-line bg-surface px-6 py-4 text-base font-medium text-fg transition-colors hover:bg-surface-2"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleOk}
-                className="rounded bg-accent text-white text-base font-medium px-6 py-3 hover:bg-accent-2 transition-colors"
+                className="rounded bg-accent text-white text-base font-medium px-6 py-4 hover:bg-accent-2 transition-colors"
               >
                 OK
               </button>

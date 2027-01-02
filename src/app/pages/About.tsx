@@ -11,7 +11,7 @@ import { DEFAULT_SITE_CONTENT, type SiteContent } from '../../shared/site-conten
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="border-white/12 px-5 py-3.5 sm:border-l sm:first:border-l-0">
+    <div className="border-white/12 px-6 py-4 sm:border-l sm:first:border-l-0">
       <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-white/45">{label}</p>
       <p className="mt-1 text-[13px] font-medium leading-snug text-white">{value}</p>
     </div>
@@ -74,22 +74,22 @@ export function About() {
     { label: c.aboutFact4Label, value: c.aboutFact4Value },
   ].filter((f) => f.label.trim() || f.value.trim())
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       <header className="relative overflow-hidden rounded-card bg-pine text-white">
         <div className="absolute inset-y-0 right-0 w-full opacity-70 sm:w-[58%]">
           <MountainScene hue={150} seed="adventur-next-about" muted />
         </div>
         <div className="absolute inset-0 bg-gradient-to-r from-pine via-pine/88 to-pine/20" />
-        <div className="relative z-10 max-w-[560px] px-6 py-8 sm:px-9 sm:py-10">
+        <div className="relative z-10 max-w-[560px] px-6 py-8 sm:px-10 sm:py-10">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-white/55">
             Hiking together since {c.aboutFounded}
           </p>
-          <h1 className="display mt-2.5 text-[34px] leading-[1.03] sm:text-[42px]">{c.aboutPageTitle}</h1>
-          <p className="mt-3 text-[13.5px] leading-relaxed text-white/75">{c.aboutPageSubtitle}</p>
+          <h1 className="display mt-2 text-[34px] leading-[1.03] sm:text-[42px]">{c.aboutPageTitle}</h1>
+          <p className="mt-4 text-[13.5px] leading-relaxed text-white/75">{c.aboutPageSubtitle}</p>
           <div className="mt-6 flex flex-wrap gap-2">
             <Link
               to="/schedule"
-              className="inline-flex h-9 items-center gap-1.5 rounded-control bg-white px-3.5 text-[13px] font-medium text-pine transition-colors hover:bg-white/90"
+              className="inline-flex h-9 items-center gap-2 rounded-control bg-white px-4 text-[13px] font-medium text-pine transition-colors hover:bg-white/90"
             >
               See upcoming hikes <ArrowRight className="size-4" />
             </Link>
@@ -97,7 +97,7 @@ export function About() {
               href={GROUP.contact.whatsapp}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-control border border-white/25 px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-white/10"
+              className="inline-flex h-9 items-center gap-2 rounded-control border border-white/25 px-4 text-[13px] font-medium text-white transition-colors hover:bg-white/10"
             >
               <MessageCircle className="size-4" /> Join the group
             </a>
@@ -111,38 +111,38 @@ export function About() {
       </header>
 
       <section className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <div className="rounded-card border border-line p-5 sm:p-6">
+        <div className="rounded-card border border-line p-6 sm:p-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">Who we are</p>
-          <h2 className="type-section mt-1.5">{c.aboutPageTitle}</h2>
+          <h2 className="type-section mt-2">{c.aboutPageTitle}</h2>
           {storyParagraphs.map((paragraph, i) => (
-            <p key={i} className="mt-3 text-[13.5px] leading-relaxed text-muted">
+            <p key={i} className="mt-4 text-[13.5px] leading-relaxed text-muted">
               {paragraph}
             </p>
           ))}
-          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-[12px] text-muted">
-            <span className="inline-flex items-center gap-1.5">
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-4 text-[12px] text-muted">
+            <span className="inline-flex items-center gap-2">
               <MapPin className="size-3.5 text-faint" /> {c.location || c.aboutBase}
             </span>
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-2">
               <Users className="size-3.5 text-faint" /> Free community hikes
             </span>
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-2">
               <CalendarDays className="size-3.5 text-faint" /> Weekends, early starts
             </span>
           </div>
         </div>
 
-        <div className="rounded-card border border-line p-5 sm:p-6">
+        <div className="rounded-card border border-line p-6 sm:p-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">Find us</p>
-          <h2 className="type-section mt-1.5">Come on a hike</h2>
-          <ul className="mt-3 space-y-0.5">
+          <h2 className="type-section mt-2">Come on a hike</h2>
+          <ul className="mt-4 space-y-1">
             {contactLinks.map(({ label, value, href, icon: Icon }) => (
               <li key={label}>
                 <a
                   href={href}
                   target={href.startsWith('http') ? '_blank' : undefined}
                   rel="noreferrer"
-                  className="group -mx-2 flex items-center gap-3 rounded-control px-2 py-2 transition-colors hover:bg-surface-2"
+                  className="group -mx-2 flex items-center gap-4 rounded-control px-2 py-2 transition-colors hover:bg-surface-2"
                 >
                   <span className="grid size-7 shrink-0 place-items-center rounded-full bg-raised text-muted">
                     <Icon className="size-3.5" />
@@ -156,27 +156,27 @@ export function About() {
               </li>
             ))}
           </ul>
-          <p className="mt-3 border-t border-line pt-3 text-[11.5px] leading-relaxed text-faint">
+          <p className="mt-4 border-t border-line pt-4 text-[11.5px] leading-relaxed text-faint">
             Meeting points are shared in the WhatsApp group before each hike. Participation is at your own responsibility.
           </p>
         </div>
       </section>
 
       <section className="mt-4 grid gap-4 lg:grid-cols-2">
-        <div className="rounded-card border border-line p-5 sm:p-6">
+        <div className="rounded-card border border-line p-6 sm:p-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">What you can expect</p>
-          <h2 className="type-section mt-1.5">A welcoming community</h2>
-          <ul className="mt-3 space-y-2 text-[13px] leading-relaxed text-muted">
+          <h2 className="type-section mt-2">A welcoming community</h2>
+          <ul className="mt-4 space-y-2 text-[13px] leading-relaxed text-muted">
             <li>Free weekend hikes across the UAE mountains.</li>
             <li>Guides who look after beginners and experienced hikers alike.</li>
             <li>Clear meeting points shared before each hike.</li>
             <li>A family-friendly atmosphere on every trail.</li>
           </ul>
         </div>
-        <div className="rounded-card border border-line p-5 sm:p-6">
+        <div className="rounded-card border border-line p-6 sm:p-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">How to join</p>
-          <h2 className="type-section mt-1.5">Get started</h2>
-          <p className="mt-3 text-[13px] leading-relaxed text-muted">
+          <h2 className="type-section mt-2">Get started</h2>
+          <p className="mt-4 text-[13px] leading-relaxed text-muted">
             Join the WhatsApp group, browse upcoming hikes, and register as a member. No membership fees for trail access.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -184,13 +184,13 @@ export function About() {
               href={GROUP.contact.whatsapp}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-8 items-center gap-1.5 rounded-control bg-pine px-3 text-[12.5px] font-medium text-white transition-colors hover:bg-pine-2"
+              className="inline-flex h-8 items-center gap-2 rounded-control bg-pine px-4 text-[12.5px] font-medium text-white transition-colors hover:bg-pine-2"
             >
               <MessageCircle className="size-3.5" /> WhatsApp group
             </a>
             <Link
               to="/register"
-              className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line-strong bg-surface px-3 text-[12.5px] font-medium transition-colors hover:bg-surface-2"
+              className="inline-flex h-8 items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[12.5px] font-medium transition-colors hover:bg-surface-2"
             >
               Register
             </Link>
@@ -198,15 +198,15 @@ export function About() {
         </div>
       </section>
 
-      <section className="mt-7">
+      <section className="mt-8">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="type-section">From our hikes</h2>
-            <p className="mt-0.5 text-[12.5px] text-muted">Photographs from past Adventur Next weekends.</p>
+            <p className="mt-1 text-[12.5px] text-muted">Photographs from past Adventur Next weekends.</p>
           </div>
           <span className="text-[11.5px] text-faint">{photos.length} photos</span>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {photos.map((src, i) => (
             <a
               key={src}
@@ -230,23 +230,23 @@ export function About() {
         </div>
       </section>
 
-      <section className="mt-7 rounded-card border border-line bg-surface-2/60 p-5 text-center sm:p-7">
-        <BrandLockup className="mx-auto mb-5 w-[240px]" markSize={76} />
+      <section className="mt-8 rounded-card border border-line bg-surface-2/60 p-6 text-center sm:p-8">
+        <BrandLockup className="mx-auto mb-6 w-[240px]" markSize={76} />
         <h2 className="type-section">Every step takes you closer</h2>
-        <p className="mx-auto mt-1.5 max-w-[520px] text-[13px] leading-relaxed text-muted">
+        <p className="mx-auto mt-2 max-w-[520px] text-[13px] leading-relaxed text-muted">
           Come alone or bring a friend — you will leave as part of the hiking family. The next hike is already on the
           calendar.
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <Link
             to="/schedule"
-            className="inline-flex h-9 items-center gap-1.5 rounded-control bg-pine px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-pine-2"
+            className="inline-flex h-9 items-center gap-2 rounded-control bg-pine px-4 text-[13px] font-medium text-white transition-colors hover:bg-pine-2"
           >
             Upcoming hikes <ArrowRight className="size-4" />
           </Link>
           <Link
             to="/hikers"
-            className="inline-flex h-9 items-center rounded-control border border-line-strong bg-surface px-3.5 text-[13px] font-medium transition-colors hover:bg-surface-2"
+            className="inline-flex h-9 items-center rounded-control border border-line-strong bg-surface px-4 text-[13px] font-medium transition-colors hover:bg-surface-2"
           >
             Meet the hikers
           </Link>

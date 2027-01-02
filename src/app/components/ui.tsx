@@ -24,7 +24,7 @@ type ButtonSize = 'md' | 'sm' | 'icon' | 'icon-sm'
 // Pressing snaps (75 ms) and releasing eases back (150 ms), so the button
 // acknowledges the click before the request even starts.
 const buttonBase =
-  'inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] active:duration-75 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0'
+  'inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-control transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] active:duration-75 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0'
 const buttonVariants: Record<ButtonVariant, string> = {
   // Safety orange is reserved for the primary action on a screen, so it also
   // carries the heaviest weight. Secondary and ghost stay quieter.
@@ -34,8 +34,8 @@ const buttonVariants: Record<ButtonVariant, string> = {
   danger: 'bg-danger font-semibold text-danger-ink hover:opacity-90',
 }
 const buttonSizes: Record<ButtonSize, string> = {
-  md: 'h-9 px-3.5 text-[13.5px]',
-  sm: 'h-8 px-3 text-[13px] rounded-tile',
+  md: 'h-9 px-4 text-[13.5px]',
+  sm: 'h-8 px-4 text-[13px] rounded-tile',
   // Square controls carry the larger touch ring: their target is the smallest.
   icon: 'hit-slop size-9',
   'icon-sm': 'hit-slop size-8 rounded-tile',
@@ -64,7 +64,7 @@ export function ConsentLinkBox({ link, onClose }: { link: string; onClose: () =>
     catch { toast('Copy failed — select the link and copy it by hand', 'danger') }
   }
   return (
-    <div className="mt-3 rounded-tile border border-warning bg-warning-soft/60 p-3">
+    <div className="mt-4 rounded-tile border border-warning bg-warning-soft/60 p-4">
       <p className="text-[12.5px] leading-relaxed">
         Email is not set up on this host, so no email was sent. Pass this link to the parent or guardian yourself. It works once and stops after 7 days:
       </p>
@@ -78,7 +78,7 @@ export function ConsentLinkBox({ link, onClose }: { link: string; onClose: () =>
 }
 
 export const inputClass =
-  'h-9 w-full min-w-0 rounded-control border border-line-strong bg-surface px-3 text-[14px] text-fg placeholder:text-faint transition-[border-color,box-shadow] focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15 disabled:opacity-60'
+  'h-9 w-full min-w-0 rounded-control border border-line-strong bg-surface px-4 text-[14px] text-fg placeholder:text-faint transition-[border-color,box-shadow] focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15 disabled:opacity-60'
 
 // Inputs inside <Field> pick up the label's generated id, so clicking the label
 // focuses the right control.
@@ -96,7 +96,7 @@ export function Select({ className, children, ...rest }: ComponentPropsWithoutRe
   const fieldId = useFieldId()
   return (
     <span className={cx('relative block', className)}>
-      <select id={rest.id ?? fieldId} className={cx(inputClass, 'appearance-none pr-9')} {...rest}>
+      <select id={rest.id ?? fieldId} className={cx(inputClass, 'appearance-none pr-10')} {...rest}>
         {children}
       </select>
       <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
@@ -134,7 +134,7 @@ export function Field({
 }) {
   const id = useId()
   return (
-    <label htmlFor={id} className={cx('flex min-w-0 flex-col gap-1.5', className)}>
+    <label htmlFor={id} className={cx('flex min-w-0 flex-col gap-2', className)}>
       <span className="text-[13px] font-medium text-fg">{label}</span>
       <FieldIdContext.Provider value={id}>{children}</FieldIdContext.Provider>
       {error ? <span className="type-meta text-danger">{error}</span> : hint && <span className="type-meta text-muted">{hint}</span>}
@@ -155,7 +155,7 @@ const toneClasses: Record<Tone, string> = {
 }
 export function Badge({ tone = 'neutral', className, children, dot }: { tone?: Tone; className?: string; children: ReactNode; dot?: boolean }) {
   return (
-    <span className={cx('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-semibold tracking-[0.01em]', toneClasses[tone], className)}>
+    <span className={cx('inline-flex h-6 items-center gap-2 whitespace-nowrap rounded-full px-2 text-[11.5px] font-semibold tracking-[0.01em]', toneClasses[tone], className)}>
       {dot && <span className="round size-1.5 bg-current" />}
       {children}
     </span>
@@ -249,8 +249,8 @@ export function EmptyState({ icon, title, description, action }: { icon?: ReactN
     <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
       {icon && <div className="mb-4 grid size-12 place-items-center rounded-card bg-surface-2 text-muted [&_svg]:size-5">{icon}</div>}
       <p className="type-card">{title}</p>
-      {description && <p className="type-lede mt-1.5 max-w-md text-muted">{description}</p>}
-      {action && <div className="mt-5">{action}</div>}
+      {description && <p className="type-lede mt-2 max-w-md text-muted">{description}</p>}
+      {action && <div className="mt-6">{action}</div>}
     </div>
   )
 }
@@ -320,7 +320,7 @@ export function Dialog({
         className="animate-dialog flex max-h-[90vh] w-full flex-col overflow-hidden rounded-dialog bg-surface shadow-dialog"
         style={{ maxWidth: width }}
       >
-        <header className="flex items-start justify-between gap-4 px-6 pt-5">
+        <header className="flex items-start justify-between gap-4 px-6 pt-6">
           <div className="min-w-0">
             <h2 className="type-card">{title}</h2>
             {description && <p className="type-meta mt-1 text-muted">{description}</p>}
@@ -329,7 +329,7 @@ export function Dialog({
             <X />
           </Button>
         </header>
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-6">{children}</div>
         {footer && <footer className="flex items-center justify-end gap-2 border-t border-line px-6 py-4">{footer}</footer>}
       </div>
     </div>
@@ -366,7 +366,7 @@ export function Drawer({
         className="animate-drawer absolute inset-y-2 right-2 flex w-[calc(100%-16px)] flex-col overflow-hidden rounded-dialog bg-surface shadow-dialog"
         style={{ maxWidth: width }}
       >
-        <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+        <header className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
           <div className="min-w-0 flex-1">{header ?? <h2 className="type-card truncate">{title}</h2>}</div>
           <Button data-close variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
             <X />
@@ -462,7 +462,7 @@ export function Menu({
                   item.onSelect()
                 }}
                 className={cx(
-                  'flex h-9 w-full items-center gap-2 rounded-tile px-2.5 text-left text-[13.5px] transition-colors [&_svg]:size-4',
+                  'flex h-9 w-full items-center gap-2 rounded-tile px-2 text-left text-[13.5px] transition-colors [&_svg]:size-4',
                   item.danger ? 'text-danger hover:bg-danger-soft' : 'text-fg hover:bg-surface-2',
                 )}
               >
@@ -510,7 +510,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={t.id}
             role="status"
             className={cx(
-              'pointer-events-auto max-w-[min(92vw,440px)] rounded-card border border-line px-4 py-2.5 text-center text-[13.5px] font-medium leading-snug shadow-pop',
+              'pointer-events-auto max-w-[min(92vw,440px)] rounded-card border border-line px-4 py-2 text-center text-[13.5px] font-medium leading-snug shadow-pop',
               // `bg-fg` inverts between themes, so its label has to be the page
               // colour rather than white — otherwise dark mode is white on white.
               t.tone === 'danger' ? 'bg-danger text-danger-ink' : 'bg-fg text-bg',
@@ -544,7 +544,7 @@ export function BadgeChips({
             title={badge.detail}
             className={cx(
               'inline-flex items-center rounded-full bg-warning-soft font-semibold leading-none text-warning ring-1 ring-warning/25',
-              size === 'sm' ? 'px-1.5 py-1 text-[10px]' : 'px-2 py-1 text-[11px]',
+              size === 'sm' ? 'px-2 py-1 text-[10px]' : 'px-2 py-1 text-[11px]',
             )}
           >
             {badge.label}
@@ -557,12 +557,12 @@ export function BadgeChips({
 
 export function PageHeader({ title, subtitle, actions, eyebrow }: { title: string; subtitle?: string; actions?: ReactNode; eyebrow?: string }) {
   return (
-    <div className="relative mb-5 overflow-hidden border-b border-line pb-5">
+    <div className="relative mb-6 overflow-hidden border-b border-line pb-6">
       {/* Editorial contour rule behind every page title. */}
       <div className="topo-lines pointer-events-none absolute inset-x-0 -top-12 h-32 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden />
       <div className="relative flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div className="min-w-0 max-w-[68ch]">
-          {eyebrow && <p className="type-eyebrow mb-1.5 text-accent">{eyebrow}</p>}
+          {eyebrow && <p className="type-eyebrow mb-2 text-accent">{eyebrow}</p>}
           <h1 className="type-page">{title}</h1>
           {subtitle && <p className="type-lede mt-2 text-muted">{subtitle}</p>}
         </div>

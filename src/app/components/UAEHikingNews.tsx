@@ -58,16 +58,16 @@ const UAE_HIKING_NEWS = [
 
 export function UAEHikingNews() {
   return (
-    <div className="rounded-card border border-line bg-surface p-5 shadow-sm">
+    <div className="rounded-card border border-line bg-surface p-6 shadow-sm">
       <h3 className="type-card text-fg mb-4">
         <Compass className="size-3 mr-2" /> UAE Hiking News
       </h3>
 
-      <div className="space-y-3 max-h-80 overflow-y-auto">
+      <div className="space-y-4 max-h-80 overflow-y-auto">
         {UAE_HIKING_NEWS.map((item) => (
           <div
             key={item.id}
-            className="flex items-start gap-3 px-2 py-2 rounded hover:bg-surface-2 transition-colors"
+            className="flex items-start gap-4 px-2 py-2 rounded hover:bg-surface-2 transition-colors"
           >
             <div className="w-8 h-8 rounded bg-pine/10 flex items-center justify-center flex-shrink-0">
               <Mountain className="size-4 text-pine" />

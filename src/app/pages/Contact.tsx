@@ -52,9 +52,9 @@ export function Contact() {
   ]
 
   return (
-    <div className="mx-auto max-w-[720px] px-5 py-10 sm:px-8 sm:py-14">
+    <div className="mx-auto max-w-[720px] px-6 py-10 sm:px-8 sm:py-14">
       <h1 className="display text-[30px] leading-[1.05] tracking-[-0.03em] sm:text-[36px]">Contact</h1>
-      <p className="mt-3 max-w-[52ch] text-[14px] leading-relaxed text-muted">
+      <p className="mt-4 max-w-[52ch] text-[14px] leading-relaxed text-muted">
         Questions about a hike or the club? Reach the Adventur Next team at the options below.
       </p>
 
@@ -65,7 +65,7 @@ export function Contact() {
               href={href}
               target={href.startsWith('http') ? '_blank' : undefined}
               rel="noreferrer"
-              className="flex min-h-11 items-center gap-3 rounded-control border border-line bg-surface px-3.5 py-2.5 transition-colors hover:border-pine/25 hover:bg-surface-2"
+              className="flex min-h-11 items-center gap-4 rounded-control border border-line bg-surface px-4 py-2 transition-colors hover:border-pine/25 hover:bg-surface-2"
             >
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
                 <Icon className="size-4" aria-hidden />
@@ -79,7 +79,7 @@ export function Contact() {
         ))}
       </ul>
 
-      <p className="mt-5 text-[12px] leading-relaxed text-faint">
+      <p className="mt-6 text-[12px] leading-relaxed text-faint">
         Meeting points and last-minute hike changes are shared in the WhatsApp group.
       </p>
     </div>

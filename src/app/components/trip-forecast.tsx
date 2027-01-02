@@ -48,13 +48,13 @@ export function TripForecast({ variant = 'detail', ...props }: Props & { variant
   if (variant === 'warning') {
     if (state.status !== 'ready' || !state.heat) return null
     return (
-      <div className="mt-4 flex gap-2.5 rounded-tile border border-danger/40 bg-danger-soft px-3.5 py-3">
-        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
+      <div className="mt-4 flex gap-2 rounded-tile border border-danger/40 bg-danger-soft px-4 py-4">
+        <TriangleAlert className="mt-1 size-4 shrink-0 text-danger" aria-hidden />
         <div className="min-w-0">
           <p className="text-[12.5px] font-semibold text-danger">
             {state.forecast.maxC} °C forecast for {state.forecast.dayLabel} — extreme heat warning
           </p>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-fg">
+          <p className="mt-1 text-[12px] leading-relaxed text-fg">
             Heat is the main hazard on UAE hikes. Carry 3–4 litres of water per person, set off before sunrise, keep to
             shaded or higher ground, and turn back if anyone stops sweating, feels dizzy or gets confused.
           </p>
@@ -77,7 +77,7 @@ export function TripForecast({ variant = 'detail', ...props }: Props & { variant
         <Thermometer className="size-3 shrink-0" aria-hidden />
         <span className={cx(heat && 'font-semibold text-danger')}>{forecast.maxC}°C max</span>
         {heat && (
-          <span className="inline-flex items-center gap-0.5 font-semibold text-danger">
+          <span className="inline-flex items-center gap-1 font-semibold text-danger">
             <TriangleAlert className="size-3 shrink-0" aria-hidden /> heat
           </span>
         )}
@@ -86,7 +86,7 @@ export function TripForecast({ variant = 'detail', ...props }: Props & { variant
   }
 
   return (
-    <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px]" title={`Forecast by Open-Meteo for ${place.name}`}>
+    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px]" title={`Forecast by Open-Meteo for ${place.name}`}>
       <ConditionIcon code={forecast.code} className="size-3.5 shrink-0 text-muted" />
       <span className={cx('font-medium', heat ? 'text-danger' : 'text-fg')}>{forecast.maxC}°C max</span>
       <span className="text-muted">

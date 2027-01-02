@@ -95,8 +95,8 @@ function MemberCarpool() {
   const [activeTab, setActiveTab] = useState<'offer' | 'find' | 'request' | 'activities' | 'incoming' | 'automatch'>('find')
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
-      <header className="border-b border-line bg-surface px-4 py-3 sm:px-6">
+    <div className="page-container py-6 sm:py-8">
+      <header className="border-b border-line bg-surface px-4 py-4 sm:px-6">
         <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-fg">
           Carpooling
         </h1>
@@ -185,8 +185,8 @@ function MemberCarpool() {
       </div>
 
       {/* Guidelines */}
-      <section className="mt-8 rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="type-eyebrow text-muted mb-3">
+      <section className="mt-8 rounded-card border bg-surface p-6 sm:p-6">
+        <h2 className="type-eyebrow text-muted mb-4">
           Carpool Guidelines
         </h2>
         <ul className="space-y-2 text-[12px] text-muted">
@@ -272,28 +272,28 @@ function FindRide() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-card border bg-surface p-5 sm:p-6">
+      <section className="rounded-card border bg-surface p-6 sm:p-6">
         <h2 className="type-card text-fg">Find a Ride</h2>
         <p className="mt-1 text-[12px] text-muted">
           Browse available ride offers from other hikers for upcoming hikes.
         </p>
 
         {error && (
-          <div className="mt-3 rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
+          <div className="mt-4 rounded-control border border-danger/30 bg-danger-soft px-4 py-2 text-[12px] text-danger">
             {error}
           </div>
         )}
         {success && (
-          <div className="mt-3 rounded-control border border-success/30 bg-success-soft px-3 py-2 text-[12px] text-success">
+          <div className="mt-4 rounded-control border border-success/30 bg-success-soft px-4 py-2 text-[12px] text-success">
             {success}
           </div>
         )}
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <select
             value={tripFilter}
             onChange={(e) => setTripFilter(e.target.value)}
-            className="rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+            className="rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
           >
             <option value="">All hikes</option>
             {trips.map((t: any) => (
@@ -307,13 +307,13 @@ function FindRide() {
             value={locationFilter}
             onChange={(e) => setLocationFilter(e.target.value)}
             placeholder="Filter by location..."
-            className="rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+            className="rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
           />
         </div>
       </section>
 
-      <section className="rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="type-eyebrow text-muted mb-3">
+      <section className="rounded-card border bg-surface p-6 sm:p-6">
+        <h2 className="type-eyebrow text-muted mb-4">
           Available Offers
         </h2>
 
@@ -322,12 +322,12 @@ function FindRide() {
         ) : offers.length === 0 ? (
           <p className="text-[12px] text-muted">No available ride offers found. Try adjusting your filters.</p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {offers.map((offer: any) => {
               const available = (offer.seats ?? 0) - (offer.reserved_seats ?? 0)
               return (
                 <div key={offer.id} className="rounded-control border border-line bg-surface-2/60 p-4">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-4">
                     <div className="flex-1">
                       <p className="text-[13px] font-medium text-fg">
                         {offer.title ?? 'Hike'} - {formatDateTime(offer.meet_at)}
@@ -359,7 +359,7 @@ function FindRide() {
                         setError('')
                       }}
                       disabled={available < 1}
-                      className="shrink-0 rounded-control bg-pine px-3 py-1.5 text-[11px] font-medium text-white disabled:opacity-50"
+                      className="shrink-0 rounded-control bg-pine px-4 py-2 text-[11px] font-medium text-white disabled:opacity-50"
                     >
                       Request a Seat
                     </button>
@@ -373,7 +373,7 @@ function FindRide() {
 
 
       {requestingOffer && (
-        <section className="rounded-card border bg-surface p-5 sm:p-6 space-y-4">
+        <section className="rounded-card border bg-surface p-6 sm:p-6 space-y-4">
           <h2 className="type-card text-fg">Request a Seat</h2>
           <p className="text-[12px] text-muted">
             {requestingOffer.title} - Driver: {requestingOffer.driver_name ?? 'Unknown'}
@@ -395,7 +395,7 @@ function FindRide() {
           )}
 
           {error && (
-            <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
+            <div className="rounded-control border border-danger/30 bg-danger-soft px-4 py-2 text-[12px] text-danger">
               {error}
             </div>
           )}
@@ -409,7 +409,7 @@ function FindRide() {
                 max={Math.max(1, (requestingOffer.seats ?? 1) - (requestingOffer.reserved_seats ?? 0))}
                 value={seats}
                 onChange={(e) => setSeats(Number(e.target.value))}
-                className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+                className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
                 required
               />
               <p className="mt-1 text-[11px] text-muted">
@@ -439,7 +439,7 @@ function FindRide() {
                     value={proposedAmount}
                     onChange={(e) => setProposedAmount(e.target.value)}
                     placeholder="e.g. 20"
-                    className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+                    className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
                   />
                 </div>
               )}
@@ -452,7 +452,7 @@ function FindRide() {
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Any additional details..."
                 rows={3}
-                className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+                className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
               />
             </div>
 
@@ -542,19 +542,19 @@ function OfferRideForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-card border bg-surface p-5 sm:p-6 space-y-4">
+    <form onSubmit={handleSubmit} className="rounded-card border bg-surface p-6 sm:p-6 space-y-4">
       <h2 className="type-card text-fg">Offer a Ride</h2>
       <p className="text-[12px] text-muted">
         Publish a ride offer for an upcoming hike you are participating in.
       </p>
 
       {error && (
-        <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
+        <div className="rounded-control border border-danger/30 bg-danger-soft px-4 py-2 text-[12px] text-danger">
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-control border border-success/30 bg-success-soft px-3 py-2 text-[12px] text-success">
+        <div className="rounded-control border border-success/30 bg-success-soft px-4 py-2 text-[12px] text-success">
           Ride offer created successfully.
         </div>
       )}
@@ -564,7 +564,7 @@ function OfferRideForm() {
         <select
           value={tripId}
           onChange={(e) => setTripId(e.target.value)}
-          className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+          className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
           required
         >
           <option value="">Select a hike</option>
@@ -583,7 +583,7 @@ function OfferRideForm() {
           value={startLocation}
           onChange={(e) => setStartLocation(e.target.value)}
           placeholder="e.g. Downtown Dubai"
-          className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+          className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
           required
         />
       </div>
@@ -595,7 +595,7 @@ function OfferRideForm() {
           value={pickupLocation}
           onChange={(e) => setPickupLocation(e.target.value)}
           placeholder="e.g. Metro station, mall entrance"
-          className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+          className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
         />
       </div>
 
@@ -606,7 +606,7 @@ function OfferRideForm() {
           value={meetingPoint}
           onChange={(e) => setMeetingPoint(e.target.value)}
           placeholder="Official hike meeting point"
-          className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+          className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
         />
       </div>
 
@@ -619,7 +619,7 @@ function OfferRideForm() {
             max={8}
             value={seats}
             onChange={(e) => setSeats(Number(e.target.value))}
-            className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+            className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
             required
           />
         </div>
@@ -628,7 +628,7 @@ function OfferRideForm() {
           <select
             value={direction}
             onChange={(e) => setDirection(e.target.value)}
-            className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+            className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
           >
             <option value="going">Going</option>
             <option value="return">Return</option>
@@ -659,7 +659,7 @@ function OfferRideForm() {
               value={suggestedAmount}
               onChange={(e) => setSuggestedAmount(e.target.value)}
               placeholder="e.g. 20"
-              className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+              className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
             />
           </div>
         )}
@@ -672,7 +672,7 @@ function OfferRideForm() {
           onChange={(e) => setNote(e.target.value)}
           placeholder="Any additional details..."
           rows={3}
-          className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+          className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
         />
       </div>
 
@@ -747,19 +747,19 @@ function RequestRideForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-card border bg-surface p-5 sm:p-6 space-y-4">
+    <form onSubmit={handleSubmit} className="rounded-card border bg-surface p-6 sm:p-6 space-y-4">
       <h2 className="type-card text-fg">Request a Ride</h2>
       <p className="text-[12px] text-muted">
         Request a ride for an upcoming hike.
       </p>
 
       {error && (
-        <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
+        <div className="rounded-control border border-danger/30 bg-danger-soft px-4 py-2 text-[12px] text-danger">
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-control border border-success/30 bg-success-soft px-3 py-2 text-[12px] text-success">
+        <div className="rounded-control border border-success/30 bg-success-soft px-4 py-2 text-[12px] text-success">
           Your ride request has been submitted successfully.
         </div>
       )}
@@ -769,7 +769,7 @@ function RequestRideForm() {
         <select
           value={tripId}
           onChange={(e) => setTripId(e.target.value)}
-          className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+          className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
           required
         >
           <option value="">Select a hike</option>
@@ -788,7 +788,7 @@ function RequestRideForm() {
           value={startLocation}
           onChange={(e) => setStartLocation(e.target.value)}
           placeholder="e.g. Deira"
-          className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+          className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
         />
       </div>
 
@@ -799,7 +799,7 @@ function RequestRideForm() {
           value={pickupLocation}
           onChange={(e) => setPickupLocation(e.target.value)}
           placeholder="e.g. Metro station, mall entrance"
-          className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+          className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
         />
       </div>
 
@@ -810,7 +810,7 @@ function RequestRideForm() {
           value={meetingPoint}
           onChange={(e) => setMeetingPoint(e.target.value)}
           placeholder="Official hike meeting point"
-          className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+          className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
         />
       </div>
 
@@ -823,7 +823,7 @@ function RequestRideForm() {
             max={8}
             value={seats}
             onChange={(e) => setSeats(Number(e.target.value))}
-            className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+            className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
             required
           />
         </div>
@@ -832,7 +832,7 @@ function RequestRideForm() {
           <select
             value={direction}
             onChange={(e) => setDirection(e.target.value)}
-            className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+            className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
           >
             <option value="going">Going</option>
             <option value="return">Return</option>
@@ -863,7 +863,7 @@ function RequestRideForm() {
               value={proposedAmount}
               onChange={(e) => setProposedAmount(e.target.value)}
               placeholder="e.g. 20"
-              className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+              className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
             />
           </div>
         )}
@@ -876,7 +876,7 @@ function RequestRideForm() {
           onChange={(e) => setNote(e.target.value)}
           placeholder="Any additional details..."
           rows={3}
-          className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+          className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
         />
       </div>
 
@@ -930,7 +930,7 @@ function MyActivities() {
   return (
     <div className="space-y-6">
       {/* Ride Offers */}
-      <section className="rounded-card border bg-surface p-5 sm:p-6">
+      <section className="rounded-card border bg-surface p-6 sm:p-6">
         <h2 className="type-card text-fg mb-4">My Ride Offers</h2>
 
         {offersLoading ? (
@@ -938,10 +938,10 @@ function MyActivities() {
         ) : offers.length === 0 ? (
           <p className="text-[12px] text-muted">You have not offered any rides yet.</p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {offers.map((offer) => (
               <div key={offer.id} className="rounded-control border border-line bg-surface-2/60 p-4">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-4">
                   <div className="flex-1">
                     <p className="text-[13px] font-medium text-fg">
                       {offer.tripTitle ?? 'Hike'}
@@ -969,7 +969,7 @@ function MyActivities() {
                       type="button"
                       onClick={() => cancelOfferMutation.mutate(offer.id)}
                       disabled={cancelOfferMutation.isPending}
-                      className="shrink-0 rounded-control border border-danger/30 px-3 py-1.5 text-[11px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
+                      className="shrink-0 rounded-control border border-danger/30 px-4 py-2 text-[11px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
                     >
                       Cancel
                     </button>
@@ -982,7 +982,7 @@ function MyActivities() {
       </section>
 
       {/* Ride Requests */}
-      <section className="rounded-card border bg-surface p-5 sm:p-6">
+      <section className="rounded-card border bg-surface p-6 sm:p-6">
         <h2 className="type-card text-fg mb-4">My Ride Requests</h2>
 
         {requestsLoading ? (
@@ -990,10 +990,10 @@ function MyActivities() {
         ) : requests.length === 0 ? (
           <p className="text-[12px] text-muted">You have not requested any rides yet.</p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {requests.map((req) => (
               <div key={req.id} className="rounded-control border border-line bg-surface-2/60 p-4">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-4">
                   <div className="flex-1">
                     <p className="text-[13px] font-medium text-fg">
                       {req.tripTitle ?? 'Hike'}
@@ -1021,7 +1021,7 @@ function MyActivities() {
                       type="button"
                       onClick={() => cancelRequestMutation.mutate(req.id)}
                       disabled={cancelRequestMutation.isPending}
-                      className="shrink-0 rounded-control border border-danger/30 px-3 py-1.5 text-[11px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
+                      className="shrink-0 rounded-control border border-danger/30 px-4 py-2 text-[11px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
                     >
                       Cancel
                     </button>
@@ -1034,24 +1034,24 @@ function MyActivities() {
       </section>
 
       {/* Summary */}
-      <section className="rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="type-eyebrow text-muted mb-3">
+      <section className="rounded-card border bg-surface p-6 sm:p-6">
+        <h2 className="type-eyebrow text-muted mb-4">
           Summary
         </h2>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-control border border-line bg-surface-2/60 p-3 text-center">
+          <div className="rounded-control border border-line bg-surface-2/60 p-4 text-center">
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">Active Offers</p>
             <p className="text-[14px] font-bold">{activeOffers.length}</p>
           </div>
-          <div className="rounded-control border border-line bg-surface-2/60 p-3 text-center">
+          <div className="rounded-control border border-line bg-surface-2/60 p-4 text-center">
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">Pending Requests</p>
             <p className="text-[14px] font-bold">{activeRequests.length}</p>
           </div>
-          <div className="rounded-control border border-line bg-surface-2/60 p-3 text-center">
+          <div className="rounded-control border border-line bg-surface-2/60 p-4 text-center">
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">Cancelled</p>
             <p className="text-[14px] font-bold">{cancelledOffers.length + cancelledRequests.length}</p>
           </div>
-          <div className="rounded-control border border-line bg-surface-2/60 p-3 text-center">
+          <div className="rounded-control border border-line bg-surface-2/60 p-4 text-center">
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">Completed</p>
             <p className="text-[14px] font-bold">{completedRequests.length}</p>
           </div>
@@ -1186,7 +1186,7 @@ function AutoMatch() {
 
   if (!hasRiderMatches && !hasDriverMatches && !hasProactiveMatches) {
     return (
-      <section className="rounded-card border bg-surface p-5 sm:p-6">
+      <section className="rounded-card border bg-surface p-6 sm:p-6">
         <h2 className="type-card text-fg">Auto-Matching</h2>
         <p className="mt-1 text-[12px] text-muted">
           Suggested driver and rider combinations based on your trips, locations, and preferences.
@@ -1204,19 +1204,19 @@ function AutoMatch() {
   return (
     <div className="space-y-6">
       {error && (
-        <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
+        <div className="rounded-control border border-danger/30 bg-danger-soft px-4 py-2 text-[12px] text-danger">
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-control border border-success/30 bg-success-soft px-3 py-2 text-[12px] text-success">
+        <div className="rounded-control border border-success/30 bg-success-soft px-4 py-2 text-[12px] text-success">
           {success}
         </div>
       )}
 
       {/* Proactive suggestions */}
       {hasProactiveMatches && (
-        <section className="rounded-card border bg-surface p-5 sm:p-6">
+        <section className="rounded-card border bg-surface p-6 sm:p-6">
           <h2 className="type-card text-fg">Available Rides for Your Upcoming Hikes</h2>
           <p className="mt-1 text-[12px] text-muted">
             Ride offers available for hikes you are confirmed to attend.
@@ -1227,12 +1227,12 @@ function AutoMatch() {
                 <p className="text-[13px] font-medium text-fg">
                   {trip.title ?? 'Hike'} — {formatDateTime(trip.meetAt)}
                 </p>
-                <div className="mt-3 space-y-2">
+                <div className="mt-4 space-y-2">
                   {matchOffers.map((offer: any) => {
                     const available = (offer.seats ?? 0) - (offer.reserved_seats ?? offer.reservedSeats ?? 0)
                     return (
-                      <div key={offer.id} className="rounded-control border border-line bg-surface p-3">
-                        <div className="flex items-start justify-between gap-3">
+                      <div key={offer.id} className="rounded-control border border-line bg-surface p-4">
+                        <div className="flex items-start justify-between gap-4">
                           <div className="flex-1">
                             <p className="text-[12px] font-medium text-fg">
                               Driver: {offer.driver_name ?? offer.driverName ?? 'Unknown'}
@@ -1255,7 +1255,7 @@ function AutoMatch() {
                               setError('')
                             }}
                             disabled={available < 1}
-                            className="shrink-0 rounded-control bg-pine px-3 py-1.5 text-[11px] font-medium text-white disabled:opacity-50"
+                            className="shrink-0 rounded-control bg-pine px-4 py-2 text-[11px] font-medium text-white disabled:opacity-50"
                           >
                             Request a Seat
                           </button>
@@ -1272,7 +1272,7 @@ function AutoMatch() {
 
       {/* Rider matches */}
       {hasRiderMatches && (
-        <section className="rounded-card border bg-surface p-5 sm:p-6">
+        <section className="rounded-card border bg-surface p-6 sm:p-6">
           <h2 className="type-card text-fg">Suggested Rides for Your Requests</h2>
           <p className="mt-1 text-[12px] text-muted">
             Available ride offers that match your pending requests.
@@ -1287,12 +1287,12 @@ function AutoMatch() {
                   Your request: {request.seats} seat(s) · {DIRECTION_LABELS[request.direction] ?? request.direction}
                   {request.pickup ? ` · Pickup: ${request.pickup}` : ''}
                 </p>
-                <div className="mt-3 space-y-2">
+                <div className="mt-4 space-y-2">
                   {matchOffers.map((offer: any) => {
                     const available = (offer.seats ?? 0) - (offer.reserved_seats ?? offer.reservedSeats ?? 0)
                     return (
-                      <div key={offer.id} className="rounded-control border border-line bg-surface p-3">
-                        <div className="flex items-start justify-between gap-3">
+                      <div key={offer.id} className="rounded-control border border-line bg-surface p-4">
+                        <div className="flex items-start justify-between gap-4">
                           <div className="flex-1">
                             <p className="text-[12px] font-medium text-fg">
                               Driver: {offer.driver_name ?? offer.driverName ?? 'Unknown'}
@@ -1321,7 +1321,7 @@ function AutoMatch() {
                               setError('')
                             }}
                             disabled={available < request.seats}
-                            className="shrink-0 rounded-control bg-pine px-3 py-1.5 text-[11px] font-medium text-white disabled:opacity-50"
+                            className="shrink-0 rounded-control bg-pine px-4 py-2 text-[11px] font-medium text-white disabled:opacity-50"
                           >
                             Request Seat
                           </button>
@@ -1338,12 +1338,12 @@ function AutoMatch() {
 
       {/* Driver matches (incoming requests) */}
       {hasDriverMatches && (
-        <section className="rounded-card border bg-surface p-5 sm:p-6">
+        <section className="rounded-card border bg-surface p-6 sm:p-6">
           <h2 className="type-card text-fg">Suggested Riders for Your Offers</h2>
           <p className="mt-1 text-[12px] text-muted">
             Pending ride requests that match your active offers.
           </p>
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-4">
             {incomingRequests.map((r: any) => (
               <div key={r.id} className="rounded-control border border-line bg-surface-2/60 p-4">
                 <p className="text-[13px] font-medium text-fg">
@@ -1362,12 +1362,12 @@ function AutoMatch() {
                 <p className="mt-1 text-[11px] text-faint">
                   Available seats on your offer: {Math.max(0, r.offerSeats - r.offerReserved)}
                 </p>
-                <div className="mt-3 flex gap-2">
+                <div className="mt-4 flex gap-2">
                   <button
                     type="button"
                     onClick={() => acceptMutation.mutate({ id: r.id, offerId: r.offerId })}
                     disabled={acceptMutation.isPending || r.offerSeats - r.offerReserved < r.seats}
-                    className="rounded-control bg-pine px-3 py-1.5 text-[11px] font-medium text-white disabled:opacity-50"
+                    className="rounded-control bg-pine px-4 py-2 text-[11px] font-medium text-white disabled:opacity-50"
                   >
                     Accept
                   </button>
@@ -1375,7 +1375,7 @@ function AutoMatch() {
                     type="button"
                     onClick={() => declineMutation.mutate(r.id)}
                     disabled={declineMutation.isPending}
-                    className="rounded-control border border-danger/30 px-3 py-1.5 text-[11px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
+                    className="rounded-control border border-danger/30 px-4 py-2 text-[11px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
                   >
                     Decline
                   </button>
@@ -1390,7 +1390,7 @@ function AutoMatch() {
 
       {/* Request seat dialog */}
       {requestingOffer && (
-        <section className="rounded-card border bg-surface p-5 sm:p-6 space-y-4">
+        <section className="rounded-card border bg-surface p-6 sm:p-6 space-y-4">
           <h2 className="type-card text-fg">Request a Seat</h2>
           <p className="text-[12px] text-muted">
             {requestingOffer.title ?? requestingOffer.tripTitle} - Driver: {requestingOffer.driver_name ?? requestingOffer.driverName ?? 'Unknown'}
@@ -1412,7 +1412,7 @@ function AutoMatch() {
           ) : null}
 
           {error && (
-            <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
+            <div className="rounded-control border border-danger/30 bg-danger-soft px-4 py-2 text-[12px] text-danger">
               {error}
             </div>
           )}
@@ -1439,7 +1439,7 @@ function AutoMatch() {
                 max={Math.max(1, (requestingOffer.seats ?? 1) - (requestingOffer.reserved_seats ?? requestingOffer.reservedSeats ?? 0))}
                 value={seats}
                 onChange={(e) => setSeats(Number(e.target.value))}
-                className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+                className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
                 required
               />
               <p className="mt-1 text-[11px] text-muted">
@@ -1453,7 +1453,7 @@ function AutoMatch() {
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Any additional details..."
                 rows={3}
-                className="w-full rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+                className="w-full rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
               />
             </div>
             <div className="flex gap-2">
@@ -1509,7 +1509,7 @@ function DriverInbox() {
   if (requests.length === 0) return <p className="text-[12px] text-muted">No incoming requests.</p>
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {requests.map((r: any) => (
         <div key={r.id} className="rounded-control border border-line bg-surface-2/60 p-4">
           <p className="text-[13px] font-medium text-fg">
@@ -1528,12 +1528,12 @@ function DriverInbox() {
           <p className="mt-1 text-[11px] text-faint">
             Available seats on your offer: {Math.max(0, r.offerSeats - r.offerReserved)}
           </p>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-4 flex gap-2">
             <button
               type="button"
               onClick={() => acceptMutation.mutate({ id: r.id, offerId: r.offerId })}
               disabled={acceptMutation.isPending || r.offerSeats - r.offerReserved < r.seats}
-              className="rounded-control bg-pine px-3 py-1.5 text-[11px] font-medium text-white disabled:opacity-50"
+              className="rounded-control bg-pine px-4 py-2 text-[11px] font-medium text-white disabled:opacity-50"
             >
               Accept
             </button>
@@ -1541,7 +1541,7 @@ function DriverInbox() {
               type="button"
               onClick={() => declineMutation.mutate(r.id)}
               disabled={declineMutation.isPending}
-              className="rounded-control border border-danger/30 px-3 py-1.5 text-[11px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
+              className="rounded-control border border-danger/30 px-4 py-2 text-[11px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
             >
               Decline
             </button>

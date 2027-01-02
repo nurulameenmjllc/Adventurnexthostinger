@@ -65,7 +65,7 @@ export function Trails() {
   const isAdmin = Boolean(me?.user.isAdmin)
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       <PageHeader
         title={c.trailsPageTitle}
         subtitle={c.trailsPageSubtitle}
@@ -78,11 +78,11 @@ export function Trails() {
         }
       />
 
-      <div className="mt-5 flex flex-col gap-3">
+      <div className="mt-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search trails, regions, notes…" className="pl-9" aria-label="Search trails" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search trails, regions, notes…" className="pl-10" aria-label="Search trails" />
           </div>
           <Select value={region} onChange={(e) => setRegion(e.target.value)} className="w-auto min-w-[172px]" aria-label="Filter by region">
             <option value="">All regions</option>
@@ -102,7 +102,7 @@ export function Trails() {
             onClick={() => setGpsOnly(!gpsOnly)}
             aria-pressed={gpsOnly}
             className={cx(
-              'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors',
+              'inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-4 text-[12.5px] font-semibold transition-colors',
               gpsOnly ? 'border-accent bg-accent-soft text-accent' : 'border-line-strong bg-surface text-muted hover:border-line-strong hover:text-fg',
             )}
           >
@@ -110,12 +110,12 @@ export function Trails() {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setDifficulty('')}
             className={cx(
-              'h-7 rounded-full px-3 text-[12px] font-semibold transition-colors',
+              'h-7 rounded-full px-4 text-[12px] font-semibold transition-colors',
               difficulty === '' ? 'bg-fg text-surface' : 'bg-surface-2 text-muted hover:text-fg',
             )}
           >
@@ -127,7 +127,7 @@ export function Trails() {
               type="button"
               onClick={() => setDifficulty(difficulty === d ? '' : d)}
               className={cx(
-                'h-7 rounded-full px-3 text-[12px] font-semibold transition-colors',
+                'h-7 rounded-full px-4 text-[12px] font-semibold transition-colors',
                 difficulty === d ? 'bg-cta text-cta-ink' : 'bg-surface-2 text-muted hover:text-fg',
               )}
             >
@@ -198,7 +198,7 @@ export function Trails() {
             onClick={() => setFamilyOnly(!familyOnly)}
             aria-pressed={familyOnly}
             className={cx(
-              'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors',
+              'inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-4 text-[12.5px] font-semibold transition-colors',
               familyOnly ? 'border-accent bg-accent-soft text-accent' : 'border-line-strong bg-surface text-muted hover:text-fg',
             )}
           >
@@ -208,13 +208,13 @@ export function Trails() {
       </div>
 
       {isLoading ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-[262px] rounded-card" />
           ))}
         </div>
       ) : data && data.items.length > 0 ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {data.items.map((trail) => (
             <TrailCard key={trail.id} trail={trail} />
           ))}

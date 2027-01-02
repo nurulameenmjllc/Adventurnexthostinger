@@ -58,7 +58,7 @@ export function LiveStatus({ notice, className }: { notice: LiveNotice; classNam
       role="status"
       aria-live="polite"
       className={
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium ' +
+        'inline-flex items-center gap-2 rounded-full px-2 py-1 text-[11.5px] font-medium ' +
         (restored ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning') +
         (className ? ` ${className}` : '')
       }

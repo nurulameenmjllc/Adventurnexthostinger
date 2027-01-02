@@ -69,7 +69,7 @@ export function NotificationPopup() {
       role="dialog"
       aria-label="Unread notifications"
     >
-      <div className="flex items-center justify-between border-b border-line px-3 py-2">
+      <div className="flex items-center justify-between border-b border-line px-4 py-2">
         <div className="flex items-center gap-2">
           <Bell className="size-4 text-pine" />
           <span className="text-[13px] font-semibold">You have {count} unread notification{count !== 1 ? 's' : ''}</span>
@@ -90,11 +90,11 @@ export function NotificationPopup() {
               <Link
                 to={n.link || '/schedule'}
                 onClick={() => void handleOpen(n.id)}
-                className="block px-3 py-2.5 transition-colors hover:bg-raised/40"
+                className="block px-4 py-2 transition-colors hover:bg-raised/40"
               >
                 <p className="text-[12.5px] font-medium leading-snug">{n.title}</p>
                 {n.body && (
-                  <p className="mt-0.5 text-[12px] text-muted leading-snug line-clamp-2">{n.body}</p>
+                  <p className="mt-1 text-[12px] text-muted leading-snug line-clamp-2">{n.body}</p>
                 )}
                 <p className="mt-1 text-[11px] text-faint">{formatDateTimeDMY(n.createdAt)}</p>
               </Link>
@@ -102,7 +102,7 @@ export function NotificationPopup() {
           ))}
         </ul>
       </div>
-      <div className="border-t border-line px-3 py-2">
+      <div className="border-t border-line px-4 py-2">
         <button
           type="button"
           onClick={handleDismiss}

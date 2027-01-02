@@ -277,16 +277,16 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
       <div className="grid h-full place-items-center p-6">
         <div className="max-w-[420px] rounded-card border border-line bg-surface p-6 text-center shadow-card">
           <p className="text-[15px] font-semibold">Something went wrong on this page</p>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{error.message}</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted">{error.message}</p>
           <div className="mt-4 flex justify-center gap-2">
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex h-9 items-center rounded-control bg-pine px-3.5 text-[13px] font-medium text-white"
+              className="inline-flex h-9 items-center rounded-control bg-pine px-4 text-[13px] font-medium text-white"
             >
               Reload the page
             </button>
-            <a href="/" className="inline-flex h-9 items-center rounded-control border border-line-strong bg-surface px-3.5 text-[13px] font-medium">
+            <a href="/" className="inline-flex h-9 items-center rounded-control border border-line-strong bg-surface px-4 text-[13px] font-medium">
               Go home
             </a>
           </div>
@@ -305,14 +305,14 @@ function PublicMomentsFrame() {
   return (
     <div className="min-h-screen bg-bg text-fg">
       <header className="border-b border-line bg-bg">
-        <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-3 px-5 py-3.5 sm:px-8">
-          <Link to="/" className="flex items-center gap-2.5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <div className="page-container flex items-center justify-between gap-4 py-4">
+          <Link to="/" className="flex items-center gap-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
             <BrandMark size={34} slot="login" />
             <span className="display text-[17px] font-semibold">Adventur Next</span>
           </Link>
           <Link
             to="/signin"
-            className="inline-flex h-10 items-center rounded-control border border-line-strong bg-surface px-3.5 text-[13px] font-semibold text-fg transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="inline-flex h-10 items-center rounded-control border border-line-strong bg-surface px-4 text-[13px] font-semibold text-fg transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             Member login
           </Link>

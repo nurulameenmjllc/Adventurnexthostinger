@@ -37,7 +37,7 @@ function ColorField({ value, onChange }: { value: string; onChange: (next: strin
         value={picker}
         onChange={(e) => onChange(e.target.value)}
         aria-label="Pick a colour"
-        className="size-9 shrink-0 cursor-pointer rounded-control border border-line-strong bg-surface p-0.5"
+        className="size-9 shrink-0 cursor-pointer rounded-control border border-line-strong bg-surface p-1"
       />
       <div className="w-[124px] shrink-0">
         <Input value={value} maxLength={7} placeholder="#075985" onChange={(e) => onChange(e.target.value)} />
@@ -49,9 +49,9 @@ function ColorField({ value, onChange }: { value: string; onChange: (next: strin
 function PresetRow({ values, onApply }: { values: SiteContent; onApply: (preset: ThemePreset) => void }) {
   const hex = (value: string | undefined) => (value ?? '').trim().toLowerCase()
   return (
-    <div className="border-b border-line pb-3">
+    <div className="border-b border-line pb-4">
       <p className="text-[13px] font-medium">Ready-made themes</p>
-      <p className="mt-0.5 text-[12px] text-muted">
+      <p className="mt-1 text-[12px] text-muted">
         Alpine is the built-in palette. Picking it keeps the design's own dark-mode colours; any other choice overrides both
         themes until you switch back.
       </p>
@@ -65,7 +65,7 @@ function PresetRow({ values, onApply }: { values: SiteContent; onApply: (preset:
               onClick={() => onApply(preset)}
               aria-pressed={active}
               className={cx(
-                'flex h-9 items-center gap-2 rounded-control border px-2.5 text-[12.5px] font-medium transition-colors',
+                'flex h-9 items-center gap-2 rounded-control border px-2 text-[12.5px] font-medium transition-colors',
                 active
                   ? 'border-pine bg-pine/[0.06] text-fg'
                   : 'border-line-strong bg-surface text-muted hover:text-fg',
@@ -114,24 +114,24 @@ function SidebarPreview({ values }: { values: SiteContent }) {
   const totalItems = NAV_LINKS.reduce((count, entry) => count + (isNavGroup(entry) ? entry.submenu.length : 0), 0)
   const hidden = NAV_LINKS.length + totalItems - entries.length - shownItems.length
   return (
-    <section className="rounded-card border border-line bg-surface p-4 sm:p-5">
-      <div className="flex items-baseline justify-between gap-3">
+    <section className="rounded-card border border-line bg-surface p-4 sm:p-6">
+      <div className="flex items-baseline justify-between gap-4">
         <h2 className="type-eyebrow text-faint">Visitor view</h2>
         <span className="text-[11.5px] text-muted">
           {entries.length + shownItems.length} shown{hidden > 0 ? ` · ${hidden} hidden` : ''}
         </span>
       </div>
-      <div className="mt-2.5 max-w-[230px] rounded-tile border border-line bg-bg p-2">
-        <nav className="flex flex-col gap-0.5">
+      <div className="mt-2 max-w-[230px] rounded-tile border border-line bg-bg p-2">
+        <nav className="flex flex-col gap-1">
           {entries.map((entry) => {
             if (isNavGroup(entry)) {
               return (
-                <div key={entry.label} className="mt-1.5 flex flex-col gap-0.5">
-                  <span className="px-2.5 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-faint">{entry.label}</span>
+                <div key={entry.label} className="mt-2 flex flex-col gap-1">
+                  <span className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-faint">{entry.label}</span>
                   {navSubmenu(entry, values).map((item) => (
                     <span
                       key={item.to}
-                      className="flex h-7 items-center rounded-control pl-6 pr-2.5 text-[12px] font-medium text-muted"
+                      className="flex h-7 items-center rounded-control pl-6 pr-2 text-[12px] font-medium text-muted"
                     >
                       {item.label}
                     </span>
@@ -144,7 +144,7 @@ function SidebarPreview({ values }: { values: SiteContent }) {
               <span
                 key={entry.to}
                 className={cx(
-                  'flex h-8 items-center gap-2.5 rounded-control px-2.5 text-[13px] font-medium',
+                  'flex h-8 items-center gap-2 rounded-control px-2 text-[13px] font-medium',
                   entry.to === '/' ? 'bg-surface text-fg shadow-card' : 'text-muted',
                 )}
               >
@@ -154,8 +154,8 @@ function SidebarPreview({ values }: { values: SiteContent }) {
             )
           })}
         </nav>
-        <div className="mt-1 flex flex-col gap-0.5 border-t border-line pt-1.5">
-          <span className="flex h-8 items-center gap-2.5 rounded-control px-2.5 text-[13px] font-medium text-muted">
+        <div className="mt-1 flex flex-col gap-1 border-t border-line pt-2">
+          <span className="flex h-8 items-center gap-2 rounded-control px-2 text-[13px] font-medium text-muted">
             <Settings className="size-4" /> Settings
           </span>
         </div>
@@ -242,14 +242,14 @@ function HiddenFeaturesEditor({ value, onChange }: { value: string; onChange: (n
     commit(rows.map((row) => (row.id === id ? { ...row, ...changes } : row)))
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       {rows.length === 0 && (
-        <p className="rounded-control border border-dashed border-line-strong bg-bg px-3 py-2.5 text-[12.5px] text-muted">
+        <p className="rounded-control border border-dashed border-line-strong bg-bg px-4 py-2 text-[12.5px] text-muted">
           Nothing is hidden. Add a menu key or option key below when something is under development.
         </p>
       )}
       {rows.map((row) => (
-        <div key={row.id} className="rounded-control border border-line bg-bg p-3">
+        <div key={row.id} className="rounded-control border border-line bg-bg p-4">
           <div className="grid gap-2 sm:grid-cols-[1.1fr_1.4fr_1fr]">
             <label className="block">
               <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">Feature key</span>
@@ -258,7 +258,7 @@ function HiddenFeaturesEditor({ value, onChange }: { value: string; onChange: (n
                 value={row.key}
                 placeholder="showAchievements"
                 onChange={(e) => patch(row.id, { key: e.target.value })}
-                className="h-9 w-full rounded-control border border-line-strong bg-surface px-2.5 text-[12.5px] text-fg outline-none focus:border-pine"
+                className="h-9 w-full rounded-control border border-line-strong bg-surface px-2 text-[12.5px] text-fg outline-none focus:border-pine"
               />
             </label>
             <label className="block">
@@ -267,7 +267,7 @@ function HiddenFeaturesEditor({ value, onChange }: { value: string; onChange: (n
                 value={row.reason}
                 placeholder="Under development"
                 onChange={(e) => patch(row.id, { reason: e.target.value })}
-                className="h-9 w-full rounded-control border border-line-strong bg-surface px-2.5 text-[12.5px] text-fg outline-none focus:border-pine"
+                className="h-9 w-full rounded-control border border-line-strong bg-surface px-2 text-[12.5px] text-fg outline-none focus:border-pine"
               />
             </label>
             <label className="block">
@@ -275,13 +275,13 @@ function HiddenFeaturesEditor({ value, onChange }: { value: string; onChange: (n
               <DateTimeInput
                 value={row.until}
                 onChange={(next) => patch(row.id, { until: next })}
-                className="h-9 w-full rounded-control border border-line-strong bg-surface px-2.5 text-[12.5px] text-fg outline-none focus:border-pine"
+                className="h-9 w-full rounded-control border border-line-strong bg-surface px-2 text-[12.5px] text-fg outline-none focus:border-pine"
                 wrapperClassName="flex flex-wrap gap-2"
               />
               <span className="mt-1 block text-[11px] text-faint">Date format: DD/MM/YYYY (Day/Month/Year) · Time HH:MM (24-hour).</span>
             </label>
           </div>
-                      <div className="mt-2 flex items-center justify-between gap-3">
+                      <div className="mt-2 flex items-center justify-between gap-4">
             <HiddenFeatureStatus until={row.until} />
             <div className="flex items-center gap-2">
               <button
@@ -305,7 +305,7 @@ function HiddenFeaturesEditor({ value, onChange }: { value: string; onChange: (n
       <button
         type="button"
         onClick={() => commit([...rows, { id: nextHiddenRowId(), key: '', reason: '', until: '' }])}
-        className="h-9 rounded-control border border-line-strong bg-surface px-3 text-[12.5px] font-medium text-fg hover:border-pine"
+        className="h-9 rounded-control border border-line-strong bg-surface px-4 text-[12.5px] font-medium text-fg hover:border-pine"
       >
         + Add hidden feature
       </button>
@@ -363,7 +363,7 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
 
   if (me && !me.user.isAdmin) {
     return (
-      <div className="mx-auto max-w-[640px] px-5 py-10 sm:px-8">
+      <div className="mx-auto max-w-[640px] px-6 py-10 sm:px-8">
         <PageHeader title="Customize site" subtitle="Only the site admin can change these settings." />
         <Link to="/" className="mt-4 inline-flex text-[13px] font-semibold text-accent">
           Back to home
@@ -383,7 +383,7 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
 
   const renderField = (field: SiteField) =>
     field.type === 'toggle' ? (
-      <div key={field.key} className="flex items-center gap-3">
+      <div key={field.key} className="flex items-center gap-4">
         <span className="min-w-0 flex-1">
           <span className="block text-[13.5px] font-medium">{field.label}</span>
           {field.hint && <span className="block text-[12px] text-muted">{field.hint}</span>}
@@ -422,7 +422,7 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
     )
 
   return (
-    <div className={embedded ? '' : 'mx-auto max-w-[820px] px-5 py-6 pb-28 sm:px-8 sm:py-8'}>
+    <div className={embedded ? '' : 'mx-auto max-w-[820px] px-6 py-6 pb-28 sm:px-8 sm:py-8'}>
       {!embedded && (
       <PageHeader
         title="Customize site"
@@ -435,15 +435,15 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
       />
       )}
 
-      <div className={embedded ? 'sticky top-0 z-10 bg-bg/95 py-2 backdrop-blur' : 'sticky top-0 z-10 -mx-5 bg-bg/95 px-5 py-2 backdrop-blur sm:-mx-8 sm:px-8'}>
-        <div className="flex flex-wrap gap-1.5">
+      <div className={embedded ? 'sticky top-0 z-10 bg-bg/95 py-2 backdrop-blur' : 'sticky top-0 z-10 -mx-6 bg-bg/95 px-6 py-2 backdrop-blur sm:-mx-8 sm:px-8'}>
+        <div className="flex flex-wrap gap-2">
           {SITE_GROUPS.map((item) => (
           <button
             key={item.key}
             type="button"
             onClick={() => setGroup(item.key)}
             className={cx(
-              'h-8 rounded-control px-3 text-[12.5px] font-medium transition-colors',
+              'h-8 rounded-control px-4 text-[12.5px] font-medium transition-colors',
               item.key === group ? 'bg-pine text-white' : 'border border-line-strong bg-surface text-muted hover:text-fg',
             )}
           >
@@ -453,12 +453,12 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       </div>
 
-      {activeGroup && <p className="mt-3 text-[12.5px] text-muted">{activeGroup.hint}</p>}
+      {activeGroup && <p className="mt-4 text-[12.5px] text-muted">{activeGroup.hint}</p>}
 
       {group === 'theme' && (
-        <section className="rounded-card border border-line bg-surface p-4 sm:p-5">
-          <h2 className="type-eyebrow mb-2.5 text-faint">Live preview</h2>
-          <p className="mb-3 text-[12px] text-muted">
+        <section className="rounded-card border border-line bg-surface p-4 sm:p-6">
+          <h2 className="type-eyebrow mb-2 text-faint">Live preview</h2>
+          <p className="mb-4 text-[12px] text-muted">
             These elements update as you change the colours above. Save changes to make them live for every visitor.
           </p>
           <div className="flex flex-wrap items-center gap-2">
@@ -467,33 +467,33 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
             <Button variant="ghost">Ghost link</Button>
             <Button variant="danger">Danger action</Button>
           </div>
-          <div className="mt-3 rounded-control border border-line bg-surface-2 px-3 py-2 text-[12px] text-fg">
+          <div className="mt-4 rounded-control border border-line bg-surface-2 px-4 py-2 text-[12px] text-fg">
             Supporting surface example <span className="text-muted">with general text</span>
           </div>
-          <div className="mt-3 space-y-2">
-            <div className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">Error message example</div>
-            <div className="rounded-control border border-success/30 bg-success-soft px-3 py-2 text-[12px] text-success">Success message example</div>
-            <div className="rounded-control border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-warning">Warning message example</div>
+          <div className="mt-4 space-y-2">
+            <div className="rounded-control border border-danger/30 bg-danger-soft px-4 py-2 text-[12px] text-danger">Error message example</div>
+            <div className="rounded-control border border-success/30 bg-success-soft px-4 py-2 text-[12px] text-success">Success message example</div>
+            <div className="rounded-control border border-warning/30 bg-warning-soft px-4 py-2 text-[12px] text-warning">Warning message example</div>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-pine/25 bg-pine/10 px-2.5 py-1 text-[11px] font-semibold text-pine">Success badge</span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-warning/30 bg-warning-soft px-2.5 py-1 text-[11px] font-semibold text-warning">Warning badge</span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-danger/30 bg-danger-soft px-2.5 py-1 text-[11px] font-semibold text-danger">Danger badge</span>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-2 rounded-full border border-pine/25 bg-pine/10 px-2 py-1 text-[11px] font-semibold text-pine">Success badge</span>
+            <span className="inline-flex items-center gap-2 rounded-full border border-warning/30 bg-warning-soft px-2 py-1 text-[11px] font-semibold text-warning">Warning badge</span>
+            <span className="inline-flex items-center gap-2 rounded-full border border-danger/30 bg-danger-soft px-2 py-1 text-[11px] font-semibold text-danger">Danger badge</span>
           </div>
         </section>
       )}
 
-      <div className="mt-3 space-y-3">
+      <div className="mt-4 space-y-4">
         {group === 'navigation' && <SidebarPreview values={values} />}
         {blocks.map((block, blockIndex) => (
           <section
             key={block.title ?? `block-${blockIndex}`}
-            className="rounded-card border border-line bg-surface p-4 sm:p-5"
+            className="rounded-card border border-line bg-surface p-4 sm:p-6"
           >
             {block.title && (
-              <h2 className="type-eyebrow mb-2.5 text-faint">{block.title}</h2>
+              <h2 className="type-eyebrow mb-2 text-faint">{block.title}</h2>
             )}
-            <div className="space-y-3">
+            <div className="space-y-4">
               {blockIndex === 0 && group === 'theme' && (
                 <PresetRow
                   values={values}
@@ -517,14 +517,14 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
       {/* Kept here rather than the master-only dashboard so every admin can
           manage the homepage news and see why the reviews sync is healthy. */}
       {!embedded && (
-        <div className="mt-7 border-t border-line pt-1">
+        <div className="mt-8 border-t border-line pt-1">
           <AdminNewsPanel />
           <AdminReviewsPanel />
           <AdminCommunityPanel />
         </div>
       )}
 
-      <div className={embedded ? 'sticky bottom-0 z-20 mt-5 flex flex-wrap items-center gap-2 border-t border-line bg-surface/95 py-3 backdrop-blur' : 'sticky bottom-0 z-20 -mx-5 mt-5 flex flex-wrap items-center gap-2 border-t border-line bg-surface/95 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8'}>
+      <div className={embedded ? 'sticky bottom-0 z-20 mt-6 flex flex-wrap items-center gap-2 border-t border-line bg-surface/95 py-4 backdrop-blur' : 'sticky bottom-0 z-20 -mx-6 mt-6 flex flex-wrap items-center gap-2 border-t border-line bg-surface/95 px-6 py-4 backdrop-blur sm:-mx-8 sm:px-8'}>
         <p className="min-w-0 flex-1 text-[12px] text-muted">
           {dirty ? 'You have unsaved changes.' : 'Everything here is saved.'}
         </p>

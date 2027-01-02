@@ -303,7 +303,7 @@ const UAE_GEAR = [
 
 export function GearGuide() {
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       {/* Hero */}
       <section className="relative isolate overflow-hidden rounded-card bg-[#0a3248] text-white">
         <div
@@ -314,18 +314,18 @@ export function GearGuide() {
         <div aria-hidden className="absolute -right-8 -top-10 text-[170px] leading-none opacity-10">
           🎒
         </div>
-        <div className="relative px-5 py-8 sm:px-8 sm:py-10">
-          <span className="inline-flex items-center gap-2 rounded-[6px] border border-white/20 bg-white/10 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/85">
+        <div className="relative px-6 py-8 sm:px-8 sm:py-10">
+          <span className="inline-flex items-center gap-2 rounded-[6px] border border-white/20 bg-white/10 px-2 py-1 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/85">
             <ShieldAlert className="size-3.5" aria-hidden /> Gear library
           </span>
-          <h1 className="display mt-3 text-[30px] font-semibold leading-[1.03] tracking-[-0.03em] sm:text-[40px]">
+          <h1 className="display mt-4 text-[30px] font-semibold leading-[1.03] tracking-[-0.03em] sm:text-[40px]">
             Gear &amp; Equipment
           </h1>
-          <p className="mt-2.5 max-w-[54ch] text-[13.5px] leading-relaxed text-white/80">
+          <p className="mt-2 max-w-[54ch] text-[13.5px] leading-relaxed text-white/80">
             What to carry, how to choose it, and what changes when the hike is in the UAE. Eight categories, honest
             guidance, no brand loyalty.
           </p>
-          <div className="mt-4 flex flex-wrap gap-1.5">
+          <div className="mt-4 flex flex-wrap gap-2">
             {['Footwear', 'Packs', 'Water', 'Clothing', 'Sun & heat', 'Shelter', 'Navigation', 'Repair'].map((chip) => (
               <span
                 key={chip}
@@ -339,7 +339,7 @@ export function GearGuide() {
       </section>
 
       {/* Categories */}
-      <section className="mt-7">
+      <section className="mt-8">
         <div className="flex flex-wrap items-end gap-2">
           <h2 className="type-section">Pack by category</h2>
           <span className="ml-auto rounded-[6px] bg-surface-2 px-2 py-1 text-[11.5px] font-medium text-muted">
@@ -348,7 +348,7 @@ export function GearGuide() {
         </div>
         <p className="mt-1 text-[12.5px] text-muted">Tap a category to open the detail. Everything else stays scannable.</p>
 
-        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {CATEGORIES.map((category) => {
             const Icon = category.icon
             return (
@@ -356,7 +356,7 @@ export function GearGuide() {
                 key={category.id}
                 className="group rounded-card border border-line bg-surface p-4 shadow-card transition-colors open:border-pine/25"
               >
-                <summary className="flex cursor-pointer list-none items-start gap-3 [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-start gap-4 [&::-webkit-details-marker]:hidden">
                   <span
                     className="grid size-10 shrink-0 place-items-center rounded-tile"
                     style={{ background: category.tint, color: category.accent }}
@@ -365,18 +365,18 @@ export function GearGuide() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13.5px] font-semibold">{category.title}</span>
-                    <span className="mt-0.5 block text-[12.5px] leading-relaxed text-muted">{category.summary}</span>
+                    <span className="mt-1 block text-[12.5px] leading-relaxed text-muted">{category.summary}</span>
                   </span>
                   <span className="mt-1 text-[11px] font-semibold text-accent group-open:hidden">Open</span>
                   <span className="mt-1 hidden text-[11px] font-semibold text-faint group-open:inline">Close</span>
                 </summary>
-                <ul className="mt-3 grid gap-2 border-t border-line pt-3">
+                <ul className="mt-4 grid gap-2 border-t border-line pt-4">
                   {category.items.map((item) => (
                     <li key={item.title} className="flex gap-2">
-                      <span className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ background: category.accent }} aria-hidden />
+                      <span className="mt-2 size-1.5 shrink-0 rounded-full" style={{ background: category.accent }} aria-hidden />
                       <span className="min-w-0">
                         <span className="block text-[12.5px] font-medium">{item.title}</span>
-                        <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">{item.description}</span>
+                        <span className="mt-1 block text-[12px] leading-relaxed text-muted">{item.description}</span>
                       </span>
                     </li>
                   ))}
@@ -393,13 +393,13 @@ export function GearGuide() {
         <p className="mt-1 text-[12.5px] text-muted">
           Six differences between a European hiking kit list and one that works here.
         </p>
-        <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {UAE_NOTES.map(({ icon: Icon, title, body }) => (
             <article key={title} className="rounded-card border border-line bg-surface p-4 shadow-card">
               <span className="grid size-9 place-items-center rounded-tile bg-pine/10 text-pine">
                 <Icon className="size-4" aria-hidden />
               </span>
-              <h3 className="type-subheading mt-2.5">{title}</h3>
+              <h3 className="type-subheading mt-2">{title}</h3>
               <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{body}</p>
             </article>
           ))}
@@ -412,14 +412,14 @@ export function GearGuide() {
           <Wallet className="size-5 text-warning" aria-hidden /> Buying well
         </h2>
         <p className="mt-1 text-[12.5px] text-muted">Three guides that answer most first-purchase questions.</p>
-        <div className="mt-3 grid gap-2.5 lg:grid-cols-3">
+        <div className="mt-4 grid gap-2 lg:grid-cols-3">
           {GUIDES.map((guide) => (
             <article key={guide.title} className="rounded-card border border-line bg-surface p-4 shadow-card">
               <h3 className="type-subheading">{guide.title}</h3>
-              <ul className="mt-2 grid gap-1.5">
+              <ul className="mt-2 grid gap-2">
                 {guide.points.map((point) => (
                   <li key={point} className="flex gap-2 text-[12.5px] leading-relaxed text-muted">
-                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-pine/40" aria-hidden />
+                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-pine/40" aria-hidden />
                     <span>{point}</span>
                   </li>
                 ))}
@@ -435,11 +435,11 @@ export function GearGuide() {
         <p className="mt-1 text-[12.5px] text-muted">
           {UAE_GEAR.length} essential items with honest picks and the cheapest places to buy them in the UAE.
         </p>
-        <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {UAE_GEAR.map((item) => (
             <article key={item.name} className="rounded-card border border-line bg-surface p-4 shadow-card">
               <h3 className="type-subheading">{item.name}</h3>
-              <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">{item.detail}</p>
+              <p className="mt-2 text-[12.5px] leading-relaxed text-muted">{item.detail}</p>
               <p className="mt-2 text-[11.5px] leading-relaxed text-faint">{item.where}</p>
             </article>
           ))}
@@ -450,7 +450,7 @@ export function GearGuide() {
       <section className="mt-8 border-t border-line pt-6">
         <h2 className="type-section">Kit in the field</h2>
         <p className="mt-1 text-[12.5px] text-muted">What the gear actually looks like on a UAE trail.</p>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {PHOTOS.map((src) => (
             <img
               key={src}
@@ -462,11 +462,11 @@ export function GearGuide() {
             />
           ))}
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Link to="/gallery" className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent">
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <Link to="/gallery" className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-accent">
             Open the photo gallery <ArrowRight className="size-3.5" aria-hidden />
           </Link>
-          <Link to="/hikers" className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent">
+          <Link to="/hikers" className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-accent">
             Ask the community <ArrowRight className="size-3.5" aria-hidden />
           </Link>
         </div>
@@ -474,7 +474,7 @@ export function GearGuide() {
 
       {/* Related */}
       <section className="mt-8 border-t border-line pt-6">
-        <div className="grid gap-2.5 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-3">
           {[
             { to: '/safety', title: 'Safety Center', body: 'Emergency numbers, heat illness and wadi rules.', icon: ShieldAlert },
             { to: '/levels', title: 'Hiking Levels', body: 'Ten levels, honest grades, and where you fit.', icon: Mountain },
@@ -483,14 +483,14 @@ export function GearGuide() {
             <Link
               key={to}
               to={to}
-              className="flex gap-3 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-pine/25"
+              className="flex gap-4 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-pine/25"
             >
               <span className="grid size-9 shrink-0 place-items-center rounded-tile bg-pine/10 text-pine">
                 <Icon className="size-4" aria-hidden />
               </span>
               <span className="min-w-0">
                 <span className="block text-[13px] font-semibold">{title}</span>
-                <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">{body}</span>
+                <span className="mt-1 block text-[12px] leading-relaxed text-muted">{body}</span>
               </span>
             </Link>
           ))}

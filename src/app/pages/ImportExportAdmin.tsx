@@ -55,7 +55,7 @@ export function ImportExportAdmin({ embedded = false }: { embedded?: boolean } =
 
   if (!master) {
     return (
-      <div className="mx-auto max-w-[640px] px-5 py-10 sm:px-8">
+      <div className="mx-auto max-w-[640px] px-6 py-10 sm:px-8">
         <PageHeader title="Hikes import and export" subtitle="Only the master admin can open this page." />
         <Link to="/" className="mt-4 inline-flex text-[13px] font-semibold text-accent">
           Back to home
@@ -67,7 +67,7 @@ export function ImportExportAdmin({ embedded = false }: { embedded?: boolean } =
   const result = upload.data
 
   return (
-    <div className={embedded ? '' : 'mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8'}>
+    <div className={embedded ? '' : 'mx-auto max-w-[1120px] px-6 py-6 sm:px-8 sm:py-8'}>
       {!embedded && (
         <PageHeader
           title="Hikes import and export"
@@ -75,7 +75,7 @@ export function ImportExportAdmin({ embedded = false }: { embedded?: boolean } =
         />
       )}
 
-      <Card className={embedded ? 'p-4' : 'mt-5 p-4'}>
+      <Card className={embedded ? 'p-4' : 'mt-6 p-4'}>
         <div className="flex items-center gap-2">
           <Upload className="size-4 text-accent" aria-hidden />
           <h2 className="type-card">Import hikes</h2>
@@ -90,7 +90,7 @@ export function ImportExportAdmin({ embedded = false }: { embedded?: boolean } =
 
         <a
           href="/api/admin/hikes/import-template"
-          className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent hover:underline"
+          className="mt-4 inline-flex items-center gap-2 text-[12.5px] font-semibold text-accent hover:underline"
           download
         >
           <Download className="size-3.5" aria-hidden /> Download the CSV template
@@ -117,20 +117,20 @@ export function ImportExportAdmin({ embedded = false }: { embedded?: boolean } =
         </div>
 
         {upload.error && (
-          <p className="mt-3 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+          <p className="mt-4 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
             {upload.error instanceof Error ? upload.error.message : 'The import did not run.'}
           </p>
         )}
 
         {result && (
-          <div className="mt-3 rounded-card border border-accent/30 bg-accent-soft p-3 text-[12.5px] text-accent">
+          <div className="mt-4 rounded-card border border-accent/30 bg-accent-soft p-4 text-[12.5px] text-accent">
             <p>
               Imported {result.imported} of {result.rows} hikes.
               {result.skipped > 0 && ` Skipped ${result.skipped} (${result.duplicates} already on the schedule, ${result.invalid} with a problem).`}
               {result.trailsCreated > 0 && ` Added ${result.trailsCreated} trails to the library.`}
             </p>
             {result.errors.length > 0 && (
-              <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11.5px]">
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-[11.5px]">
                 {result.errors.map((error, at) => (
                   <li key={at}>{error}</li>
                 ))}
@@ -151,7 +151,7 @@ export function ImportExportAdmin({ embedded = false }: { embedded?: boolean } =
         </p>
         <a
           href="/api/admin/hikes/export"
-          className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent hover:underline"
+          className="mt-4 inline-flex items-center gap-2 text-[12.5px] font-semibold text-accent hover:underline"
           download
         >
           <Download className="size-3.5" aria-hidden /> Download hikes CSV
@@ -165,17 +165,17 @@ export function ImportExportAdmin({ embedded = false }: { embedded?: boolean } =
         </div>
 
         {history.isLoading ? (
-          <Skeleton className="mt-3 h-[64px] rounded-card" />
+          <Skeleton className="mt-4 h-[64px] rounded-card" />
         ) : history.error ? (
-          <p className="mt-3 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+          <p className="mt-4 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
             Could not load the history.
           </p>
         ) : (history.data?.items.length ?? 0) === 0 ? (
-          <p className="mt-3 text-[12.5px] text-muted">No import or export yet.</p>
+          <p className="mt-4 text-[12.5px] text-muted">No import or export yet.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line">
+          <ul className="mt-4 divide-y divide-line overflow-hidden rounded-card border border-line">
             {(history.data?.items ?? []).map((entry) => (
-              <li key={entry.id} className="flex flex-wrap items-center gap-2 p-3">
+              <li key={entry.id} className="flex flex-wrap items-center gap-2 p-4">
                 <span className="min-w-0 flex-1">
                   <span className="block text-[12.5px] font-medium">
                     {entry.action === 'hike.import' ? 'Imported hikes' : 'Exported hikes'}

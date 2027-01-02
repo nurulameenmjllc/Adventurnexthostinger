@@ -50,7 +50,7 @@ export function JuniorSupervisionPanel(props: {
   return (
     <div>
       <h3 className="type-subheading">Junior Hiker supervision</h3>
-      <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+      <p className="mt-2 text-[12px] leading-relaxed text-muted">
         <span className="font-medium text-fg">{modeLabel}.</span>{' '}
         {supervision.mode === 'alternative_supervision'
           ? 'A Junior Hiker may join only with a parent/guardian on this hike, or under the approved hike-specific alternative below after the parent/guardian signs for this hike.'
@@ -60,33 +60,33 @@ export function JuniorSupervisionPanel(props: {
       </p>
 
       {supervision.mode === 'alternative_supervision' && (
-        <div className="mt-3 rounded-tile border border-line bg-surface-2/50 p-3 text-[12px] leading-relaxed">
+        <div className="mt-4 rounded-tile border border-line bg-surface-2/50 p-4 text-[12px] leading-relaxed">
           <p>
             <span className="font-medium">Alternative status:</span> {statusLabel[alt.status] ?? alt.status}
           </p>
           {alt.supervisorName && (
-            <p className="mt-0.5">
+            <p className="mt-1">
               <span className="font-medium">Designated responsible adult:</span> {alt.supervisorName}
             </p>
           )}
           {record && (
             <>
-              <p className="mt-0.5">
+              <p className="mt-1">
                 <span className="font-medium">Reason:</span> {record.reason}
               </p>
-              <p className="mt-0.5">
+              <p className="mt-1">
                 <span className="font-medium">Appropriate for age/activity:</span> {record.ageAppropriateness}
               </p>
             </>
           )}
-          <p className="mt-0.5">
+          <p className="mt-1">
             Parent/guardian consent signed: <span className="font-medium">{alt.parentConsentSigned ? 'yes' : 'not yet'}</span>
             {' · '}Organiser approved: <span className="font-medium">{alt.organiserApproved ? 'yes' : 'not yet'}</span>
             {' · '}Junior Hikers covered: <span className="font-medium">{alt.juniorCount}</span>
           </p>
           {alt.status !== 'none' && (
             <>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex flex-wrap gap-2">
             {alt.status === 'pending' && (
               <>
             <Button size="sm" variant="secondary" loading={props.deciding} disabled={!alt.parentConsentSigned} title={!alt.parentConsentSigned ? 'A parent/guardian must sign specific consent for this hike first.' : undefined} onClick={() => props.onDecide('approve')}>
@@ -104,12 +104,12 @@ export function JuniorSupervisionPanel(props: {
             )}
           </div>
           {alt.status === 'pending' && !alt.parentConsentSigned && (
-          <p className="mt-1.5 text-[11.5px] text-muted">
+          <p className="mt-2 text-[11.5px] text-muted">
             Approve is blocked until a parent/guardian has signed the hike-specific consent. Approval applies to this hike only.
           </p>
           )}
           {alt.status === 'approved' && (
-          <p className="mt-1.5 text-[11.5px] text-muted">
+          <p className="mt-2 text-[11.5px] text-muted">
             Approved for this hike only.
           </p>
           )}
@@ -119,13 +119,13 @@ export function JuniorSupervisionPanel(props: {
       )}
 
       {props.canPropose && (
-        <div className="mt-3 space-y-2.5 border-t border-line pt-3">
+        <div className="mt-4 space-y-2 border-t border-line pt-4">
           <p className="text-[12px] font-semibold">Propose or replace the alternative arrangement</p>
           <label className="block">
             <span className="mb-1 block text-[11.5px] font-medium text-muted">Reason parent/guardian accompaniment is not required</span>
             <textarea className={inputClass + ' min-h-[64px] w-full'} value={props.reason} onChange={(e) => props.onReason(e.target.value)} placeholder="Why this hike needs an alternative arrangement" />
           </label>
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1 block text-[11.5px] font-medium text-muted">Designated responsible adult (name)</span>
               <input className={inputClass + ' w-full'} value={props.supervisor} onChange={(e) => props.onSupervisor(e.target.value)} placeholder="Full name" />
@@ -140,7 +140,7 @@ export function JuniorSupervisionPanel(props: {
             <textarea className={inputClass + ' min-h-[56px] w-full'} value={props.ageOk} onChange={(e) => props.onAgeOk(e.target.value)} placeholder="Age, activity and supervision fit" />
           </label>
           <label className="flex items-start gap-2 text-[12px] leading-relaxed">
-            <input type="checkbox" className="mt-0.5" checked={props.confirm} onChange={(e) => props.onConfirm(e.target.checked)} />
+            <input type="checkbox" className="mt-1" checked={props.confirm} onChange={(e) => props.onConfirm(e.target.checked)} />
             <span>I confirm this arrangement is appropriate for the Junior Hiker’s age and this activity.</span>
           </label>
           <Button size="sm" disabled={!canProposeValid} loading={props.proposing} onClick={props.onPropose}>
@@ -153,11 +153,11 @@ export function JuniorSupervisionPanel(props: {
       )}
 
       {participants && participants.length > 0 && (
-        <div className="mt-3 border-t border-line pt-3">
+        <div className="mt-4 border-t border-line pt-4">
           <p className="text-[12px] font-semibold">Junior Hikers on this hike</p>
           <ul className="mt-2 space-y-2">
             {participants.map((p) => (
-              <li key={p.sub} className="rounded-tile border border-line px-3 py-2 text-[12px] leading-relaxed">
+              <li key={p.sub} className="rounded-tile border border-line px-4 py-2 text-[12px] leading-relaxed">
                 <p className="font-medium text-fg">
                   {p.name} <span className="font-normal text-muted">· {p.status}</span>
                 </p>
@@ -175,9 +175,9 @@ export function JuniorSupervisionPanel(props: {
                         : 'Not confirmed'}
                   </span>
                 </p>
-                {p.blockReason && <p className="mt-0.5 text-warning">{p.blockReason}</p>}
+                {p.blockReason && <p className="mt-1 text-warning">{p.blockReason}</p>}
                 {supervision.mode === 'alternative_supervision' && p.route === 'blocked' && (
-                  <Button size="sm" variant="secondary" className="mt-1.5" loading={props.sending} onClick={() => props.onSendLink(p.sub)}>
+                  <Button size="sm" variant="secondary" className="mt-2" loading={props.sending} onClick={() => props.onSendLink(p.sub)}>
                     Send consent link to parent/guardian
                   </Button>
                 )}

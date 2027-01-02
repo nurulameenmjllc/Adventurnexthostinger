@@ -40,33 +40,33 @@ export function Hikers() {
     })
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       <PageHeader
         title="Our Hiking Community"
         subtitle="Meet the members of our hiking community. Browse profiles, check stats, and find hiking partners."
       />
 
       {/* Search bar */}
-      <div className="relative mt-5 mb-4 max-w-xl">
+      <div className="relative mt-6 mb-4 max-w-xl">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search by name or home base..."
-          className="pl-9"
+          className="pl-10"
           aria-label="Search hikers"
         />
       </div>
 
       {/* Filters and sorting */}
-      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+      <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-4">
         {/* Level filter */}
         <div className="flex items-center gap-2">
           <Filter className="size-4 text-faint" aria-hidden />
           <select
             value={filterLevel}
             onChange={(e) => setFilterLevel(e.target.value as HikerLevel | '')}
-            className="block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-fg shadow-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent sm:w-auto"
+            className="block w-full rounded-md border border-line bg-surface px-4 py-2 text-sm text-fg shadow-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent sm:w-auto"
             aria-label="Filter by hiking level"
           >
             <option value="">All levels</option>
@@ -94,7 +94,7 @@ export function Hikers() {
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as 'name' | 'hikes' | 'distance' | 'recently-joined' | 'oldest-joined')}
-            className="block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-fg shadow-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent sm:w-auto"
+            className="block w-full rounded-md border border-line bg-surface px-4 py-2 text-sm text-fg shadow-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent sm:w-auto"
             aria-label="Sort hikers by"
           >
             <option value="name">Name (A-Z)</option>
@@ -137,7 +137,7 @@ export function Hikers() {
                 to={`/hikers/${encodeURIComponent(hiker.sub)}`}
                 className="group rounded-card bg-surface p-4 shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-pop"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-4">
                   <Avatar
                     name={hiker.name}
                     hue={hiker.hue}
@@ -155,19 +155,19 @@ export function Hikers() {
                         if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--
                         return age >= 10 && age <= 17
                       })() ? (
-                        <span className="rounded-full bg-warning-soft text-warning text-[7.5px] font-bold uppercase tracking-wider px-1.5 ml-1.5">
+                        <span className="rounded-full bg-warning-soft text-warning text-[7.5px] font-bold uppercase tracking-wider px-2 ml-2">
                           Junior Hiker
                         </span>
                       ) : null}
                       {me?.hiker.sub === hiker.sub && (
-                        <span className="ml-1.5 text-[10px] font-medium text-accent">you</span>
+                        <span className="ml-2 text-[10px] font-medium text-accent">you</span>
                       )}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-muted">
+                    <p className="mt-1 text-[11px] text-muted">
                       {LEVEL_LABEL[hiker.level]}
                     </p>
                     {hiker.homeBase && (
-                      <p className="mt-0.5 text-[10px] text-muted">
+                      <p className="mt-1 text-[10px] text-muted">
                         {hiker.homeBase}
                       </p>
                     )}
@@ -176,12 +176,12 @@ export function Hikers() {
 
                 {/* Badges section */}
                 {hiker.badges && hiker.badges.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap gap-1">
+                  <div className="mt-2 flex flex-wrap gap-1">
                     {hiker.badges.slice(0, 3).map((badge) => (
                       <Badge
                         key={badge.key}
                         tone="neutral"
-                        className="text-[8.5px] px-1.5 py-0.5 rounded-full text-faint"
+                        className="text-[8.5px] px-2 py-1 rounded-full text-faint"
                       >
                         {badge.label}
                       </Badge>
@@ -190,7 +190,7 @@ export function Hikers() {
                 )}
 
                 {/* Stats section */}
-                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3 text-center">
+                <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4 text-center">
                   <div>
                     <p className="display text-[16px] font-semibold leading-none tabular-nums">
                       {hiker.stats?.hikes ?? 0}

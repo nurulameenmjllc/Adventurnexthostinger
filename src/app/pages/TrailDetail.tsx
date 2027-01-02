@@ -44,7 +44,7 @@ export function TrailDetail() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-[1120px] space-y-4 p-5 sm:p-8">
+      <div className="page-container space-y-4">
         <Skeleton className="h-4 w-24" />
         <Skeleton className="h-[260px] rounded-card" />
         <Skeleton className="h-[180px] rounded-card" />
@@ -54,7 +54,7 @@ export function TrailDetail() {
 
   if (!data) {
     return (
-      <div className="mx-auto max-w-[1120px] p-5 sm:p-8">
+      <div className="page-container">
         <EmptyState icon={<Mountain />} title="Trail not found" description="It may have been removed from the library." action={<Link to="/hikes"><Button>Back to trails</Button></Link>} />
       </div>
     )
@@ -71,12 +71,12 @@ export function TrailDetail() {
   const isCommunityEvent = !hasRoute(trail)
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
-      <Link to="/hikes" className="inline-flex items-center gap-1.5 text-[12.5px] text-muted transition-colors hover:text-fg">
+    <div className="page-container py-6 sm:py-8">
+      <Link to="/hikes" className="inline-flex items-center gap-2 text-[12.5px] text-muted transition-colors hover:text-fg">
         <ArrowLeft className="size-3.5" /> All trails
       </Link>
 
-      <section className="relative mt-3 overflow-hidden rounded-card bg-pine text-white">
+      <section className="relative mt-4 overflow-hidden rounded-card bg-pine text-white">
         {trail.photoUrl ? (
           <img src={trail.photoUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
         ) : (
@@ -85,54 +85,54 @@ export function TrailDetail() {
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-pine via-pine/80 to-pine/25" />
-        <div className="relative z-10 px-6 py-7 sm:px-8 sm:py-9">
+        <div className="relative z-10 px-6 py-8 sm:px-8 sm:py-10">
           <div className="flex flex-wrap items-center gap-2">
             <DifficultyChip difficulty={trail.difficulty} className="bg-white/90" />
             {trail.trailType && (
-              <span className="inline-flex h-6 items-center rounded-full border border-white/25 px-2.5 text-[11px] font-medium text-white/85">
+              <span className="inline-flex h-6 items-center rounded-full border border-white/25 px-2 text-[11px] font-medium text-white/85">
                 {TRAIL_TYPE_LABEL[trail.trailType]}
               </span>
             )}
             {trail.trailMarking && (
-              <span className="inline-flex h-6 items-center rounded-full border border-white/25 px-2.5 text-[11px] font-medium text-white/85">
+              <span className="inline-flex h-6 items-center rounded-full border border-white/25 px-2 text-[11px] font-medium text-white/85">
                 {TRAIL_MARKING_LABEL[trail.trailMarking]}
               </span>
             )}
             {trail.emirate && (
-              <span className="inline-flex h-6 items-center rounded-full border border-white/25 px-2.5 text-[11px] font-medium text-white/85">
+              <span className="inline-flex h-6 items-center rounded-full border border-white/25 px-2 text-[11px] font-medium text-white/85">
                 {trail.emirate}
               </span>
             )}
             {trail.fourByFour && (
-              <span className="inline-flex h-6 items-center rounded-full border border-white/25 px-2.5 text-[11px] font-medium text-white/85">
+              <span className="inline-flex h-6 items-center rounded-full border border-white/25 px-2 text-[11px] font-medium text-white/85">
                 {FOUR_BY_FOUR_LABEL[trail.fourByFour]}
               </span>
             )}
             {trail.bestSeason && (
-              <span className="inline-flex h-6 items-center rounded-full border border-white/25 px-2.5 text-[11px] font-medium text-white/85">{trail.bestSeason}</span>
+              <span className="inline-flex h-6 items-center rounded-full border border-white/25 px-2 text-[11px] font-medium text-white/85">{trail.bestSeason}</span>
             )}
             {trail.familyFriendly && (
-              <span className="inline-flex h-6 items-center gap-1 rounded-full border border-white/25 px-2.5 text-[11px] font-medium text-white/85">
+              <span className="inline-flex h-6 items-center gap-1 rounded-full border border-white/25 px-2 text-[11px] font-medium text-white/85">
                 <Users className="size-3" /> Family friendly
               </span>
             )}
             {trail.upcoming > 0 && (
-              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-white/15 px-2.5 text-[11px] font-medium text-white">
+              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-white/15 px-2 text-[11px] font-medium text-white">
                 <CalendarDays className="size-3" /> {trail.upcoming} scheduled
               </span>
             )}
           </div>
-          <h1 className="display mt-3 max-w-[680px] text-[30px] leading-[1.06] sm:text-[38px]">{trail.name}</h1>
-          <p className="mt-2 flex items-center gap-1.5 text-[13px] text-white/65">
+          <h1 className="display mt-4 max-w-[680px] text-[30px] leading-[1.06] sm:text-[38px]">{trail.name}</h1>
+          <p className="mt-2 flex items-center gap-2 text-[13px] text-white/65">
             <MapPin className="size-4" />
             {trail.region}
             {trail.country ? `, ${trail.country}` : ''}
           </p>
-          {trail.summary && <p className="mt-3 max-w-[560px] text-[13.5px] leading-relaxed text-white/75">{trail.summary}</p>}
+          {trail.summary && <p className="mt-4 max-w-[560px] text-[13.5px] leading-relaxed text-white/75">{trail.summary}</p>}
         </div>
         <div className={isCommunityEvent ? 'relative z-10 border-t border-white/10' : 'relative z-10 grid grid-cols-2 border-t border-white/10 sm:grid-cols-4'}>
           {isCommunityEvent && (
-            <div className="flex items-center gap-2.5 px-5 py-3.5">
+            <div className="flex items-center gap-2 px-6 py-4">
               <span className="text-white/50"><CalendarDays className="size-4" /></span>
               <div>
                 <span className="block text-[10px] font-semibold uppercase tracking-[0.13em] text-white/45">Community event</span>
@@ -146,7 +146,7 @@ export function TrailDetail() {
             { icon: <TrendingDown className="size-4" />, label: 'Elevation loss', value: ascentLabel(trail.elevationLossM) },
             { icon: <Clock className="size-4" />, label: 'Typical time', value: duration(trail.durationMin) },
           ].map((stat) => (
-            <div key={stat.label} className="flex items-center gap-1.5 border-r border-white/10 px-2.5 py-3 last:border-r-0 sm:gap-2.5 sm:px-5 sm:py-3.5">
+            <div key={stat.label} className="flex items-center gap-2 border-r border-white/10 px-2 py-4 last:border-r-0 sm:gap-2 sm:px-6 sm:py-4">
               <span className="hidden shrink-0 text-white/50 sm:block">{stat.icon}</span>
               <span className="min-w-0">
                 <span className="block text-[9px] font-semibold uppercase tracking-[0.08em] text-white/45 sm:text-[10px] sm:tracking-[0.13em]">{stat.label}</span>
@@ -156,14 +156,14 @@ export function TrailDetail() {
           ))}
         </div>
         {(trail.parkingName || trail.parkingAddress || trail.parkingUrl || trail.parkingLat != null) && (
-          <div className="relative z-10 border-t border-white/10 px-5 py-3 space-y-1">
+          <div className="relative z-10 border-t border-white/10 px-6 py-4 space-y-1">
             {trail.parkingName && <div className="text-[12.5px] font-medium text-white/85">Parking: {trail.parkingName}</div>}
             {trail.parkingAddress && <div className="text-[12px] text-white/65">{trail.parkingAddress}</div>}
             <a
               href={trail.parkingLat != null && trail.parkingLng != null ? `https://www.google.com/maps?q=${trail.parkingLat},${trail.parkingLng}` : (trail.parkingUrl ?? '#')}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/85 transition-colors hover:text-white"
+              className="inline-flex items-center gap-2 text-[12.5px] font-medium text-white/85 transition-colors hover:text-white"
             >
               <MapPin className="size-3.5" /> View Parking Location on Google Maps <span aria-hidden>↗</span>
             </a>
@@ -175,9 +175,9 @@ export function TrailDetail() {
         <div className="space-y-4">
           {trail.wikilocUrl && wikilocMap && (
             <Card className="overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4">
                 <h2 className="type-card">GPS track</h2>
-                <span className="flex items-center gap-3">
+                <span className="flex items-center gap-4">
                   {showMap && (
                     <button type="button" onClick={() => chooseMap(false)} className="text-[12.5px] font-medium text-muted hover:text-fg hover:underline">
                       Hide the map
@@ -189,7 +189,7 @@ export function TrailDetail() {
                 </span>
               </div>
               {!showMap ? (
-                <div className="flex flex-col items-center gap-3 border-t border-line bg-surface-2 px-5 py-9 text-center">
+                <div className="flex flex-col items-center gap-4 border-t border-line bg-surface-2 px-6 py-10 text-center">
                   <span className="grid size-11 place-items-center rounded-full bg-surface text-muted">
                     <Route className="size-5" />
                   </span>
@@ -203,7 +203,7 @@ export function TrailDetail() {
                     href={trail.wikilocUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-10 items-center gap-1.5 rounded-control bg-pine px-4 text-[13px] font-semibold text-white"
+                    className="inline-flex h-10 items-center gap-2 rounded-control bg-pine px-4 text-[13px] font-semibold text-white"
                   >
                     Open GPS track on Wikiloc
                   </a>
@@ -213,7 +213,7 @@ export function TrailDetail() {
                 </div>
               ) : (
                 <>
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface-2 px-5 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line bg-surface-2 px-6 py-4">
                     <p className="max-w-[430px] text-[12px] leading-relaxed text-muted">
                       If this map stays blank, your browser is blocking Wikiloc's embed — the track, elevation profile and GPX download are all on Wikiloc.
                     </p>
@@ -221,7 +221,7 @@ export function TrailDetail() {
                       href={trail.wikilocUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-9 items-center rounded-control bg-pine px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-pine-2"
+                      className="inline-flex h-9 items-center rounded-control bg-pine px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-pine-2"
                     >
                       Open GPS track on Wikiloc
                     </a>
@@ -238,21 +238,21 @@ export function TrailDetail() {
             </Card>
           )}
           {trail.description && (
-            <Card className="p-5">
+            <Card className="p-6">
               <h2 className="type-card">The route</h2>
-              <p className="mt-2.5 whitespace-pre-line text-[13.5px] leading-relaxed text-muted">{trail.description}</p>
-              <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3.5 text-[12.5px] sm:grid-cols-3">
+              <p className="mt-2 whitespace-pre-line text-[13.5px] leading-relaxed text-muted">{trail.description}</p>
+              <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-line pt-4 text-[12.5px] sm:grid-cols-3">
                 <div>
                   <dt className="text-faint">Terrain</dt>
-                  <dd className="mt-0.5 font-medium">{(trail.terrainTypes && trail.terrainTypes.length ? trail.terrainTypes.join(' · ') : trail.terrain) ?? 'Mixed'}</dd>
+                  <dd className="mt-1 font-medium">{(trail.terrainTypes && trail.terrainTypes.length ? trail.terrainTypes.join(' · ') : trail.terrain) ?? 'Mixed'}</dd>
                 </div>
                 <div>
                   <dt className="text-faint">Best season</dt>
-                  <dd className="mt-0.5 font-medium">{trail.bestSeasonFromMonth && trail.bestSeasonToMonth ? `${MONTHS[trail.bestSeasonFromMonth - 1]} – ${MONTHS[trail.bestSeasonToMonth - 1]}` : (trail.bestSeason ?? 'Year-round')}</dd>
+                  <dd className="mt-1 font-medium">{trail.bestSeasonFromMonth && trail.bestSeasonToMonth ? `${MONTHS[trail.bestSeasonFromMonth - 1]} – ${MONTHS[trail.bestSeasonToMonth - 1]}` : (trail.bestSeason ?? 'Year-round')}</dd>
                 </div>
                 <div>
                   <dt className="text-faint">Added by</dt>
-                  <dd className="mt-0.5 font-medium">
+                  <dd className="mt-1 font-medium">
                     {creator ? (
                       <Link to={`/hikers/${encodeURIComponent(creator.sub)}`} className="hover:underline">
                         {creator.name}
@@ -268,7 +268,7 @@ export function TrailDetail() {
 
           {/* A dinner has nothing to profile: the card would only say so. */}
           {!isCommunityEvent && (
-            <Card className="p-5">
+            <Card className="p-6">
               <div className="flex items-center justify-between">
                 <h2 className="type-card">Elevation profile</h2>
                 <span className="text-[12px] text-faint">
@@ -276,7 +276,7 @@ export function TrailDetail() {
                 </span>
               </div>
               {hasMetrics ? (
-                <div className="mt-3">
+                <div className="mt-4">
                   <ElevationProfile name={trail.name} height={140} />
                   <div className="mt-1 flex justify-between text-[11.5px] text-faint">
                     <span>0 km</span>
@@ -284,7 +284,7 @@ export function TrailDetail() {
                   </div>
                 </div>
               ) : (
-                <p className="mt-2 rounded-tile bg-surface-2 px-3 py-4 text-[12.5px] text-muted">
+                <p className="mt-2 rounded-tile bg-surface-2 px-4 py-4 text-[12.5px] text-muted">
                   This route has no distance or elevation gain recorded yet, so there is no profile to draw. Add the numbers with
                   “Edit trail” and the profile appears here.
                 </p>
@@ -294,7 +294,7 @@ export function TrailDetail() {
 
           {!isCommunityEvent && <TrailConditions trailId={trail.id} reports={data.reports ?? []} isAdmin={isAdmin} />}
 
-          <Card className="p-5">
+          <Card className="p-6">
             <div className="flex items-center justify-between">
               <h2 className="type-card">Scheduled hikes</h2>
               {isAdmin && (
@@ -307,14 +307,14 @@ export function TrailDetail() {
               <ul className="mt-2 divide-y divide-line">
                 {trips.map((trip) => (
                   <li key={trip.id}>
-                    <Link to={`/schedule/${trip.id}`} className="group -mx-2 flex items-center gap-3 rounded-tile px-2 py-3 transition-colors hover:bg-surface-2">
+                    <Link to={`/schedule/${trip.id}`} className="group -mx-2 flex items-center gap-4 rounded-tile px-2 py-4 transition-colors hover:bg-surface-2">
                       <DateBlock ts={trip.meetAt} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13.5px] font-medium group-hover:underline">{trip.title}</p>
-                        <p className="mt-0.5 text-[12px] text-muted">
+                        <p className="mt-1 text-[12px] text-muted">
                           {timeOfDay(trip.meetAt)} · {trip.organizer.name} · {trip.going} going
                         </p>
-                        <p className="mt-0.5 text-[11.5px] text-faint">{untilLabel(trip.meetAt)}</p>
+                        <p className="mt-1 text-[11.5px] text-faint">{untilLabel(trip.meetAt)}</p>
                       </div>
                       {trip.isGoing && <span className="rounded-[7px] bg-accent-soft px-2 py-1 text-[11px] font-medium text-accent">Going</span>}
                     </Link>
@@ -322,7 +322,7 @@ export function TrailDetail() {
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 rounded-tile bg-surface-2 px-3 py-4 text-[12.5px] text-muted">
+              <p className="mt-2 rounded-tile bg-surface-2 px-4 py-4 text-[12.5px] text-muted">
                 Nothing on the calendar for this trail yet.{isAdmin ? ' Pick a date and see who joins.' : ' Check the schedule for other group hikes.'}
               </p>
             )}
@@ -331,17 +331,17 @@ export function TrailDetail() {
         </div>
 
         <aside className="space-y-4">
-          <Card className="sticky top-4 p-5">
+          <Card className="sticky top-4 p-6">
             {isAdmin && (
               <Button className="mt-2 w-full" onClick={() => setTripOpen(true)}>
                 <CalendarDays /> Schedule a group hike
               </Button>
             )}
 
-            <dl className="mt-5 space-y-2.5 border-t border-line pt-4 text-[12.5px]">
-              <div className="flex items-center justify-between gap-3">
+            <dl className="mt-6 space-y-2 border-t border-line pt-4 text-[12.5px]">
+              <div className="flex items-center justify-between gap-4">
                 <dt className="text-muted">Average rating</dt>
-                <dd className="inline-flex items-center gap-1.5 font-medium">
+                <dd className="inline-flex items-center gap-2 font-medium">
                   {trail.avgRating ? (
                     <>
                       <Stars value={Math.round(trail.avgRating)} size={12} /> {trail.avgRating.toFixed(1)}
@@ -352,17 +352,17 @@ export function TrailDetail() {
                 </dd>
               </div>
               {isCommunityEvent ? (
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-4">
                   <dt className="text-muted">Route</dt>
                   <dd className="font-medium">No route to measure</dd>
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center justify-between gap-4">
                     <dt className="text-muted">Distance</dt>
                     <dd className="metric font-medium">{distanceLabel(trail.distanceKm)}</dd>
                   </div>
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center justify-between gap-4">
                     <dt className="text-muted">Elevation gain</dt>
                     <dd className="metric font-medium">{ascentLabel(trail.elevationM)}</dd>
                   </div>
@@ -371,7 +371,7 @@ export function TrailDetail() {
             </dl>
 
             {canManage && (
-              <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
+              <div className="mt-4 flex items-center justify-between border-t border-line pt-4">
                 <span className="text-[11.5px] text-faint">{mine ? 'You added this trail' : 'Admin tools'}</span>
                 <Menu
                   trigger={<Button variant="ghost" size="icon-sm" aria-label="Trail actions"><Pencil /></Button>}

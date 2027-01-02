@@ -71,8 +71,8 @@ export function AdminCarpoolPanel() {
   })
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
-      <header className="border-b border-line bg-surface px-4 py-3 sm:px-6">
+    <div className="page-container py-6 sm:py-8">
+      <header className="border-b border-line bg-surface px-4 py-4 sm:px-6">
         <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-fg">
           Carpooling Management
         </h1>
@@ -98,22 +98,22 @@ export function AdminCarpoolPanel() {
         </button>
       </div>
 
-      <section className="mt-6 rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="type-eyebrow text-muted mb-3">
+      <section className="mt-6 rounded-card border bg-surface p-6 sm:p-6">
+        <h2 className="type-eyebrow text-muted mb-4">
           Search &amp; Filters
         </h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by hike, driver, passenger..."
-            className="rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+            className="rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
           />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+            className="rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
           >
             <option value="">All statuses</option>
             <option value="active">Active</option>
@@ -127,13 +127,13 @@ export function AdminCarpoolPanel() {
             value={tripFilter}
             onChange={(e) => setTripFilter(e.target.value)}
             placeholder="Filter by hike ID"
-            className="rounded-control border border-line bg-surface-2 px-3 py-2 text-[13px] text-fg"
+            className="rounded-control border border-line bg-surface-2 px-4 py-2 text-[13px] text-fg"
           />
         </div>
       </section>
 
-      <section className="mt-6 rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="type-eyebrow text-muted mb-3">
+      <section className="mt-6 rounded-card border bg-surface p-6 sm:p-6">
+        <h2 className="type-eyebrow text-muted mb-4">
           Hike-Wise Management
         </h2>
 
@@ -143,10 +143,10 @@ export function AdminCarpoolPanel() {
           ) : filteredOffers.length === 0 ? (
             <p className="text-[12px] text-muted">No ride offers found matching your criteria.</p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {filteredOffers.map((offer: any) => (
                 <div key={offer.id} className="rounded-control border border-line bg-surface-2/60 p-4">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-4">
                     <div className="flex-1">
                       <p className="text-[13px] font-medium text-fg">
                         {offer.title ?? 'Hike'} - {offer.driver_name ?? 'Unknown Driver'}
@@ -175,10 +175,10 @@ export function AdminCarpoolPanel() {
           ) : filteredRequests.length === 0 ? (
             <p className="text-[12px] text-muted">No ride requests found matching your criteria.</p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {filteredRequests.map((req: any) => (
                 <div key={req.id} className="rounded-control border border-line bg-surface-2/60 p-4">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-4">
                     <div className="flex-1">
                       <p className="text-[13px] font-medium text-fg">
                         {req.title ?? 'Hike'} - {req.passenger_name ?? 'Unknown Passenger'}
@@ -206,8 +206,8 @@ export function AdminCarpoolPanel() {
         )}
       </section>
 
-      <section className="mt-6 rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="type-eyebrow text-muted mb-3">
+      <section className="mt-6 rounded-card border bg-surface p-6 sm:p-6">
+        <h2 className="type-eyebrow text-muted mb-4">
           Complaints &amp; Reports
         </h2>
         <p className="text-[12px] text-muted mb-4">
@@ -218,24 +218,24 @@ export function AdminCarpoolPanel() {
         </p>
       </section>
 
-      <section className="mt-6 rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="type-eyebrow text-muted mb-3">
+      <section className="mt-6 rounded-card border bg-surface p-6 sm:p-6">
+        <h2 className="type-eyebrow text-muted mb-4">
           Summary
         </h2>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-control border border-line bg-surface-2/60 p-3 text-center">
+          <div className="rounded-control border border-line bg-surface-2/60 p-4 text-center">
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">Total Offers</p>
             <p className="text-[14px] font-bold">{offers.length}</p>
           </div>
-          <div className="rounded-control border border-line bg-surface-2/60 p-3 text-center">
+          <div className="rounded-control border border-line bg-surface-2/60 p-4 text-center">
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">Total Requests</p>
             <p className="text-[14px] font-bold">{requests.length}</p>
           </div>
-          <div className="rounded-control border border-line bg-surface-2/60 p-3 text-center">
+          <div className="rounded-control border border-line bg-surface-2/60 p-4 text-center">
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">Active Offers</p>
             <p className="text-[14px] font-bold">{offers.filter((o: any) => o.status === 'active').length}</p>
           </div>
-          <div className="rounded-control border border-line bg-surface-2/60 p-3 text-center">
+          <div className="rounded-control border border-line bg-surface-2/60 p-4 text-center">
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">Pending Requests</p>
             <p className="text-[14px] font-bold">{requests.filter((r: any) => r.status === 'pending').length}</p>
           </div>

@@ -21,7 +21,7 @@ export function MomentDetail() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-[900px] space-y-4 px-5 py-8 sm:px-8">
+      <div className="mx-auto max-w-[900px] space-y-4 px-6 py-8 sm:px-8">
         <Skeleton className="h-9 w-40" />
         <Skeleton className="h-[360px] rounded-card" />
         <Skeleton className="h-8 w-2/3" />
@@ -32,9 +32,9 @@ export function MomentDetail() {
 
   if (isError || !moment) {
     return (
-      <div className="mx-auto max-w-[680px] px-5 py-14 text-center sm:px-8">
+      <div className="mx-auto max-w-[680px] px-6 py-14 text-center sm:px-8">
         <Mountain className="mx-auto size-8 text-faint" aria-hidden />
-        <h1 className="display mt-3 text-[24px] font-semibold tracking-[-0.02em] text-fg">This moment is not available</h1>
+        <h1 className="display mt-4 text-[24px] font-semibold tracking-[-0.02em] text-fg">This moment is not available</h1>
         <p className="mt-2 text-[13px] leading-relaxed text-muted">
           It may not be published yet, or the link may be old. Explore the collection for every published story.
         </p>
@@ -50,8 +50,8 @@ export function MomentDetail() {
   const isUpcoming = Boolean(moment.momentDate && moment.momentDate >= Date.now())
 
   return (
-    <article className="mx-auto max-w-[980px] px-5 pb-16 pt-6 sm:px-8 sm:pt-8">
-      <Link to="/moments" className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent hover:underline">
+    <article className="mx-auto max-w-[980px] px-6 pb-16 pt-6 sm:px-8 sm:pt-8">
+      <Link to="/moments" className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-accent hover:underline">
         <ArrowLeft className="size-3.5" aria-hidden /> Back to all Moments
       </Link>
 
@@ -59,21 +59,21 @@ export function MomentDetail() {
         <div className="flex flex-wrap items-center gap-2">
           <MomentCategoryPill category={moment.category} />
           {(moment.isFeatured || moment.homepageFeatured) && (
-            <span className="rounded-full bg-pine/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-pine">
+            <span className="rounded-full bg-pine/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-pine">
               Featured Moment
             </span>
           )}
           {moment.momentOfMonth && (
-            <span className="rounded-full bg-cta/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-cta">
+            <span className="rounded-full bg-cta/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-cta">
               Moment of the Month
             </span>
           )}
         </div>
-        <h1 className="display mt-3 max-w-[26ch] text-[30px] font-semibold leading-[1.04] tracking-[-0.035em] text-fg sm:text-[44px]">
+        <h1 className="display mt-4 max-w-[26ch] text-[30px] font-semibold leading-[1.04] tracking-[-0.035em] text-fg sm:text-[44px]">
           {moment.title}
         </h1>
-        <p className="mt-3 max-w-[64ch] text-[14px] leading-relaxed text-muted sm:text-[15px]">{moment.summary}</p>
-        <div className="mt-4 flex flex-wrap items-center gap-3 border-y border-line py-3">
+        <p className="mt-4 max-w-[64ch] text-[14px] leading-relaxed text-muted sm:text-[15px]">{moment.summary}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-4 border-y border-line py-4">
           <MomentDateLabel momentDate={moment.momentDate} publishedAt={moment.publishedAt ?? moment.publishAt} />
           <span className="text-[11.5px] text-faint">
             {MOMENT_CATEGORY_LABEL[moment.category] ?? 'Moment'}
@@ -83,7 +83,7 @@ export function MomentDetail() {
         </div>
       </header>
 
-      <div className="mt-5 overflow-hidden rounded-card border border-line bg-surface-2 shadow-card">
+      <div className="mt-6 overflow-hidden rounded-card border border-line bg-surface-2 shadow-card">
         <div className="relative aspect-[16/9] max-h-[520px] w-full">
           <MomentCover src={moment.coverUrl} alt={moment.title} className="absolute inset-0" sizes="(max-width: 980px) 100vw, 980px" />
         </div>
@@ -94,11 +94,11 @@ export function MomentDetail() {
         )}
       </div>
 
-      <div className="mt-7 grid gap-7 lg:grid-cols-[1fr_260px]">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_260px]">
         <div className="min-w-0">
           <MomentStory body={moment.body} />
         </div>
-        <aside className="h-fit space-y-3 rounded-card border border-line bg-surface p-4 shadow-card">
+        <aside className="h-fit space-y-4 rounded-card border border-line bg-surface p-4 shadow-card">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">Moment details</p>
           <dl className="space-y-2 text-[12.5px]">
             <div>
@@ -146,7 +146,7 @@ export function MomentDetail() {
       {moment.photoUrls.length > 0 && (
         <section className="mt-10">
           <h2 className="type-section text-fg">More photographs</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {moment.photoUrls.map((url, index) => (
               <a
                 key={url}
@@ -168,7 +168,7 @@ export function MomentDetail() {
         </section>
       )}
 
-      <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
         <p className="text-[12px] italic text-muted">{MOMENT_TAGLINE}</p>
         <Link to="/moments" className="inline-flex">
           <Button variant="secondary">

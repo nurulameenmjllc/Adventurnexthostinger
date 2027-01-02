@@ -83,7 +83,7 @@ export function TrailConditions({ tripId }: Props) {
 
   return (
     <div className="rounded-card border border-line bg-surface p-4">
-      <h3 className="type-subheading mb-3">Trail conditions</h3>
+      <h3 className="type-subheading mb-4">Trail conditions</h3>
 
       {loading ? (
         <p className="text-[12px] text-muted">Loading conditions…</p>
@@ -95,11 +95,11 @@ export function TrailConditions({ tripId }: Props) {
             const Icon = conditionIcon(c.condition)
             return (
               <li key={c.id} className="flex items-start gap-2 text-[12.5px]">
-                <Icon className={cx('size-4 shrink-0 mt-0.5', conditionColor(c.condition))} />
+                <Icon className={cx('size-4 shrink-0 mt-1', conditionColor(c.condition))} />
                 <div className="min-w-0 flex-1">
                   <span className="font-medium">{c.reporterName}</span>
                   <span className="text-muted"> · {c.condition}</span>
-                  {c.note && <p className="text-[11.5px] text-muted mt-0.5">{c.note}</p>}
+                  {c.note && <p className="text-[11.5px] text-muted mt-1">{c.note}</p>}
                 </div>
                 <span className="text-[10.5px] text-faint shrink-0">
                   {new Date(c.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
@@ -111,9 +111,9 @@ export function TrailConditions({ tripId }: Props) {
       )}
 
       {me && (
-        <div className="border-t border-line pt-3 mt-3">
+        <div className="border-t border-line pt-4 mt-4">
           <p className="text-[11.5px] text-muted mb-2">Report trail condition:</p>
-          <div className="flex flex-wrap gap-1.5 mb-2">
+          <div className="flex flex-wrap gap-2 mb-2">
             {CONDITIONS.map((cond) => {
               const Icon = cond.icon
               return (
@@ -140,13 +140,13 @@ export function TrailConditions({ tripId }: Props) {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Optional note (e.g., 'muddy near the dam')"
-                className="w-full rounded-[6px] border border-line bg-surface-2 px-2.5 py-1.5 text-[12px] mb-2"
+                className="w-full rounded-[6px] border border-line bg-surface-2 px-2 py-2 text-[12px] mb-2"
               />
               <button
                 type="button"
                 onClick={handleSubmit}
                 disabled={posting}
-                className="inline-flex items-center gap-1.5 rounded-control bg-pine px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-pine-2 disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-control bg-pine px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-pine-2 disabled:opacity-50"
               >
                 {posting ? 'Posting…' : 'Post'}
               </button>

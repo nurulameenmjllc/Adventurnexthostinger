@@ -75,14 +75,14 @@ export function SignIn({ notice }: { notice?: string } = {}) {
   }
 
   const localForm = (
-    <div className="mt-5 sm:mt-8">
+    <div className="mt-6 sm:mt-8">
       <div className="flex gap-2" role="tablist" aria-label="Sign in or register">
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'login'}
           onClick={() => setTab('login')}
-          className={`rounded-control border px-3.5 py-2 text-[13px] font-medium ${tab === 'login' ? 'border-pine bg-pine text-white' : 'border-line bg-surface text-muted hover:bg-surface-2'}`}
+          className={`rounded-control border px-4 py-2 text-[13px] font-medium ${tab === 'login' ? 'border-pine bg-pine text-white' : 'border-line bg-surface text-muted hover:bg-surface-2'}`}
         >
           Member log in
         </button>
@@ -91,27 +91,27 @@ export function SignIn({ notice }: { notice?: string } = {}) {
           role="tab"
           aria-selected={tab === 'register'}
           onClick={() => setTab('register')}
-          className={`rounded-control border px-3.5 py-2 text-[13px] font-medium ${tab === 'register' ? 'border-pine bg-pine text-white' : 'border-line bg-surface text-muted hover:bg-surface-2'}`}
+          className={`rounded-control border px-4 py-2 text-[13px] font-medium ${tab === 'register' ? 'border-pine bg-pine text-white' : 'border-line bg-surface text-muted hover:bg-surface-2'}`}
         >
           Register as a member
         </button>
       </div>
 
-      <form onSubmit={submit} className="mt-4 grid gap-3">
+      <form onSubmit={submit} className="mt-4 grid gap-4">
         {tab === 'register' && (
-          <label className="grid gap-1.5 text-[13px] font-medium">
+          <label className="grid gap-2 text-[13px] font-medium">
             Full name
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="name"
               required
-              className="h-11 rounded-control border border-line-strong bg-surface px-3 text-[14px] font-normal"
+              className="h-11 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-normal"
               placeholder="Your name"
             />
           </label>
         )}
-        <label className="grid gap-1.5 text-[13px] font-medium">
+        <label className="grid gap-2 text-[13px] font-medium">
           Email
           <input
             value={email}
@@ -119,11 +119,11 @@ export function SignIn({ notice }: { notice?: string } = {}) {
             type="email"
             autoComplete="email"
             required
-            className="h-11 rounded-control border border-line-strong bg-surface px-3 text-[14px] font-normal"
+            className="h-11 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-normal"
             placeholder="you@example.com"
           />
         </label>
-        <label className="grid gap-1.5 text-[13px] font-medium">
+        <label className="grid gap-2 text-[13px] font-medium">
           Password
           <input
             value={password}
@@ -132,15 +132,15 @@ export function SignIn({ notice }: { notice?: string } = {}) {
             autoComplete={tab === 'register' ? 'new-password' : 'current-password'}
             required
             minLength={10}
-            className="h-11 rounded-control border border-line-strong bg-surface px-3 text-[14px] font-normal"
+            className="h-11 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-normal"
             placeholder={tab === 'register' ? 'At least 10 characters' : 'Your password'}
           />
         </label>
         {error && (
-          <p className="rounded-control border border-warning/30 bg-warning-soft px-3 py-2 text-[12.5px] leading-snug text-fg">{error}</p>
+          <p className="rounded-control border border-warning/30 bg-warning-soft px-4 py-2 text-[12.5px] leading-snug text-fg">{error}</p>
         )}
         {info && (
-          <p className="rounded-control border border-line bg-surface-2 px-3 py-2 text-[12.5px] leading-snug text-muted">{info}</p>
+          <p className="rounded-control border border-line bg-surface-2 px-4 py-2 text-[12.5px] leading-snug text-muted">{info}</p>
         )}
         <button
           type="submit"
@@ -151,7 +151,7 @@ export function SignIn({ notice }: { notice?: string } = {}) {
         </button>
       </form>
 
-      <div className="mt-3 text-[12.5px]">
+      <div className="mt-4 text-[12.5px]">
         <button type="button" onClick={() => setShowForgot((v) => !v)} className="font-medium text-accent hover:underline">
           Forgot password?
         </button>
@@ -163,12 +163,12 @@ export function SignIn({ notice }: { notice?: string } = {}) {
               type="email"
               required
               placeholder="Email for the reset link"
-              className="h-10 min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-3 text-[13px]"
+              className="h-10 min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-4 text-[13px]"
             />
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex h-10 shrink-0 items-center rounded-control border border-line-strong bg-surface px-3 text-[13px] font-medium hover:bg-surface-2 disabled:opacity-60"
+              className="inline-flex h-10 shrink-0 items-center rounded-control border border-line-strong bg-surface px-4 text-[13px] font-medium hover:bg-surface-2 disabled:opacity-60"
             >
               Email reset link
             </button>
@@ -184,8 +184,8 @@ export function SignIn({ notice }: { notice?: string } = {}) {
 
   return (
     <div className="grid h-full lg:grid-cols-[1fr_1fr]">
-      <div className="flex flex-col justify-between p-5 sm:p-12">
-        <div className="flex items-center gap-2.5">
+      <div className="flex flex-col justify-between p-6 sm:p-12">
+        <div className="flex items-center gap-2">
           <BrandMark size={34} slot="login" />
           <span className="display text-[17px] font-semibold">Adventur Next</span>
         </div>
@@ -194,12 +194,12 @@ export function SignIn({ notice }: { notice?: string } = {}) {
           <h1 className="display text-balance text-[30px] leading-[1.05] tracking-[-0.025em] sm:text-[36px]">
             Join the hike. Log in or register as a member.
           </h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-muted sm:mt-3 sm:text-[14.5px]">
+          <p className="mt-2 text-[14px] leading-relaxed text-muted sm:mt-4 sm:text-[14.5px]">
             ADVENTUR NEXT is a free hiking community in the UAE. Sign in to see upcoming hikes and join the next one.
           </p>
 
           {notice && (
-            <p className="mt-5 rounded-control border border-warning/30 bg-warning-soft px-3 py-2 text-[12.5px] leading-snug text-fg">
+            <p className="mt-6 rounded-control border border-warning/30 bg-warning-soft px-4 py-2 text-[12.5px] leading-snug text-fg">
               {notice}
             </p>
           )}
@@ -208,7 +208,7 @@ export function SignIn({ notice }: { notice?: string } = {}) {
             localForm
           ) : (
             <>
-              <div className="mt-8 grid gap-3 sm:grid-cols-2">
+              <div className="mt-8 grid gap-4 sm:grid-cols-2">
                 <a
                   href={`/auth/freebuff/signin?returnTo=${registerTo}`}
                   className="flex flex-col rounded-card border border-line-strong bg-pine p-4 text-white transition-colors hover:bg-pine-2"
@@ -216,11 +216,11 @@ export function SignIn({ notice }: { notice?: string } = {}) {
                   <span className="grid size-8 place-items-center rounded-control bg-white/15">
                     <ClipboardList className="size-4" />
                   </span>
-                  <span className="mt-3 text-[14px] font-semibold">Register as a member</span>
+                  <span className="mt-4 text-[14px] font-semibold">Register as a member</span>
                   <span className="mt-1 text-[12.5px] leading-relaxed text-white/80">
                     New here? Create your member profile with required hiking details and a photo.
                   </span>
-                  <span className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-medium">
+                  <span className="mt-4 inline-flex items-center gap-1 text-[12.5px] font-medium">
                     Start registration <ArrowRight className="size-3.5" />
                   </span>
                 </a>
@@ -232,11 +232,11 @@ export function SignIn({ notice }: { notice?: string } = {}) {
                   <span className="grid size-8 place-items-center rounded-control bg-accent-soft text-accent">
                     <LogIn className="size-4" />
                   </span>
-                  <span className="mt-3 text-[14px] font-semibold">Member log in</span>
+                  <span className="mt-4 text-[14px] font-semibold">Member log in</span>
                   <span className="mt-1 text-[12.5px] leading-relaxed text-muted">
                     Already registered? Sign in to your profile, hikes and community records.
                   </span>
-                  <span className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-medium text-accent">
+                  <span className="mt-4 inline-flex items-center gap-1 text-[12.5px] font-medium text-accent">
                     Sign in <ArrowRight className="size-3.5" />
                   </span>
                 </a>
@@ -261,12 +261,12 @@ export function SignIn({ notice }: { notice?: string } = {}) {
       <div className="relative hidden overflow-hidden bg-bg lg:block">
         <MountainScene hue={146} seed="adventur-next-signin" className="absolute inset-0 h-full w-full" />
         <div className="absolute inset-0 bg-gradient-to-t from-pine/55 via-transparent to-transparent" />
-        <div className="animate-rise absolute inset-x-10 bottom-10 rounded-card bg-surface/95 p-5 shadow-dialog backdrop-blur [animation-delay:150ms]">
+        <div className="animate-rise absolute inset-x-10 bottom-10 rounded-card bg-surface/95 p-6 shadow-dialog backdrop-blur [animation-delay:150ms]">
           <div className="flex items-center justify-between">
             <p className="text-[13px] font-semibold">Member registration includes</p>
             <span className="text-[11.5px] text-faint">For every hike</span>
           </div>
-          <ul className="mt-3 space-y-2 text-[12.5px] text-muted">
+          <ul className="mt-4 space-y-2 text-[12.5px] text-muted">
             {[
               'Your contact details and hiking experience',
               'Emergency contact name and phone number',
@@ -274,7 +274,7 @@ export function SignIn({ notice }: { notice?: string } = {}) {
               'An optional profile photo',
             ].map((item) => (
               <li key={item} className="flex items-start gap-2">
-                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />
+                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />
                 <span>{item}</span>
               </li>
             ))}
@@ -310,8 +310,8 @@ export function ResetPassword() {
 
   return (
     <div className="grid h-full place-items-center p-6">
-      <form onSubmit={submit} className="grid w-full max-w-md gap-3">
-        <div className="flex items-center gap-2.5">
+      <form onSubmit={submit} className="grid w-full max-w-md gap-4">
+        <div className="flex items-center gap-2">
           <BrandMark size={34} slot="login" />
           <span className="display text-[17px] font-semibold">Adventur Next</span>
         </div>
@@ -320,11 +320,11 @@ export function ResetPassword() {
           This link works once and expires after 1 hour. Use at least 10 characters.
         </p>
         {!token && (
-          <p className="rounded-control border border-warning/30 bg-warning-soft px-3 py-2 text-[12.5px] leading-snug text-fg">
+          <p className="rounded-control border border-warning/30 bg-warning-soft px-4 py-2 text-[12.5px] leading-snug text-fg">
             This link is missing its token. Open the link from the reset email, or ask for a new one on the sign-in page.
           </p>
         )}
-        <label className="grid gap-1.5 text-[13px] font-medium">
+        <label className="grid gap-2 text-[13px] font-medium">
             New password
           <input
             value={password}
@@ -334,12 +334,12 @@ export function ResetPassword() {
             required
             minLength={10}
             disabled={!token}
-            className="h-11 rounded-control border border-line-strong bg-surface px-3 text-[14px] font-normal"
+            className="h-11 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-normal"
             placeholder="At least 10 characters"
           />
         </label>
         {error && (
-          <p className="rounded-control border border-warning/30 bg-warning-soft px-3 py-2 text-[12.5px] leading-snug text-fg">{error}</p>
+          <p className="rounded-control border border-warning/30 bg-warning-soft px-4 py-2 text-[12.5px] leading-snug text-fg">{error}</p>
         )}
         <button
           type="submit"

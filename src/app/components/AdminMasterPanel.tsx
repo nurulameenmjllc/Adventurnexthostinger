@@ -26,7 +26,7 @@ function Notice({ notice }: { notice: NoticeState }) {
   return (
     <p
       className={
-        'mt-2 rounded-card border p-3 text-[12.5px] ' +
+        'mt-2 rounded-card border p-4 text-[12.5px] ' +
         (notice.tone === 'ok'
           ? 'border-accent/30 bg-accent-soft text-accent'
           : 'border-danger/30 bg-danger-soft text-danger')
@@ -192,7 +192,7 @@ export function AdminMasterPanel({
     <>
       {/* Admin accounts --------------------------------------------------- */}
       {show('admins') && (
-      <section className="mt-7 first:mt-0">
+      <section className="mt-8 first:mt-0">
         <h2 className="type-card flex items-center gap-2">
           <ShieldCheck className="size-4" aria-hidden /> Admin accounts
         </h2>
@@ -201,7 +201,7 @@ export function AdminMasterPanel({
           variable can only be removed there — the site will tell you if you try.
         </p>
 
-        <form onSubmit={submitPromote} className="mt-3 flex flex-wrap items-end gap-2">
+        <form onSubmit={submitPromote} className="mt-4 flex flex-wrap items-end gap-2">
           <div className="min-w-[220px] flex-1">
             <Field label="Email to make an admin">
               <Input
@@ -220,19 +220,19 @@ export function AdminMasterPanel({
         <Notice notice={adminNotice} />
 
         {admins.isLoading ? (
-          <Skeleton className="mt-3 h-[72px] rounded-card" />
+          <Skeleton className="mt-4 h-[72px] rounded-card" />
         ) : admins.error ? (
-          <p className="mt-3 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+          <p className="mt-4 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
             Could not load the admin list.
           </p>
         ) : adminList.length === 0 ? (
-          <p className="mt-3 rounded-card border border-line bg-surface p-4 text-[12.5px] text-muted">
+          <p className="mt-4 rounded-card border border-line bg-surface p-4 text-[12.5px] text-muted">
             No admin addresses are stored yet. The deployment list still applies; promoting here adds one that survives redeploys.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+          <ul className="mt-4 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
             {adminList.map((email) => (
-              <li key={email} className="flex items-center gap-3 p-3">
+              <li key={email} className="flex items-center gap-4 p-4">
                 <span className="min-w-0 flex-1">
                   <span className="block break-all text-[13px] font-medium">{email}</span>
                   {email === own && <span className="block text-[11.5px] text-muted">You (master admin)</span>}
@@ -249,7 +249,7 @@ export function AdminMasterPanel({
 
       {/* Duplicate profiles ----------------------------------------------- */}
       {show('merge') && (
-      <section className="mt-7 first:mt-0">
+      <section className="mt-8 first:mt-0">
         <h2 className="type-card flex items-center gap-2">
           <Users className="size-4" aria-hidden /> Merge duplicate profiles
         </h2>
@@ -258,7 +258,7 @@ export function AdminMasterPanel({
           holds the master sign-in must be the one you keep. Hike history rows the keeper already has are skipped so no
           hike is counted twice.
         </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <Field label="Profile to remove (merge from)">
             <Select value={mergeSource} onChange={(e) => setMergeSource(e.target.value)}>
               <option value="">Choose a hiker…</option>
@@ -293,7 +293,7 @@ export function AdminMasterPanel({
 
       {/* Demo profiles ----------------------------------------------------- */}
       {show('demo') && (
-      <section className="mt-7 first:mt-0">
+      <section className="mt-8 first:mt-0">
         <h2 className="type-card flex items-center gap-2">
           <Sparkles className="size-4" aria-hidden /> Starter demo profiles
         </h2>
@@ -302,16 +302,16 @@ export function AdminMasterPanel({
           anyone who created a trail is left alone, and their hikes pass to the group profile.
         </p>
         {demoProfiles.isLoading ? (
-          <Skeleton className="mt-3 h-[64px] rounded-card" />
+          <Skeleton className="mt-4 h-[64px] rounded-card" />
         ) : demoList.length === 0 ? (
-          <p className="mt-3 rounded-card border border-line bg-surface p-4 text-[12.5px] text-muted">
+          <p className="mt-4 rounded-card border border-line bg-surface p-4 text-[12.5px] text-muted">
             No demo profiles remain.
           </p>
         ) : (
           <>
-            <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+            <ul className="mt-4 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {demoList.map((p) => (
-                <li key={p.sub} className="p-3">
+                <li key={p.sub} className="p-4">
                   <span className="block truncate text-[13px] font-medium">{p.name}</span>
                   <span className="block text-[11.5px] text-muted">
                     {p.logs} logs · {p.rsvps} RSVPs · {p.photos} photos · {p.trips} hikes · {p.trails} trails
@@ -319,7 +319,7 @@ export function AdminMasterPanel({
                 </li>
               ))}
             </ul>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               <Button variant="danger" disabled={demoKept.length === demoList.length} onClick={() => setConfirmDemo(true)}>
                 <Trash2 /> Remove demo profiles
               </Button>
@@ -337,7 +337,7 @@ export function AdminMasterPanel({
 
       {/* Orphan records ---------------------------------------------------- */}
       {show('orphans') && (
-      <section className="mt-7 first:mt-0">
+      <section className="mt-8 first:mt-0">
         <h2 className="type-card flex items-center gap-2">
           <Trash2 className="size-4" aria-hidden /> Leftover records
         </h2>
@@ -346,34 +346,34 @@ export function AdminMasterPanel({
           they are cleared here. Records the site keeps as history are listed but never cleaned.
         </p>
         {orphans.isLoading ? (
-          <Skeleton className="mt-3 h-[64px] rounded-card" />
+          <Skeleton className="mt-4 h-[64px] rounded-card" />
         ) : orphans.error ? (
-          <p className="mt-3 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+          <p className="mt-4 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
             Could not load the leftover-records report.
           </p>
         ) : (orphans.data?.orphaned ?? 0) === 0 ? (
-          <p className="mt-3 rounded-card border border-line bg-surface p-4 text-[12.5px] text-muted">
+          <p className="mt-4 rounded-card border border-line bg-surface p-4 text-[12.5px] text-muted">
             Nothing is left over. Every row points at a real profile.
           </p>
         ) : (
           <>
-            <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+            <ul className="mt-4 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {orphanTables.map((t) => (
-                <li key={`${t.table}:${t.column}`} className="p-3">
+                <li key={`${t.table}:${t.column}`} className="p-4">
                   <p className="text-[13px] font-medium">
                     {t.table} <span className="text-muted">({t.column})</span>
                     <span className="ml-2 text-[11.5px] font-medium text-faint">
                       {t.total} rows {t.clean ? '· can be cleaned' : '· kept as history'}
                     </span>
                   </p>
-                  <p className="mt-0.5 truncate text-[11.5px] text-muted">
+                  <p className="mt-1 truncate text-[11.5px] text-muted">
                     {t.subs.map((s) => `${nameFor(s.sub)} (${s.rows})`).join(' · ')}
                   </p>
                 </li>
               ))}
             </ul>
             {cleanableOrphans > 0 && (
-              <div className="mt-3">
+              <div className="mt-4">
                 <Button variant="danger" loading={clean.isPending} onClick={() => setCleanConfirm(true)}>
                   Clean {cleanableOrphans} leftover row{cleanableOrphans === 1 ? '' : 's'}
                 </Button>
@@ -387,23 +387,23 @@ export function AdminMasterPanel({
 
       {/* Sign-in funnel ---------------------------------------------------- */}
       {show('funnel') && (
-      <section className="mt-7 first:mt-0">
+      <section className="mt-8 first:mt-0">
         <h2 className="type-card">Sign-in funnel (30 days)</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           Where people start signing in or registering, and how many finish. Abandonments are starts that never
           completed, so a closed tab still counts.
         </p>
         {funnel.isLoading ? (
-          <Skeleton className="mt-3 h-[88px] rounded-card" />
+          <Skeleton className="mt-4 h-[88px] rounded-card" />
         ) : funnel.error || !funnel.data ? (
-          <p className="mt-3 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+          <p className="mt-4 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
             Could not load the sign-in funnel.
           </p>
         ) : (
           <>
-            <div className="mt-3 grid grid-cols-3 gap-2.5">
+            <div className="mt-4 grid grid-cols-3 gap-2">
               {funnelTotals.map((row) => (
-                <div key={row.label} className="rounded-card border border-line bg-surface p-3.5 shadow-card">
+                <div key={row.label} className="rounded-card border border-line bg-surface p-4 shadow-card">
                   <p className="text-[18px] font-semibold leading-none tabular-nums">
                     {row.value.login + row.value.register}
                   </p>
@@ -418,9 +418,9 @@ export function AdminMasterPanel({
               ))}
             </div>
             {funnel.data.daily.length > 0 && (
-              <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+              <ul className="mt-4 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
                 {[...funnel.data.daily].reverse().slice(0, 14).map((day) => (
-                  <li key={day.day} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-[12.5px]">
+                  <li key={day.day} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-4 text-[12.5px]">
                     <span className="font-medium">{day.day}</span>
                     <span className="text-muted">
                       starts {day.starts.login + day.starts.register} · done {day.completions.login + day.completions.register} ·

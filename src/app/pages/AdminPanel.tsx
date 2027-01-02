@@ -68,7 +68,7 @@ const TABS: TabDef[] = [
 
 function MasterBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[#f2e3bd]/60 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#6b531f]">
+    <span className="inline-flex items-center gap-1 rounded-full bg-[#f2e3bd]/60 px-2 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#6b531f]">
       <Lock className="size-3" aria-hidden /> Master Admin only
     </span>
   )
@@ -102,11 +102,11 @@ function LinkCard({ to, title, hint, action }: { to: string; title: string; hint
   return (
     <Link
       to={to}
-      className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-pine/25"
+      className="flex items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-pine/25"
     >
       <span className="min-w-0 flex-1">
         <span className="block text-[13.5px] font-semibold">{title}</span>
-        <span className="mt-0.5 block text-[12.5px] leading-relaxed text-muted">{hint}</span>
+        <span className="mt-1 block text-[12.5px] leading-relaxed text-muted">{hint}</span>
       </span>
       <span className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-semibold text-accent">
         {action} <ArrowRight className="size-3.5" aria-hidden />
@@ -139,12 +139,12 @@ function StarterContentCard() {
     onError: (error: Error) => toast(error.message, 'danger'),
   })
   return (
-    <section className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+    <section className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
       <SectionTitle
         title="Starter community content"
         description="Sample trails, members and scheduled hikes. Restoring keeps your own records; removing only deletes the sample data."
       />
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button variant="secondary" size="sm" onClick={() => setConfirm('restore')}>
           Restore starter content
         </Button>
@@ -212,10 +212,10 @@ export function AdminPanel() {
           <div className="space-y-6">
             {summary.data && (
               <section className="rounded-card border border-warning/40 bg-warning-soft p-4">
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-4">
                   <div className="min-w-0 flex-1">
                     <p className="text-[13.5px] font-semibold">Pending requests</p>
-                    <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
+                    <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
                       {pendingCount === 0
                         ? 'No member requests are waiting for a decision.'
                         : `${pendingCount} member request${pendingCount === 1 ? '' : 's'} waiting for a decision.`}
@@ -320,7 +320,7 @@ export function AdminPanel() {
               title="Hikes & Activities"
               description="Plan and manage hikes, edit the trails library, and (for the Master Admin) repair hike records and duplicates."
             />
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               <LinkCard
                 to="/schedule"
                 title="Hike schedule"
@@ -484,7 +484,7 @@ export function AdminPanel() {
   }
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       <PageHeader
         title="Admin Panel"
         subtitle={
@@ -497,7 +497,7 @@ export function AdminPanel() {
       <div
         role="tablist"
         aria-label="Admin Panel sections"
-        className="mt-5 flex items-center gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible"
+        className="mt-6 flex items-center gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible"
       >
         {visibleTabs.map((tab) => {
           const Icon = tab.icon
@@ -512,7 +512,7 @@ export function AdminPanel() {
               aria-controls="admin-panel-tabpanel"
               onClick={() => selectTab(tab.key)}
               className={cx(
-                'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-control border px-3 text-[12.5px] font-medium transition-colors',
+                'inline-flex h-9 shrink-0 items-center gap-2 rounded-control border px-4 text-[12.5px] font-medium transition-colors',
                 active ? 'border-pine bg-pine text-white' : 'border-line bg-surface text-muted hover:text-fg',
               )}
             >

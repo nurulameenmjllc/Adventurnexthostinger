@@ -187,8 +187,8 @@ export function WeatherWidget({ city }: { city?: string }) {
 
   if (!weather.available) {
     return (
-      <div className="rounded-card border border-line bg-surface p-5 shadow-sm">
-        <div className="flex flex-col gap-3">
+      <div className="rounded-card border border-line bg-surface p-6 shadow-sm">
+        <div className="flex flex-col gap-4">
           <div className="flex items-center gap-2">
             <CloudSun className="size-6 text-muted" />
             <span className="text-[13px] font-medium text-muted">Weather unavailable</span>
@@ -202,8 +202,8 @@ export function WeatherWidget({ city }: { city?: string }) {
   }
 
   return (
-    <div className="rounded-card border border-line bg-surface p-5 shadow-sm">
-      <div className="flex flex-col gap-3">
+    <div className="rounded-card border border-line bg-surface p-6 shadow-sm">
+      <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {weather.condition === 'clear' && <CloudSun className="size-6" />}{' '}
@@ -242,7 +242,7 @@ export function WeatherWidget({ city }: { city?: string }) {
           </div>
         )}
 
-        <div className="mt-3 pt-3 border-t border-line">
+        <div className="mt-4 pt-4 border-t border-line">
           <a
             href="https://open-meteo.com"
             target="_blank"
@@ -288,7 +288,7 @@ export function KitChecklist({
 
   return (
     <details
-      className={className ?? 'rounded-tile border border-line bg-surface-2/60 px-3 py-2'}
+      className={className ?? 'rounded-tile border border-line bg-surface-2/60 px-4 py-2'}
       onClick={(event) => {
         // Cards are links: prevent the summary from following the link.
         event.preventDefault()
@@ -298,7 +298,7 @@ export function KitChecklist({
       }}
     >
       <summary
-        className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold text-pine [&::-webkit-details-marker]:hidden"
+        className="flex cursor-pointer list-none items-center gap-2 text-[11px] font-semibold text-pine [&::-webkit-details-marker]:hidden"
         onClick={(event) => {
           // Cards are links: opening the checklist must not follow them,
           // and the toggle has to happen here because preventDefault cancels the native one.
@@ -322,7 +322,7 @@ export function KitChecklist({
           <li key={i} className="flex items-start gap-2">
             <input
               type="checkbox"
-              className="mt-[2px] size-3.5 shrink-0 rounded border-line accent-pine"
+              className="mt-1 size-3.5 shrink-0 rounded border-line accent-pine"
               onClick={(event) => event.stopPropagation()}
             />
             <label className="cursor-pointer text-[11.5px] leading-tight">

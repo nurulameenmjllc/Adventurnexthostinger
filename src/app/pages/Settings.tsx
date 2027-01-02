@@ -138,15 +138,15 @@ function PhotoPicker({
   }
 
   return (
-    <div className="mt-2.5 rounded-card bg-surface p-4 shadow-card">
+    <div className="mt-2 rounded-card bg-surface p-4 shadow-card">
       <div className="flex flex-wrap items-baseline justify-between gap-1">
         <p className="text-[13.5px] font-medium">{title}</p>
         <p className="text-[11.5px] text-faint">
           {selected.length} selected{busy ? ' · saving…' : ''}
         </p>
       </div>
-      <p className="mt-0.5 text-[12.5px] text-muted">{hint}</p>
-      <div className="mt-2 grid max-h-[228px] grid-cols-4 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-6">
+      <p className="mt-1 text-[12.5px] text-muted">{hint}</p>
+      <div className="mt-2 grid max-h-[228px] grid-cols-4 gap-2 overflow-y-auto pr-1 sm:grid-cols-6">
         {GALLERY.map((src) => {
           const index = selected.indexOf(src)
           const active = index >= 0
@@ -208,7 +208,7 @@ function PhotoPicker({
                 </span>
               )}
               {active && sortable && (
-                <span className="absolute bottom-1 right-1 flex gap-0.5">
+                <span className="absolute bottom-1 right-1 flex gap-1">
                   {[
                     { delta: -1, label: 'Move this photo earlier', glyph: '↑' },
                     { delta: 1, label: 'Move this photo later', glyph: '↓' },
@@ -258,7 +258,7 @@ function PhotoPicker({
 
 function PhotoGrid({ value, busy, onPick }: { value: string | null; busy: boolean; onPick: (src: string) => void }) {
   return (
-    <div className="mt-2 grid max-h-[200px] grid-cols-4 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-6">
+    <div className="mt-2 grid max-h-[200px] grid-cols-4 gap-2 overflow-y-auto pr-1 sm:grid-cols-6">
       {GALLERY.map((src) => (
         <button
           key={src}
@@ -657,18 +657,18 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
   const brandingSections = (
     <>
       {me.user.isAdmin && (
-        <section className="mt-7">
+        <section className="mt-8">
           <h2 className="type-card">Site branding</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted">
+          <p className="mt-1 text-[12.5px] text-muted">
             Manage the logo and the homepage hero image (admin only).
           </p>
           {me.user.isMasterAdmin && (
-            <p className="mt-3 text-[12.5px] text-muted">
+            <p className="mt-4 text-[12.5px] text-muted">
               Logos are managed in <a href="#logo-branding" className="font-medium text-pine underline">Logo &amp; Branding</a> below — master admin only.
             </p>
           )}
 
-          <div className="mt-2.5 rounded-card bg-surface p-4 shadow-card">
+          <div className="mt-2 rounded-card bg-surface p-4 shadow-card">
             <div className="flex flex-wrap items-center gap-4">
               <div className="h-[64px] w-[120px] overflow-hidden rounded-tile border border-line bg-surface-2">
                 {heroPreview ? (
@@ -679,29 +679,29 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[13.5px] font-medium">Homepage hero image</p>
-                <p className="mt-0.5 text-[12.5px] text-muted">
+                <p className="mt-1 text-[12.5px] text-muted">
                   The big photo at the top of the home page. A landscape shot works best (JPG, PNG, WebP, max 8 MB).
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <input ref={heroInput} type="file" accept="image/*" className="hidden" onChange={(e) => onHeroUpload(e.target.files)} />
-                <Button type="button" variant="secondary" className="gap-1.5" disabled={heroBusy} onClick={() => heroInput.current?.click()}>
+                <Button type="button" variant="secondary" className="gap-2" disabled={heroBusy} onClick={() => heroInput.current?.click()}>
                   <ImagePlus className="size-4" /> {heroBusy ? 'Working…' : brand?.heroUrl ? 'Replace' : 'Add image'}
                 </Button>
                 {brand?.heroUrl && (
-                  <Button type="button" variant="danger" className="gap-1.5" disabled={heroBusy} onClick={onHeroRemove}>
+                  <Button type="button" variant="danger" className="gap-2" disabled={heroBusy} onClick={onHeroRemove}>
                     <Trash2 className="size-4" /> Remove
                   </Button>
                 )}
               </div>
             </div>
 
-            <div className="mt-3 border-t border-line pt-3">
+            <div className="mt-4 border-t border-line pt-4">
               <p className="text-[13.5px] font-medium">Or pick one of the group's photos</p>
-              <p className="mt-0.5 text-[12.5px] text-muted">
+              <p className="mt-1 text-[12.5px] text-muted">
                 Bundled gallery shots, no upload needed. Picking one here replaces any uploaded hero image; use Default to clear the gallery choice.
               </p>
-              <div className="mt-2 grid max-h-[228px] grid-cols-4 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-6">
+              <div className="mt-2 grid max-h-[228px] grid-cols-4 gap-2 overflow-y-auto pr-1 sm:grid-cols-6">
                 <button
                   type="button"
                   onClick={() => onChooseHeroPhoto(null)}
@@ -759,18 +759,18 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
             onToggle={(src) => onToggleGalleryPhoto('aboutGallery', src)}
           />
 
-          <div className="mt-2.5 rounded-card bg-surface p-4 shadow-card">
+          <div className="mt-2 rounded-card bg-surface p-4 shadow-card">
             <p className="text-[13.5px] font-medium">Homepage adventure tiles</p>
-            <p className="mt-0.5 text-[12.5px] text-muted">
+            <p className="mt-1 text-[12.5px] text-muted">
               The three cards under “What we do”. Choose each card's photo, and use ↑ ↓ to change the order they appear in.
             </p>
-            <ul className="mt-2 space-y-1.5">
+            <ul className="mt-2 space-y-2">
               {categoryTiles.map((tile, index) => {
                 const meta = ADVENTURES.find((adventure) => adventure.key === tile.key)
                 const title = meta?.title ?? tile.key
                 const open = tilePicker === tile.key
                 return (
-                  <li key={tile.key} className="rounded-tile border border-line bg-surface-2 p-1.5">
+                  <li key={tile.key} className="rounded-tile border border-line bg-surface-2 p-2">
                     <div className="flex items-center gap-2">
                       <img
                         src={galleryThumb(tile.photo, 480)}
@@ -820,7 +820,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
               })}
             </ul>
 
-            <div className="mt-3 border-t border-line pt-3">
+            <div className="mt-4 border-t border-line pt-4">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="min-w-0 flex-1 text-[13px] font-medium">Featured trip card image</p>
                 <button
@@ -833,7 +833,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
                   {tilePicker === 'featured' ? 'Close' : brand?.featuredPhoto ? 'Change photo' : 'Choose photo'}
                 </button>
               </div>
-              <p className="mt-0.5 text-[12.5px] text-muted">
+              <p className="mt-1 text-[12.5px] text-muted">
                 The photo beside the next trip. Until you choose one it matches the trip's category.
               </p>
               {tilePicker === 'featured' && (
@@ -858,12 +858,12 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
             </div>
           </div>
 
-          <div className="mt-2.5 rounded-card bg-surface p-4 shadow-card">
+          <div className="mt-2 rounded-card bg-surface p-4 shadow-card">
             <p className="text-[13.5px] font-medium">Homepage lockup</p>
-            <p className="mt-0.5 text-[12.5px] text-muted">
+            <p className="mt-1 text-[12.5px] text-muted">
               What sits at the top centre of the home page, and how large the name is.
             </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="mt-2 flex flex-wrap gap-2">
               {([
                 { value: 'both', label: 'Logo + name' },
                 { value: 'wordmark', label: 'Name only' },
@@ -878,7 +878,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
                     disabled={lockupBusy}
                     onClick={() => onSaveLockup({ homeLockup: option.value })}
                     className={cx(
-                      'rounded-control border px-2.5 py-1 text-[11.5px] font-medium transition-colors',
+                      'rounded-control border px-2 py-1 text-[11.5px] font-medium transition-colors',
                       active ? 'border-pine bg-pine/10 text-pine' : 'border-line hover:border-line-strong',
                     )}
                   >
@@ -887,7 +887,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
                 )
               })}
             </div>
-            <label className={cx('mt-3 flex items-center gap-3', homeLockup === 'logo' && 'opacity-50')}>
+            <label className={cx('mt-4 flex items-center gap-4', homeLockup === 'logo' && 'opacity-50')}>
               <span className="text-[12px] font-medium text-muted">Name size</span>
               <input
                 type="range"
@@ -908,7 +908,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
               The name scales down on narrow screens, so the size is the largest it will reach.
             </p>
 
-            <div className="mt-3 border-t border-line pt-3">
+            <div className="mt-4 border-t border-line pt-4">
               <label className="flex cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
@@ -952,13 +952,13 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
       )}
 
       {me.user.isMasterAdmin && (
-        <section className="mt-7 scroll-mt-4" id="logo-branding">
+        <section className="mt-8 scroll-mt-4" id="logo-branding">
           <h2 className="type-card">Logo &amp; Branding</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted">
+          <p className="mt-1 text-[12.5px] text-muted">
             Master admin only. Upload a logo, check the preview, then publish. The live logo does not change until you
             publish, and the logo it replaces is kept so you can restore it.
           </p>
-          <div className="mt-3">
+          <div className="mt-4">
             <LogoManager />
           </div>
         </section>
@@ -988,13 +988,13 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
   }
 
   return (
-    <div className="mx-auto max-w-[720px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="mx-auto max-w-[720px] px-6 py-6 sm:px-8 sm:py-8">
       <PageHeader title="Settings" subtitle="Your hiker profile is what the rest of the community sees." />
 
       {(juniorMine.data?.self || (juniorMine.data?.children.length ?? 0) > 0) && (
-        <section className="mt-7">
+        <section className="mt-8">
           <h2 className="type-card">Junior Hiker consent</h2>
-          <div className="mt-3 space-y-3 rounded-card border border-line p-4 sm:p-5">
+          <div className="mt-4 space-y-4 rounded-card border border-line p-4 sm:p-6">
             {juniorMine.data?.self && (
               <JuniorCard record={juniorMine.data.self} isSelf onWithdraw={(sub) => withdrawJunior.mutate(sub)} onResend={(sub) => resendJunior.mutate(sub)} busy={withdrawJunior.isPending || resendJunior.isPending} />
             )}
@@ -1009,14 +1009,14 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
         </section>
       )}
 
-      <section className="mt-7">
+      <section className="mt-8">
         <h2 className="type-card">Profile</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault()
             if (value.name.trim()) save.mutate({ ...value, hikingYears: storedNumberForPickedRange(value.hikingYears, me.hiker.hikingYears) } as any)
           }}
-          className="mt-3 rounded-card border border-line p-4 sm:p-5"
+          className="mt-4 rounded-card border border-line p-4 sm:p-6"
         >
           <div className="flex flex-wrap items-center gap-4"
             onDragEnter={e => { e.preventDefault(); setIsDragging(true) }}
@@ -1079,7 +1079,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
             </div>
           </div>
 
-          <div className="mt-5 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
+          <div className="mt-6 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
             <Field label="Name">
               <Input
                 value={value.name}
@@ -1099,7 +1099,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
               </Select>
             </Field>
           </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="Years of Hiking Experience" hint="Optional. Choose how long you have been hiking.">
               <Select value={value.hikingYears} onChange={(e) => setForm({ ...value, hikingYears: e.target.value })}>
                 <option value="">Select years of experience</option>
@@ -1129,30 +1129,30 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
               <Input type="email" value={value.email} maxLength={160} placeholder="name@example.com" onChange={(e) => setForm({ ...value, email: e.target.value })} />
             </Field>
           </div>
-          <div className="mt-3">
+          <div className="mt-4">
             <Field label="About you" hint="What do you like walking, and what should a hiking partner know?">
               <Textarea value={value.bio} rows={4} maxLength={600} onChange={(e) => setForm({ ...value, bio: e.target.value })} />
             </Field>
           </div>
-          <div className="mt-3 rounded-tile border border-line bg-surface-2/60 p-3">
-            <label className="flex items-start gap-2.5 text-[13px]">
+          <div className="mt-4 rounded-tile border border-line bg-surface-2/60 p-4">
+            <label className="flex items-start gap-2 text-[13px]">
               <input
                 type="checkbox"
                 checked={value.whatsappOptIn}
                 onChange={(e) => setForm({ ...value, whatsappOptIn: e.target.checked })}
-                className="mt-0.5 size-4 shrink-0"
+                className="mt-1 size-4 shrink-0"
               />
               <span>
                 <span className="block font-medium">WhatsApp reminders and hike updates</span>
-                <span className="mt-0.5 block text-[12px] text-muted">
+                <span className="mt-1 block text-[12px] text-muted">
                   Allow Adventur Next to send safety reminders and hike updates to your phone on WhatsApp, including waitlist places, cancellations, changes to a hike you joined, and heat warnings. You can turn this off here at any time, and replying STOP opts you out too.
                 </span>
               </span>
             </label>
             {(me.hiker.whatsappConsentHistory?.length ?? 0) > 0 && (
-              <div className="mt-2.5 border-t border-line pt-2.5">
+              <div className="mt-2 border-t border-line pt-2">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">Consent history</p>
-                <ul className="mt-1 space-y-0.5">
+                <ul className="mt-1 space-y-1">
                   {me.hiker.whatsappConsentHistory!.slice(0, 5).map((event) => (
                     <li key={`${event.createdAt}-${event.granted}-${event.source}`} className="text-[11.5px] text-muted">
                       {event.granted ? 'Opted in' : 'Opted out'} ·{' '}
@@ -1164,14 +1164,14 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
             )}
           </div>
           {missingCustom.length > 0 && (
-            <p className="mt-4 rounded-tile border border-warning/40 bg-warning-soft px-3 py-2 text-[12.5px] leading-relaxed">
+            <p className="mt-4 rounded-tile border border-warning/40 bg-warning-soft px-4 py-2 text-[12.5px] leading-relaxed">
               New member question{missingCustom.length === 1 ? '' : 's'} to complete: {missingCustom.map((f) => f.label).join(', ')}. Your account stays open — please fill these when you can.
             </p>
           )}
           {customFieldsEnabled.length > 0 && (
             <div className="mt-4 border-t border-line pt-4">
               <h3 className="type-subheading">Additional registration questions</h3>
-              <div className="mt-3">
+              <div className="mt-4">
                 <DynamicRegistrationFields
                   fields={customFieldsEnabled}
                   values={customValues}
@@ -1224,21 +1224,21 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
         </form>
       </section>
 
-      <section className="mt-7 scroll-mt-4" id="pre-hike-requirements">
+      <section className="mt-8 scroll-mt-4" id="pre-hike-requirements">
         <h2 className="type-card">Safety & emergency contacts</h2>
-        <p className="mt-0.5 text-[12.5px] text-muted">
+        <p className="mt-1 text-[12.5px] text-muted">
           Everything a hike leader needs in an emergency, in one save. An emergency contact is required. Only you and the
           site admin can see these details.
         </p>
         <form
           id="safety-form"
-          className="mt-3 rounded-card border border-line p-4 sm:p-5"
+          className="mt-4 rounded-card border border-line p-4 sm:p-6"
           onSubmit={(e) => {
             e.preventDefault()
             saveSafety.mutate(safetyValue)
           }}
         >
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Mobile number *" hint="Choose a country code, then enter the number without spaces.">
               <InternationalPhoneInput
                 required
@@ -1269,9 +1269,9 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
             </Field>
           </div>
 
-          <div className="mt-4 rounded-tile border border-line bg-surface-2/60 p-3">
+          <div className="mt-4 rounded-tile border border-line bg-surface-2/60 p-4">
             <p className="text-[12.5px] font-semibold">Emergency contact *</p>
-            <div className="mt-2 grid gap-3 sm:grid-cols-3">
+            <div className="mt-2 grid gap-4 sm:grid-cols-3">
               <Field label="Name">
                 <Input
                   required
@@ -1303,7 +1303,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
             </div>
           </div>
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
             <Field label="Blood group">
               <Select value={safetyValue.bloodType} onChange={(e) => setSafety({ ...safetyValue, bloodType: e.target.value })}>
                 <option value="">Select Blood Group</option>
@@ -1330,7 +1330,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
               />
             </Field>
           </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="Policy / member number">
               <Input
                 value={safetyValue.insurancePolicy}
@@ -1347,7 +1347,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
               />
             </Field>
           </div>
-          <div className="mt-3">
+          <div className="mt-4">
             <Field label="Regular medications">
               <Textarea
                 value={safetyValue.medications}
@@ -1357,7 +1357,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
               />
             </Field>
           </div>
-          <div className="mt-3">
+          <div className="mt-4">
             <Field label="Medical conditions or notes *" hint="Write “None” if there are none.">
               <Textarea
                 required
@@ -1382,9 +1382,9 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
         </form>
       </section>
 
-      <section className="mt-7">
+      <section className="mt-8">
         <h2 className="type-card">Member registration & safety</h2>
-        <div className="mt-3 flex items-center gap-3 rounded-card border border-line p-4">
+        <div className="mt-4 flex items-center gap-4 rounded-card border border-line p-4">
           <span className="min-w-0 flex-1">
             <span className="block text-[13.5px] font-medium">
               {me.hiker.registrationComplete ? 'Registration complete' : 'Registration incomplete'}
@@ -1410,7 +1410,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
         {/* Existing members registered before acceptances were recorded: the wording
             reads here and one tick writes the version and its moment to their record. */}
         {me.hiker.registrationComplete && me.hiker.undertakingVersion !== DISCLAIMER_VERSION && (
-          <div className="mt-3 scroll-mt-4 rounded-card border border-line p-4" id="pre-hike-undertaking">
+          <div className="mt-4 scroll-mt-4 rounded-card border border-line p-4" id="pre-hike-undertaking">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="type-subheading">Participant undertaking</h3>
               <span className="text-[11.5px] text-faint">
@@ -1422,13 +1422,13 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
                 ? `Your record holds version ${me.hiker.undertakingVersion}. Read the wording now in force and accept it to bring the record up to date.`
                 : 'Your record has no acceptance yet. Read the undertaking below and accept it, so the group can point to your informed consent for the hikes you join.'}
             </p>
-            <div className="scrollbar-thin mt-3 max-h-[220px] overflow-y-auto rounded-tile border border-line bg-surface p-3">
+            <div className="scrollbar-thin mt-4 max-h-[220px] overflow-y-auto rounded-tile border border-line bg-surface p-4">
               <UndertakingSections compact />
             </div>
-            <label className="mt-3 flex items-start gap-2 text-[12.5px] leading-relaxed">
+            <label className="mt-4 flex items-start gap-2 text-[12.5px] leading-relaxed">
               <input
                 type="checkbox"
-                className="mt-0.5 size-4 shrink-0 accent-pine"
+                className="mt-1 size-4 shrink-0 accent-pine"
                 checked={undertakingTicked}
                 onChange={(e) => setUndertakingTicked(e.target.checked)}
               />
@@ -1437,7 +1437,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
                 I join.
               </span>
             </label>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               <Button
                 variant="primary"
                 loading={acceptUndertaking.isPending}
@@ -1458,9 +1458,9 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
         <UndertakingDialog open={undertakingOpen} onClose={() => setUndertakingOpen(false)} readOnly />
       </section>
 
-      <section className="mt-7">
+      <section className="mt-8">
         <h2 className="type-card">Account</h2>
-        <div className="mt-3 flex items-center gap-4 rounded-card border border-line p-4">
+        <div className="mt-4 flex items-center gap-4 rounded-card border border-line p-4">
           <Avatar name={me.user.name ?? 'You'} hue={me.hiker.hue} src={me.user.picture} size={40} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
@@ -1492,10 +1492,10 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
       {brandingSections}
 
       {me.user.isAdmin && (
-        <section className="mt-7">
+        <section className="mt-8">
           <h2 className="type-card">Starter community</h2>
-          <div className="mt-3 divide-y divide-line rounded-card border border-line">
-            <div className="flex items-center gap-3 p-4">
+          <div className="mt-4 divide-y divide-line rounded-card border border-line">
+            <div className="flex items-center gap-4 p-4">
               <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] font-medium">Restore starter content</span>
                 <span className="block text-[12.5px] text-muted">
@@ -1504,7 +1504,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
               </span>
               <Button onClick={() => setConfirm('restore')}>Restore</Button>
             </div>
-            <div className="flex items-center gap-3 p-4">
+            <div className="flex items-center gap-4 p-4">
               <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] font-medium">Remove starter content</span>
                 <span className="block text-[12.5px] text-muted">
@@ -1519,12 +1519,12 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
         </section>
       )}
       {me.user.isAdmin && (
-        <section className="mt-7">
+        <section className="mt-8">
           <h2 className="type-card">Website &amp; Customisation</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted">Edit the site name, homepage copy, contact details and menu — no code, no redeploy (admin only).</p>
+          <p className="mt-1 text-[12.5px] text-muted">Edit the site name, homepage copy, contact details and menu — no code, no redeploy (admin only).</p>
           <Link
             to="/admin?tab=website"
-            className="mt-3 flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-pine/25"
+            className="mt-4 flex items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-pine/25"
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-tile bg-[#f2e3bd]/45 text-pine">
               <Settings2 className="size-5" />
@@ -1538,10 +1538,10 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
         </section>
       )}
       {me.user.isMasterAdmin && (
-        <section className="mt-7">
+        <section className="mt-8">
           <h2 className="type-card">Demo content</h2>
-          <div className="mt-3 divide-y divide-line rounded-card border border-line">
-            <div className="flex items-center gap-3 p-4">
+          <div className="mt-4 divide-y divide-line rounded-card border border-line">
+            <div className="flex items-center gap-4 p-4">
               <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] font-medium">Remove demo profiles</span>
                 <span className="block text-[12.5px] text-muted">
@@ -1557,12 +1557,12 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
         </section>
       )}
       {me.user.isMasterAdmin && (
-        <section className="mt-7">
+        <section className="mt-8">
           <h2 className="type-card">Master Administration</h2>
-          <p className="mt-0.5 text-[12.5px] text-muted">Platform-wide analytics and hiker/hike management.</p>
+          <p className="mt-1 text-[12.5px] text-muted">Platform-wide analytics and hiker/hike management.</p>
           <Link
             to="/admin"
-            className="mt-3 flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-pine/25"
+            className="mt-4 flex items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-pine/25"
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-tile bg-[#f2e3bd]/45 text-pine">
               <BarChart3 className="size-5" />
@@ -1575,7 +1575,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
           </Link>
           <Link
             to="/admin?tab=reports"
-            className="mt-3 flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-pine/25"
+            className="mt-4 flex items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-pine/25"
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-tile bg-[#f2e3bd]/45 text-pine">
               <FileSpreadsheet className="size-5" />
@@ -1586,7 +1586,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
             </span>
             <span className="text-[12.5px] font-semibold text-accent">Open</span>
           </Link>
-          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
+          <div className="mt-4 flex flex-wrap items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-card">
             <span className="min-w-0 flex-1">
               <span className="block text-[13.5px] font-medium">Test WhatsApp alerts</span>
               <span className="block text-[12.5px] text-muted">
@@ -1683,7 +1683,7 @@ function JuniorCard({
         <div>
           <p className="text-[13.5px] font-semibold">
             {record.name}{' '}
-            <span className="ml-1 inline-flex rounded-full bg-surface px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted ring-1 ring-line">
+            <span className="ml-1 inline-flex rounded-full bg-surface px-2 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted ring-1 ring-line">
               {record.statusLabel}
             </span>
           </p>
@@ -1694,10 +1694,10 @@ function JuniorCard({
             {record.approvedAt ? ` · Approved ${formatDmyDate(record.approvedAt)}` : ''}
             {record.withdrawnAt ? ` · Consent withdrawn ${formatDmyDate(record.withdrawnAt)}` : ''}
           </p>
-          {pending && <p className="mt-1.5 text-[12px] leading-relaxed text-muted">{JUNIOR_NOT_APPROVED_MESSAGE}</p>}
+          {pending && <p className="mt-2 text-[12px] leading-relaxed text-muted">{JUNIOR_NOT_APPROVED_MESSAGE}</p>}
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         {pending && (
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => onResend(record.sub)}>
             Resend approval link

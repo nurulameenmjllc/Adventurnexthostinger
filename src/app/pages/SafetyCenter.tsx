@@ -202,7 +202,7 @@ export function SafetyCenter() {
   const printedOn = formatDmyDate(Date.now())
   return (
     <>
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       {/* Hero */}
       <section className="relative isolate overflow-hidden rounded-card bg-[#0a3248] text-white">
         <div aria-hidden className="absolute inset-x-0 top-0 h-1.5 bg-[repeating-linear-gradient(135deg,#da6f4d_0_14px,#0a3248_14px_28px)]" />
@@ -211,15 +211,15 @@ export function SafetyCenter() {
           className="absolute -right-16 -top-20 size-64 rounded-full opacity-20 blur-2xl"
           style={{ background: 'radial-gradient(circle,#da6f4d,transparent 65%)' }}
         />
-        <div className="relative px-5 py-8 sm:px-8 sm:py-10">
-          <span className="inline-flex items-center gap-2 rounded-[6px] border border-[#da6f4d]/40 bg-[#da6f4d]/15 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#f3c9b8]">
+        <div className="relative px-6 py-8 sm:px-8 sm:py-10">
+          <span className="inline-flex items-center gap-2 rounded-[6px] border border-[#da6f4d]/40 bg-[#da6f4d]/15 px-2 py-1 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#f3c9b8]">
             <ShieldAlert className="size-3.5" aria-hidden /> Stay safe out there
           </span>
-          <h1 className="display mt-3 text-[30px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-[40px]">Safety Center</h1>
-          <p className="mt-2.5 max-w-[54ch] text-[13.5px] leading-relaxed text-white/75">
+          <h1 className="display mt-4 text-[30px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-[40px]">Safety Center</h1>
+          <p className="mt-2 max-w-[54ch] text-[13.5px] leading-relaxed text-white/75">
             UAE-specific guidance for heat, wadis, mountains and emergencies — written so you can read it in a hurry, on a phone, with one bar of signal.
           </p>
-          <div className="mt-4 flex flex-wrap gap-1.5">
+          <div className="mt-4 flex flex-wrap gap-2">
             {['Emergency numbers', 'Heat & hydration', 'Wadi flooding', 'Mountain rescue'].map((chip) => (
               <span key={chip} className="rounded-[6px] border border-white/15 bg-white/10 px-2 py-1 text-[11px] font-medium text-white/85">
                 {chip}
@@ -236,12 +236,12 @@ export function SafetyCenter() {
           <h2 className="type-card">In an emergency, call now</h2>
           <span className="ml-auto text-[11px] font-medium uppercase tracking-[0.08em] text-faint">UAE-wide</span>
         </div>
-        <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {EMERGENCY.map((item) => (
             <a
               href={`tel:${item.number}`}
               key={item.number}
-              className="group flex items-start gap-3 rounded-card border border-danger/25 bg-surface p-3.5 shadow-card transition-colors hover:border-danger/50"
+              className="group flex items-start gap-4 rounded-card border border-danger/25 bg-surface p-4 shadow-card transition-colors hover:border-danger/50"
             >
               <span className="grid size-10 shrink-0 place-items-center rounded-tile bg-danger text-danger-ink">
                 <Phone className="size-4" aria-hidden />
@@ -249,15 +249,15 @@ export function SafetyCenter() {
               <span className="min-w-0">
                 <span className="display block text-[18px] font-semibold leading-none tabular-nums">{item.number}</span>
                 <span className="mt-1 block text-[12.5px] font-semibold">{item.label}</span>
-                <span className="mt-0.5 block text-[11.5px] leading-snug text-muted">{item.detail}</span>
+                <span className="mt-1 block text-[11.5px] leading-snug text-muted">{item.detail}</span>
               </span>
             </a>
           ))}
         </div>
 
-        <div className="mt-2.5 rounded-card border border-line bg-surface p-3.5">
+        <div className="mt-2 rounded-card border border-line bg-surface p-4">
           <p className="text-[12px] font-semibold">Other useful numbers</p>
-          <ul className="mt-1.5 grid gap-1 sm:grid-cols-2">
+          <ul className="mt-2 grid gap-1 sm:grid-cols-2">
             {OTHER_NUMBERS.map((item) => (
               <li key={item.number} className="flex items-baseline gap-2 text-[12px] text-muted">
                 <a href={`tel:${item.number}`} className="font-semibold tabular-nums text-fg hover:text-danger">
@@ -273,9 +273,9 @@ export function SafetyCenter() {
           </p>
         </div>
 
-        <div className="mt-2.5 rounded-card border border-line bg-surface-2 p-3.5">
+        <div className="mt-2 rounded-card border border-line bg-surface-2 p-4">
           <p className="text-[12px] font-semibold">What to say when you call</p>
-          <ol className="mt-1.5 grid gap-1.5">
+          <ol className="mt-2 grid gap-2">
             {[
               'Where exactly you are: trail name, car park, nearest landmark or emirate.',
               'What happened, and how many people are hurt.',
@@ -294,13 +294,13 @@ export function SafetyCenter() {
       </section>
 
       {/* Before you go */}
-      <section className="mt-7">
+      <section className="mt-8">
         <h2 className="type-card">Before you go</h2>
         <p className="mt-1 text-[12.5px] text-muted">Eight checks that prevent most bad days in the UAE hills.</p>
-        <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
+        <ul className="mt-2 grid gap-2 sm:grid-cols-2">
           {CHECKLIST.map((item) => (
-            <li key={item} className="flex gap-2 rounded-tile border border-line bg-surface p-2.5 text-[12.5px] leading-snug">
-              <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-pine/10 text-pine">
+            <li key={item} className="flex gap-2 rounded-tile border border-line bg-surface p-2 text-[12.5px] leading-snug">
+              <span className="mt-1 grid size-4 shrink-0 place-items-center rounded-full bg-pine/10 text-pine">
                 <Check className="size-3" aria-hidden />
               </span>
               <span>{item}</span>
@@ -310,25 +310,25 @@ export function SafetyCenter() {
       </section>
 
       {/* Hazard guide */}
-      <section className="mt-7">
+      <section className="mt-8">
         <h2 className="type-card">Hazard guide</h2>
         <p className="mt-1 text-[12.5px] text-muted">Six things that actually cause callouts here — and what to do about each.</p>
-        <div className="mt-2.5 grid gap-2.5 md:grid-cols-2">
+        <div className="mt-2 grid gap-2 md:grid-cols-2">
           {HAZARDS.map((hazard) => (
             <article key={hazard.id} className="rounded-card border border-line bg-surface p-4 shadow-card">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <span className="grid size-9 shrink-0 place-items-center rounded-tile" style={{ background: hazard.tint, color: hazard.accent }}>
                   {hazard.icon}
                 </span>
                 <div className="min-w-0">
                   <h3 className="type-subheading">{hazard.title}</h3>
-                  <p className="mt-0.5 text-[11.5px] leading-snug text-muted">{hazard.summary}</p>
+                  <p className="mt-1 text-[11.5px] leading-snug text-muted">{hazard.summary}</p>
                 </div>
               </div>
-              <ul className="mt-2.5 grid gap-1.5">
+              <ul className="mt-2 grid gap-2">
                 {hazard.points.map((point) => (
                   <li key={point} className="flex gap-2 text-[12px] leading-relaxed text-muted">
-                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ background: hazard.accent }} aria-hidden />
+                    <span className="mt-2 size-1.5 shrink-0 rounded-full" style={{ background: hazard.accent }} aria-hidden />
                     <span>{point}</span>
                   </li>
                 ))}
@@ -339,10 +339,10 @@ export function SafetyCenter() {
       </section>
 
       {/* Heat illness comparison */}
-      <section className="mt-7">
+      <section className="mt-8">
         <h2 className="type-card">Heat illness: know the difference</h2>
         <p className="mt-1 text-[12.5px] text-muted">One you manage in shade. The other is a 998 call.</p>
-        <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {HEAT_SIGNS.map((block) => (
             <div key={block.title} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
               <div className="h-1" style={{ background: block.tone }} aria-hidden />
@@ -353,12 +353,12 @@ export function SafetyCenter() {
                 <ul className="mt-2 grid gap-1">
                   {block.signs.map((sign) => (
                     <li key={sign} className="flex gap-2 text-[12px] leading-relaxed text-muted">
-                      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-current opacity-60" aria-hidden />
+                      <span className="mt-2 size-1.5 shrink-0 rounded-full bg-current opacity-60" aria-hidden />
                       <span>{sign}</span>
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2.5 border-t border-line pt-2 text-[12px] leading-relaxed text-fg">{block.action}</p>
+                <p className="mt-2 border-t border-line pt-2 text-[12px] leading-relaxed text-fg">{block.action}</p>
               </div>
             </div>
           ))}
@@ -366,20 +366,20 @@ export function SafetyCenter() {
       </section>
 
       {/* Seasons */}
-      <section className="mt-7">
+      <section className="mt-8">
         <h2 className="type-card">UAE seasons</h2>
         <p className="mt-1 text-[12.5px] text-muted">The same trail is a different hike in July and January.</p>
-        <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {SEASONS.map((season) => (
             <article key={season.title} className="rounded-card border border-line bg-surface p-4 shadow-card">
               <div className="flex items-center gap-2">
                 <span className="grid size-8 place-items-center rounded-tile bg-surface-2 text-muted">{season.icon}</span>
                 <h3 className="type-subheading">{season.title}</h3>
               </div>
-              <ul className="mt-2 grid gap-1.5">
+              <ul className="mt-2 grid gap-2">
                 {season.lines.map((line) => (
                   <li key={line} className="flex gap-2 text-[12px] leading-relaxed text-muted">
-                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-pine/40" aria-hidden />
+                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-pine/40" aria-hidden />
                     <span>{line}</span>
                   </li>
                 ))}
@@ -390,11 +390,11 @@ export function SafetyCenter() {
       </section>
 
       {/* Rules */}
-      <section className="mt-7">
+      <section className="mt-8">
         <h2 className="type-card">Group rules & local practice</h2>
-        <ol className="mt-2.5 grid gap-2">
+        <ol className="mt-2 grid gap-2">
           {RULES.map((rule, index) => (
-            <li key={rule} className="flex gap-3 rounded-card border border-line bg-surface p-3.5 shadow-card">
+            <li key={rule} className="flex gap-4 rounded-card border border-line bg-surface p-4 shadow-card">
               <span className="grid size-7 shrink-0 place-items-center rounded-full bg-pine/10 text-[12px] font-semibold text-pine tabular-nums">
                 {index + 1}
               </span>
@@ -405,11 +405,11 @@ export function SafetyCenter() {
       </section>
 
       {/* Helpful links */}
-      <section className="mt-7 rounded-card border border-line bg-surface-2 p-4">
+      <section className="mt-8 rounded-card border border-line bg-surface-2 p-4">
         <h2 className="type-card flex items-center gap-2">
           <Users className="size-4" aria-hidden /> Official sources
         </h2>
-        <ul className="mt-2 grid gap-1.5">
+        <ul className="mt-2 grid gap-2">
           {[
             { label: 'UAE Government — handling emergencies and emergency numbers', href: 'https://u.ae/en/information-and-services/justice-safety-and-the-law/Safety/handling-emergencies' },
             { label: 'NCEMA — National Emergency Crisis and Disaster Management Authority', href: 'https://www.ncema.gov.ae' },
@@ -421,9 +421,9 @@ export function SafetyCenter() {
                 href={link.href}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-start gap-1.5 text-[12px] leading-relaxed text-accent hover:underline"
+                className="inline-flex items-start gap-2 text-[12px] leading-relaxed text-accent hover:underline"
               >
-                <ExternalLink className="mt-0.5 size-3 shrink-0" aria-hidden />
+                <ExternalLink className="mt-1 size-3 shrink-0" aria-hidden />
                 {link.label}
               </a>
             </li>
@@ -431,11 +431,11 @@ export function SafetyCenter() {
         </ul>
       </section>
 
-      <footer className="mt-7 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
+      <footer className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4">
         <p className="text-[11.5px] text-faint">Safety guidance is general — the hike lead's notes and official warnings always take priority.</p>
         <button
           onClick={() => window.print()}
-          className="ml-2 inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-surface px-2 py-1 text-[11px] font-medium text-fg transition-colors hover:text-fg"
+          className="ml-2 inline-flex items-center gap-2 rounded-control border border-line-strong bg-surface px-2 py-1 text-[11px] font-medium text-fg transition-colors hover:text-fg"
           aria-label="Print or save the safety checklist as a PDF"
         >
           <Printer className="size-3" aria-hidden /> Print / Save as PDF

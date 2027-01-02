@@ -149,7 +149,7 @@ export function Schedule() {
   const safetyDetails = missingSafety.join(', ')
 
   const safetyWarning = hasMissingSafety ? (
-    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-warning/25 bg-warning-soft px-4 py-2 sm:px-6">
+    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-warning/25 bg-warning-soft px-4 py-2 sm:px-6">
       <ShieldAlert className="size-4 shrink-0 text-warning" />
       <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-fg">
         <span className="font-semibold">Your member registration is incomplete.</span>{' '}
@@ -158,7 +158,7 @@ export function Schedule() {
       {registered ? null : (
         <Link
           to="/register"
-          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-warning px-2.5 text-[12px] font-semibold text-warning-ink transition-opacity hover:opacity-90"
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-warning px-2 text-[12px] font-semibold text-warning-ink transition-opacity hover:opacity-90"
         >
           Complete registration <ArrowRight className="size-3.5" />
         </Link>
@@ -292,9 +292,9 @@ export function Schedule() {
     const canSelfConfirmDirectly = Boolean(trip.isOrganizer || me?.user?.isAdmin || me?.user?.isMasterAdmin)
     if (trip.myAttendance) {
       return (
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
-            <Check className="mt-0.5 size-3.5 shrink-0" />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-accent-soft px-2 py-2 text-[11.5px] font-medium text-accent">
+            <Check className="mt-1 size-3.5 shrink-0" />
             <span className="min-w-0 break-words text-left">Confirmed</span>
           </span>
           <Button
@@ -310,9 +310,9 @@ export function Schedule() {
     }
     if (trip.myAttendanceVerification === 'pending' && !canSelfConfirmDirectly) {
       return (
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-warning-soft px-2.5 py-1.5 text-[11.5px] font-medium text-warning">
-            <Clock className="mt-0.5 size-3.5 shrink-0" />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-warning-soft px-2 py-2 text-[11.5px] font-medium text-warning">
+            <Clock className="mt-1 size-3.5 shrink-0" />
             <span className="min-w-0 break-words text-left">Your attendance confirmation is waiting for admin verification.</span>
           </span>
           <Button
@@ -327,9 +327,9 @@ export function Schedule() {
       )
     }
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         {trip.myAttendanceVerification === 'rejected' && (
-          <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] text-muted">
+          <span className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-surface-2 px-2 py-2 text-[11.5px] text-muted">
             <span className="min-w-0 break-words text-left">
               Your attendance request was not approved.
               {trip.myAttendanceVerificationReason ? ` Reason: ${trip.myAttendanceVerificationReason}` : ''}
@@ -413,13 +413,13 @@ export function Schedule() {
     return (
       <li key={entry.key}>
         <details className="group/series">
-          <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3.5 py-3 sm:gap-3 sm:px-4 sm:py-3.5 [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-4 sm:gap-4 sm:px-4 sm:py-4 [&::-webkit-details-marker]:hidden">
             <DateBlock ts={first.meetAt} past={isPast} timeZone={first.timezone} weekday />
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-medium">
                 <span className="line-clamp-2">{first.title}</span>
               </p>
-              <p className="mt-0.5 text-[12.5px] text-muted">
+              <p className="mt-1 text-[12.5px] text-muted">
                 {RECURRENCE_LABEL[first.recurrence]} · {trips.length} {isPast ? 'past dates' : 'dates'}
                 {spansMonths ? ` · ${range}` : ''} · {isPast ? 'last ' : 'next '}
                 {timeLabel(first)}
@@ -436,20 +436,20 @@ export function Schedule() {
               const canJoin = !trip.isGoing && trip.myRsvpStatus !== 'pending' && !trip.isOrganizer && trip.status === 'open' && !full
               const past = trip.meetAt < Date.now()
               return (
-                <li key={trip.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-2.5 sm:flex-nowrap sm:gap-x-3 sm:px-4">
+                <li key={trip.id} className="flex flex-wrap items-center gap-x-2 gap-y-2 px-4 py-2 sm:flex-nowrap sm:gap-x-4 sm:px-4">
                   <DateBlock ts={trip.meetAt} past={past} timeZone={trip.timezone} weekday />
                   <Link to={`/schedule/${trip.id}`} className="group min-w-0 flex-1">
                     <p className="text-[13px] font-medium group-hover:underline">{timeLabel(trip)}</p>
-                    <p className="mt-0.5 text-[11.5px] text-faint">
+                    <p className="mt-1 text-[11.5px] text-faint">
                       {trip.going}
                       {trip.capacity ? `/${trip.capacity}` : ''} going · {past ? 'past' : untilLabel(trip.meetAt)}
                       {trip.host && trip.host.sub && trip.host.sub !== trip.organizer.sub && (
-                        <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
+                        <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[10px] font-medium text-muted" title={`Hosted by: ${trip.host.name}`}>
                           <Avatar name={trip.host.name} hue={trip.host.hue} src={avatarUrl(trip.host, 32) ?? trip.host.picture} size={12} /> {trip.host.name}
                         </span>
                       )}
                       {trip.lead && trip.lead.sub && trip.lead.sub !== trip.organizer.sub && (
-                        <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[10px] font-medium text-muted" title={`Led by: ${trip.lead.name}`}>
+                        <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[10px] font-medium text-muted" title={`Led by: ${trip.lead.name}`}>
                           <Avatar name={trip.lead.name} hue={trip.lead.hue} src={avatarUrl(trip.lead, 32) ?? trip.lead.picture} size={12} /> {trip.lead.name}
                         </span>
                       )}
@@ -498,7 +498,7 @@ export function Schedule() {
   }
 
   return (
-    <div className="mx-auto max-w-[1120px] px-4 py-5 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       <PageHeader
         title={c.schedulePageTitle}
         subtitle={c.schedulePageSubtitle}
@@ -538,11 +538,11 @@ export function Schedule() {
         </form>
       </div>
 
-      <div className="mt-5">
+      <div className="mt-6">
         <CategoryTabs value={category} onChange={(next) => changeFilter('category', next)} />
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         {tabs.map((tab) => {
           const count = data?.counts?.[tab.key]
           return (
@@ -551,7 +551,7 @@ export function Schedule() {
               type="button"
               onClick={() => setScope(tab.key)}
               className={cx(
-                'inline-flex h-8 items-center gap-1.5 rounded-control px-3 text-[12.5px] font-medium transition-colors',
+                'inline-flex h-8 items-center gap-2 rounded-control px-4 text-[12.5px] font-medium transition-colors',
                 scope === tab.key ? 'bg-pine text-white' : 'bg-surface-2 text-muted hover:text-fg',
               )}
             >
@@ -559,7 +559,7 @@ export function Schedule() {
               {typeof count === 'number' && (
                 <span
                   className={cx(
-                    'rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums',
+                    'rounded-full px-2 py-1 text-[10.5px] font-semibold tabular-nums',
                     scope === tab.key ? 'bg-white/20 text-white' : 'bg-surface text-faint',
                   )}
                 >
@@ -572,13 +572,13 @@ export function Schedule() {
       </div>
 
       {scope === 'past' && years.length > 0 && (
-        <label className="mt-3 inline-flex items-center gap-2 text-[12px] text-muted">
+        <label className="mt-4 inline-flex items-center gap-2 text-[12px] text-muted">
           <span>Year</span>
           <select
             value={year ? String(year) : ''}
             onChange={(event) => changeYear(event.target.value)}
             aria-label="Filter past hikes by year"
-            className="h-8 rounded-[8px] border border-line bg-surface px-2.5 text-[12.5px] text-fg"
+            className="h-8 rounded-[8px] border border-line bg-surface px-2 text-[12.5px] text-fg"
           >
             <option value="">All years</option>
             {years.map((option) => (
@@ -591,7 +591,7 @@ export function Schedule() {
       )}
 
       {isLoading ? (
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-4">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-20 rounded-card" />
           ))}
@@ -620,7 +620,7 @@ export function Schedule() {
           }
         />
       ) : (
-        <div className="mt-4 space-y-5">
+        <div className="mt-4 space-y-6">
           {blocks.map((block) => (
               <section key={block.key}>
                 <h2 className="type-eyebrow px-1 text-faint">{block.month}</h2>
@@ -644,7 +644,7 @@ export function Schedule() {
                       const showHost = Boolean(trip.host?.sub && trip.host.sub !== trip.organizer.sub)
                       const showLead = Boolean(trip.lead?.sub && trip.lead.sub !== trip.organizer.sub)
                       return (
-                        <li key={trip.id} className="flex flex-wrap items-start gap-x-2.5 gap-y-2 px-3.5 py-3 sm:flex-nowrap sm:gap-x-3 sm:px-4 sm:py-3.5">
+                        <li key={trip.id} className="flex flex-wrap items-start gap-x-2 gap-y-2 px-4 py-4 sm:flex-nowrap sm:gap-x-4 sm:px-4 sm:py-4">
                           <DateBlock ts={trip.meetAt} past={isPast} timeZone={trip.timezone} weekday className="self-start sm:self-center shrink-0" />
                           <div className="min-w-0 flex-1">
                             <Link to={`/schedule/${trip.id}`} className="group block">
@@ -653,26 +653,26 @@ export function Schedule() {
                               </p>
                             </Link>
                             {(trip.category !== 'hike' || trip.recurrence !== 'none' || trip.provenance === 'generated') && (
-                              <p className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <p className="mt-1 flex flex-wrap items-center gap-2">
                                 {trip.category !== 'hike' && (
-                                  <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold text-accent">{TRIP_CATEGORY_LABEL[trip.category]}</span>
+                                  <span className="rounded-full bg-accent-soft px-2 py-1 text-[10.5px] font-semibold text-accent">{TRIP_CATEGORY_LABEL[trip.category]}</span>
                                 )}
                                 {trip.recurrence !== 'none' && (
-                                  <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] font-semibold text-muted">{RECURRENCE_LABEL[trip.recurrence]}</span>
+                                  <span className="rounded-full bg-surface-2 px-2 py-1 text-[10.5px] font-semibold text-muted">{RECURRENCE_LABEL[trip.recurrence]}</span>
                                 )}
                                 {trip.provenance === 'generated' && (
                                   <span
                                     title="Archive placeholder, not a recorded event"
-                                    className="rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] font-semibold text-faint"
+                                    className="rounded-full bg-surface-2 px-2 py-1 text-[10.5px] font-semibold text-faint"
                                   >
                                     Generated
                                   </span>
                                 )}
                               </p>
                             )}
-                            <p className="mt-0.5 line-clamp-2 text-[12.5px] text-muted">
+                            <p className="mt-1 line-clamp-2 text-[12.5px] text-muted">
                               {trip.trail?.name && !repeatsTrailName ? `${trip.trail.name} · ` : null}
-                              {timeLabel(trip)} · {trip.category === 'social' ? TRIP_CATEGORY_LABEL.social : <span className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-fg">{paceLabel(trip)} pace</span>}
+                              {timeLabel(trip)} · {trip.category === 'social' ? TRIP_CATEGORY_LABEL.social : <span className="inline-flex items-center gap-2 rounded-[6px] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.05em] text-fg">{paceLabel(trip)} pace</span>}
                             </p>
                             {trip.meetingPoint && (
                               <a
@@ -681,11 +681,11 @@ export function Schedule() {
                                 rel="noopener noreferrer"
                                 className="mt-1 inline-flex items-start gap-1 text-[11.5px] text-faint hover:text-fg"
                               >
-                                <MapPin className="mt-0.5 size-3 shrink-0" />
+                                <MapPin className="mt-1 size-3 shrink-0" />
                                 <span className="line-clamp-2">{mapsLabel(trip.meetingPoint)}</span>
                               </a>
                             )}
-                            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-faint">
+                            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-faint">
                               <span className="inline-flex shrink-0 items-center gap-1">
                                 <Users className="size-3" /> {trip.going}
                                 {trip.capacity ? `/${trip.capacity}` : ''} going
@@ -705,7 +705,7 @@ export function Schedule() {
                               if (trip.category !== 'social' && trip.trail?.durationMin) parts.push(`${duration(trip.trail.durationMin)} on trail`)
                               if (!isPast) parts.push(untilLabel(trip.meetAt))
                               if (parts.length === 0) return null
-                              return <p className="mt-0.5 text-[11.5px] text-faint">{parts.join(' · ')}</p>
+                              return <p className="mt-1 text-[11.5px] text-faint">{parts.join(' · ')}</p>
                             })()}
                           </div>
                           <div className="flex min-w-0 basis-full flex-col gap-2 sm:basis-auto sm:items-end">
@@ -720,7 +720,7 @@ export function Schedule() {
                                 {showHost && trip.host && (
                                   <span><span className="font-medium text-muted">Host:</span> {trip.host.name}</span>
                                 )}
-                                {showHost && showLead && <span className="mx-1.5 text-faint">|</span>}
+                                {showHost && showLead && <span className="mx-2 text-faint">|</span>}
                                 {showLead && trip.lead && (
                                   <span><span className="font-medium text-muted">Hike Lead:</span> {trip.lead.name}</span>
                                 )}
@@ -747,9 +747,9 @@ export function Schedule() {
                               tripEnd >= nowMs - OVERDUE_WINDOW_MS && (
                               <span
                                 title="The hike end time has passed and the group is not marked safe. Open this hike to mark the group safe and stop the overdue alert."
-                                className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-warning-soft px-2.5 py-1.5 text-[11.5px] font-medium text-warning"
+                                className="inline-flex min-w-0 max-w-full items-start gap-1 rounded-[8px] bg-warning-soft px-2 py-2 text-[11.5px] font-medium text-warning"
                               >
-                                <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                                <ShieldAlert className="mt-1 size-3.5 shrink-0" aria-hidden />
                                 <span className="min-w-0 break-words text-left">Safety check overdue — group not marked safe</span>
                               </span>
                             )}
@@ -758,15 +758,15 @@ export function Schedule() {
                                 {me && attendanceControls(trip)}
                                 {trip.isOrganizer ? (
                                   <>
-                                    <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
+                                    <span className="shrink-0 rounded-[8px] bg-surface-2 px-2 py-2 text-[11.5px] font-medium text-muted">Organising</span>
                                     {trip.isGoing && (
-                                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2 py-2 text-[11.5px] font-medium text-accent">
                                         <Check className="size-3.5" /> Going
                                       </span>
                                     )}
                                   </>
                                 ) : trip.isGoing ? (
-                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2 py-2 text-[11.5px] font-medium text-accent">
                                     <Check className="size-3.5" /> Going
                                   </span>
                                 ) : null}
@@ -774,19 +774,19 @@ export function Schedule() {
                             ) : (
                               trip.isOrganizer ? (
                                 <>
-                                  <span className="shrink-0 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[11.5px] font-medium text-muted">Organising</span>
+                                  <span className="shrink-0 rounded-[8px] bg-surface-2 px-2 py-2 text-[11.5px] font-medium text-muted">Organising</span>
                                   {trip.isGoing && (
-                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2 py-2 text-[11.5px] font-medium text-accent">
                                       <Check className="size-3.5" /> Going
                                     </span>
                                   )}
                                 </>
                               ) : trip.isGoing ? (
-                                <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2.5 py-1.5 text-[11.5px] font-medium text-accent">
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-accent-soft px-2 py-2 text-[11.5px] font-medium text-accent">
                                   <Check className="size-3.5" /> Going
                                 </span>
                               ) : trip.myRsvpStatus === 'pending' ? (
-                                <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-warning-soft px-2.5 py-1.5 text-[11.5px] font-medium text-warning">
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-warning-soft px-2 py-2 text-[11.5px] font-medium text-warning">
                                   <Clock className="size-3.5" /> Approval pending
                                 </span>
                               ) : !registered ? (
@@ -820,7 +820,7 @@ export function Schedule() {
       )}
 
       {scope === 'past' && total > pageSize && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface px-4 py-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface px-4 py-4">
           <p className="text-[12px] text-muted">
             Showing <span className="font-medium text-fg tabular-nums">{firstShown}–{lastShown}</span> of{' '}
             <span className="font-medium text-fg tabular-nums">{total}</span> entries{year ? ` in ${year}` : ''}
@@ -836,7 +836,7 @@ export function Schedule() {
         </div>
       )}
 
-      <p className="mt-5 text-center text-[11.5px] text-faint">
+      <p className="mt-6 text-center text-[11.5px] text-faint">
         Times are shown in each event's time zone, or your device zone when none is set{me ? ` · signed in as ${me.hiker.name}` : ''}
       </p>
 

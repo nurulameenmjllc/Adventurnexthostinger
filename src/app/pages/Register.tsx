@@ -294,7 +294,7 @@ export function Register() {
             <Avatar name={form.name || me.hiker.name} hue={me.hiker.hue} src={photo} size={64} />
             <div className="min-w-0 flex-1">
               <p className="text-[13px] font-medium">{field.label}{field.required ? ' *' : ''}</p>
-              <p className="mt-0.5 text-[12.5px] text-muted">
+              <p className="mt-1 text-[12.5px] text-muted">
                 {field.help || (me.capabilities.files ? 'Add a clear photo so hike leaders can recognise you. PNG, JPEG or WebP up to 4 MB.' : 'Photo uploads are unavailable until R2 storage (FILES) is attached.')}
               </p>
               <div className="mt-2">
@@ -370,9 +370,9 @@ export function Register() {
   return (
     // The action bar below is fixed, so the form needs room to scroll clear of it
     // — without this the last field sits permanently underneath the bar on a phone.
-    <div className="mx-auto max-w-[760px] px-5 pb-32 pt-6 sm:px-8 sm:pb-28 sm:pt-8">
-      <div className="rounded-card border border-line bg-surface p-5 sm:p-7">
-        <div className="flex flex-col items-start gap-5 border-b border-line pb-5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="page-container page-container-narrow pb-32 pt-6 sm:pb-28 sm:pt-8">
+      <div className="rounded-card border border-line bg-surface p-6 sm:p-8">
+        <div className="flex flex-col items-start gap-6 border-b border-line pb-6 sm:flex-row sm:items-center sm:justify-between">
           <BrandLockup markSize={56} className="w-[200px] items-start text-left" />
           <div className="max-w-[360px]">
             <h1 className="display text-[24px] font-semibold tracking-[-0.02em]">
@@ -396,7 +396,7 @@ export function Register() {
         >
           <DynamicRegistrationFields fields={formConfig.fields} values={values} onChange={setValue} renderCore={renderCore} />
           {isJunior && (
-            <section className="mt-3 space-y-4 rounded-tile border border-warning bg-warning-soft/60 p-4">
+            <section className="mt-4 space-y-4 rounded-tile border border-warning bg-warning-soft/60 p-4">
               <div>
                 <p className="text-[13.5px] font-semibold">Junior Hiker registration</p>
                 <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{JUNIOR_REGISTER_MESSAGE}</p>
@@ -409,7 +409,7 @@ export function Register() {
                   Nothing is approved until they sign it. Opening the email link alone is not consent, and you cannot approve your own registration.
                 </p>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Parent/legal guardian full name *">
                   <Input value={form.guardianName} maxLength={120} placeholder="Full legal name" onChange={(e) => setForm({ ...form, guardianName: e.target.value })} />
                 </Field>
@@ -437,31 +437,31 @@ export function Register() {
             </section>
           )}
           <section className="rounded-tile border border-line bg-surface-2/40 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
               <h2 className="type-card">{DISCLAIMER_TITLE}</h2>
-              <span className="metric inline-flex h-6 items-center rounded-full border border-line bg-surface px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted">
+              <span className="metric inline-flex h-6 items-center rounded-full border border-line bg-surface px-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted">
                 Version {DISCLAIMER_VERSION}
               </span>
             </div>
-            <p className="mt-2 rounded-tile border-l-2 border-warning bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-fg">
+            <p className="mt-2 rounded-tile border-l-2 border-warning bg-warning-soft px-4 py-2 text-[12px] leading-relaxed text-fg">
               {DISCLAIMER_REVIEW_NOTE}
             </p>
             <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
               Please read the undertaking below — {DISCLAIMER_SECTIONS.length} clauses. You must accept it to complete your registration.
             </p>
-            <div className="relative mt-3">
+            <div className="relative mt-4">
               <div className="scrollbar-thin max-h-[420px] overflow-y-auto rounded-tile border border-line bg-surface p-4 sm:max-h-[520px] lg:max-h-[620px]">
                 <UndertakingSections compact />
               </div>
               <div className="pointer-events-none absolute inset-x-px bottom-px h-10 rounded-b-tile bg-gradient-to-t from-surface to-transparent" aria-hidden />
             </div>
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <button type="button" onClick={() => setWaiverOpen(true)} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent hover:underline">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <button type="button" onClick={() => setWaiverOpen(true)} className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-accent hover:underline">
                 <Maximize2 className="size-3.5" aria-hidden /> Read the full undertaking in a larger window
               </button>
               <span className="text-[11.5px] text-faint">Version {DISCLAIMER_VERSION}</span>
             </div>
-            <label className="mt-3 flex items-start gap-2.5 text-[12.5px]">
+            <label className="mt-4 flex items-start gap-2 text-[12.5px]">
               <input type="checkbox" className="mt-1 size-4 shrink-0 accent-pine" checked={acceptedWaiver} onChange={(e) => setAcceptedWaiver(e.target.checked)} />
               <span>I have read, understood and freely agree to the Participant Undertaking, Assumption of Risk &amp; Liability Disclaimer above. I confirm that I am voluntarily participating and that I am at least 18 years old (or, if under 18, that my parent or legal guardian has accepted this undertaking on my behalf and will accompany me).</span>
             </label>
@@ -471,9 +471,9 @@ export function Register() {
         </form>
 
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 shadow-pop backdrop-blur">
-          <div className="mx-auto flex max-w-[760px] flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-8">
+          <div className="page-container page-container-narrow flex flex-wrap items-center justify-between gap-4 py-4">
             <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[12px] text-faint">
+              <p className="flex items-center gap-2 text-[12px] text-faint">
                 <CheckCircle2 className="size-3.5" /> Signed in as {me.user.email ?? me.user.name ?? 'member'}
               </p>
               <p className="mt-1 text-[12px] text-muted">
@@ -509,7 +509,7 @@ export function Register() {
             </>
           }
         >
-          <p className="rounded-tile border-l-2 border-warning bg-warning-soft px-3 py-2 text-[12.5px] leading-relaxed text-fg">
+          <p className="rounded-tile border-l-2 border-warning bg-warning-soft px-4 py-2 text-[12.5px] leading-relaxed text-fg">
             {DISCLAIMER_REVIEW_NOTE}
           </p>
           <div className="mx-auto mt-4 max-w-[68ch]">

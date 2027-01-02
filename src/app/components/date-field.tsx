@@ -226,7 +226,7 @@ export function DateTimeInput({
             if (iso) setDateText(isoDateToDmyInput(iso))
           }}
           aria-invalid={dateInvalid || undefined}
-          className={cx(inputClass, 'min-w-[8.5rem] flex-1 pr-9', dateInvalid && invalidClass, className)}
+          className={cx(inputClass, 'min-w-[8.5rem] flex-1 pr-10', dateInvalid && invalidClass, className)}
         />
         <button
           type="button"
@@ -268,7 +268,7 @@ export function DateTimeInput({
             if (hm) setTimeText(hm)
           }}
           aria-invalid={timeInvalid || undefined}
-          className={cx(inputClass, 'w-[5.5rem] shrink-0 text-center pr-7', timeInvalid && invalidClass, className)}
+          className={cx(inputClass, 'w-[5.5rem] shrink-0 text-center pr-8', timeInvalid && invalidClass, className)}
         />
         <button
           type="button"

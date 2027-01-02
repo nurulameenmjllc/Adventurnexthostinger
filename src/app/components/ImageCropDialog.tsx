@@ -306,12 +306,12 @@ export function ImageCropDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="w-full max-w-[720px] max-h-[90vh] overflow-y-auto rounded-t-card border border-line bg-surface shadow-dialog sm:rounded-card">
-        <div className="border-b border-line px-4 py-3 sm:px-5">
+        <div className="border-b border-line px-4 py-4 sm:px-6">
           <h3 className="type-subheading">{title}</h3>
-          <p className="mt-0.5 text-[12.5px] text-muted">{subtitle}</p>
+          <p className="mt-1 text-[12.5px] text-muted">{subtitle}</p>
         </div>
-        <div className="p-4 sm:p-5">
-          <div className="mx-auto mb-3 flex max-w-[640px] flex-wrap items-center gap-1.5">
+        <div className="p-4 sm:p-6">
+          <div className="mx-auto mb-4 flex max-w-[640px] flex-wrap items-center gap-2">
             <span className="mr-1 text-[12.5px] font-medium text-muted">Crop</span>
             {aspects.length > 1 && aspects.map((opt) => (
               <button
@@ -321,7 +321,7 @@ export function ImageCropDialog({
                 aria-pressed={aspect.key === opt.key}
                 onClick={() => setAspect(opt)}
                 className={cx(
-                  'rounded-control border px-2.5 py-1 text-[12.5px] font-medium transition-colors disabled:opacity-50',
+                  'rounded-control border px-2 py-1 text-[12.5px] font-medium transition-colors disabled:opacity-50',
                   aspect.key === opt.key ? 'border-pine bg-pine/10 text-pine' : 'border-line-strong bg-surface text-muted hover:text-fg',
                 )}
               >
@@ -395,21 +395,21 @@ export function ImageCropDialog({
           <div className="mx-auto mt-4 max-w-[640px]">
             {previewMode === 'homepage' ? (
               <>
-                <p className="mb-1.5 text-[12.5px] font-medium text-muted">Live preview · home-page header</p>
+                <p className="mb-2 text-[12.5px] font-medium text-muted">Live preview · home-page header</p>
                 <div className="relative isolate h-[140px] overflow-hidden rounded-tile bg-[#071f2b] sm:h-[168px]">
                   <canvas ref={previewRef} className="absolute inset-0 h-full w-full object-cover object-center" aria-hidden />
                   <div className="absolute inset-0 bg-[linear-gradient(to_top,#071f2b_0%,rgba(7,31,43,0.86)_32%,rgba(7,31,43,0.34)_65%,rgba(7,31,43,0.5)_100%)]" />
                   <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_85%_10%,rgba(242,227,189,0.16),transparent_60%)]" />
-                  <div className="relative flex h-full flex-col justify-end p-3 sm:p-4">
-                    <span className="inline-flex w-fit items-center rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-white/80">Hero header</span>
-                    <p className="display mt-1.5 text-[15px] font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[18px]">Your homepage headline</p>
-                    <p className="mt-0.5 text-[10.5px] text-white/70">How this photo will sit behind the home-page header</p>
+                  <div className="relative flex h-full flex-col justify-end p-4 sm:p-4">
+                    <span className="inline-flex w-fit items-center rounded-full border border-white/20 bg-white/10 px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-white/80">Hero header</span>
+                    <p className="display mt-2 text-[15px] font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[18px]">Your homepage headline</p>
+                    <p className="mt-1 text-[10.5px] text-white/70">How this photo will sit behind the home-page header</p>
                   </div>
                 </div>
               </>
             ) : (
               <>
-                <p className="mb-1.5 text-[12.5px] font-medium text-muted">Live preview</p>
+                <p className="mb-2 text-[12.5px] font-medium text-muted">Live preview</p>
                 <div className="relative isolate h-[120px] w-[120px] mx-auto overflow-hidden rounded-full bg-raised">
                   <canvas ref={previewRef} className="absolute inset-0 h-full w-full object-cover object-center" aria-hidden />
                 </div>
@@ -442,7 +442,7 @@ export function ImageCropDialog({
             )}
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3 sm:px-5">
+        <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-4 sm:px-6">
           <Button type="button" variant="ghost" disabled={busy} onClick={onCancel} aria-label="Cancel photo crop">Cancel</Button>
           <Button type="button" variant="primary" disabled={busy || !imgSize.w || loadError} loading={busy} onClick={() => void confirm()}>{confirmLabel}</Button>
         </div>

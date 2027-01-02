@@ -57,7 +57,7 @@ export function AdminBackupPanel({ master }: { master: boolean }) {
   const sourceLabel = backups.data?.items?.[0]?.source ?? 'manual'
 
   return (
-    <section className="mt-7">
+    <section className="mt-8">
       <h2 className="type-card">Records backup</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
         Everything the community has — trails, hikes, RSVPs, hike history, hikers and site settings — exported as one JSON file in this site&rsquo;s
@@ -68,7 +68,7 @@ export function AdminBackupPanel({ master }: { master: boolean }) {
       {newestBackup > 0 && (
         <p
           className={
-            'mt-2 inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-[11.5px] font-medium ' +
+            'mt-2 inline-flex items-center gap-2 rounded-[6px] px-2 py-1 text-[11.5px] font-medium ' +
             (backupIsStale ? 'bg-warning-soft text-warning' : 'bg-accent-soft text-accent')
           }
         >
@@ -77,7 +77,7 @@ export function AdminBackupPanel({ master }: { master: boolean }) {
         </p>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button variant="primary" loading={exportBackup.isPending} onClick={() => exportBackup.mutate()}>
           Export everything now
         </Button>
@@ -91,17 +91,17 @@ export function AdminBackupPanel({ master }: { master: boolean }) {
       </div>
 
       {exportBackup.error && (
-        <p className="mt-2 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+        <p className="mt-2 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
           {exportBackup.error instanceof Error ? exportBackup.error.message : 'The backup did not run.'}
         </p>
       )}
       {restore.error && !imagesRefused && (
-        <p className="mt-2 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+        <p className="mt-2 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
           {restore.error instanceof Error ? restore.error.message : 'The restore did not finish.'}
         </p>
       )}
       {imagesRefused && (
-        <div className="mt-2 rounded-card border border-warning/30 bg-warning-soft p-3 text-[12.5px] text-warning">
+        <div className="mt-2 rounded-card border border-warning/30 bg-warning-soft p-4 text-[12.5px] text-warning">
           <p>{restore.error instanceof Error ? restore.error.message : 'Some images are missing.'}</p>
           <p className="mt-1 text-[11.5px]">
             Nothing was changed: the records are still the live ones, so you can put the image copies in place and restore again.
@@ -121,7 +121,7 @@ export function AdminBackupPanel({ master }: { master: boolean }) {
         </div>
       )}
       {restore.data && (
-        <div className="mt-2 rounded-card border border-accent/30 bg-accent-soft p-3 text-[12.5px] text-accent">
+        <div className="mt-2 rounded-card border border-accent/30 bg-accent-soft p-4 text-[12.5px] text-accent">
           <p>Records restored. A snapshot of the state before the restore was kept as {restore.data.safetyCopy}.</p>
           <p className="mt-1 text-[11.5px]">
             Counts match: {restore.data.verification.countsMatch ? 'yes' : 'no'} · {imageLine(restore.data.verification.images)}
@@ -132,7 +132,7 @@ export function AdminBackupPanel({ master }: { master: boolean }) {
       )}
 
       {dryRun.data && (
-        <div className="mt-2 rounded-card border border-line bg-surface p-3 text-[12.5px]">
+        <div className="mt-2 rounded-card border border-line bg-surface p-4 text-[12.5px]">
           <p className="font-medium">Dry run for {dryRun.data.preview.name}</p>
           <p className="mt-1 text-muted">
             {imageLine(dryRun.data.preview.images)}
@@ -144,25 +144,25 @@ export function AdminBackupPanel({ master }: { master: boolean }) {
         </div>
       )}
       {dryRun.error && (
-        <p className="mt-2 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+        <p className="mt-2 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
           {dryRun.error instanceof Error ? dryRun.error.message : 'The dry run did not finish.'}
         </p>
       )}
 
       {backups.isLoading ? (
-        <Skeleton className="mt-3 h-[76px] rounded-card" />
+        <Skeleton className="mt-4 h-[76px] rounded-card" />
       ) : backups.error ? (
-        <p className="mt-3 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+        <p className="mt-4 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
           Could not list backups.
         </p>
       ) : (backups.data?.items.length ?? 0) === 0 ? (
-        <p className="mt-3 rounded-card border border-warning/30 bg-warning-soft p-4 text-[12.5px] text-warning">
+        <p className="mt-4 rounded-card border border-warning/30 bg-warning-soft p-4 text-[12.5px] text-warning">
           No backup yet. The community&rsquo;s records exist in one place only until you export one.
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        <ul className="mt-4 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
           {(backups.data?.items ?? []).slice(0, 6).map((item) => (
-            <li key={item.name} className="flex flex-wrap items-center gap-2 p-3">
+            <li key={item.name} className="flex flex-wrap items-center gap-2 p-4">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[12.5px] font-medium">{item.name}</span>
                 <span className="block text-[11.5px] text-muted">

@@ -54,7 +54,7 @@ function NewsCard({ item }: { item: NewsItem }) {
         />
       )}
       <div className="flex min-w-0 flex-1 flex-col p-4">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge tone={cardLabel[item.category] ?? 'neutral'}>{categoryLabel(item.category)}</Badge>
           {item.featured && <Badge tone="accent">Featured</Badge>}
           <span className="ml-auto text-[11px] text-faint">{dateLabel(item.publishedAt)}</span>
@@ -68,10 +68,10 @@ function NewsCard({ item }: { item: NewsItem }) {
           ) : (
             <div className="group">{title}</div>
           )}
-          {item.description && <p className="mt-1.5 line-clamp-3 text-[12.5px] leading-relaxed text-muted">{item.description}</p>}
+          {item.description && <p className="mt-2 line-clamp-3 text-[12.5px] leading-relaxed text-muted">{item.description}</p>}
         </div>
 
-        <div className="mt-3 flex items-center gap-1.5 border-t border-line pt-2.5 text-[11.5px] text-faint">
+        <div className="mt-4 flex items-center gap-2 border-t border-line pt-2 text-[11.5px] text-faint">
           <span className="min-w-0 truncate">
             Source: <span className="text-muted">{sourceLabel(item)}</span>
             {host ? ` · ${host}` : ''}
@@ -118,14 +118,14 @@ export function News() {
   const filtered = Boolean(q || category !== 'all')
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       <PageHeader
         title="News & Updates"
         subtitle="Trail conditions, weather and outdoor stories from across the UAE."
         actions={<span className="text-[12.5px] text-muted">{feed.isLoading ? 'Loading…' : `${total} stor${total === 1 ? 'y' : 'ies'}`}</span>}
       />
 
-      <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
         <form
           className="flex flex-1 gap-2"
           onSubmit={(event) => {
@@ -140,7 +140,7 @@ export function News() {
               onChange={(event) => setDraft(event.target.value)}
               placeholder="Search headlines, sources or trail names…"
               aria-label="Search news"
-              className="pl-9"
+              className="pl-10"
             />
           </div>
           <Button type="submit">Search</Button>
@@ -152,14 +152,14 @@ export function News() {
         </form>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      <div className="mt-4 flex flex-wrap gap-2">
         {['all', ...NEWS_CATEGORIES].map((key) => (
           <button
             key={key}
             type="button"
             onClick={() => apply({ category: key === 'all' ? null : key, page: null })}
             className={cx(
-              'h-8 rounded-full border px-3 text-[12px] font-medium transition-colors',
+              'h-8 rounded-full border px-4 text-[12px] font-medium transition-colors',
               category === key || (key === 'all' && category === 'all')
                 ? 'border-pine bg-pine text-white'
                 : 'border-line bg-surface text-muted hover:text-fg',
@@ -171,14 +171,14 @@ export function News() {
       </div>
 
       {feed.isLoading ? (
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <Skeleton key={i} className="h-[180px] rounded-card" />
           ))}
         </div>
       ) : items.length > 0 ? (
         <>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {items.map((item) => (
               <NewsCard key={item.id} item={item} />
             ))}

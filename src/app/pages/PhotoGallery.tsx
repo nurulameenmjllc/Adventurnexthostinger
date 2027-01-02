@@ -33,7 +33,7 @@ function Lightbox({
   }, [index, items.length, onClose, onNav])
   if (!item) return null
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-3 sm:p-6" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4 sm:p-6" role="dialog" aria-modal="true">
       <div className="absolute right-3 top-3 flex items-center gap-2">
         {onRemove && (
           <button
@@ -62,17 +62,17 @@ function Lightbox({
       )}
       <div className="max-h-full max-w-[min(1100px,100%)]">
         <img src={item.src} alt={item.caption || 'Adventur Next photo'} className="max-h-[78vh] w-auto max-w-full rounded-tile object-contain shadow-xl" />
-        <div className="mt-3 text-center text-[13px] text-white/85">
+        <div className="mt-4 text-center text-[13px] text-white/85">
           {item.caption && <p className="font-medium text-white">{item.caption}</p>}
           {item.tripTitle && item.tripId && (
-            <p className="mt-0.5">
+            <p className="mt-1">
               From{' '}
               <Link to={`/schedule/${item.tripId}`} className="text-fern underline-offset-2 hover:underline" onClick={onClose}>
                 {item.tripTitle}
               </Link>
             </p>
           )}
-          <p className="mt-0.5 text-[12px] text-white/55">{index + 1} / {items.length}</p>
+          <p className="mt-1 text-[12px] text-white/55">{index + 1} / {items.length}</p>
         </div>
       </div>
     </div>
@@ -147,13 +147,13 @@ export function PhotoGallery() {
   }
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       <PageHeader
         title={c.galleryPageTitle}
         subtitle={c.galleryPageSubtitle}
         actions={
           <>
-            <span className="rounded-full bg-accent-soft px-3 py-1 text-[12px] font-semibold text-accent">
+            <span className="rounded-full bg-accent-soft px-4 py-1 text-[12px] font-semibold text-accent">
               {items.length || 0} photos
             </span>
             {canManage && (
@@ -168,7 +168,7 @@ export function PhotoGallery() {
                 <Button
                   type="button"
                   variant="primary"
-                  className="gap-1.5"
+                  className="gap-2"
                   disabled={busy}
                   onClick={() => inputRef.current?.click()}
                 >
@@ -188,7 +188,7 @@ export function PhotoGallery() {
       )}
 
       {isLoading ? (
-        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="aspect-[4/3] rounded-tile" />
           ))}
@@ -196,7 +196,7 @@ export function PhotoGallery() {
       ) : items.length === 0 ? (
         <EmptyState icon={<Camera />} title={c.galleryEmptyTitle} description={c.galleryEmptyBody} />
       ) : (
-        <Card className="mt-5 overflow-hidden p-3 sm:p-4">
+        <Card className="mt-6 overflow-hidden p-4 sm:p-4">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {items.map((item, i) => (
               <div key={item.id} className="group relative overflow-hidden rounded-tile bg-raised">
@@ -230,15 +230,15 @@ export function PhotoGallery() {
       )}
 
       {canManage && Boolean(hidden.length) && (
-        <Card className="mt-3 p-3 sm:p-4">
-          <div className="flex items-center justify-between gap-3">
+        <Card className="mt-4 p-4 sm:p-4">
+          <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-[12.5px] font-semibold">Removed photos</p>
-              <p className="mt-0.5 text-[11.5px] text-muted">Hidden from the gallery. Restore any of them at any time.</p>
+              <p className="mt-1 text-[11.5px] text-muted">Hidden from the gallery. Restore any of them at any time.</p>
             </div>
-            <span className="rounded-full bg-raised px-2.5 py-1 text-[11.5px] font-semibold text-muted">{hidden.length}</span>
+            <span className="rounded-full bg-raised px-2 py-1 text-[11.5px] font-semibold text-muted">{hidden.length}</span>
           </div>
-          <div className="mt-2.5 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap gap-2">
             {hidden.map((item) => (
               <div key={item.id} className="w-[86px]">
                 <img
@@ -253,7 +253,7 @@ export function PhotoGallery() {
                   type="button"
                   disabled={busy}
                   onClick={() => onRestore(item.id)}
-                  className="mt-1 inline-flex w-full items-center justify-center gap-1 rounded-control border border-line bg-surface px-1.5 py-1 text-[10.5px] font-semibold text-muted transition-colors hover:border-pine/40 hover:text-fg disabled:opacity-50"
+                  className="mt-1 inline-flex w-full items-center justify-center gap-1 rounded-control border border-line bg-surface px-2 py-1 text-[10.5px] font-semibold text-muted transition-colors hover:border-pine/40 hover:text-fg disabled:opacity-50"
                 >
                   <RotateCcw className="size-3" /> Restore
                 </button>

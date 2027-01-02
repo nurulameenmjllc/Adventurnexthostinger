@@ -83,7 +83,7 @@ export function StoryPhotoGrid({ media, title }: { media: StoryPost['media']; ti
           : 'grid-cols-2 sm:grid-cols-3'
   return (
     <>
-      <div className={cx('grid gap-1.5', layout)}>
+      <div className={cx('grid gap-2', layout)}>
         {photos.slice(0, 6).map((photo, index) => (
           <button
             key={photo.item.id}
@@ -153,7 +153,7 @@ export function useStoryLike(post: StoryPost, session: StorySession) {
 export function StoryByline({ post }: { post: StoryPost }) {
   const hue = post.authorHue ?? 150
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
+    <div className="flex min-w-0 items-center gap-2">
       <Avatar name={post.authorName} hue={hue} src={post.authorPicture ?? post.authorAvatar ?? null} size={38} />
       <div className="min-w-0">
         <p className="truncate text-[13.5px] font-semibold text-fg">{post.authorName}</p>
@@ -198,9 +198,9 @@ export function StoryCard({
 
   return (
     <article className="overflow-hidden rounded-card bg-surface shadow-card">
-      <div className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-5">
+      <div className="flex items-start justify-between gap-4 px-4 pt-4 sm:px-6">
         <StoryByline post={post} />
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           {post.featured && (
             <Badge tone="warning">
               <Star className="size-3.5" /> Featured
@@ -218,12 +218,12 @@ export function StoryCard({
         </div>
       </div>
 
-      <div className="px-4 pt-3 sm:px-5">
+      <div className="px-4 pt-4 sm:px-6">
         <h3 className="type-subheading text-fg">{post.title}</h3>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <Badge tone="accent">{storyCategoryLabel(post.category)}</Badge>
           {post.trip && (
-            <span className="inline-flex h-6 items-center gap-1 rounded-full bg-surface-2 px-2.5 text-[11.5px] font-medium text-muted">
+            <span className="inline-flex h-6 items-center gap-1 rounded-full bg-surface-2 px-2 text-[11.5px] font-medium text-muted">
               <MapPin className="size-3.5" />
               {post.trip.title}
               {post.trip.meetAt ? ` · ${relativeTime(post.trip.meetAt)}` : ''}
@@ -233,20 +233,20 @@ export function StoryCard({
           {post.hiddenAt ? <Badge tone="danger">Hidden by a moderator</Badge> : null}
           {post.commentsDisabled && <Badge tone="neutral">Comments off</Badge>}
         </div>
-        {!compact && <p className="mt-2.5 line-clamp-4 whitespace-pre-line text-[14px] leading-relaxed text-fg/85">{post.body}</p>}
+        {!compact && <p className="mt-2 line-clamp-4 whitespace-pre-line text-[14px] leading-relaxed text-fg/85">{post.body}</p>}
       </div>
 
-      <div className="px-4 pt-3 sm:px-5">
+      <div className="px-4 pt-4 sm:px-6">
         <StoryPhotoGrid media={post.media} title={post.title} />
       </div>
 
       {post.linkPreview?.url && (
-        <div className="px-4 pt-3 sm:px-5">
+        <div className="px-4 pt-4 sm:px-6">
           <a
             href={post.linkPreview.url}
             target="_blank"
             rel="noreferrer noopener"
-            className="flex items-center gap-3 overflow-hidden rounded-tile border border-line bg-surface-2/60 p-3 transition-colors hover:bg-surface-2"
+            className="flex items-center gap-4 overflow-hidden rounded-tile border border-line bg-surface-2/60 p-4 transition-colors hover:bg-surface-2"
           >
             {post.linkPreview.image && <img src={post.linkPreview.image} alt="" className="size-12 shrink-0 rounded-tile object-cover" loading="lazy" />}
             <span className="min-w-0">
@@ -257,14 +257,14 @@ export function StoryCard({
         </div>
       )}
 
-      <div className="mt-3 flex items-center gap-1 border-t border-line px-3 py-2 sm:px-4">
+      <div className="mt-4 flex items-center gap-1 border-t border-line px-4 py-2 sm:px-4">
         <button
           type="button"
           onClick={like}
           disabled={pending || !session.data?.user}
           aria-pressed={liked}
           className={cx(
-            'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors',
+            'inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13px] font-medium transition-colors',
             liked ? 'bg-danger-soft text-danger' : 'text-muted hover:bg-surface-2 hover:text-fg',
           )}
         >
@@ -273,7 +273,7 @@ export function StoryCard({
           <span className="hidden sm:inline">{liked ? 'Liked' : 'Like'}</span>
         </button>
         <span
-          className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted"
+          className="inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13px] font-medium text-muted"
         >
           <MessageCircle className="size-4.5" />
           {post.commentCount ?? 0}
@@ -285,7 +285,7 @@ export function StoryCard({
             shareStory(post)
             toast('Link ready to share')
           }}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+          className="inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg"
         >
           <Share2 className="size-4.5" />
           <span className="hidden sm:inline">Share</span>
@@ -295,7 +295,7 @@ export function StoryCard({
           onClick={bookmark}
           disabled={bookmarkBusy}
           className={cx(
-            'ml-auto inline-flex h-9 items-center rounded-full px-3 text-[13px] font-medium transition-colors',
+            'ml-auto inline-flex h-9 items-center rounded-full px-4 text-[13px] font-medium transition-colors',
             post.bookmarkedByMe ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-surface-2 hover:text-fg',
           )}
         >
@@ -407,11 +407,11 @@ export function StoryCommentThread({
     const mine = Boolean(me && comment.authorSub === me)
     const replies = repliesOf(comment.id)
     return (
-      <li key={comment.id} className={depth > 0 ? 'ml-8 border-l border-line pl-3 sm:ml-10' : undefined}>
-        <div className="flex gap-2.5">
+      <li key={comment.id} className={depth > 0 ? 'ml-8 border-l border-line pl-4 sm:ml-10' : undefined}>
+        <div className="flex gap-2">
           <Avatar name={comment.authorName} hue={comment.authorHue ?? 150} size={30} />
           <div className="min-w-0 flex-1">
-            <div className="rounded-tile bg-surface-2/70 px-3 py-2">
+            <div className="rounded-tile bg-surface-2/70 px-4 py-2">
               <p className="text-[12.5px] font-semibold text-fg">{comment.authorName}</p>
               {editingId === comment.id ? (
                 <Textarea value={editDraft} onChange={(e) => setEditDraft(e.target.value)} rows={2} aria-label="Edit your comment" />
@@ -421,7 +421,7 @@ export function StoryCommentThread({
               <p className="mt-1 text-[11px] text-faint">{relativeTime(comment.createdAt)}</p>
             </div>
             {editingId === comment.id ? (
-              <div className="mt-1.5 flex gap-1.5">
+              <div className="mt-2 flex gap-2">
                 <Button size="sm" variant="primary" loading={busy} onClick={() => void saveEdit(comment.id)}>Save</Button>
                 <Button size="sm" onClick={() => setEditingId(null)}>Cancel</Button>
               </div>
@@ -497,7 +497,7 @@ export function StoryCommentThread({
             )}
           </div>
         </div>
-        {replies.length > 0 && <ul className="mt-3 flex flex-col gap-3">{replies.map((reply) => renderComment(reply, depth + 1))}</ul>}
+        {replies.length > 0 && <ul className="mt-4 flex flex-col gap-4">{replies.map((reply) => renderComment(reply, depth + 1))}</ul>}
       </li>
     )
   }
@@ -505,17 +505,17 @@ export function StoryCommentThread({
   if (!session.data?.user) return null
 
   return (
-    <section aria-label="Comments" className="mt-5">
+    <section aria-label="Comments" className="mt-6">
       <h3 className="type-subheading flex items-center gap-2 text-fg">
         <MessageCircle className="size-4.5 text-muted" /> Comments ({comments.length})
       </h3>
       {post.commentsDisabled ? (
-        <p className="mt-3 rounded-tile bg-surface-2 px-3.5 py-3 text-[13px] text-muted">
-          <Award className="mr-1.5 inline size-4" />
+        <p className="mt-4 rounded-tile bg-surface-2 px-4 py-4 text-[13px] text-muted">
+          <Award className="mr-2 inline size-4" />
           Comments are turned off for this story.
         </p>
       ) : (
-        <div className="mt-3 flex items-start gap-2.5">
+        <div className="mt-4 flex items-start gap-2">
           <Avatar name={session.data.user.name ?? 'You'} hue={150} size={32} />
           <div className="flex min-w-0 flex-1 items-start gap-2">
             <Textarea
@@ -533,7 +533,7 @@ export function StoryCommentThread({
         </div>
       )}
       {comments.length > 0 ? (
-        <ul className="mt-5 flex flex-col gap-4">{roots.map((comment) => renderComment(comment))}</ul>
+        <ul className="mt-6 flex flex-col gap-4">{roots.map((comment) => renderComment(comment))}</ul>
       ) : (
         <p className="mt-4 text-[13px] text-muted">No comments yet — be the first to share a memory.</p>
       )}

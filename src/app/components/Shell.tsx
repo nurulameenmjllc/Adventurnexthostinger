@@ -35,15 +35,15 @@ function SidebarGroup({
   const items = navSubmenu(group, content, isMasterAdmin)
   if (items.length === 0) return null
   return (
-    <div className={cx('flex flex-col', drawer ? 'mt-2' : 'mt-3')}>
-      <span className="type-eyebrow px-2.5 pb-1.5 text-faint">{group.label}</span>
-      <div className={cx('flex flex-col', drawer ? 'gap-0' : 'gap-0.5')}>
+    <div className={cx('flex flex-col', drawer ? 'mt-2' : 'mt-4')}>
+      <span className="type-eyebrow px-2 pb-2 text-faint">{group.label}</span>
+      <div className={cx('flex flex-col', drawer ? 'gap-0' : 'gap-1')}>
         {items.map((item) => (
           <NavLink key={item.to} to={item.to} className={subItemClass}>
             <span className="size-1 shrink-0 rounded-full bg-current opacity-40" aria-hidden />
             <span className="truncate">{item.label}</span>
             {isMasterAdmin && isPageUnpublished(item.key, content) && (
-              <span className="ml-auto shrink-0 rounded-full bg-warning-soft/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-warning dark:text-warning">
+              <span className="ml-auto shrink-0 rounded-full bg-warning-soft/20 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.1em] text-warning dark:text-warning">
                 Not Published
               </span>
             )}
@@ -70,7 +70,7 @@ function GenderPrompt({ sub }: { sub: string }) {
   })
   if (dismissed) return null
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-accent/20 bg-accent-soft px-4 py-2 sm:px-6">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-accent/20 bg-accent-soft px-4 py-2 sm:px-6">
       <UserRound className="size-4 shrink-0 text-pine" aria-hidden />
       <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-fg">
         <span className="font-semibold">Help keep hike manifests complete.</span>{' '}
@@ -78,7 +78,7 @@ function GenderPrompt({ sub }: { sub: string }) {
       </p>
       <Link
         to="/settings#profile-gender"
-        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-pine px-2.5 text-[12px] font-semibold text-white transition-opacity hover:opacity-90"
+        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-pine px-2 text-[12px] font-semibold text-white transition-opacity hover:opacity-90"
       >
         Add in Settings <ArrowRight className="size-3.5" aria-hidden />
       </Link>
@@ -112,14 +112,14 @@ function Wordmark({ name, slot = 'main' }: { name: string; slot?: 'main' | 'mobi
   const [firstWord, ...restWords] = name.split(' ')
   const rest = restWords.join(' ')
   return (
-    <Link to="/" className="group flex min-w-0 items-center gap-3" aria-label="Adventur Next home">
+    <Link to="/" className="group flex min-w-0 items-center gap-4" aria-label="Adventur Next home">
       <BrandMark size={40} slot={slot} className="shrink-0 shadow-card transition-transform group-hover:scale-[1.05]" />
       <span className="min-w-0 flex-1 leading-none">
         <span className="display block whitespace-nowrap text-[18px] font-bold tracking-[-0.02em] text-pine sm:text-[19px] dark:text-white">
           {firstWord.toUpperCase()}
           {rest && <span className="text-cta"> {rest.toUpperCase()}</span>}
         </span>
-        <span className="mt-1.5 hidden items-center gap-1.5 whitespace-nowrap text-[9px] font-semibold uppercase tracking-[0.24em] text-muted sm:flex">
+        <span className="mt-2 hidden items-center gap-2 whitespace-nowrap text-[9px] font-semibold uppercase tracking-[0.24em] text-muted sm:flex">
           Live • Love • Hike
         </span>
       </span>
@@ -166,25 +166,25 @@ export function Shell() {
   // for; the compact rows still keep most of it in view.
   const navItem = (drawer: boolean) => ({ isActive }: { isActive: boolean }) =>
     cx(
-      'flex items-center gap-2.5 rounded-control px-2.5 transition-colors',
+      'flex items-center gap-2 rounded-control px-2 transition-colors',
       drawer ? 'h-8 text-[13px]' : 'h-9 text-[13.5px]',
       isActive ? 'bg-surface font-semibold text-fg shadow-card ring-1 ring-line' : 'font-medium text-muted hover:bg-raised/50 hover:text-fg',
     )
 
   const navSubItem = (drawer: boolean) => ({ isActive }: { isActive: boolean }) =>
     cx(
-      'flex items-center gap-2 rounded-control px-2.5 transition-colors',
+      'flex items-center gap-2 rounded-control px-2 transition-colors',
       drawer ? 'h-7 text-[12px]' : 'h-8 text-[12.5px]',
       isActive ? 'font-semibold text-fg' : 'font-medium text-muted hover:bg-raised/50 hover:text-fg',
     )
 
   // `drawer` reserves room for the close button that only the mobile drawer has.
   const sidebar = (drawer = false) => (
-    <div className={cx('flex flex-col px-3.5', drawer ? 'min-h-full py-2.5' : 'py-4')}>
-      <div className={cx('flex items-center justify-between', drawer ? 'pl-2 pr-10' : 'pl-1.5 pr-0')}>
+    <div className={cx('flex flex-col px-4', drawer ? 'min-h-full py-2' : 'py-4')}>
+      <div className={cx('flex items-center justify-between', drawer ? 'pl-2 pr-10' : 'pl-2 pr-0')}>
         <Wordmark name={siteName} />
         {!drawer && (
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-1">
             <NotificationBell admin={isAdmin} />
           </div>
         )}
@@ -194,8 +194,8 @@ export function Shell() {
         <Link
           to="/schedule?plan=1"
           className={cx(
-            'flex items-center justify-center gap-1.5 rounded-control bg-cta text-[13px] font-semibold text-cta-ink shadow-[0_8px_18px_-12px_rgb(234_88_12/0.9)] transition-colors hover:bg-cta-2',
-            drawer ? 'mt-2.5 h-8' : 'mt-5 h-9',
+            'flex items-center justify-center gap-2 rounded-control bg-cta text-[13px] font-semibold text-cta-ink shadow-[0_8px_18px_-12px_rgb(234_88_12/0.9)] transition-colors hover:bg-cta-2',
+            drawer ? 'mt-2 h-8' : 'mt-6 h-9',
           )}
         >
           <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -205,7 +205,7 @@ export function Shell() {
         </Link>
       )}
 
-      <nav className={cx('flex flex-col', drawer ? 'mt-3 gap-0' : 'mt-5 gap-0.5')}>
+      <nav className={cx('flex flex-col', drawer ? 'mt-4 gap-0' : 'mt-6 gap-1')}>
         {NAV_LINKS.filter((entry) => navEntryVisible(entry, site ?? {}, isMasterAdmin) && (!(entry as { adminOnly?: boolean }).adminOnly || Boolean(me?.user?.isAdmin))).map((entry) => {
           if (isNavGroup(entry)) {
             return <SidebarGroup key={entry.label} group={entry} drawer={drawer} content={site ?? {}} subItemClass={navSubItem(drawer)} isMasterAdmin={isMasterAdmin} />
@@ -213,11 +213,11 @@ export function Shell() {
           const Icon = navIcon(entry.to)
           const featured = (entry as { featured?: boolean }).featured
           return (
-            <NavLink key={entry.to} to={entry.to} end={entry.end} className={({ isActive }) => cx('flex items-center gap-2.5 rounded-control px-2.5 transition-colors', drawer ? 'h-8 text-[13px]' : 'h-9 text-[13.5px]', featured ? (isActive ? 'bg-[#17352a] font-semibold text-[#f6f1e4] shadow-[inset_0_0_0_1px_rgba(201,178,115,0.65)]' : 'bg-[#17352a]/85 font-medium text-[#e9d9a8] hover:bg-[#17352a] hover:text-[#f6f1e4]') : (isActive ? 'bg-surface font-semibold text-fg shadow-card ring-1 ring-line' : 'font-medium text-muted hover:bg-raised/50 hover:text-fg'))}>
+            <NavLink key={entry.to} to={entry.to} end={entry.end} className={({ isActive }) => cx('flex items-center gap-2 rounded-control px-2 transition-colors', drawer ? 'h-8 text-[13px]' : 'h-9 text-[13.5px]', featured ? (isActive ? 'bg-[#17352a] font-semibold text-[#f6f1e4] shadow-[inset_0_0_0_1px_rgba(201,178,115,0.65)]' : 'bg-[#17352a]/85 font-medium text-[#e9d9a8] hover:bg-[#17352a] hover:text-[#f6f1e4]') : (isActive ? 'bg-surface font-semibold text-fg shadow-card ring-1 ring-line' : 'font-medium text-muted hover:bg-raised/50 hover:text-fg'))}>
               <Icon className="size-4 shrink-0" />
               {entry.labelKey ? site?.[entry.labelKey] || entry.label : entry.label}
               {isMasterAdmin && isPageUnpublished((entry as { key?: string }).key, site ?? {}) && (
-                <span className="ml-auto shrink-0 rounded-full bg-warning-soft/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-warning dark:text-warning">
+                <span className="ml-auto shrink-0 rounded-full bg-warning-soft/20 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.1em] text-warning dark:text-warning">
                   Not Published
                 </span>
               )}
@@ -229,9 +229,9 @@ export function Shell() {
 
       {/* Divider so the utility links read as a separate group, not more menu
           items, especially when the drawer is short. */}
-      <div className={cx('mt-auto flex flex-col border-t border-line', drawer ? 'gap-0 pt-2.5' : 'gap-0.5 pt-4')}>
+      <div className={cx('mt-auto flex flex-col border-t border-line', drawer ? 'gap-0 pt-2' : 'gap-1 pt-4')}>
         {/* Appearance sits with the utility rows, one tap from any page. */}
-        <div className={cx('flex items-center justify-between gap-2 px-1.5', drawer ? 'h-8' : 'h-9')}>
+        <div className={cx('flex items-center justify-between gap-2 px-2', drawer ? 'h-8' : 'h-9')}>
           <span className="text-[12.5px] font-medium text-muted">Appearance</span>
           <ThemeToggle compact={drawer} />
         </div>
@@ -247,11 +247,11 @@ export function Shell() {
           <Award className="size-4" /> My Adventure Passport
         </NavLink>
         {me && (
-          <div className="mt-1 flex items-center gap-1.5">
+          <div className="mt-1 flex items-center gap-2">
             <Link
               to={`/hikers/${encodeURIComponent(me.hiker.sub)}`}
               className={cx(
-                'flex min-w-0 flex-1 items-center gap-2.5 rounded-control px-1.5 transition-colors hover:bg-raised/50',
+                'flex min-w-0 flex-1 items-center gap-2 rounded-control px-2 transition-colors hover:bg-raised/50',
                 drawer ? 'min-h-11 py-1' : 'py-2',
               )}
             >
@@ -268,7 +268,7 @@ export function Shell() {
                   type="submit"
                   className={cx(
                     'flex items-center justify-center rounded-control font-medium text-muted transition-colors hover:bg-raised/50 hover:text-fg',
-                    drawer ? 'min-h-11 gap-1.5 px-3 text-[13px]' : 'flex-col gap-0.5 px-1 py-1.5 text-[11px] leading-none',
+                    drawer ? 'min-h-11 gap-2 px-4 text-[13px]' : 'flex-col gap-1 px-1 py-2 text-[11px] leading-none',
                   )}
                 >
                   <LogOut className="size-4 shrink-0" aria-hidden />
@@ -288,7 +288,7 @@ export function Shell() {
 
       {/* Frosted glass bar: the trail photo behind it stays readable as colour
           while the wordmark and controls keep their contrast. */}
-      <div className="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-line/70 bg-bg/72 px-3 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
+      <div className="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-line/70 bg-bg/72 px-4 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
         <button type="button" aria-label="Open menu" onClick={() => setMobileOpen(true)} className="grid size-9 shrink-0 place-items-center rounded-control transition-colors hover:bg-raised/50">
           <MenuIcon className="size-5" />
         </button>
@@ -296,7 +296,7 @@ export function Shell() {
           <Wordmark name={siteName} slot="mobile" />
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-1">
             <NotificationBell admin={isAdmin} />
           </div>
           <ThemeToggle compact />
@@ -328,7 +328,7 @@ export function Shell() {
       <main className="flex min-h-0 min-w-0 flex-1 flex-col pt-12 lg:p-2 lg:pl-0 lg:pt-2">
         <div className="scrollbar-thin min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface lg:rounded-card lg:border lg:border-line">
           {needsRegistration && (
-            <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-warning/25 bg-warning-soft px-4 py-2 sm:px-6">
+            <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-warning/25 bg-warning-soft px-4 py-2 sm:px-6">
               <ShieldAlert className="size-4 shrink-0 text-warning" />
               <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-fg">
                 <span className="font-semibold">Your member registration is incomplete.</span>{' '}
@@ -336,7 +336,7 @@ export function Shell() {
               </p>
               <Link
                 to="/register"
-                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-warning px-2.5 text-[12px] font-semibold text-warning-ink transition-opacity hover:opacity-90"
+                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-warning px-2 text-[12px] font-semibold text-warning-ink transition-opacity hover:opacity-90"
               >
                 Complete registration <ArrowRight className="size-3.5" />
               </Link>
@@ -355,7 +355,7 @@ export function Shell() {
           </Suspense>
         </div>
       </main>
-      <footer className="shrink-0 border-t border-line bg-surface px-4 py-3 text-center text-[12px] text-muted sm:px-6">
+      <footer className="shrink-0 border-t border-line bg-surface px-4 py-4 text-center text-[12px] text-muted sm:px-6">
         <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <Link to="/about" className="hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">About</Link>
           <Link to="/contact" className="hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">Contact</Link>

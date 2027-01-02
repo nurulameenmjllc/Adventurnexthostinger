@@ -27,7 +27,7 @@ export function Forecast7DayPanel({ meetingPoint, region, timezone }: Props) {
     const { days, place } = state
     return (
       <div className="rounded-card border border-line bg-surface p-4">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center justify-between mb-4">
           <h3 className="type-subheading">7-day forecast</h3>
           <span className="text-[10.5px] text-muted">{place.name} · Open-Meteo</span>
         </div>
@@ -40,12 +40,12 @@ export function Forecast7DayPanel({ meetingPoint, region, timezone }: Props) {
                 {day.maxC}° / {day.minC}°
               </span>
               {day.precipitationMm > 0 && (
-                <span className="flex items-center gap-0.5 text-[9.5px] text-info">
+                <span className="flex items-center gap-1 text-[9.5px] text-info">
                   <Droplets className="size-3" /> {day.precipitationMm}mm
                 </span>
               )}
               {day.windSpeedKmh > 20 && (
-                <span className="flex items-center gap-0.5 text-[9.5px] text-muted">
+                <span className="flex items-center gap-1 text-[9.5px] text-muted">
                   <Wind className="size-3" /> {Math.round(day.windSpeedKmh)}
                 </span>
               )}

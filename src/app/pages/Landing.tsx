@@ -20,7 +20,7 @@ function Eyebrow({ children, light }: { children: ReactNode; light?: boolean }) 
   return (
     <p
       className={cx(
-        'flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.18em]',
+        'flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.18em]',
         light ? 'text-white/70' : 'text-accent',
       )}
     >
@@ -129,7 +129,7 @@ function RegisterButton({ large }: { large?: boolean }) {
       href={REGISTER_HREF}
       className={cx(
         'inline-flex items-center justify-center gap-2 rounded-control bg-cta font-semibold text-cta-ink shadow-[0_14px_34px_-16px_rgba(234,88,12,0.95)] transition-all hover:-translate-y-px hover:bg-cta-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#071f2b]',
-        large ? 'h-12 px-6 text-[15px]' : 'h-11 px-5 text-[14px]',
+        large ? 'h-12 px-6 text-[15px]' : 'h-11 px-6 text-[14px]',
       )}
     >
       <UserPlus className="size-4" aria-hidden /> Register
@@ -142,7 +142,7 @@ function LoginButton() {
   return (
     <a
       href={LOGIN_HREF}
-      className="inline-flex h-12 items-center justify-center gap-1.5 rounded-control border border-white/30 bg-white/10 px-5 text-[14.5px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#071f2b]"
+      className="inline-flex h-12 items-center justify-center gap-2 rounded-control border border-white/30 bg-white/10 px-6 text-[14.5px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#071f2b]"
     >
       <LogIn className="size-4" aria-hidden /> Member login
     </a>
@@ -168,20 +168,20 @@ export function Landing() {
     <div className="min-h-screen bg-bg text-fg">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-surface focus:px-3 focus:py-2 focus:text-[13px] focus:font-semibold focus:shadow-card"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:text-[13px] focus:font-semibold focus:shadow-card"
       >
         Skip to main content
       </a>
 
       <header className="border-b border-line bg-bg">
-        <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-3 px-5 py-3.5 sm:px-8">
-          <a href="/" className="flex items-center gap-2.5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <div className="page-container flex items-center justify-between gap-4 py-4">
+          <a href="/" className="flex items-center gap-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
             <BrandMark size={34} slot="login" />
             <span className="display text-[17px] font-semibold">Adventur Next</span>
           </a>
           <a
             href={LOGIN_HREF}
-            className="inline-flex h-10 items-center gap-1.5 rounded-control border border-line-strong bg-surface px-3.5 text-[13px] font-semibold text-fg transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="inline-flex h-10 items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[13px] font-semibold text-fg transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <LogIn className="size-4" aria-hidden /> Member login
           </a>
@@ -193,16 +193,16 @@ export function Landing() {
         <section className="relative isolate overflow-hidden bg-[#071f2b]" aria-labelledby="landing-title">
           <Contours className="absolute inset-0 h-full w-full" />
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_85%_10%,rgba(242,227,189,0.16),transparent_60%)]" aria-hidden />
-          <div className="relative mx-auto grid max-w-[1120px] gap-8 px-5 py-10 sm:px-8 sm:py-14 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-12 lg:py-20">
+          <div className="page-container relative grid gap-8 py-10 sm:py-14 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-12 lg:py-20">
             <div className="animate-rise">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur-sm">
                   <Compass className="size-3.5" aria-hidden /> UAE mountains
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/75 backdrop-blur-sm">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/75 backdrop-blur-sm">
                   Since 2019
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/75 backdrop-blur-sm">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/75 backdrop-blur-sm">
                   Free to join
                 </span>
               </div>
@@ -213,21 +213,21 @@ export function Landing() {
               >
                 Discover and join safe hiking adventures in the UAE.
               </h1>
-              <p className="mt-3 max-w-[52ch] text-[14.5px] leading-relaxed text-white/80 sm:text-[16px]">
+              <p className="mt-4 max-w-[52ch] text-[14.5px] leading-relaxed text-white/80 sm:text-[16px]">
                 Adventur Next is a free hiking community in the UAE. See upcoming group hikes, complete your safety
                 details once, and join the next hike that fits you.
               </p>
 
-              <div className="mt-6 flex flex-wrap items-center gap-2.5">
+              <div className="mt-6 flex flex-wrap items-center gap-2">
                 <RegisterButton large />
                 <LoginButton />
               </div>
 
-              <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-white/70">
-                <span className="inline-flex items-center gap-1.5">
+              <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-white/70">
+                <span className="inline-flex items-center gap-2">
                   <MapPin className="size-3.5" aria-hidden /> {GROUP.base}
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-2">
                   <Users className="size-3.5" aria-hidden /> Led by club hike leaders
                 </span>
               </p>
@@ -246,7 +246,7 @@ export function Landing() {
                 decoding="async"
                 className="h-56 w-full object-cover sm:h-72 lg:h-[340px]"
               />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#071f2b]/85 to-transparent px-4 pb-3 pt-10">
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#071f2b]/85 to-transparent px-4 pb-4 pt-10">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/85">Live • Love • Hike</p>
               </div>
             </div>
@@ -254,14 +254,14 @@ export function Landing() {
         </section>
 
         {/* How it works */}
-        <section aria-labelledby="how-heading" className="mx-auto max-w-[1120px] px-5 py-12 sm:px-8 sm:py-16">
+        <section aria-labelledby="how-heading" className="page-container py-12 sm:py-16">
           <Eyebrow>How it works</Eyebrow>
           <h2 id="how-heading" className="display mt-2 max-w-[22ch] text-balance text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-[34px]">
             From sign-up to your first hike in three steps.
           </h2>
-          <ol className="mt-7 grid gap-3 sm:grid-cols-3">
+          <ol className="mt-8 grid gap-4 sm:grid-cols-3">
             {STEPS.map(({ icon: Icon, title, text }, index) => (
-              <li key={title} className="rounded-card border border-line bg-surface p-5 shadow-card">
+              <li key={title} className="rounded-card border border-line bg-surface p-6 shadow-card">
                 <div className="flex items-center justify-between">
                   <span className="grid size-10 place-items-center rounded-control bg-accent-soft text-accent">
                     <Icon className="size-5" aria-hidden />
@@ -271,7 +271,7 @@ export function Landing() {
                   </span>
                 </div>
                 <h3 className="type-subheading mt-4 text-fg">{title}</h3>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{text}</p>
+                <p className="mt-2 text-[13px] leading-relaxed text-muted">{text}</p>
               </li>
             ))}
           </ol>
@@ -279,14 +279,14 @@ export function Landing() {
 
         {/* Features */}
         <section aria-labelledby="features-heading" className="border-y border-line bg-surface-2/60">
-          <div className="mx-auto max-w-[1120px] px-5 py-12 sm:px-8 sm:py-16">
+          <div className="page-container py-12 sm:py-16">
             <Eyebrow>Member features</Eyebrow>
             <h2 id="features-heading" className="display mt-2 max-w-[26ch] text-balance text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-[34px]">
               Everything you need to hike with the group.
             </h2>
-            <ul className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map(({ icon: Icon, title, text }) => (
-                <li key={title} className="flex items-start gap-3.5 rounded-card border border-line bg-surface p-4.5 shadow-card">
+                <li key={title} className="flex items-start gap-4 rounded-card border border-line bg-surface p-4 shadow-card">
                   <span className="grid size-10 shrink-0 place-items-center rounded-control bg-pine/10 text-pine">
                     <Icon className="size-5" aria-hidden />
                   </span>
@@ -301,37 +301,37 @@ export function Landing() {
         </section>
 
         {/* Safety and privacy */}
-        <section aria-labelledby="safety-heading" className="mx-auto max-w-[1120px] px-5 py-12 sm:px-8 sm:py-16">
+        <section aria-labelledby="safety-heading" className="page-container py-12 sm:py-16">
           <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
             <div>
               <Eyebrow>Safety &amp; privacy</Eyebrow>
               <h2 id="safety-heading" className="display mt-2 max-w-[20ch] text-balance text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-[34px]">
                 Why we ask for emergency and medical details.
               </h2>
-              <p className="mt-3 max-w-[50ch] text-[14px] leading-relaxed text-muted">
+              <p className="mt-4 max-w-[50ch] text-[14px] leading-relaxed text-muted">
                 Hiking in the UAE mountains has real risks. Before you join a hike, we ask for one emergency contact and
                 any medical or allergy information that could matter on the trail.
               </p>
-              <p className="mt-2.5 max-w-[50ch] text-[14px] leading-relaxed text-muted">
+              <p className="mt-2 max-w-[50ch] text-[14px] leading-relaxed text-muted">
                 This helps hike leaders act quickly if you need help, and plan a route that suits the group.
               </p>
             </div>
 
-            <div className="rounded-card border border-line bg-surface p-5 shadow-card sm:p-6">
-              <div className="flex items-center gap-2.5">
+            <div className="rounded-card border border-line bg-surface p-6 shadow-card sm:p-6">
+              <div className="flex items-center gap-2">
                 <span className="grid size-10 place-items-center rounded-control bg-pine/10 text-pine">
                   <ShieldCheck className="size-5" aria-hidden />
                 </span>
                 <h3 className="type-subheading text-fg">How we handle your information</h3>
               </div>
-              <ul className="mt-4 space-y-3">
+              <ul className="mt-4 space-y-4">
                 {[
                   'Your emergency, medical and fitness details stay in your member profile.',
                   'We use them to plan and run hikes safely. We do not sell them or share them with advertisers.',
                   'You can update your details in Settings at any time, or ask us to correct or remove them.',
                 ].map((item) => (
-                  <li key={item} className="flex items-start gap-2.5 text-[13.5px] leading-relaxed text-muted">
-                    <Check className="mt-0.5 size-4 shrink-0 text-pine" aria-hidden />
+                  <li key={item} className="flex items-start gap-2 text-[13.5px] leading-relaxed text-muted">
+                    <Check className="mt-1 size-4 shrink-0 text-pine" aria-hidden />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -349,19 +349,19 @@ export function Landing() {
 
         {/* FAQ */}
         <section aria-labelledby="faq-heading" className="border-y border-line bg-surface-2/60">
-          <div className="mx-auto max-w-[820px] px-5 py-12 sm:px-8 sm:py-16">
+          <div className="mx-auto max-w-[820px] px-6 py-12 sm:px-8 sm:py-16">
             <Eyebrow>FAQ</Eyebrow>
             <h2 id="faq-heading" className="display mt-2 text-balance text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-[34px]">
               Frequently asked questions
             </h2>
-            <div className="mt-6 grid gap-2.5">
+            <div className="mt-6 grid gap-2">
               {FAQS.map(({ question, answer }) => (
-                <details key={question} className="group rounded-card border border-line bg-surface px-4 py-3.5 shadow-card sm:px-5">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[14.5px] font-semibold text-fg marker:hidden [&::-webkit-details-marker]:hidden">
+                <details key={question} className="group rounded-card border border-line bg-surface px-4 py-4 shadow-card sm:px-6">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[14.5px] font-semibold text-fg marker:hidden [&::-webkit-details-marker]:hidden">
                     <span>{question}</span>
                     <ChevronDown className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
                   </summary>
-                  <p className="mt-2.5 text-[13.5px] leading-relaxed text-muted">
+                  <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
                     {answer}
                     {question.startsWith('How do I contact') && (
                       <>
@@ -391,8 +391,8 @@ export function Landing() {
         </section>
 
         {/* Final call to action */}
-        <section aria-labelledby="cta-heading" className="mx-auto max-w-[1120px] px-5 py-12 sm:px-8 sm:py-16">
-          <div className="relative isolate overflow-hidden rounded-card bg-pine px-6 py-9 shadow-pop sm:px-10 sm:py-12">
+        <section aria-labelledby="cta-heading" className="page-container py-12 sm:py-16">
+          <div className="relative isolate overflow-hidden rounded-card bg-pine px-6 py-10 shadow-pop sm:px-10 sm:py-12">
             <Contours className="absolute inset-0 h-full w-full" />
             <div className="relative flex flex-col items-start gap-6 lg:flex-row lg:items-center lg:justify-between">
               <div>
@@ -404,11 +404,11 @@ export function Landing() {
                   Register as a member, complete your safety details once, and see the next hikes on the schedule.
                 </p>
               </div>
-              <div className="flex shrink-0 flex-col items-start gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-end">
+              <div className="flex shrink-0 flex-col items-start gap-4 sm:flex-row sm:items-center lg:flex-col lg:items-end">
                 <RegisterButton large />
                 <a
                   href={LOGIN_HREF}
-                  className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-white/90 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-white/90 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <LogIn className="size-4" aria-hidden /> Already a member? Member login
                 </a>
@@ -419,7 +419,7 @@ export function Landing() {
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-[1120px] flex-col gap-2 px-5 py-6 text-[12.5px] text-faint sm:flex-row sm:items-center sm:justify-between sm:px-8">
+        <div className="page-container flex flex-col gap-2 py-6 text-[12.5px] text-faint sm:flex-row sm:items-center sm:justify-between">
           <p>
             © {year} Adventur Next ·{' '}
             <a href={`mailto:${GROUP.contact.email}`} className="font-medium text-accent hover:underline">
@@ -427,7 +427,7 @@ export function Landing() {
               {GROUP.contact.email}
             </a>
           </p>
-          <p className="flex items-center gap-3">
+          <p className="flex items-center gap-4">
             <a href={LOGIN_HREF} className="font-medium text-muted hover:text-fg hover:underline">
               Member login
             </a>

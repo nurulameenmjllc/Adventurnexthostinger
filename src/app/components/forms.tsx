@@ -165,7 +165,7 @@ function TerrainField({
         <button
           type="button"
           onClick={() => setOpen((prev) => !prev)}
-          className="flex w-full items-center justify-between rounded-control border border-line bg-surface px-3 py-2 text-left text-[13px] text-fg"
+          className="flex w-full items-center justify-between rounded-control border border-line bg-surface px-4 py-2 text-left text-[13px] text-fg"
         >
           <span>{value.length ? `${value.length} selected` : 'Select terrain…'}</span>
           <span className="text-muted">{open ? '▲' : '▼'}</span>
@@ -192,9 +192,9 @@ function TerrainField({
         )}
       </div>
       {value.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-2">
           {value.map((tag) => (
-            <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 text-[12px] text-fg">
+            <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-1 text-[12px] text-fg">
               {tag}
               <button type="button" onClick={() => onChange(value.filter((item) => item !== tag))} aria-label={`Remove ${tag}`} className="text-muted hover:text-danger">
                 ×
@@ -419,11 +419,11 @@ export function TrailForm({
         <Field label="Trail name" error={errors.name}>
           <FieldInput required name="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Franconia Ridge Loop" />
         </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <RegionField value={form.region} onChange={(region) => setForm({ ...form, region })} regions={library?.regions ?? []} />
           <CountryField value={form.country} onChange={(country) => setForm({ ...form, country })} />
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Field label="Distance (km)" error={errors.distanceKm}>
             <FieldInput type="number" min={0} step="any" required name="distanceKm" value={form.distanceKm} onChange={(e) => setForm({ ...form, distanceKm: e.target.value })} />
           </Field>
@@ -437,7 +437,7 @@ export function TrailForm({
             <FieldInput type="number" min={0} step="any" name="hours" value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} />
           </Field>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Field label="Difficulty">
             <FieldSelect value={form.difficulty} onChange={(e) => setForm({ ...form, difficulty: e.target.value as Difficulty })}>
               {DIFFICULTIES.map((d) => (
@@ -532,7 +532,7 @@ export function TrailForm({
                 setPhotoFile(e.target.files?.[0] ?? null)
                 setRemovePhoto(false)
               }}
-              className="block w-full text-[12.5px] text-muted file:mr-3 file:rounded-control file:border-0 file:bg-surface-2 file:px-3 file:py-2 file:text-[12.5px] file:font-semibold file:text-fg"
+              className="block w-full text-[12.5px] text-muted file:mr-4 file:rounded-control file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-[12.5px] file:font-semibold file:text-fg"
             />
             {initial?.photoUrl && (
               <button
@@ -1142,7 +1142,7 @@ export function TripForm({
                   aria-pressed={active}
                   onClick={() => setForm({ ...form, category: category.key })}
                   className={cx(
-                    'flex items-center gap-1.5 rounded-control border px-3 py-2 text-left text-[13px] font-medium transition-colors',
+                    'flex items-center gap-2 rounded-control border px-4 py-2 text-left text-[13px] font-medium transition-colors',
                     active ? 'border-pine bg-pine font-semibold text-white' : 'border-line bg-surface text-muted hover:text-fg',
                   )}
                 >
@@ -1171,7 +1171,7 @@ export function TripForm({
           />
     )}
         {form.trailId === NEW_TRAIL && canCreateTrail && (
-          <div className="mt-2 grid gap-3 rounded-control border border-line bg-surface-2/60 p-3">
+          <div className="mt-2 grid gap-4 rounded-control border border-line bg-surface-2/60 p-4">
             <p className="text-[12px] text-muted">
               {form.category === 'social'
                 ? 'First time at this place? Name it here and it is added to the map library for everyone, together with this event.'
@@ -1188,7 +1188,7 @@ export function TripForm({
               />
             </Field>
             {form.category !== 'social' && (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <RegionField
                   value={newTrail.region}
                   onChange={(region) => setNewTrail({ ...newTrail, region })}
@@ -1213,7 +1213,7 @@ export function TripForm({
           </div>
         )}
         {form.trailId === NEW_TRAIL && canCreateTrail && form.category !== 'social' && (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-4">
             <Field label="Distance (km)" error={errors.newTrailDistance}>
               <FieldInput
                 required
@@ -1258,7 +1258,7 @@ export function TripForm({
             placeholder="Sunrise on the ridge"
           />
         </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={form.category === 'social' ? 'Event starts' : 'Hike starts'}
             hint="Date DD/MM/YYYY · Time HH:MM (24-hour)."
@@ -1284,7 +1284,7 @@ export function TripForm({
             />
           </Field>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Time zone" hint="The clock the start and end times are in.">
             <FieldSelect value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })}>
               {[...new Set([form.timezone, ...FAVOURITE_ZONES])].map((zone) => (
@@ -1304,7 +1304,7 @@ export function TripForm({
             </FieldSelect>
           </Field>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={form.category === 'social' ? 'Maximum attendees' : 'Maximum hikers'}
             hint="Leave blank for no limit. Includes you. People already going keep their spot."
@@ -1325,7 +1325,7 @@ export function TripForm({
           </Field>
         </div>
         {/* Host and Hike Lead selection */}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Host" hint="The hiker hosting this hike.">
             <FieldSelect value={form.hostSub} onChange={(e) => setForm({ ...form, hostSub: e.target.value })}>
               <option value="">Creator (default)</option>
@@ -1355,7 +1355,7 @@ export function TripForm({
                 aria-pressed={form.adminAttending === 'yes'}
                 onClick={() => { setForm({ ...form, adminAttending: 'yes' }); setErrors((e) => ({ ...e, adminAttending: undefined })) }}
                 className={cx(
-                  'flex items-center gap-1.5 rounded-control border px-3 py-2 text-left text-[13px] font-medium transition-colors',
+                  'flex items-center gap-2 rounded-control border px-4 py-2 text-left text-[13px] font-medium transition-colors',
                   form.adminAttending === 'yes' ? 'border-pine bg-pine font-semibold text-white' : 'border-line bg-surface text-muted hover:text-fg',
                 )}
               >
@@ -1369,7 +1369,7 @@ export function TripForm({
                 aria-pressed={form.adminAttending === 'no'}
                 onClick={() => { setForm({ ...form, adminAttending: 'no' }); setErrors((e) => ({ ...e, adminAttending: undefined })) }}
                 className={cx(
-                  'flex items-center gap-1.5 rounded-control border px-3 py-2 text-left text-[13px] font-medium transition-colors',
+                  'flex items-center gap-2 rounded-control border px-4 py-2 text-left text-[13px] font-medium transition-colors',
                   form.adminAttending === 'no' ? 'border-pine bg-pine font-semibold text-white' : 'border-line bg-surface text-muted hover:text-fg',
                 )}
               >
@@ -1444,7 +1444,7 @@ export function TripForm({
             </FieldSelect>
           </Field>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Minimum age (optional)" hint="Leave blank for no minimum." error={errors.minAge}>
             <FieldInput
               type="number"
@@ -1527,14 +1527,14 @@ export function TripForm({
             </Button>
           </div>
           {whatsappSetupOpen && (
-            <div className="mt-3">
+            <div className="mt-4">
               <WhatsAppGroupPreview info={whatsappInfo} />
             </div>
           )}
         </div>
         {!initial && (
-          <div className="rounded-control border border-line bg-surface-2/60 p-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-control border border-line bg-surface-2/60 p-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Event type">
                 <FieldSelect
                   value={form.repeat}
@@ -1596,7 +1596,7 @@ export function TripForm({
             hint="Optional. The flyer shown on the page and when it is shared. For a recurring series it is added to the first event. Images up to 12 MB."
             error={posterError ?? undefined}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-4">
               {posterPreview ? (
                 <img
                   src={posterPreview}
@@ -1626,7 +1626,7 @@ export function TripForm({
                     </Button>
                   )}
                 </div>
-                {poster && <p className="mt-1.5 truncate text-[11.5px] text-faint">{poster.name}</p>}
+                {poster && <p className="mt-2 truncate text-[11.5px] text-faint">{poster.name}</p>}
               </div>
             </div>
           </Field>

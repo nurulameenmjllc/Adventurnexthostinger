@@ -158,7 +158,7 @@ export function NotificationBell({ admin = false }: { admin?: boolean }) {
 
       {open && createPortal(
         <div ref={menuRef} className="fixed right-0 top-4 left-1/2 -translate-x-1/2 max-h-[calc(100vh-4rem)] overflow-y-auto rounded-card border border-line bg-bg shadow-dialog z-50 w-[min(22rem,calc(100vw-1.5rem))]">
-          <div className="flex items-center justify-between border-b border-line px-3 py-2">
+          <div className="flex items-center justify-between border-b border-line px-4 py-2">
             <span className="text-[13px] font-semibold">
               {admin ? 'Requests & Notifications' : 'Notifications'}
             </span>
@@ -174,7 +174,7 @@ export function NotificationBell({ admin = false }: { admin?: boolean }) {
 
           {pendingItems.length > 0 && (
             <div className="border-b border-line">
-              <p className="px-3 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-warning">
+              <p className="px-4 pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-warning">
                 Pending requests ({pendingItems.length})
               </p>
               <ul className="mt-1 divide-y divide-line/50">
@@ -183,13 +183,13 @@ export function NotificationBell({ admin = false }: { admin?: boolean }) {
                     <Link
                       to={`/admin?tab=requests&request=${encodeURIComponent(item.key)}`}
                       onClick={() => setOpen(false)}
-                      className="block px-3 py-2.5 transition-colors hover:bg-raised/40"
+                      className="block px-4 py-2 transition-colors hover:bg-raised/40"
                     >
                       <div className="flex items-start gap-2">
                         <span className="mt-1 size-2 shrink-0 rounded-full bg-warning" />
                         <div className="min-w-0 flex-1">
                           <p className="text-[12.5px] font-medium leading-snug">{item.typeLabel}</p>
-                          <p className="mt-0.5 truncate text-[12px] text-muted">
+                          <p className="mt-1 truncate text-[12px] text-muted">
                             {item.member?.name ?? 'Unknown member'} · {item.record.title}
                           </p>
                           <p className="mt-1 text-[11px] text-faint">{formatDateTimeDMY(item.submittedAt)}</p>
@@ -203,7 +203,7 @@ export function NotificationBell({ admin = false }: { admin?: boolean }) {
                 <Link
                   to="/admin?tab=requests&status=pending"
                   onClick={() => setOpen(false)}
-                  className="block border-t border-line/50 px-3 py-2 text-[12px] font-medium text-pine hover:underline"
+                  className="block border-t border-line/50 px-4 py-2 text-[12px] font-medium text-pine hover:underline"
                 >
                   View all {pendingItems.length} pending requests →
                 </Link>
@@ -212,11 +212,11 @@ export function NotificationBell({ admin = false }: { admin?: boolean }) {
           )}
 
           <div>
-            <p className="px-3 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">
+            <p className="px-4 pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">
               {admin ? 'Notification history' : 'Notifications'}
             </p>
             {items.length === 0 ? (
-              <div className="px-3 py-5 text-center text-[12.5px] text-muted">
+              <div className="px-4 py-6 text-center text-[12.5px] text-muted">
                 {pendingItems.length > 0 ? 'No other notifications yet.' : 'No notifications yet.'}
               </div>
             ) : (
@@ -226,7 +226,7 @@ export function NotificationBell({ admin = false }: { admin?: boolean }) {
                     <Link
                       to={item.link || (item.source === 'admin' ? '/admin?tab=requests' : '/schedule')}
                       onClick={() => void handleNotificationClick(item)}
-                      className="block px-3 py-2.5 transition-colors hover:bg-raised/40"
+                      className="block px-4 py-2 transition-colors hover:bg-raised/40"
                     >
                       <div className="flex items-start gap-2">
                         <span
@@ -238,13 +238,13 @@ export function NotificationBell({ admin = false }: { admin?: boolean }) {
                         <div className="min-w-0 flex-1">
                           <p className="text-[12.5px] font-medium leading-snug">{item.title}</p>
                           {item.body && (
-                            <p className="mt-0.5 text-[12px] text-muted leading-snug">{item.body}</p>
+                            <p className="mt-1 text-[12px] text-muted leading-snug">{item.body}</p>
                           )}
-                          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-faint">
+                          <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-faint">
                             {item.requestStatus && (
                               <span
                                 className={cx(
-                                  'rounded-[5px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
+                                  'rounded-[5px] px-2 py-1 text-[10px] font-semibold uppercase tracking-wide',
                                   item.requestStatus === 'approved'
                                     ? 'bg-accent-soft text-accent'
                                     : item.requestStatus === 'rejected'
@@ -270,7 +270,7 @@ export function NotificationBell({ admin = false }: { admin?: boolean }) {
               <button
                 type="button"
                 onClick={() => void handleMarkAllRead()}
-                className="block w-full border-t border-line px-3 py-2 text-left text-[12px] font-medium text-pine hover:underline"
+                className="block w-full border-t border-line px-4 py-2 text-left text-[12px] font-medium text-pine hover:underline"
               >
                 Mark all as read
               </button>
@@ -279,7 +279,7 @@ export function NotificationBell({ admin = false }: { admin?: boolean }) {
               <Link
                 to="/admin?tab=requests"
                 onClick={() => setOpen(false)}
-                className="block border-t border-line px-3 py-2 text-[12px] font-medium text-pine hover:underline"
+                className="block border-t border-line px-4 py-2 text-[12px] font-medium text-pine hover:underline"
               >
                 Open Requests &amp; Notifications →
               </Link>

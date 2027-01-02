@@ -11,7 +11,7 @@ const fileSize = (bytes: number) => {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-card border border-line bg-surface p-3.5 shadow-card">
+    <div className="rounded-card border border-line bg-surface p-4 shadow-card">
       <p className="display text-[20px] font-semibold leading-none tabular-nums">{value}</p>
       <p className="mt-1 text-[11px] uppercase tracking-[0.08em] text-faint">{label}</p>
     </div>
@@ -26,7 +26,7 @@ export function AdminStoragePanel() {
   const stats = useStorageStats(true)
 
   return (
-    <section className="mt-7">
+    <section className="mt-8">
       <h2 className="type-card">Image storage and optimisation</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
         Totals for every image the records point at. Images without an optimisation record are waiting for the
@@ -34,18 +34,18 @@ export function AdminStoragePanel() {
       </p>
 
       {stats.isLoading ? (
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
           {Array.from({ length: 7 }).map((_, index) => (
             <Skeleton key={index} className="h-[76px] rounded-card" />
           ))}
         </div>
       ) : stats.error ? (
-        <p className="mt-3 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+        <p className="mt-4 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
           Could not load storage statistics. Reload to try again.
         </p>
       ) : stats.data ? (
         <>
-          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
             <Metric label="Total images" value={String(stats.data.totalImages)} />
             <Metric label="Original size" value={fileSize(stats.data.totalOriginalBytes)} />
             <Metric label="Optimised size" value={fileSize(stats.data.totalOptimizedBytes)} />
@@ -55,7 +55,7 @@ export function AdminStoragePanel() {
             <Metric label="Failed jobs" value={String(stats.data.failedJobs)} />
           </div>
 
-          <h3 className="type-eyebrow mt-5 text-faint">
+          <h3 className="type-eyebrow mt-6 text-faint">
             Largest unoptimised images
           </h3>
           {stats.data.largeUnoptimizedImages.length === 0 ? (
@@ -65,7 +65,7 @@ export function AdminStoragePanel() {
           ) : (
             <ul className="mt-2 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {stats.data.largeUnoptimizedImages.map((image) => (
-                <li key={image.key} className="flex items-center gap-3 px-3.5 py-2.5">
+                <li key={image.key} className="flex items-center gap-4 px-4 py-2">
                   <span className="grid size-8 shrink-0 place-items-center rounded-tile bg-surface-2 text-muted">
                     {image.kind === 'Avatar' ? (
                       <ImageIcon className="size-4" aria-hidden />

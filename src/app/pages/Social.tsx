@@ -128,7 +128,7 @@ function PostDialog({ post, onClose }: { post: SocialPost | null; onClose: () =>
           href={post.permalink}
           target="_blank"
           rel="noreferrer noopener"
-          className="inline-flex h-9 items-center gap-1.5 rounded-control bg-pine px-3.5 text-[13px] font-medium text-white"
+          className="inline-flex h-9 items-center gap-2 rounded-control bg-pine px-4 text-[13px] font-medium text-white"
         >
           Open on {post.platform === 'youtube' ? 'YouTube' : 'Instagram'} <ArrowUpRight className="size-4" />
         </a>
@@ -165,7 +165,7 @@ function PostDialog({ post, onClose }: { post: SocialPost | null; onClose: () =>
           </div>
         )}
       </div>
-      {post.caption && <p className="mt-3 whitespace-pre-line text-[13.5px] leading-relaxed text-muted">{post.caption}</p>}
+      {post.caption && <p className="mt-4 whitespace-pre-line text-[13.5px] leading-relaxed text-muted">{post.caption}</p>}
     </Dialog>
   )
 }
@@ -208,14 +208,14 @@ function PostCard({
           </span>
         )}
       </button>
-      <div className="space-y-2 p-3.5">
+      <div className="space-y-2 p-4">
         {post.caption && <p className="line-clamp-3 text-[13px] leading-relaxed text-muted">{excerpt(post.caption, 150)}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11.5px] text-faint">{socialDate(post.postedAt)}</span>
           <Badge tone="neutral">{SOCIAL_CATEGORIES.find((entry) => entry.key === post.category)?.label ?? 'Hiking'}</Badge>
         </div>
         {admin && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
             <button
               type="button"
               onClick={() => onCurate({ pinned: !post.pinned })}
@@ -241,7 +241,7 @@ function PostCard({
               aria-label="Category"
               value={post.category}
               onChange={(event) => onCurate({ category: event.target.value })}
-              className="h-7 rounded-[8px] border border-line bg-surface px-1.5 text-[11.5px] text-muted"
+              className="h-7 rounded-[8px] border border-line bg-surface px-2 text-[11.5px] text-muted"
             >
               {SOCIAL_CATEGORIES.map((category) => (
                 <option key={category.key} value={category.key}>
@@ -283,13 +283,13 @@ function AdminPanel({
   ]
 
   return (
-    <Card className="p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <Card className="p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="type-card flex items-center gap-2">
             <Settings2 className="size-4 text-accent" /> Social connections
           </h2>
-          <p className="mt-0.5 text-[12.5px] text-muted">Only admins see this panel. Visitors see the published posts and links.</p>
+          <p className="mt-1 text-[12.5px] text-muted">Only admins see this panel. Visitors see the published posts and links.</p>
         </div>
         <Button
           size="sm"
@@ -313,11 +313,11 @@ function AdminPanel({
         </Button>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-control border border-line bg-surface-2/60 p-3">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-control border border-line bg-surface-2/60 p-4">
           <p className="text-[12px] font-semibold uppercase tracking-wide text-faint">Instagram</p>
           {onStatus?.configured.instagram ? (
-            <p className="mt-1 inline-flex items-center gap-1.5 text-[13px] text-accent">
+            <p className="mt-1 inline-flex items-center gap-2 text-[13px] text-accent">
               <Check className="size-4" /> Connected
             </p>
           ) : (
@@ -332,10 +332,10 @@ function AdminPanel({
             <p className="mt-1 text-[12px] text-danger">{onStatus.platforms.find((platform) => platform.key === 'instagram')?.lastError}</p>
           )}
         </div>
-        <div className="rounded-control border border-line bg-surface-2/60 p-3">
+        <div className="rounded-control border border-line bg-surface-2/60 p-4">
           <p className="text-[12px] font-semibold uppercase tracking-wide text-faint">YouTube</p>
           {onStatus?.configured.youtube ? (
-            <p className="mt-1 inline-flex items-center gap-1.5 text-[13px] text-accent">
+            <p className="mt-1 inline-flex items-center gap-2 text-[13px] text-accent">
               <Check className="size-4" /> Connected
             </p>
           ) : (
@@ -345,7 +345,7 @@ function AdminPanel({
         </div>
       </div>
 
-      <details className="mt-3 rounded-control border border-line bg-surface-2/40 p-3">
+      <details className="mt-4 rounded-control border border-line bg-surface-2/40 p-4">
         <summary className="cursor-pointer text-[13px] font-medium">How to connect Instagram (one-time setup)</summary>
         <ol className="mt-2 grid gap-2 text-[12.5px] leading-relaxed text-muted">
           <li>
@@ -368,19 +368,19 @@ function AdminPanel({
 
       <div className="mt-4">
         <p className="text-[13px] font-semibold">Links & handles</p>
-        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        <div className="mt-2 grid gap-4 sm:grid-cols-2">
           {fields.map((field) => (
             <Field key={field.key} label={field.label}>
               <input
                 value={value(field.key)}
                 onChange={set(field.key)}
                 placeholder={field.placeholder}
-                className="h-9 w-full rounded-control border border-line bg-surface px-2.5 text-[13px]"
+                className="h-9 w-full rounded-control border border-line bg-surface px-2 text-[13px]"
               />
             </Field>
           ))}
         </div>
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-4 flex items-center gap-2">
           <Button
             size="sm"
             variant="primary"
@@ -451,16 +451,16 @@ export function Social() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1120px] px-4 pb-14 sm:px-6">
+    <div className="page-container w-full pb-14">
       {/* Hero */}
-      <section className="relative mt-4 overflow-hidden rounded-[22px] bg-pine px-5 py-10 text-white sm:px-10 sm:py-14">
+      <section className="relative mt-4 overflow-hidden rounded-[22px] bg-pine px-6 py-10 text-white sm:px-10 sm:py-14">
         <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-accent/25 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-28 left-1/3 size-72 rounded-full bg-warning/20 blur-3xl" />
         <div className="relative max-w-[680px]">
           <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-white/70">{site.tagline || 'LIVE . LOVE . HIKE'}</p>
           <h1 className="mt-2 text-[30px] font-semibold leading-tight sm:text-[42px]">{site.socialTitle || 'Social media & updates'}</h1>
-          <p className="mt-3 max-w-[560px] text-[14px] leading-relaxed text-white/85 sm:text-[15px]">{site.socialIntro}</p>
-          <div className="mt-6 flex flex-wrap items-center gap-2.5">
+          <p className="mt-4 max-w-[560px] text-[14px] leading-relaxed text-white/85 sm:text-[15px]">{site.socialIntro}</p>
+          <div className="mt-6 flex flex-wrap items-center gap-2">
             {links.instagram.url && (
               <a
                 href={links.instagram.url}
@@ -483,7 +483,7 @@ export function Social() {
 
       {/* Accounts */}
       <section className="mt-6">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {SOCIAL_PLATFORMS.map((entry) => {
             const Icon = PLATFORM_ICON[entry.key]
             const link = links[entry.key]
@@ -502,8 +502,8 @@ export function Social() {
                     <ExternalLink className="size-3.5 text-faint" />
                   ) : null}
                 </span>
-                <span className="mt-3 block text-[13.5px] font-semibold">{entry.label}</span>
-                <span className="mt-0.5 block truncate text-[12px] text-muted">{link.handle || (link.url ? 'Visit profile' : 'Link not added yet')}</span>
+                <span className="mt-4 block text-[13.5px] font-semibold">{entry.label}</span>
+                <span className="mt-1 block truncate text-[12px] text-muted">{link.handle || (link.url ? 'Visit profile' : 'Link not added yet')}</span>
               </>
             )
             return link.url ? (
@@ -512,12 +512,12 @@ export function Social() {
                 href={link.url}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="rounded-card border border-line bg-surface p-3.5 shadow-card transition-transform hover:-translate-y-0.5"
+                className="rounded-card border border-line bg-surface p-4 shadow-card transition-transform hover:-translate-y-0.5"
               >
                 {body}
               </a>
             ) : (
-              <div key={entry.key} className="rounded-card border border-dashed border-line bg-surface/60 p-3.5">
+              <div key={entry.key} className="rounded-card border border-dashed border-line bg-surface/60 p-4">
                 {body}
               </div>
             )
@@ -537,9 +537,9 @@ export function Social() {
           )}
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-semibold">@{profile.username || 'adventurnext'}</p>
-            {profile.biography && <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted">{profile.biography}</p>}
+            {profile.biography && <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted">{profile.biography}</p>}
           </div>
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-6">
             {profile.followersCount !== null && (
               <div className="text-center">
                 <p className="text-[16px] font-semibold leading-none">{count(profile.followersCount)}</p>
@@ -558,10 +558,10 @@ export function Social() {
 
       {/* Gallery */}
       <section className="mt-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="type-card">Latest from the club</h2>
-            <p className="mt-0.5 text-[12.5px] text-muted">
+            <p className="mt-1 text-[12.5px] text-muted">
               Posts, reels and videos as they are published. Reels play in Instagram's own player.
             </p>
           </div>
@@ -574,7 +574,7 @@ export function Social() {
           <button
             type="button"
             onClick={() => setCategory('')}
-            className={`inline-flex h-8 items-center rounded-control px-3 text-[12.5px] font-medium transition-colors ${
+            className={`inline-flex h-8 items-center rounded-control px-4 text-[12.5px] font-medium transition-colors ${
               category === '' ? 'bg-pine text-white' : 'bg-surface-2 text-muted hover:text-fg'
             }`}
           >
@@ -586,7 +586,7 @@ export function Social() {
               type="button"
               disabled={entry.count === 0}
               onClick={() => setCategory(entry.key)}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-control px-3 text-[12.5px] font-medium transition-colors disabled:opacity-40 ${
+              className={`inline-flex h-8 items-center gap-2 rounded-control px-4 text-[12.5px] font-medium transition-colors disabled:opacity-40 ${
                 category === entry.key ? 'bg-pine text-white' : 'bg-surface-2 text-muted hover:text-fg'
               }`}
             >
@@ -598,7 +598,7 @@ export function Social() {
           <button
             type="button"
             onClick={() => setPlatform('')}
-            className={`inline-flex h-8 items-center rounded-control px-3 text-[12.5px] font-medium ${
+            className={`inline-flex h-8 items-center rounded-control px-4 text-[12.5px] font-medium ${
               platform === '' ? 'bg-pine text-white' : 'bg-surface-2 text-muted hover:text-fg'
             }`}
           >
@@ -609,7 +609,7 @@ export function Social() {
               key={entry.key}
               type="button"
               onClick={() => setPlatform(entry.key)}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-control px-3 text-[12.5px] font-medium ${
+              className={`inline-flex h-8 items-center gap-2 rounded-control px-4 text-[12.5px] font-medium ${
                 platform === entry.key ? 'bg-pine text-white' : 'bg-surface-2 text-muted hover:text-fg'
               }`}
             >
@@ -622,7 +622,7 @@ export function Social() {
           ))}
         </div>
 
-        <div className="mt-5">
+        <div className="mt-6">
           {feed.isLoading ? (
             <div className="columns-1 gap-4 sm:columns-2 xl:columns-3">
               {[0, 1, 2, 3, 4, 5].map((index) => (
@@ -656,7 +656,7 @@ export function Social() {
                     href={links.instagram.url}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-control bg-pine px-3.5 text-[13px] font-medium text-white"
+                    className="inline-flex h-9 items-center gap-2 rounded-control bg-pine px-4 text-[13px] font-medium text-white"
                   >
                     <Camera className="size-4" /> Open Instagram
                   </a>
@@ -683,8 +683,8 @@ export function Social() {
       </section>
 
       {/* Community updates */}
-      <section className="mt-12 grid gap-5 lg:grid-cols-[1.15fr_1fr]">
-        <Card className="p-4 sm:p-5">
+      <section className="mt-12 grid gap-6 lg:grid-cols-[1.15fr_1fr]">
+        <Card className="p-4 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="type-card">Upcoming hikes</h2>
             <Link to="/schedule" className="text-[12.5px] font-medium text-accent hover:underline">
@@ -692,20 +692,20 @@ export function Social() {
             </Link>
           </div>
           {upcomingTrips.length === 0 ? (
-            <p className="mt-3 text-[13px] text-muted">No hikes are on the calendar right now. The next one appears here as soon as it is planned.</p>
+            <p className="mt-4 text-[13px] text-muted">No hikes are on the calendar right now. The next one appears here as soon as it is planned.</p>
           ) : (
-            <ul className="mt-3 divide-y divide-line">
+            <ul className="mt-4 divide-y divide-line">
               {upcomingTrips.map((trip) => (
-                <li key={trip.id} className="py-3 first:pt-0 last:pb-0">
-                  <Link to={`/schedule/${trip.id}`} className="group flex items-start justify-between gap-3">
+                <li key={trip.id} className="py-4 first:pt-0 last:pb-0">
+                  <Link to={`/schedule/${trip.id}`} className="group flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <p className="truncate text-[13.5px] font-medium group-hover:underline">{trip.title}</p>
-                      <p className="mt-0.5 text-[12px] text-muted">
+                      <p className="mt-1 text-[12px] text-muted">
                         {socialDate(trip.meetAt)}
                         {trip.trail ? ` · ${trip.trail.name}` : ''}
                       </p>
                     </div>
-                    <ArrowUpRight className="mt-0.5 size-4 shrink-0 text-faint transition-colors group-hover:text-accent" />
+                    <ArrowUpRight className="mt-1 size-4 shrink-0 text-faint transition-colors group-hover:text-accent" />
                   </Link>
                 </li>
               ))}
@@ -713,7 +713,7 @@ export function Social() {
           )}
         </Card>
 
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="type-card">Recent photographs</h2>
             <Link to="/gallery" className="text-[12.5px] font-medium text-accent hover:underline">
@@ -721,9 +721,9 @@ export function Social() {
             </Link>
           </div>
           {(gallery.data?.items ?? []).length === 0 ? (
-            <p className="mt-3 text-[13px] text-muted">Photos from the club's hikes will appear here.</p>
+            <p className="mt-4 text-[13px] text-muted">Photos from the club's hikes will appear here.</p>
           ) : (
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-4 grid grid-cols-3 gap-2">
               {(gallery.data?.items ?? []).slice(0, 6).map((photo) => (
                 <Link key={photo.id} to="/gallery" className="group overflow-hidden rounded-[10px]">
                   <img

@@ -98,7 +98,7 @@ export function JuniorApprove() {
               ? 'This Junior Hiker registration was rejected. They cannot join hikes. If this was a mistake, contact ADVENTUR NEXT to start again.'
               : 'Consent was withdrawn. The Junior Hiker is no longer eligible for future hikes until valid consent is signed again.'}
         </p>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="mt-6 flex flex-wrap gap-2">
           <a href="/signin" className="inline-flex h-10 items-center rounded-control bg-pine px-4 text-[13px] font-medium text-white">
             Sign in
           </a>
@@ -129,18 +129,18 @@ export function JuniorApprove() {
   const canSign = guardianName.trim() && relationship.trim() && signature.trim() && confirmed && !act.isPending
 
   return (
-    <div className="mx-auto max-w-[760px] px-5 pb-24 pt-6 sm:px-8 sm:pt-10">
-      <div className="rounded-card border border-line bg-surface p-5 sm:p-7">
+    <div className="page-container page-container-narrow pb-24 pt-6 sm:pt-10">
+      <div className="rounded-card border border-line bg-surface p-6 sm:p-8">
         <BrandLockup markSize={44} className="w-[180px] items-start text-left" />
-        <h1 className="mt-5 text-[20px] font-semibold leading-snug">{JUNIOR_CONSENT_TITLE}</h1>
+        <h1 className="mt-6 text-[20px] font-semibold leading-snug">{JUNIOR_CONSENT_TITLE}</h1>
         <p className="mt-1 text-[12px] text-muted">
           Version {documentVersion} · Link expires {expiresLabel}
         </p>
-        <p className="mt-3 rounded-tile border-l-2 border-warning bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-fg">
+        <p className="mt-4 rounded-tile border-l-2 border-warning bg-warning-soft px-4 py-2 text-[12px] leading-relaxed text-fg">
           {JUNIOR_CONSENT_REVIEW_NOTE}
         </p>
 
-        <div className="mt-5 rounded-tile border border-line bg-surface-2/50 p-4 text-[13px] leading-relaxed">
+        <div className="mt-6 rounded-tile border border-line bg-surface-2/50 p-4 text-[13px] leading-relaxed">
           <p>
             <span className="font-semibold">Junior Hiker:</span> {hiker.name} (legal name {hiker.legalName})
             {hiker.age !== null ? `, age ${hiker.age}` : ''}{hiker.dateOfBirth ? `, date of birth ${hiker.dateOfBirth}` : ''}
@@ -175,7 +175,7 @@ export function JuniorApprove() {
           }}
         >
           <h2 className="type-card">Sign the consent</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Your full legal name *">
               <Input value={guardianName} maxLength={120} placeholder={guardian.name ?? 'Full legal name'} onChange={(e) => setGuardianName(e.target.value)} />
             </Field>
@@ -192,8 +192,8 @@ export function JuniorApprove() {
           <Field label="Electronic signature — type your full legal name *" hint="This is recorded with the date, time and document version.">
             <Input value={signature} maxLength={120} placeholder="Type your full legal name" onChange={(e) => setSignature(e.target.value)} />
           </Field>
-          <label className="flex items-start gap-2.5 text-[13px] leading-relaxed">
-            <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-pine" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+          <label className="flex items-start gap-2 text-[13px] leading-relaxed">
+            <input type="checkbox" className="mt-1 size-4 shrink-0 accent-pine" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
             <span>{JUNIOR_CONSENT_CONFIRMATION}</span>
           </label>
           {error && <p className="text-[13px] text-danger">{error}</p>}
@@ -236,9 +236,9 @@ export function JuniorApprove() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto max-w-[560px] px-5 pb-24 pt-10 sm:px-8">
-      <div className="rounded-card border border-line bg-surface p-6 sm:p-7">
-        <BrandLockup markSize={44} className="mb-5 w-[180px] items-start text-left" />
+    <div className="mx-auto max-w-[560px] px-6 pb-24 pt-10 sm:px-8">
+      <div className="rounded-card border border-line bg-surface p-6 sm:p-8">
+        <BrandLockup markSize={44} className="mb-6 w-[180px] items-start text-left" />
         {children}
       </div>
     </div>

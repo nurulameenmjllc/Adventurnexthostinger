@@ -42,7 +42,7 @@ function statusChip(status: string) {
           ? 'bg-surface-2 text-muted'
           : 'bg-surface-2 text-muted'
   return (
-    <span className={cx('inline-flex rounded-[6px] px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide', cls)}>
+    <span className={cx('inline-flex rounded-[6px] px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wide', cls)}>
       {status}
     </span>
   )
@@ -272,21 +272,21 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
         </Button>
         <Link
           to={item.record.link}
-          className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-[12.5px] font-medium text-fg hover:bg-raised/40"
+          className="inline-flex h-9 items-center gap-2 rounded-control border border-line bg-surface px-4 text-[12.5px] font-medium text-fg hover:bg-raised/40"
         >
           <ExternalLink className="size-3.5" /> Open {item.record.kind === 'hike' ? 'hike' : 'story'}
         </Link>
         {item.member?.sub && (
           <Link
             to={`/hikers/${encodeURIComponent(item.member.sub)}`}
-            className="inline-flex h-9 items-center gap-1.5 rounded-control px-2.5 text-[12.5px] font-medium text-muted hover:text-fg"
+            className="inline-flex h-9 items-center gap-2 rounded-control px-2 text-[12.5px] font-medium text-muted hover:text-fg"
           >
             <User className="size-3.5" /> Member profile
           </Link>
         )}
       </div>
       {item.canRevoke && changeKey === item.key && (
-        <div className="mt-3 grid gap-2 rounded-tile border border-line bg-surface p-3">
+        <div className="mt-4 grid gap-2 rounded-tile border border-line bg-surface p-4">
           <p className="text-[12px] leading-relaxed text-muted">
             Revoke the approval to remove the admin-verified attendance, or correct the attendance mark. A reason is
             required and is saved in the audit log.
@@ -294,7 +294,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
           <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">
             Action
             <Select
-              className="mt-1.5 h-9 w-full"
+              className="mt-2 h-9 w-full"
               value={changeOutcome}
               onChange={(event) =>
                 setChangeOutcome(event.target.value as 'revoke' | 'present' | 'late' | 'not_arrived' | 'withdrawn')
@@ -311,7 +311,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
           <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">
             Reason
             <Input
-              className="mt-1.5 h-9 w-full"
+              className="mt-2 h-9 w-full"
               value={changeReason}
               maxLength={500}
               placeholder="Reason for the audit log and the member"
@@ -344,14 +344,14 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
         </div>
       )}
       {item.type === 'attendance_verification' && item.canReject && rejectKey === item.key && (
-        <div className="mt-3 grid gap-2 rounded-tile border border-line bg-surface p-3">
+        <div className="mt-4 grid gap-2 rounded-tile border border-line bg-surface p-4">
           <p className="text-[12px] leading-relaxed text-muted">
             Reject this attendance request. The reason is optional and is shown to the member.
           </p>
           <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">
             Reason (optional)
             <Input
-              className="mt-1.5 h-9 w-full"
+              className="mt-2 h-9 w-full"
               value={rejectReason}
               maxLength={500}
               placeholder="Optional reason shown to the member"
@@ -409,11 +409,11 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
               <span className="text-faint"> · Membership number not set</span>
             )}
           </p>
-          <p className="mt-0.5 text-[12.5px] text-muted">
+          <p className="mt-1 text-[12.5px] text-muted">
             {item.record.title}
             {item.record.subtitle ? ` · ${item.record.subtitle}` : ''}
           </p>
-          <p className="mt-0.5 text-[11.5px] text-faint">
+          <p className="mt-1 text-[11.5px] text-faint">
             Submitted {when(item.submittedAt)}
             {item.reviewedAt ? ` · Reviewed ${when(item.reviewedAt)}` : ''}
             {item.reviewedBy ? ` by ${item.reviewedBy}` : ''}
@@ -428,7 +428,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
     if (selectedItem) {
       return (
         <section id="request-details" className="mt-6 scroll-mt-4">
-          <Card className="p-4 sm:p-5">
+          <Card className="p-4 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="type-card flex flex-wrap items-center gap-2">
@@ -447,15 +447,15 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
                 Close
               </Button>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-tile border border-line bg-surface p-3">
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-tile border border-line bg-surface p-4">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">Member</p>
                 <p className="mt-1 text-[13.5px] font-medium">{selectedItem.member?.name ?? 'Unknown member'}</p>
-                <p className="mt-0.5 text-[12.5px] text-muted">
+                <p className="mt-1 text-[12.5px] text-muted">
                   Membership number: {selectedItem.member?.membershipNumber ?? 'Not set'}
                 </p>
                 {selectedItem.member?.email && (
-                  <p className="mt-0.5 break-all text-[12.5px] text-muted">{selectedItem.member.email}</p>
+                  <p className="mt-1 break-all text-[12.5px] text-muted">{selectedItem.member.email}</p>
                 )}
                 {selectedItem.member?.sub && (
                   <Link
@@ -466,48 +466,48 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
                   </Link>
                 )}
               </div>
-              <div className="rounded-tile border border-line bg-surface p-3">
+              <div className="rounded-tile border border-line bg-surface p-4">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">Related record</p>
                 <p className="mt-1 text-[13.5px] font-medium">{selectedItem.record.title}</p>
                 {selectedItem.record.subtitle && (
-                  <p className="mt-0.5 text-[12.5px] text-muted">{selectedItem.record.subtitle}</p>
+                  <p className="mt-1 text-[12.5px] text-muted">{selectedItem.record.subtitle}</p>
                 )}
                 {selectedItem.record.date != null && (
-                  <p className="mt-0.5 text-[12.5px] text-muted">Hike date: {when(selectedItem.record.date)}</p>
+                  <p className="mt-1 text-[12.5px] text-muted">Hike date: {when(selectedItem.record.date)}</p>
                 )}
                 <Link to={selectedItem.record.link} className="mt-2 inline-flex text-[12.5px] font-medium text-pine hover:underline">
                   Open {selectedItem.record.kind === 'hike' ? 'hike' : 'story'} →
                 </Link>
               </div>
             </div>
-            <dl className="mt-4 grid gap-2 rounded-tile border border-line p-3 sm:grid-cols-2">
+            <dl className="mt-4 grid gap-2 rounded-tile border border-line p-4 sm:grid-cols-2">
               <div>
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">Submitted</dt>
-                <dd className="mt-0.5 text-[12.5px]">{when(selectedItem.submittedAt)}</dd>
+                <dd className="mt-1 text-[12.5px]">{when(selectedItem.submittedAt)}</dd>
               </div>
               <div>
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">Current status</dt>
-                <dd className="mt-0.5 text-[12.5px]">{selectedItem.statusLabel}</dd>
+                <dd className="mt-1 text-[12.5px]">{selectedItem.statusLabel}</dd>
               </div>
               <div>
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">Reviewed</dt>
-                <dd className="mt-0.5 text-[12.5px]">
+                <dd className="mt-1 text-[12.5px]">
                   {selectedItem.reviewedAt ? when(selectedItem.reviewedAt) : 'Not reviewed yet'}
                 </dd>
               </div>
               <div>
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">Reviewed by</dt>
-                <dd className="mt-0.5 break-all text-[12.5px]">{selectedItem.reviewedBy ?? '—'}</dd>
+                <dd className="mt-1 break-all text-[12.5px]">{selectedItem.reviewedBy ?? '—'}</dd>
               </div>
               {selectedItem.details.map((d) => (
                 <div key={d.label}>
                   <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">{d.label}</dt>
-                  <dd className="mt-0.5 break-words text-[12.5px]">{d.value}</dd>
+                  <dd className="mt-1 break-words text-[12.5px]">{d.value}</dd>
                 </div>
               ))}
             </dl>
             {linkedNotification && (
-              <p className="mt-3 text-[12px] text-muted">
+              <p className="mt-4 text-[12px] text-muted">
                 Linked notification status: <span className="font-medium">{linkedNotification.requestStatus ?? 'pending'}</span>
               </p>
             )}
@@ -519,7 +519,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
     if (selectedNotification) {
       return (
         <section id="request-details" className="mt-6 scroll-mt-4">
-          <Card className="p-4 sm:p-5">
+          <Card className="p-4 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <h2 className="type-card">Notification details</h2>
               <Button
@@ -540,7 +540,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
               {selectedNotification.resolvedAt ? ` · Resolved ${when(selectedNotification.resolvedAt)}` : ''}
             </p>
             {selectedNotification.link && (
-              <Link to={selectedNotification.link} className="mt-3 inline-flex text-[12.5px] font-medium text-pine hover:underline">
+              <Link to={selectedNotification.link} className="mt-4 inline-flex text-[12.5px] font-medium text-pine hover:underline">
                 Open related record →
               </Link>
             )}
@@ -554,19 +554,19 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
   const renderNotification = (n: AdminNotificationItem) => {
     const resolved = n.resolvedAt != null || n.requestStatus === 'resolved'
     return (
-      <Card key={n.id} className="p-3.5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <Card key={n.id} className="p-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2 text-[13px] font-medium">
               <span>{n.title}</span>
               {n.requestStatus && statusChip(n.requestStatus)}
               {!n.readAt && !n.requestStatus && (
-                <span className="rounded-[5px] bg-pine/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-pine">
+                <span className="rounded-[5px] bg-pine/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-pine">
                   New
                 </span>
               )}
             </p>
-            {n.body && <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">{n.body}</p>}
+            {n.body && <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{n.body}</p>}
             <p className="mt-1 text-[11px] text-faint">
               {when(n.createdAt)}
               {n.resolvedAt ? ` · Resolved ${when(n.resolvedAt)}` : ''}
@@ -576,13 +576,13 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
                 <button
                   type="button"
                   onClick={() => viewDetails(`${n.requestType}:${n.requestId}`)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line bg-surface px-2.5 text-[12px] font-medium hover:bg-raised/40"
+                  className="inline-flex h-8 items-center gap-2 rounded-control border border-line bg-surface px-2 text-[12px] font-medium hover:bg-raised/40"
                 >
                   <Eye className="size-3.5" /> View request
                 </button>
               )}
               {n.link && (
-                <Link to={n.link} className="inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[12px] font-medium text-pine hover:underline">
+                <Link to={n.link} className="inline-flex h-8 items-center gap-2 rounded-control px-2 text-[12px] font-medium text-pine hover:underline">
                   <ExternalLink className="size-3.5" /> Open
                 </Link>
               )}
@@ -605,7 +605,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
   }
 
   return (
-    <div className={embedded ? '' : 'mx-auto max-w-[1000px] px-5 py-6 sm:px-8 sm:py-8'}>
+    <div className={embedded ? '' : 'mx-auto max-w-[1000px] px-6 py-6 sm:px-8 sm:py-8'}>
       {!embedded && (
         <PageHeader
           title="Requests & Notifications"
@@ -614,42 +614,42 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
       )}
 
       {isLoading ? (
-        <div className="mt-5 grid gap-3">
+        <div className="mt-6 grid gap-4">
           <Skeleton className="h-24 rounded-card" />
           <Skeleton className="h-32 rounded-card" />
           <Skeleton className="h-32 rounded-card" />
         </div>
       ) : error ? (
-        <p className="mt-5 rounded-card border border-danger/30 bg-danger-soft p-4 text-[13px] text-danger">
+        <p className="mt-6 rounded-card border border-danger/30 bg-danger-soft p-4 text-[13px] text-danger">
           {error instanceof Error ? error.message : 'Could not load requests and notifications.'}
         </p>
       ) : (
         <>
-          <section className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-5" aria-label="Request summary">
-            <div className="rounded-card border border-warning/40 bg-warning-soft p-3.5">
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-warning">
+          <section className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="Request summary">
+            <div className="rounded-card border border-warning/40 bg-warning-soft p-4">
+              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-warning">
                 <Clock className="size-3.5" /> Pending
               </p>
               <p className="display mt-1 text-[24px] font-semibold leading-none tabular-nums">{counts?.pending ?? 0}</p>
             </div>
             {(['approved', 'rejected', 'resolved'] as const).map((key) => (
-              <div key={key} className="rounded-card border border-line bg-surface p-3.5">
+              <div key={key} className="rounded-card border border-line bg-surface p-4">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">{key}</p>
                 <p className="display mt-1 text-[24px] font-semibold leading-none tabular-nums">{counts?.[key] ?? 0}</p>
               </div>
             ))}
-            <div className="rounded-card border border-line bg-surface p-3.5">
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">
+            <div className="rounded-card border border-line bg-surface p-4">
+              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">
                 <Bell className="size-3.5" /> Notifications
               </p>
               <p className="display mt-1 text-[24px] font-semibold leading-none tabular-nums">{notifications.length}</p>
             </div>
           </section>
 
-          <section className="mt-4 flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-3.5">
+          <section className="mt-4 flex flex-wrap items-end gap-4 rounded-card border border-line bg-surface p-4">
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">Status</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {STATUS_FILTERS.map((filter) => (
                   <button
                     key={filter.key}
@@ -657,7 +657,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
                     aria-pressed={statusFilter === filter.key}
                     onClick={() => updateFilter('status', filter.key)}
                     className={cx(
-                      'inline-flex h-8 items-center rounded-control border px-2.5 text-[12px] font-medium transition-colors',
+                      'inline-flex h-8 items-center rounded-control border px-2 text-[12px] font-medium transition-colors',
                       statusFilter === filter.key
                         ? 'border-pine bg-pine text-white'
                         : 'border-line bg-surface text-muted hover:text-fg',
@@ -671,7 +671,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
             <label className="w-full sm:w-56">
               <span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">Request type</span>
               <Select
-                className="mt-1.5 h-9 w-full"
+                className="mt-2 h-9 w-full"
                 value={typeFilter}
                 onChange={(event) => updateFilter('type', event.target.value)}
                 aria-label="Filter by request type"
@@ -696,7 +696,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
               <span className="text-[12px] text-muted">{pendingItems.length} waiting for a decision</span>
             </div>
             {pendingItems.length === 0 ? (
-              <p className="mt-3 rounded-card border border-line bg-surface p-4 text-[13px] text-muted">
+              <p className="mt-4 rounded-card border border-line bg-surface p-4 text-[13px] text-muted">
                 {statusFilter === 'all' || statusFilter === 'pending'
                   ? typeFilter === 'all'
                     ? 'No pending requests. Everything is up to date.'
@@ -704,20 +704,20 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
                   : 'Choose All or Pending to see pending requests.'}
               </p>
             ) : (
-              <div className="mt-3 grid gap-3">{pendingItems.map(renderRequestCard)}</div>
+              <div className="mt-4 grid gap-4">{pendingItems.map(renderRequestCard)}</div>
             )}
           </section>
 
           {historyItems.length > 0 && (
-            <section className="mt-7" aria-labelledby="request-history-heading">
+            <section className="mt-8" aria-labelledby="request-history-heading">
               <h2 id="request-history-heading" className="text-[15px] font-semibold">
                 Request history
               </h2>
-              <div className="mt-3 grid gap-3">{historyItems.map(renderRequestCard)}</div>
+              <div className="mt-4 grid gap-4">{historyItems.map(renderRequestCard)}</div>
             </section>
           )}
 
-          <section className="mt-7" aria-labelledby="notifications-heading">
+          <section className="mt-8" aria-labelledby="notifications-heading">
             <h2 id="notifications-heading" className="flex items-center gap-2 text-[15px] font-semibold">
               <Bell className="size-4 text-pine" /> Notifications
             </h2>
@@ -726,11 +726,11 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
               notifications stay in this history.
             </p>
             {filteredNotifications.length === 0 ? (
-              <p className="mt-3 rounded-card border border-line bg-surface p-4 text-[13px] text-muted">
+              <p className="mt-4 rounded-card border border-line bg-surface p-4 text-[13px] text-muted">
                 No notifications match these filters.
               </p>
             ) : (
-              <div className="mt-3 grid gap-2.5">{filteredNotifications.map(renderNotification)}</div>
+              <div className="mt-4 grid gap-2">{filteredNotifications.map(renderNotification)}</div>
             )}
           </section>
         </>

@@ -58,14 +58,14 @@ export function AdminLogRepairPanel({
   })
 
   return (
-    <section id="hike-history-repair" className="mt-7 scroll-mt-4">
+    <section id="hike-history-repair" className="mt-8 scroll-mt-4">
       <h2 className="type-card">Hike history repair</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
         Relink a hand-logged hike to its library trail, or remove a stray entry such as a test row. Community totals and trail ascents
         agree only when every log points at a trail.
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <input
           value={repairTrailQuery}
           onChange={(event) => setRepairTrailQuery(event.target.value)}
@@ -92,7 +92,7 @@ export function AdminLogRepairPanel({
         Pick the library trail, then Relink the log that belongs to it.
       </p>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div>
           <label className="block text-[11.5px] font-medium uppercase tracking-[0.06em] text-faint">Hiker</label>
           <input
@@ -102,7 +102,7 @@ export function AdminLogRepairPanel({
               onSelect(null)
             }}
             placeholder="Search by name"
-            className="mt-1 h-9 w-full rounded-control border border-line-strong bg-surface px-3 text-[13.5px]"
+            className="mt-1 h-9 w-full rounded-control border border-line-strong bg-surface px-4 text-[13.5px]"
           />
           <ul className="mt-2 max-h-48 divide-y divide-line overflow-y-auto rounded-card border border-line bg-surface">
             {(repairHikers.data?.items ?? [])
@@ -114,7 +114,7 @@ export function AdminLogRepairPanel({
                     type="button"
                     onClick={() => onSelect({ sub: hiker.sub, name: hiker.name })}
                     className={
-                      'flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[12.5px] transition-colors ' +
+                      'flex w-full items-center justify-between gap-2 px-4 py-2 text-left text-[12.5px] transition-colors ' +
                       (repairSub === hiker.sub ? 'bg-accent-soft text-accent' : 'hover:bg-raised/40')
                     }
                   >
@@ -137,7 +137,7 @@ export function AdminLogRepairPanel({
           ) : (
             <ul className="mt-2 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {(repairLogs.data?.items ?? []).map((log) => (
-                <li key={log.id} className="p-3">
+                <li key={log.id} className="p-4">
                   <p className="text-[12.5px] font-medium">{log.trailName}</p>
                   <p className="text-[11.5px] text-muted">
                     {log.hikedOn} · {log.distanceKm} km · {log.trailId ? `trail ${log.trailId.slice(0, 8)}` : 'no trail link'}
@@ -169,12 +169,12 @@ export function AdminLogRepairPanel({
       </div>
 
       {repairRelink.error && (
-        <p className="mt-2 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+        <p className="mt-2 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
           {repairRelink.error instanceof Error ? repairRelink.error.message : 'The relink did not finish.'}
         </p>
       )}
       {repairDelete.error && (
-        <p className="mt-2 rounded-card border border-danger/30 bg-danger-soft p-3 text-[12.5px] text-danger">
+        <p className="mt-2 rounded-card border border-danger/30 bg-danger-soft p-4 text-[12.5px] text-danger">
           {repairDelete.error instanceof Error ? repairDelete.error.message : 'The delete did not finish.'}
         </p>
       )}

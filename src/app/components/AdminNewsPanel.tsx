@@ -55,17 +55,17 @@ function FilteredReview({ feedId }: { feedId: string }) {
   const filtered = useRssFeedFiltered(feedId)
 
   return (
-    <div className="w-full rounded-card border border-line bg-surface p-3">
+    <div className="w-full rounded-card border border-line bg-surface p-4">
       <p className="text-[12.5px] font-medium">Filtered by keywords</p>
-      <p className="mt-0.5 text-[11.5px] text-muted">
+      <p className="mt-1 text-[11.5px] text-muted">
         Headlines kept out of the sidebar, newest first. Edit the keywords above to let one back in.
       </p>
       {filtered.isLoading ? (
         <Skeleton className="mt-2 h-10" />
       ) : filtered.data && filtered.data.items.length > 0 ? (
-        <ul className="mt-2 space-y-1.5">
+        <ul className="mt-2 space-y-2">
           {filtered.data.items.map((item) => (
-            <li key={item.url} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[12px]">
+            <li key={item.url} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px]">
               <a
                 href={item.url}
                 target="_blank"
@@ -176,8 +176,8 @@ export function AdminNewsPanel() {
 
   return (
     <>
-      <section className="mt-7">
-        <h2 className="type-card flex items-center gap-1.5">
+      <section className="mt-8">
+        <h2 className="type-card flex items-center gap-2">
           <Rss className="size-4 text-accent" aria-hidden /> News feeds
         </h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -185,7 +185,7 @@ export function AdminNewsPanel() {
         </p>
 
         <form
-          className="mt-3 grid gap-2 sm:grid-cols-[1fr_170px_auto] sm:items-end"
+          className="mt-4 grid gap-2 sm:grid-cols-[1fr_170px_auto] sm:items-end"
           onSubmit={(event) => {
             event.preventDefault()
             if (feedUrl.trim()) addFeed.mutate({ url: feedUrl.trim(), category: feedCategory })
@@ -210,13 +210,13 @@ export function AdminNewsPanel() {
         {addFeed.error && <p className="mt-2 text-[12px] text-danger">{addFeed.error.message}</p>}
 
         {feeds.isLoading ? (
-          <div className="mt-3 space-y-2">
+          <div className="mt-4 space-y-2">
             {[0, 1].map((i) => (
               <Skeleton key={i} className="h-16" />
             ))}
           </div>
         ) : feeds.data && feeds.data.feeds.length > 0 ? (
-          <ul className="mt-3 divide-y divide-line rounded-card border border-line bg-surface">
+          <ul className="mt-4 divide-y divide-line rounded-card border border-line bg-surface">
             {feeds.data.feeds.map((feed) => {
               let host = feed.url
               try {
@@ -231,10 +231,10 @@ export function AdminNewsPanel() {
               const quiet = feed.isActive && isFeedQuiet(feed.lastNewAt)
               const ruleCount = feed.includeKeywords.length + feed.excludeKeywords.length
               return (
-                <li key={feed.id} className="flex flex-wrap items-center gap-2 p-3">
+                <li key={feed.id} className="flex flex-wrap items-center gap-2 p-4">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-medium">{host}</p>
-                    <p className="mt-0.5 text-[11.5px] text-muted">
+                    <p className="mt-1 text-[11.5px] text-muted">
                       {categoryLabel(feed.category)} · {feed.isActive ? 'Active' : 'Paused'} · {seenLabel(feed.lastSuccessAt ?? feed.lastFetchedAt)}
                       {feed.errorCount > 0 ? ` · ${feed.errorCount} error${feed.errorCount === 1 ? '' : 's'}` : ''}
                       {` · ${feedOffersLabel(feed.itemsOffered)}`}
@@ -299,7 +299,7 @@ export function AdminNewsPanel() {
                   </Button>
                   {editingFilters === feed.id && (
                     <form
-                      className="w-full rounded-card border border-line bg-surface p-3"
+                      className="w-full rounded-card border border-line bg-surface p-4"
                       onSubmit={(event) => {
                         event.preventDefault()
                         saveFilters.mutate({
@@ -309,7 +309,7 @@ export function AdminNewsPanel() {
                         })
                       }}
                     >
-                      <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div className="grid gap-2 sm:grid-cols-2">
                         <Field label="Only mention (optional)" hint="Comma-separated words. Empty keeps every headline the blocked words allow.">
                           <Input
                             value={filterDraft.include}
@@ -359,7 +359,7 @@ export function AdminNewsPanel() {
             })}
           </ul>
         ) : (
-          <p className="mt-3 rounded-card border border-line bg-surface p-3 text-[12.5px] text-muted">
+          <p className="mt-4 rounded-card border border-line bg-surface p-4 text-[12.5px] text-muted">
             No feeds yet. Add one above, then refresh it to fetch its articles.
           </p>
         )}
@@ -382,14 +382,14 @@ export function AdminNewsPanel() {
         {refreshFeed.error && <p className="mt-2 text-[12px] text-danger">{refreshFeed.error.message}</p>}
       </section>
 
-      <section className="mt-7">
+      <section className="mt-8">
         <h2 className="type-card">Manual news posts</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           A post you write yourself, shown beside the feed headlines. A featured post sits at the top of the sidebar.
         </p>
 
         <form
-          className="mt-3 grid gap-2.5 rounded-card border border-line bg-surface p-3 sm:grid-cols-2"
+          className="mt-4 grid gap-2 rounded-card border border-line bg-surface p-4 sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault()
             if (!post.title.trim()) return
@@ -445,18 +445,18 @@ export function AdminNewsPanel() {
         {createPost.error && <p className="mt-2 text-[12px] text-danger">{createPost.error.message}</p>}
 
         {manual.isLoading ? (
-          <div className="mt-3 space-y-2">
+          <div className="mt-4 space-y-2">
             {[0, 1].map((i) => (
               <Skeleton key={i} className="h-14" />
             ))}
           </div>
         ) : manual.data && manual.data.items.length > 0 ? (
-          <ul className="mt-3 divide-y divide-line rounded-card border border-line bg-surface">
+          <ul className="mt-4 divide-y divide-line rounded-card border border-line bg-surface">
             {manual.data.items.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center gap-2 p-3">
+              <li key={item.id} className="flex flex-wrap items-center gap-2 p-4">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-medium">{item.title}</p>
-                  <p className="mt-0.5 truncate text-[11.5px] text-muted">
+                  <p className="mt-1 truncate text-[11.5px] text-muted">
                     {categoryLabel(item.category)}
                     {item.sourceName ? ` · ${item.sourceName}` : ''}
                     {item.publishedAt
@@ -479,7 +479,7 @@ export function AdminNewsPanel() {
             ))}
           </ul>
         ) : (
-          <p className="mt-3 rounded-card border border-line bg-surface p-3 text-[12.5px] text-muted">No manual posts yet.</p>
+          <p className="mt-4 rounded-card border border-line bg-surface p-4 text-[12.5px] text-muted">No manual posts yet.</p>
         )}
       </section>
 

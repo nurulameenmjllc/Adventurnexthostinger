@@ -25,7 +25,7 @@ function SectionHead({ title, subtitle, to, link }: {
   link?: string
 }) {
   return (
-    <div className="mt-1.5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h2 className="type-section text-fg">
           {title}</h2>
@@ -51,7 +51,7 @@ export function TripStats() {
 
   if (!data || isLoading) {
     return (
-      <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+      <div className="page-container py-6 sm:py-8">
         <EmptyState
           icon={<svg viewBox="0 0 24 24" width="24" height="24" className="text-muted" aria-hidden>
             <path d="M19 13h-6v6h-2v-6H5v6H3v-6H1l8-8 8 8z" />
@@ -107,7 +107,7 @@ export function TripStats() {
   }
 
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-6 sm:px-8 sm:py-8">
+    <div className="page-container py-6 sm:py-8">
       <Eyebrow>Trip Statistics</Eyebrow>
 
       <SectionHead
@@ -118,7 +118,7 @@ export function TripStats() {
       />
 
       {/* Key stats summary grid */}
-      <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+      <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4">
         <Card className="p-4">
           <h3 className="type-eyebrow text-faint mb-2">Total Members</h3>
           <p className="text-[32px] font-semibold text-fg">{stats.members}</p>
@@ -142,7 +142,7 @@ export function TripStats() {
         </Card>
       </div>
 
-      <Card className="mt-5 p-4">
+      <Card className="mt-6 p-4">
         <h3 className="type-eyebrow text-faint mb-2">Social Events</h3>
         <p className="text-[24px] font-semibold text-pine">{stats.social}</p>
         <p className="text-[12px] text-muted">
@@ -151,9 +151,9 @@ export function TripStats() {
       </Card>
 
       {/* 6-month history table */}
-      <Card className="mt-5 p-4">
-        <h3 className="type-eyebrow text-faint mb-3">6-Month History</h3>
-        <table className="w-full rounded-card border border-line bg-surface p-3 text-[11px]">
+      <Card className="mt-6 p-4">
+        <h3 className="type-eyebrow text-faint mb-4">6-Month History</h3>
+        <table className="w-full rounded-card border border-line bg-surface p-4 text-[11px]">
           <thead>
             <tr className="border-b border-line bg-surface-2/50">
               <th className="text-left text-[10px] font-semibold uppercase tracking-[0.1em] text-faint">Month</th>
@@ -179,7 +179,7 @@ export function TripStats() {
 
       {/* Member profile link if signed in */}
       {me?.hiker.sub && (
-        <div className="mt-5 pt-4 border-t border-line text-center">
+        <div className="mt-6 pt-4 border-t border-line text-center">
           <Link
             to={`/hikers/${encodeURIComponent(me.hiker.sub)}`}
             className="inline-block text-[13px] font-medium text-accent underline"

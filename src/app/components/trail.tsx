@@ -30,7 +30,7 @@ export function DifficultyChip({ difficulty, className }: { difficulty: Difficul
   return (
     <span
       className={cx(
-        'inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[10.5px] font-bold uppercase tracking-[0.08em]',
+        'inline-flex h-6 items-center gap-2 rounded-full px-2 text-[10.5px] font-bold uppercase tracking-[0.08em]',
         difficultyStyle[difficulty],
         className,
       )}
@@ -75,7 +75,7 @@ export function Under18Chip({ policy, className, minAge, maxAge }: { policy?: Un
   return (
     <span
       className={cx(
-        'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[10.5px] font-bold uppercase tracking-[0.08em] ring-1 ring-inset',
+        'inline-flex h-6 shrink-0 items-center gap-2 rounded-full px-2 text-[10.5px] font-bold uppercase tracking-[0.08em] ring-1 ring-inset',
         label ? 'bg-pine/10 text-pine ring-pine/25' : 'bg-surface-2 text-muted ring-line',
         className,
       )}
@@ -195,7 +195,7 @@ export function DateBlock({ ts, past, className, timeZone, weekday }: { ts: numb
   if (!weekday) {
     return (
       <div className={cx('flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-[12px] border border-line bg-surface', className)}>
-        <span className={cx('metric w-full py-[3px] text-center text-[9px] font-bold tracking-[0.12em] text-white', past ? 'bg-faint' : 'bg-pine')}>
+        <span className={cx('metric w-full py-1 text-center text-[9px] font-bold tracking-[0.12em] text-white', past ? 'bg-faint' : 'bg-pine')}>
           {monthShortIn(ts, timeZone)}
         </span>
         <span className="metric py-1 text-[18px] font-semibold leading-none">{dayNumberIn(ts, timeZone)}</span>
@@ -217,7 +217,7 @@ export function DateBlock({ ts, past, className, timeZone, weekday }: { ts: numb
 
 export function Stars({ value, size = 13 }: { value: number; size?: number }) {
   return (
-    <span className="inline-flex items-center gap-[1px]" aria-label={`${value} out of 5`}>
+    <span className="inline-flex items-center gap-1" aria-label={`${value} out of 5`}>
       {[1, 2, 3, 4, 5].map((i) => (
         <Star key={i} size={size} className={i <= value ? 'fill-[#da6f4d] text-[#da6f4d]' : 'text-line-strong'} strokeWidth={1.6} />
       ))}
@@ -227,10 +227,10 @@ export function Stars({ value, size = 13 }: { value: number; size?: number }) {
 
 export function StatTile({ label, value, hint, className }: { label: string; value: ReactNode; hint?: string; className?: string }) {
   return (
-    <div className={cx('rounded-tile bg-surface-2 px-3.5 py-3', className)}>
+    <div className={cx('rounded-tile bg-surface-2 px-4 py-4', className)}>
       <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">{label}</p>
-      <p className="metric mt-1.5 text-[19px] font-semibold leading-none">{value}</p>
-      {hint && <p className="mt-1.5 text-[11.5px] text-muted">{hint}</p>}
+      <p className="metric mt-2 text-[19px] font-semibold leading-none">{value}</p>
+      {hint && <p className="mt-2 text-[11.5px] text-muted">{hint}</p>}
     </div>
   )
 }
@@ -247,22 +247,22 @@ export function TrailCard({ trail, to }: { trail: Trail; to?: string }) {
         ) : (
           <MountainScene hue={trail.hue} seed={trail.name} />
         )}
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2.5">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <DifficultyChip difficulty={trail.difficulty} className="bg-white/85 backdrop-blur-sm" />
             {/* Trails with a shared recording are worth opening: the route, climb
                 and GPX are already there. */}
             {trail.wikilocUrl && (
               <span
                 title="GPS track on Wikiloc"
-                className="inline-flex h-6 items-center gap-1 rounded-full bg-white/85 px-2.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-pine backdrop-blur-sm"
+                className="inline-flex h-6 items-center gap-1 rounded-full bg-white/85 px-2 text-[10.5px] font-bold uppercase tracking-[0.06em] text-pine backdrop-blur-sm"
               >
                 <Route className="size-3" aria-hidden /> GPS
               </span>
             )}
           </div>
           {trail.upcoming > 0 && (
-            <span className="inline-flex h-6 items-center gap-1 rounded-full bg-cta px-2.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-cta-ink shadow-sm">
+            <span className="inline-flex h-6 items-center gap-1 rounded-full bg-cta px-2 text-[10.5px] font-bold uppercase tracking-[0.06em] text-cta-ink shadow-sm">
               {trail.upcoming} scheduled
             </span>
           )}
@@ -270,7 +270,7 @@ export function TrailCard({ trail, to }: { trail: Trail; to?: string }) {
       </div>
       <div className="flex flex-1 flex-col p-4">
         <h3 className="type-card transition-colors group-hover:text-accent">{trail.name}</h3>
-        <p className="mt-0.5 flex items-center gap-1 text-[12.5px] text-muted">
+        <p className="mt-1 flex items-center gap-1 text-[12.5px] text-muted">
           <MapPin className="size-3.5 shrink-0" />
           <span className="truncate">{trail.region}</span>
         </p>
@@ -304,7 +304,7 @@ export function TrailCard({ trail, to }: { trail: Trail; to?: string }) {
           </div>
         )}
         {hasRoute(trail) ? (
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted">
             <span className="metric inline-flex items-center gap-1">
               <Route className="size-3.5 text-faint" /> {distanceLabel(trail.distanceKm)}
             </span>
@@ -316,17 +316,17 @@ export function TrailCard({ trail, to }: { trail: Trail; to?: string }) {
             </span>
           </div>
         ) : (
-          <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-muted">
+          <p className="mt-4 inline-flex items-center gap-2 text-[12px] text-muted">
             <CalendarDays className="size-3.5" /> {NO_ROUTE_LABEL}
           </p>
         )}
         {trail.creator && (
-          <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-muted">
+          <div className="mt-2 flex items-center gap-2 text-[11px] text-muted">
             <Avatar name={trail.creator.name} hue={trail.creator.hue} src={avatarUrl(trail.creator, 32) ?? trail.creator.picture} size={16} />
             <span className="truncate">{trail.creator.name}</span>
           </div>
         )}
-        <div className="metric mt-auto flex items-center justify-between border-t border-line pt-2.5 text-[10.5px] uppercase tracking-[0.06em] text-faint">
+        <div className="metric mt-auto flex items-center justify-between border-t border-line pt-2 text-[10.5px] uppercase tracking-[0.06em] text-faint">
           <span>
             {count(trail.ascents)} {trail.ascents === 1 ? 'ascent' : 'ascents'}
           </span>
@@ -341,7 +341,7 @@ export function TrailCard({ trail, to }: { trail: Trail; to?: string }) {
 
 export function TripTime({ ts }: { ts: number }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12.5px] text-muted">
+    <span className="inline-flex items-center gap-2 text-[12.5px] text-muted">
       <Clock className="size-3.5" /> {timeOfDay(ts)}
     </span>
   )

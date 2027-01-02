@@ -21,13 +21,13 @@ export function LogRow({
 }) {
   const avatarSrc = entry.hikerAvatarKey ? `/api/avatars/${encodeURIComponent(entry.hikerSub)}` : entry.hikerPicture
   return (
-    <li className={cx('flex gap-3 py-4', className)}>
+    <li className={cx('flex gap-4 py-4', className)}>
       {showHiker ? (
-        <Link to={`/hikers/${encodeURIComponent(entry.hikerSub)}`} className="mt-0.5 shrink-0">
+        <Link to={`/hikers/${encodeURIComponent(entry.hikerSub)}`} className="mt-1 shrink-0">
           <Avatar name={entry.hikerName} hue={entry.hikerHue} src={avatarSrc} size={32} />
         </Link>
       ) : (
-        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent">
+        <span className="mt-1 grid size-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent">
           <TrendingUp className="size-4" />
         </span>
       )}
@@ -51,7 +51,7 @@ export function LogRow({
                 <span className="font-medium">{entry.trailName}</span>
               )}
             </p>
-            <p className="mt-0.5 text-[12px] text-faint">
+            <p className="mt-1 text-[12px] text-faint">
               {hikedOnLabel(entry.hikedOn)}
               {entry.tripMeetAt ? (
                 <>
@@ -65,14 +65,14 @@ export function LogRow({
           </div>
           {actions}
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
           <span className="inline-flex items-center gap-1">
             <RouteIcon /> {km(entry.distanceKm)}
           </span>
           <span className="inline-flex items-center gap-1">
             <TrendingUp className="size-3.5" /> {metres(entry.elevationM)}
           </span>
-          {entry.difficulty && <span className="rounded-[6px] bg-surface-2 px-1.5 py-0.5 text-[10.5px] font-medium">{DIFFICULTY_LABEL[entry.difficulty]}</span>}
+          {entry.difficulty && <span className="rounded-[6px] bg-surface-2 px-2 py-1 text-[10.5px] font-medium">{DIFFICULTY_LABEL[entry.difficulty]}</span>}
           {entry.region && <span className="truncate">{entry.region}</span>}
           {entry.durationMin > 0 && (
             <span className="inline-flex items-center gap-1">

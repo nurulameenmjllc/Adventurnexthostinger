@@ -188,10 +188,10 @@ export function PublicPassport() {
         <div className="rounded-[22px] border border-[#1d3a2c] bg-[linear-gradient(150deg,#12372a,#0b2118_60%,#081a13)] p-8 text-center text-[#f6f1e4]">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.32em] text-[#c9b273]">ADVENTUR NEXT</p>
           <h1 className="mt-2 font-serif text-3xl">This passport link is not active</h1>
-          <p className="mx-auto mt-3 max-w-md text-[14px] leading-relaxed text-[#a8bdb0]">
+          <p className="mx-auto mt-4 max-w-md text-[14px] leading-relaxed text-[#a8bdb0]">
             The member may have switched sharing off, or this link is no longer valid. Ask them for a new link if you would like to see their passport.
           </p>
-          <p className="mt-5 text-[10.5px] font-semibold uppercase tracking-[0.3em] text-[#78907f]">{TAGLINE}</p>
+          <p className="mt-6 text-[10.5px] font-semibold uppercase tracking-[0.3em] text-[#78907f]">{TAGLINE}</p>
         </div>
       </main>
     )
@@ -211,18 +211,18 @@ export function PublicPassport() {
   ]
 
   return (
-    <main className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:py-10">
-      <section className="relative overflow-hidden rounded-[22px] border border-[#1d3a2c] bg-[radial-gradient(120%_120%_at_10%_-10%,#1b4a35_0%,#0f2a1e_45%,#081a13_100%)] p-5 text-[#f6f1e4] shadow-[0_24px_60px_-32px_rgba(8,26,19,0.9)] sm:p-8" aria-label={`${passport.name} Adventure Passport`}>
+    <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:py-10">
+      <section className="relative overflow-hidden rounded-[22px] border border-[#1d3a2c] bg-[radial-gradient(120%_120%_at_10%_-10%,#1b4a35_0%,#0f2a1e_45%,#081a13_100%)] p-6 text-[#f6f1e4] shadow-[0_24px_60px_-32px_rgba(8,26,19,0.9)] sm:p-8" aria-label={`${passport.name} Adventure Passport`}>
         <div className="pointer-events-none absolute -right-10 -top-10 size-56 rounded-full border border-[#d9c68d]/25" />
         <div className="pointer-events-none absolute -right-4 top-10 size-36 rounded-full border border-[#d9c68d]/15" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(0deg,rgba(8,26,19,0.9),transparent)]" />
         <div className="relative">
           <p className="text-center text-[10.5px] font-semibold uppercase tracking-[0.32em] text-[#c9b273]">ADVENTUR NEXT</p>
           <p className="mt-1 text-center text-[10.5px] font-semibold uppercase tracking-[0.34em] text-[#a8bdb0]">{TAGLINE}</p>
-          <h1 className="mt-3 text-center font-serif text-[28px] leading-tight sm:text-[36px]">Adventure Passport</h1>
+          <h1 className="mt-4 text-center font-serif text-[28px] leading-tight sm:text-[36px]">Adventure Passport</h1>
 
           <div className="mt-6 flex flex-col items-center gap-4 text-center">
-            <div className="rounded-full border-2 border-[#c9b273]/60 p-0.5">
+            <div className="rounded-full border-2 border-[#c9b273]/60 p-1">
               <Avatar name={passport.name} hue={140} src={passport.picture} size={96} />
             </div>
             <div>
@@ -233,16 +233,16 @@ export function PublicPassport() {
             </div>
           </div>
 
-          <dl className="mx-auto mt-6 grid max-w-xl grid-cols-2 gap-2.5 text-[13px] sm:grid-cols-4">
+          <dl className="mx-auto mt-6 grid max-w-xl grid-cols-2 gap-2 text-[13px] sm:grid-cols-4">
             {[
               ['Completed hikes', String(stats.hikes)],
               ['Distance', showDistance ? `${stats.distanceKm} km` : 'Not recorded'],
               ['Elevation', showElevation ? `${stats.elevationM} m` : 'Not recorded'],
               ['Badges earned', String(badges.length)],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-[10px] border border-[#d9c68d]/20 bg-[#0b2118]/60 px-3 py-2 text-center">
+              <div key={label} className="rounded-[10px] border border-[#d9c68d]/20 bg-[#0b2118]/60 px-4 py-2 text-center">
                 <dt className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#c9b273]">{label}</dt>
-                <dd className="mt-0.5 font-medium">{value}</dd>
+                <dd className="mt-1 font-medium">{value}</dd>
               </div>
             ))}
           </dl>
@@ -259,20 +259,20 @@ export function PublicPassport() {
         <h2 className="type-card flex items-center gap-2">
           <TrendingUp className="size-4 text-pine" /> Hike record
         </h2>
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {statCards.map((card) => (
-            <div key={card.label} className="rounded-[14px] border border-line bg-surface p-3.5">
-              <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-faint">{card.icon} {card.label}</p>
-              <p className="mt-1.5 text-[19px] font-semibold leading-tight">{card.value}</p>
+            <div key={card.label} className="rounded-[14px] border border-line bg-surface p-4">
+              <p className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-faint">{card.icon} {card.label}</p>
+              <p className="mt-2 text-[19px] font-semibold leading-tight">{card.value}</p>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[12px] leading-relaxed text-muted">
+        <p className="mt-4 text-[12px] leading-relaxed text-muted">
           Distance, elevation and hike counts come from verified completed hikes. A number the club never recorded shows as “Not recorded”.
         </p>
       </section>
 
-      <Card className="p-4 sm:p-5">
+      <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="type-card flex items-center gap-2">
             <Award className="size-4 text-pine" /> Badges earned
@@ -280,14 +280,14 @@ export function PublicPassport() {
           <p className="text-[12px] text-muted">{badges.length} badge{badges.length === 1 ? '' : 's'}</p>
         </div>
         {badges.length === 0 ? (
-          <p className="mt-3 text-[13px] text-muted">No badges on this passport yet.</p>
+          <p className="mt-4 text-[13px] text-muted">No badges on this passport yet.</p>
         ) : (
-          <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {badges.map((badge) => (
-              <li key={badge.key} className="relative overflow-hidden rounded-[14px] border border-[#d9c68d]/50 bg-[linear-gradient(160deg,#14352a,#0b2118)] p-3 text-[#f6f1e4]">
+              <li key={badge.key} className="relative overflow-hidden rounded-[14px] border border-[#d9c68d]/50 bg-[linear-gradient(160deg,#14352a,#0b2118)] p-4 text-[#f6f1e4]">
                 <Award className="size-5 text-[#c9b273]" />
-                <p className="mt-1.5 text-[12.5px] font-semibold leading-snug">{badge.label}</p>
-                <p className="mt-0.5 text-[10.5px] leading-snug text-[#a8bdb0]">{badge.earnedOn ? `Earned ${DATE(badge.earnedOn)}` : ''}</p>
+                <p className="mt-2 text-[12.5px] font-semibold leading-snug">{badge.label}</p>
+                <p className="mt-1 text-[10.5px] leading-snug text-[#a8bdb0]">{badge.earnedOn ? `Earned ${DATE(badge.earnedOn)}` : ''}</p>
               </li>
             ))}
           </ul>
@@ -295,13 +295,13 @@ export function PublicPassport() {
       </Card>
 
       {hikes.length > 0 && (
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-6">
           <h2 className="type-card flex items-center gap-2">
             <CalendarDays className="size-4 text-pine" /> Hike history
           </h2>
-          <ol className="mt-3 space-y-2.5">
+          <ol className="mt-4 space-y-2">
             {hikes.map((hike, index) => (
-              <li key={`${hike.date}-${hike.title}-${index}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-line pb-2.5 last:border-0 last:pb-0">
+              <li key={`${hike.date}-${hike.title}-${index}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-line pb-2 last:border-0 last:pb-0">
                 <span className="text-[13.5px] font-medium">{hike.title}</span>
                 <span className="flex items-center gap-1 text-[11.5px] text-muted"><Timer className="size-3" /> {DATE(hike.date)}</span>
                 <span className="text-[11.5px] text-muted">
@@ -317,7 +317,7 @@ export function PublicPassport() {
       <footer className="pb-2 text-center">
         <p className="text-[13px] text-muted">Shared with love by {passport.name} · ADVENTUR NEXT</p>
         <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.28em] text-faint">{TAGLINE}</p>
-        <p className="mx-auto mt-3 max-w-md text-[11.5px] leading-relaxed text-faint">
+        <p className="mx-auto mt-4 max-w-md text-[11.5px] leading-relaxed text-faint">
           This passport shows only what the member chose to share. Private details are never shown here.
         </p>
       </footer>

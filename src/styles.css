@@ -58,6 +58,22 @@
   --color-info: #3c7f94;
   --color-info-soft: #dfedf1;
 
+  /* 8-point spacing grid. Every layout gap, margin and padding uses a step
+     from this scale, or the 4px half-step inside small controls:
+       half = 4px (icon gaps and chip padding only)
+       8, 16, 24, 32, 40, 48, 64 px
+     In Tailwind utilities those steps are 1, 2, 4, 6, 8, 10, 12 and 16.
+     Odd steps like 3 (12px), 5 (20px), 7 (28px) and 9 (36px) are off the
+     grid and must not be added. */
+  --spacing-half: 0.25rem;
+  --spacing-grid-1: 0.5rem;
+  --spacing-grid-2: 1rem;
+  --spacing-grid-3: 1.5rem;
+  --spacing-grid-4: 2rem;
+  --spacing-grid-5: 2.5rem;
+  --spacing-grid-6: 3rem;
+  --spacing-grid-8: 4rem;
+
   --radius-control: 4px;
   --radius-card: 8px;
   --radius-dialog: 12px;
@@ -254,6 +270,26 @@
   .notification-bell-dropdown {
     width: 320px !important;
     max-width: calc(100vw - 2rem) !important;
+  }
+}
+
+/* Page frame shared by every screen: 16px side padding on a phone and 32px
+   from tablet up, with 24px / 32px top and bottom breathing room. Pages that
+   need a different vertical rhythm add py-*, pb-* or pt-* utilities. */
+@layer components {
+  .page-container {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 1120px;
+    padding: 24px 16px;
+  }
+  @media (min-width: 640px) {
+    .page-container {
+      padding: 32px;
+    }
+  }
+  .page-container-narrow {
+    max-width: 760px;
   }
 }
 

@@ -41,11 +41,11 @@ export function WhatsAppGroupPreview({ info }: { info: WhatsAppGroupInfo }) {
   }
 
   return (
-    <div className="grid gap-3 rounded-tile border border-[#25D366]/35 bg-[#25D366]/5 p-3">
+    <div className="grid gap-4 rounded-tile border border-[#25D366]/35 bg-[#25D366]/5 p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Suggested group name</p>
-          <p className="mt-0.5 break-words text-[13px] font-semibold">{groupName}</p>
+          <p className="mt-1 break-words text-[13px] font-semibold">{groupName}</p>
         </div>
         <Button type="button" size="sm" variant="secondary" onClick={() => void copy(groupName, 'Group name')}>
           <Copy className="size-3.5" /> Copy
@@ -58,7 +58,7 @@ export function WhatsAppGroupPreview({ info }: { info: WhatsAppGroupInfo }) {
             <Copy className="size-3.5" /> Copy
           </Button>
         </div>
-        <pre className="mt-1.5 max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded-tile border border-line bg-surface p-2.5 font-sans text-[12.5px] leading-relaxed text-fg">
+        <pre className="mt-2 max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded-tile border border-line bg-surface p-2 font-sans text-[12.5px] leading-relaxed text-fg">
           {message}
         </pre>
       </div>

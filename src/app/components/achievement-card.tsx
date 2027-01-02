@@ -28,7 +28,7 @@ export function AchievementCard({ achievement }: { achievement: AchievementCardD
           <Mountain className="size-8" />
         </div>
       )}
-      <div className="p-3">
+      <div className="p-4">
         <p className="truncate text-[13px] font-medium">{achievement.title}</p>
         {achievement.category && <p className="text-[11.5px] text-faint">{achievement.category}</p>}
       </div>
