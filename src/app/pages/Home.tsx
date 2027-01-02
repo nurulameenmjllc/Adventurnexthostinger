@@ -85,7 +85,7 @@ function SectionHead({ title, sub, to, link }: { title: string; sub?: string; to
   return (
     <div className="mt-1.5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 className="display text-[23px] font-semibold tracking-[-0.025em] text-fg sm:text-[26px]">{title}</h2>
+        <h2 className="type-section text-fg">{title}</h2>
         {sub && <p className="mt-1 max-w-[62ch] text-[13px] leading-relaxed text-muted">{sub}</p>}
       </div>
       {to && link && (
@@ -117,7 +117,7 @@ function PhotoMonthCard({ hidden }: { hidden: boolean }) {
           </div>
         )}
         <div className="flex flex-col justify-center gap-1.5 p-5 sm:p-6">
-          <h2 className="text-[18px] font-semibold leading-tight text-fg">
+          <h2 className="type-card text-fg">
             {card.winner ? card.winner.title : card.title}
           </h2>
           <p className="text-[13px] text-muted">
@@ -145,7 +145,7 @@ function HallOfFameCard({ hidden }: { hidden: boolean }) {
       <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="min-w-0">
           <p className="text-[10.5px] font-semibold tracking-[0.3em] text-[#d8b45a]">HALL OF FAME</p>
-          <h2 className="mt-1.5 text-[18px] font-semibold leading-tight">
+          <h2 className="type-card mt-1.5">
             {card ? `${card.memberName} · ${card.title}` : 'Century Hikers — 100 Hikes Club'}
           </h2>
           <p className="mt-1 text-[12.5px] text-[#cfc8b8]">
@@ -767,13 +767,13 @@ export function Home() {
         <div className="mx-auto max-w-[1120px] px-5 py-10 sm:px-8 sm:py-12">
           <div className="grid gap-8 border-b border-white/10 pb-8 md:grid-cols-[1.5fr_0.8fr_0.8fr]">
             <div>
-              <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">About Us</h3>
+              <h3 className="type-eyebrow text-white/45">About Us</h3>
               <p className="mt-3 max-w-[46ch] text-[13px] leading-relaxed text-white/65">
                 ADVENTUR NEXT is a free hiking community founded on 2 October 2019. What started as one man's passion has grown into one adventurous family, bringing people together to explore nature, discover new trails and create lasting memories.
               </p>
             </div>
             <div>
-              <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Upcoming Hikes</h3>
+              <h3 className="type-eyebrow text-white/45">Upcoming Hikes</h3>
               <ul className="mt-3 space-y-2.5">
                 <li>
                   <Link to="/schedule" className="text-[13px] text-white/70 transition-colors hover:text-white">
@@ -783,7 +783,7 @@ export function Home() {
               </ul>
             </div>
             <div>
-              <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Community</h3>
+              <h3 className="type-eyebrow text-white/45">Community</h3>
               <ul className="mt-3 space-y-2.5">
                 <li>
                   <Link to="/hall-of-fame" className="text-[13px] text-white/70 transition-colors hover:text-white">

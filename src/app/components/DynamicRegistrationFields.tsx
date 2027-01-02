@@ -385,7 +385,7 @@ export function DynamicRegistrationFields({ fields, values, onChange, renderCore
     <>
       {groups.map((group) => (
         <section key={group.section} className="mt-6 first:mt-0">
-          <h2 className="text-[14px] font-semibold">{group.section}</h2>
+          <h2 className="type-card">{group.section}</h2>
           <div className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2">
             {group.fields.map((field) => {
               const wide =

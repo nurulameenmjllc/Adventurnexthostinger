@@ -341,7 +341,7 @@ export function GearGuide() {
       {/* Categories */}
       <section className="mt-7">
         <div className="flex flex-wrap items-end gap-2">
-          <h2 className="display text-[19px] font-semibold tracking-[-0.01em]">Pack by category</h2>
+          <h2 className="type-section">Pack by category</h2>
           <span className="ml-auto rounded-[6px] bg-surface-2 px-2 py-1 text-[11.5px] font-medium text-muted">
             {CATEGORIES.length} categories
           </span>
@@ -389,7 +389,7 @@ export function GearGuide() {
 
       {/* UAE-specific gear notes */}
       <section className="mt-8 border-t border-line pt-6">
-        <h2 className="display text-[19px] font-semibold tracking-[-0.01em]">What the UAE changes</h2>
+        <h2 className="type-section">What the UAE changes</h2>
         <p className="mt-1 text-[12.5px] text-muted">
           Six differences between a European hiking kit list and one that works here.
         </p>
@@ -399,7 +399,7 @@ export function GearGuide() {
               <span className="grid size-9 place-items-center rounded-tile bg-pine/10 text-pine">
                 <Icon className="size-4" aria-hidden />
               </span>
-              <h3 className="mt-2.5 text-[13px] font-semibold">{title}</h3>
+              <h3 className="type-subheading mt-2.5">{title}</h3>
               <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{body}</p>
             </article>
           ))}
@@ -408,14 +408,14 @@ export function GearGuide() {
 
       {/* Buying guides */}
       <section className="mt-8 border-t border-line pt-6">
-        <h2 className="display flex items-center gap-2 text-[19px] font-semibold tracking-[-0.01em]">
+        <h2 className="type-section flex items-center gap-2">
           <Wallet className="size-5 text-warning" aria-hidden /> Buying well
         </h2>
         <p className="mt-1 text-[12.5px] text-muted">Three guides that answer most first-purchase questions.</p>
         <div className="mt-3 grid gap-2.5 lg:grid-cols-3">
           {GUIDES.map((guide) => (
             <article key={guide.title} className="rounded-card border border-line bg-surface p-4 shadow-card">
-              <h3 className="text-[13.5px] font-semibold">{guide.title}</h3>
+              <h3 className="type-subheading">{guide.title}</h3>
               <ul className="mt-2 grid gap-1.5">
                 {guide.points.map((point) => (
                   <li key={point} className="flex gap-2 text-[12.5px] leading-relaxed text-muted">
@@ -431,14 +431,14 @@ export function GearGuide() {
 
       {/* UAE gear shop */}
       <section className="mt-8 border-t border-line pt-6">
-        <h2 className="display text-[19px] font-semibold tracking-[-0.01em]">Gear for UAE hiking — what to buy and where</h2>
+        <h2 className="type-section">Gear for UAE hiking — what to buy and where</h2>
         <p className="mt-1 text-[12.5px] text-muted">
           {UAE_GEAR.length} essential items with honest picks and the cheapest places to buy them in the UAE.
         </p>
         <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {UAE_GEAR.map((item) => (
             <article key={item.name} className="rounded-card border border-line bg-surface p-4 shadow-card">
-              <h3 className="text-[13px] font-semibold">{item.name}</h3>
+              <h3 className="type-subheading">{item.name}</h3>
               <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">{item.detail}</p>
               <p className="mt-2 text-[11.5px] leading-relaxed text-faint">{item.where}</p>
             </article>
@@ -448,7 +448,7 @@ export function GearGuide() {
 
       {/* Photos */}
       <section className="mt-8 border-t border-line pt-6">
-        <h2 className="display text-[19px] font-semibold tracking-[-0.01em]">Kit in the field</h2>
+        <h2 className="type-section">Kit in the field</h2>
         <p className="mt-1 text-[12.5px] text-muted">What the gear actually looks like on a UAE trail.</p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {PHOTOS.map((src) => (

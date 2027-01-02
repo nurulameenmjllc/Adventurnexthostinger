@@ -83,7 +83,7 @@ export function TrailConditions({ tripId }: Props) {
 
   return (
     <div className="rounded-card border border-line bg-surface p-4">
-      <h3 className="text-[13px] font-semibold mb-3">Trail conditions</h3>
+      <h3 className="type-subheading mb-3">Trail conditions</h3>
 
       {loading ? (
         <p className="text-[12px] text-muted">Loading conditions…</p>

@@ -46,7 +46,7 @@ export function AdminReviewsPanel() {
   if (isError || !data) {
     return (
       <section className="mt-7 rounded-card border border-line bg-surface p-4 sm:p-5">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">Google reviews</h2>
+        <h2 className="type-eyebrow text-faint">Google reviews</h2>
         <p className="mt-2 text-[12.5px] text-muted">
           Diagnostics could not load{error instanceof Error ? `: ${error.message}` : '.'}
         </p>
@@ -90,7 +90,7 @@ export function AdminReviewsPanel() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Star className="size-4 text-[#d99a2b]" aria-hidden />
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">Google reviews</h2>
+          <h2 className="type-eyebrow text-faint">Google reviews</h2>
           <Status tone={tone}>{label}</Status>
         </div>
         <Button variant="secondary" onClick={() => sync.mutate()} loading={sync.isPending} disabled={!data.configured}>

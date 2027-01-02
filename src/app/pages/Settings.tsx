@@ -658,7 +658,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
     <>
       {me.user.isAdmin && (
         <section className="mt-7">
-          <h2 className="text-[14px] font-semibold">Site branding</h2>
+          <h2 className="type-card">Site branding</h2>
           <p className="mt-0.5 text-[12.5px] text-muted">
             Manage the logo and the homepage hero image (admin only).
           </p>
@@ -953,7 +953,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
 
       {me.user.isMasterAdmin && (
         <section className="mt-7 scroll-mt-4" id="logo-branding">
-          <h2 className="text-[14px] font-semibold">Logo &amp; Branding</h2>
+          <h2 className="type-card">Logo &amp; Branding</h2>
           <p className="mt-0.5 text-[12.5px] text-muted">
             Master admin only. Upload a logo, check the preview, then publish. The live logo does not change until you
             publish, and the logo it replaces is kept so you can restore it.
@@ -993,7 +993,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
 
       {(juniorMine.data?.self || (juniorMine.data?.children.length ?? 0) > 0) && (
         <section className="mt-7">
-          <h2 className="text-[14px] font-semibold">Junior Hiker consent</h2>
+          <h2 className="type-card">Junior Hiker consent</h2>
           <div className="mt-3 space-y-3 rounded-card border border-line p-4 sm:p-5">
             {juniorMine.data?.self && (
               <JuniorCard record={juniorMine.data.self} isSelf onWithdraw={(sub) => withdrawJunior.mutate(sub)} onResend={(sub) => resendJunior.mutate(sub)} busy={withdrawJunior.isPending || resendJunior.isPending} />
@@ -1010,7 +1010,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
       )}
 
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Profile</h2>
+        <h2 className="type-card">Profile</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -1170,7 +1170,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
           )}
           {customFieldsEnabled.length > 0 && (
             <div className="mt-4 border-t border-line pt-4">
-              <h3 className="text-[13px] font-semibold">Additional registration questions</h3>
+              <h3 className="type-subheading">Additional registration questions</h3>
               <div className="mt-3">
                 <DynamicRegistrationFields
                   fields={customFieldsEnabled}
@@ -1225,7 +1225,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
       </section>
 
       <section className="mt-7 scroll-mt-4" id="pre-hike-requirements">
-        <h2 className="text-[14px] font-semibold">Safety & emergency contacts</h2>
+        <h2 className="type-card">Safety & emergency contacts</h2>
         <p className="mt-0.5 text-[12.5px] text-muted">
           Everything a hike leader needs in an emergency, in one save. An emergency contact is required. Only you and the
           site admin can see these details.
@@ -1383,7 +1383,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
       </section>
 
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Member registration & safety</h2>
+        <h2 className="type-card">Member registration & safety</h2>
         <div className="mt-3 flex items-center gap-3 rounded-card border border-line p-4">
           <span className="min-w-0 flex-1">
             <span className="block text-[13.5px] font-medium">
@@ -1412,7 +1412,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
         {me.hiker.registrationComplete && me.hiker.undertakingVersion !== DISCLAIMER_VERSION && (
           <div className="mt-3 scroll-mt-4 rounded-card border border-line p-4" id="pre-hike-undertaking">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-[13.5px] font-medium">Participant undertaking</h3>
+              <h3 className="type-subheading">Participant undertaking</h3>
               <span className="text-[11.5px] text-faint">
                 Version {DISCLAIMER_VERSION} · {DISCLAIMER_SECTIONS.length} clauses
               </span>
@@ -1459,7 +1459,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
       </section>
 
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Account</h2>
+        <h2 className="type-card">Account</h2>
         <div className="mt-3 flex items-center gap-4 rounded-card border border-line p-4">
           <Avatar name={me.user.name ?? 'You'} hue={me.hiker.hue} src={me.user.picture} size={40} />
           <div className="min-w-0 flex-1">
@@ -1493,7 +1493,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
 
       {me.user.isAdmin && (
         <section className="mt-7">
-          <h2 className="text-[14px] font-semibold">Starter community</h2>
+          <h2 className="type-card">Starter community</h2>
           <div className="mt-3 divide-y divide-line rounded-card border border-line">
             <div className="flex items-center gap-3 p-4">
               <span className="min-w-0 flex-1">
@@ -1520,7 +1520,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
       )}
       {me.user.isAdmin && (
         <section className="mt-7">
-          <h2 className="text-[14px] font-semibold">Website &amp; Customisation</h2>
+          <h2 className="type-card">Website &amp; Customisation</h2>
           <p className="mt-0.5 text-[12.5px] text-muted">Edit the site name, homepage copy, contact details and menu — no code, no redeploy (admin only).</p>
           <Link
             to="/admin?tab=website"
@@ -1539,7 +1539,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
       )}
       {me.user.isMasterAdmin && (
         <section className="mt-7">
-          <h2 className="text-[14px] font-semibold">Demo content</h2>
+          <h2 className="type-card">Demo content</h2>
           <div className="mt-3 divide-y divide-line rounded-card border border-line">
             <div className="flex items-center gap-3 p-4">
               <span className="min-w-0 flex-1">
@@ -1558,7 +1558,7 @@ export function Settings({ onlyBranding = false }: { onlyBranding?: boolean } = 
       )}
       {me.user.isMasterAdmin && (
         <section className="mt-7">
-          <h2 className="text-[14px] font-semibold">Master Administration</h2>
+          <h2 className="type-card">Master Administration</h2>
           <p className="mt-0.5 text-[12.5px] text-muted">Platform-wide analytics and hiker/hike management.</p>
           <Link
             to="/admin"

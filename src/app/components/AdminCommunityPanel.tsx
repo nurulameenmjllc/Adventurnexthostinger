@@ -61,7 +61,7 @@ type PendingPost = { id: string; title: string; author_sub: string; category: st
 const when = (ms: number | null | undefined) => (ms ? `${relativeTime(ms)} · ${formatDateTimeDMY(ms)}` : '—')
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h3 className="text-[13px] font-semibold text-fg">{children}</h3>
+  return <h3 className="type-subheading text-fg">{children}</h3>
 }
 
 /**
@@ -115,7 +115,7 @@ export function AdminCommunityPanel() {
   if (isError || !data) {
     return (
       <section className="mt-7 rounded-card border border-line bg-surface p-4 sm:p-5" aria-label="Community Management">
-        <h2 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint"><ShieldCheck className="size-4" /> Community Management</h2>
+        <h2 className="type-eyebrow flex items-center gap-2 text-faint"><ShieldCheck className="size-4" /> Community Management</h2>
         <p className="mt-2 text-[12.5px] text-muted">Community data could not load{error instanceof Error ? `: ${error.message}` : '.'}</p>
       </section>
     )
@@ -130,7 +130,7 @@ export function AdminCommunityPanel() {
   return (
     <section className="mt-7 rounded-card border border-line bg-surface p-4 sm:p-5" aria-label="Community Management">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">
+        <h2 className="type-eyebrow flex items-center gap-2 text-faint">
           <ShieldCheck className="size-4" /> Community Management — Adventure Stories
         </h2>
         <Badge tone="neutral">{reports.length} open report{reports.length === 1 ? '' : 's'}</Badge>

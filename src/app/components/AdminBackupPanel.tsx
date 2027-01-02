@@ -58,7 +58,7 @@ export function AdminBackupPanel({ master }: { master: boolean }) {
 
   return (
     <section className="mt-7">
-      <h2 className="text-[14px] font-semibold">Records backup</h2>
+      <h2 className="type-card">Records backup</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
         Everything the community has — trails, hikes, RSVPs, hike history, hikers and site settings — exported as one JSON file in this site&rsquo;s
         file storage, with a copy of every photo, avatar and brand image beside it so a restore can put the files back. Run it before risky changes, and

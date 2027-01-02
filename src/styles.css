@@ -149,6 +149,7 @@
     color: var(--color-fg);
     font-family: var(--font-sans);
     font-size: 14px;
+    line-height: 1.55;
     letter-spacing: -0.006em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -170,8 +171,31 @@
     color: inherit;
   }
   :focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
-    outline-offset: 1px;
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  /* A heading with no utility class still ranks above the text around it. */
+  main h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  main h2 {
+    font-size: 1.05rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+  }
+  main h3 {
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  /* Anchor links below the sticky phone header land clear of it. */
+  [id] {
+    scroll-margin-top: 5rem;
   }
 
   /* Interaction layer.
@@ -248,6 +272,72 @@
   font-optical-sizing: auto;
   letter-spacing: 0.01em;
   text-transform: uppercase;
+}
+
+/* Visual hierarchy scale. Every page uses the same ranks, and each rank
+   grows with the screen width instead of jumping at breakpoints:
+
+     1. type-page       page title (also the PageHeader component)
+     2. type-section    page section heading, editorial display type
+     3. type-card       card and group heading
+     4. type-subheading heading inside a card block
+     5. type-eyebrow    small uppercase label above a section or list
+     6. type-lede       lead paragraph under a title
+     7. type-body       normal reading text
+     8. type-meta       captions, counts and helper lines
+   Colour is never set here, so a heading keeps the colour of its surface. */
+@utility type-page {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  text-transform: uppercase;
+  font-size: clamp(1.5rem, 1.28rem + 1.05vw, 2.125rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+@utility type-section {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  text-transform: uppercase;
+  font-size: clamp(1.25rem, 1.08rem + 0.8vw, 1.625rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+@utility type-card {
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+@utility type-subheading {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+}
+@utility type-eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+@utility type-lede {
+  font-size: 0.9rem;
+  line-height: 1.6;
+  letter-spacing: -0.003em;
+  text-wrap: pretty;
+}
+@utility type-body {
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+@utility type-meta {
+  font-size: 0.78rem;
+  line-height: 1.5;
 }
 
 /* Trail numbers read as instrument values: monospace, tabular, tight. */

@@ -92,7 +92,7 @@ export function Leadership() {
                   <div className="w-12 h-12 mx-auto mb-2 flex items-center justify-center rounded-full bg-pine/[0.1] text-pine">
                     <Command className="size-5" />
                   </div>
-                  <h3 className="text-sm font-medium text-fg mb-1">{LEVEL_LABEL[rank]}</h3>
+                  <h3 className="type-subheading text-fg mb-1">{LEVEL_LABEL[rank]}</h3>
                   <p className="text-[11px] text-muted line-clamp-2">
                     {LEVEL_DESCRIPTIONS[rank]}
                   </p>
@@ -121,7 +121,7 @@ export function Leadership() {
 
       {canPromote && (
         <form onSubmit={promote} className="mb-8 rounded-card bg-surface p-4 shadow-card">
-          <h2 className="mb-3 text-sm font-medium text-fg">Promote a hiker</h2>
+          <h2 className="type-card mb-3 text-fg">Promote a hiker</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Hiker">
               <Select value={hikerSub} onChange={(event) => setHikerSub(event.target.value)}>

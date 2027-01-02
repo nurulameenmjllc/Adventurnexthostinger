@@ -623,7 +623,7 @@ export function Schedule() {
         <div className="mt-4 space-y-5">
           {blocks.map((block) => (
               <section key={block.key}>
-                <h2 className="px-1 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-faint">{block.month}</h2>
+                <h2 className="type-eyebrow px-1 text-faint">{block.month}</h2>
                 <Card className="mt-2 overflow-hidden">
                   <ul className="divide-y divide-line">
                     {block.rows.map((entry) => {

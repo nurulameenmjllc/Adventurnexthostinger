@@ -24,13 +24,14 @@ type ButtonSize = 'md' | 'sm' | 'icon' | 'icon-sm'
 // Pressing snaps (75 ms) and releasing eases back (150 ms), so the button
 // acknowledges the click before the request even starts.
 const buttonBase =
-  'inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] active:duration-75 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0'
+  'inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] active:duration-75 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0'
 const buttonVariants: Record<ButtonVariant, string> = {
-  // Safety orange is reserved for the primary action on a screen.
-  primary: 'bg-cta text-cta-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_8px_18px_-12px_rgb(234_88_12/0.9)] hover:bg-cta-2',
-  secondary: 'border border-line-strong bg-secondary text-fg shadow-[0_1px_1px_rgb(20_20_24/0.04)] hover:bg-secondary-2',
-  ghost: 'text-muted hover:bg-surface-2 hover:text-fg',
-      danger: 'bg-danger text-danger-ink hover:opacity-90',
+  // Safety orange is reserved for the primary action on a screen, so it also
+  // carries the heaviest weight. Secondary and ghost stay quieter.
+  primary: 'bg-cta font-semibold text-cta-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_8px_18px_-12px_rgb(234_88_12/0.9)] hover:bg-cta-2',
+  secondary: 'border border-line-strong bg-secondary font-medium text-fg shadow-[0_1px_1px_rgb(20_20_24/0.04)] hover:bg-secondary-2',
+  ghost: 'font-medium text-muted hover:bg-surface-2 hover:text-fg',
+  danger: 'bg-danger font-semibold text-danger-ink hover:opacity-90',
 }
 const buttonSizes: Record<ButtonSize, string> = {
   md: 'h-9 px-3.5 text-[13.5px]',
@@ -77,7 +78,7 @@ export function ConsentLinkBox({ link, onClose }: { link: string; onClose: () =>
 }
 
 export const inputClass =
-  'h-9 w-full min-w-0 rounded-control border border-line-strong bg-surface px-3 text-[13.5px] text-fg placeholder:text-faint transition-[border-color,box-shadow] focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15 disabled:opacity-60'
+  'h-9 w-full min-w-0 rounded-control border border-line-strong bg-surface px-3 text-[14px] text-fg placeholder:text-faint transition-[border-color,box-shadow] focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15 disabled:opacity-60'
 
 // Inputs inside <Field> pick up the label's generated id, so clicking the label
 // focuses the right control.
@@ -136,7 +137,7 @@ export function Field({
     <label htmlFor={id} className={cx('flex min-w-0 flex-col gap-1.5', className)}>
       <span className="text-[13px] font-medium text-fg">{label}</span>
       <FieldIdContext.Provider value={id}>{children}</FieldIdContext.Provider>
-      {error ? <span className="text-[12px] text-danger">{error}</span> : hint && <span className="text-[12px] text-muted">{hint}</span>}
+      {error ? <span className="type-meta text-danger">{error}</span> : hint && <span className="type-meta text-muted">{hint}</span>}
     </label>
   )
 }
@@ -154,7 +155,7 @@ const toneClasses: Record<Tone, string> = {
 }
 export function Badge({ tone = 'neutral', className, children, dot }: { tone?: Tone; className?: string; children: ReactNode; dot?: boolean }) {
   return (
-    <span className={cx('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-medium', toneClasses[tone], className)}>
+    <span className={cx('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-semibold tracking-[0.01em]', toneClasses[tone], className)}>
       {dot && <span className="round size-1.5 bg-current" />}
       {children}
     </span>
@@ -247,8 +248,8 @@ export function EmptyState({ icon, title, description, action }: { icon?: ReactN
   return (
     <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
       {icon && <div className="mb-4 grid size-12 place-items-center rounded-card bg-surface-2 text-muted [&_svg]:size-5">{icon}</div>}
-      <p className="text-[15px] font-medium">{title}</p>
-      {description && <p className="mt-1 max-w-sm text-[13.5px] text-muted">{description}</p>}
+      <p className="type-card">{title}</p>
+      {description && <p className="type-lede mt-1.5 max-w-md text-muted">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   )
@@ -256,7 +257,7 @@ export function EmptyState({ icon, title, description, action }: { icon?: ReactN
 
 export function Card({ className, children, ...rest }: ComponentPropsWithoutRef<'section'>) {
   return (
-    <section className={cx('rounded-card bg-surface shadow-card', className)} {...rest}>
+    <section className={cx('rounded-card border border-line bg-surface shadow-card', className)} {...rest}>
       {children}
     </section>
   )
@@ -320,9 +321,9 @@ export function Dialog({
         style={{ maxWidth: width }}
       >
         <header className="flex items-start justify-between gap-4 px-6 pt-5">
-          <div>
-            <h2 className="text-[16px] font-semibold">{title}</h2>
-            {description && <p className="mt-1 text-[13px] text-muted">{description}</p>}
+          <div className="min-w-0">
+            <h2 className="type-card">{title}</h2>
+            {description && <p className="type-meta mt-1 text-muted">{description}</p>}
           </div>
           <Button data-close variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose} className="-mr-2 -mt-1">
             <X />
@@ -366,7 +367,7 @@ export function Drawer({
         style={{ maxWidth: width }}
       >
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-          <div className="min-w-0 flex-1">{header ?? <h2 className="truncate text-[15px] font-semibold">{title}</h2>}</div>
+          <div className="min-w-0 flex-1">{header ?? <h2 className="type-card truncate">{title}</h2>}</div>
           <Button data-close variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
             <X />
           </Button>
@@ -509,7 +510,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={t.id}
             role="status"
             className={cx(
-              'pointer-events-auto rounded-control px-4 py-2.5 text-[13.5px] font-medium shadow-pop',
+              'pointer-events-auto max-w-[min(92vw,440px)] rounded-card border border-line px-4 py-2.5 text-center text-[13.5px] font-medium leading-snug shadow-pop',
               // `bg-fg` inverts between themes, so its label has to be the page
               // colour rather than white — otherwise dark mode is white on white.
               t.tone === 'danger' ? 'bg-danger text-danger-ink' : 'bg-fg text-bg',
@@ -554,17 +555,18 @@ export function BadgeChips({
   )
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions, eyebrow }: { title: string; subtitle?: string; actions?: ReactNode; eyebrow?: string }) {
   return (
-    <div className="relative overflow-hidden pb-3">
+    <div className="relative mb-5 overflow-hidden border-b border-line pb-5">
       {/* Editorial contour rule behind every page title. */}
-      <div className="topo-lines pointer-events-none absolute inset-x-0 -top-10 h-28 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden />
-      <div className="relative flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="display text-[24px] font-bold leading-[1.05] tracking-[-0.035em] sm:text-[27px]">{title}</h1>
-          {subtitle && <p className="mt-1 text-[13.5px] text-muted">{subtitle}</p>}
+      <div className="topo-lines pointer-events-none absolute inset-x-0 -top-12 h-32 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden />
+      <div className="relative flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="min-w-0 max-w-[68ch]">
+          {eyebrow && <p className="type-eyebrow mb-1.5 text-accent">{eyebrow}</p>}
+          <h1 className="type-page">{title}</h1>
+          {subtitle && <p className="type-lede mt-2 text-muted">{subtitle}</p>}
         </div>
-        {actions && <div className="flex items-center gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
     </div>
   )

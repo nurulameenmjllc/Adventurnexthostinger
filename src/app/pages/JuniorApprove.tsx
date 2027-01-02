@@ -156,7 +156,7 @@ export function JuniorApprove() {
         <div className="mt-6 max-w-[68ch] space-y-6">
           {JUNIOR_CONSENT_SECTIONS.map((section) => (
             <section key={section.heading}>
-              <h2 className="text-[14px] font-semibold">{section.heading}</h2>
+              <h2 className="type-card">{section.heading}</h2>
               {section.body.map((paragraph, i) => (
                 <p key={i} className="mt-2 text-[13.5px] leading-relaxed text-muted">
                   {paragraph}
@@ -174,7 +174,7 @@ export function JuniorApprove() {
             act.mutate({ action: 'approve', guardianName, relationship, mobile, signature, confirmed })
           }}
         >
-          <h2 className="text-[15px] font-semibold">Sign the consent</h2>
+          <h2 className="type-card">Sign the consent</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Your full legal name *">
               <Input value={guardianName} maxLength={120} placeholder={guardian.name ?? 'Full legal name'} onChange={(e) => setGuardianName(e.target.value)} />

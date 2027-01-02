@@ -117,7 +117,7 @@ export function TrailConditions({
   return (
     <Card className="p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
+        <h2 className="type-card flex items-center gap-1.5">
           <ShieldAlert className="size-4 text-accent" aria-hidden /> Trail conditions
         </h2>
         {current ? (

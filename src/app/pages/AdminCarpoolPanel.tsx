@@ -99,7 +99,7 @@ export function AdminCarpoolPanel() {
       </div>
 
       <section className="mt-6 rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted mb-3">
+        <h2 className="type-eyebrow text-muted mb-3">
           Search &amp; Filters
         </h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -133,7 +133,7 @@ export function AdminCarpoolPanel() {
       </section>
 
       <section className="mt-6 rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted mb-3">
+        <h2 className="type-eyebrow text-muted mb-3">
           Hike-Wise Management
         </h2>
 
@@ -207,7 +207,7 @@ export function AdminCarpoolPanel() {
       </section>
 
       <section className="mt-6 rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted mb-3">
+        <h2 className="type-eyebrow text-muted mb-3">
           Complaints &amp; Reports
         </h2>
         <p className="text-[12px] text-muted mb-4">
@@ -219,7 +219,7 @@ export function AdminCarpoolPanel() {
       </section>
 
       <section className="mt-6 rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted mb-3">
+        <h2 className="type-eyebrow text-muted mb-3">
           Summary
         </h2>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

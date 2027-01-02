@@ -59,7 +59,7 @@ const UAE_HIKING_NEWS = [
 export function UAEHikingNews() {
   return (
     <div className="rounded-card border border-line bg-surface p-5 shadow-sm">
-      <h3 className="display text-[15px] font-semibold tracking-[-0.02em] text-fg mb-4">
+      <h3 className="type-card text-fg mb-4">
         <Compass className="size-3 mr-2" /> UAE Hiking News
       </h3>
 

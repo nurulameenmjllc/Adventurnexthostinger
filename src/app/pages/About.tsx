@@ -113,7 +113,7 @@ export function About() {
       <section className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <div className="rounded-card border border-line p-5 sm:p-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">Who we are</p>
-          <h2 className="display mt-1.5 text-[22px] font-semibold tracking-[-0.02em]">{c.aboutPageTitle}</h2>
+          <h2 className="type-section mt-1.5">{c.aboutPageTitle}</h2>
           {storyParagraphs.map((paragraph, i) => (
             <p key={i} className="mt-3 text-[13.5px] leading-relaxed text-muted">
               {paragraph}
@@ -134,7 +134,7 @@ export function About() {
 
         <div className="rounded-card border border-line p-5 sm:p-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">Find us</p>
-          <h2 className="display mt-1.5 text-[18px] font-semibold tracking-[-0.02em]">Come on a hike</h2>
+          <h2 className="type-section mt-1.5">Come on a hike</h2>
           <ul className="mt-3 space-y-0.5">
             {contactLinks.map(({ label, value, href, icon: Icon }) => (
               <li key={label}>
@@ -165,7 +165,7 @@ export function About() {
       <section className="mt-4 grid gap-4 lg:grid-cols-2">
         <div className="rounded-card border border-line p-5 sm:p-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">What you can expect</p>
-          <h2 className="display mt-1.5 text-[18px] font-semibold tracking-[-0.02em]">A welcoming community</h2>
+          <h2 className="type-section mt-1.5">A welcoming community</h2>
           <ul className="mt-3 space-y-2 text-[13px] leading-relaxed text-muted">
             <li>Free weekend hikes across the UAE mountains.</li>
             <li>Guides who look after beginners and experienced hikers alike.</li>
@@ -175,7 +175,7 @@ export function About() {
         </div>
         <div className="rounded-card border border-line p-5 sm:p-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">How to join</p>
-          <h2 className="display mt-1.5 text-[18px] font-semibold tracking-[-0.02em]">Get started</h2>
+          <h2 className="type-section mt-1.5">Get started</h2>
           <p className="mt-3 text-[13px] leading-relaxed text-muted">
             Join the WhatsApp group, browse upcoming hikes, and register as a member. No membership fees for trail access.
           </p>
@@ -201,7 +201,7 @@ export function About() {
       <section className="mt-7">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="display text-[19px] font-semibold tracking-[-0.02em]">From our hikes</h2>
+            <h2 className="type-section">From our hikes</h2>
             <p className="mt-0.5 text-[12.5px] text-muted">Photographs from past Adventur Next weekends.</p>
           </div>
           <span className="text-[11.5px] text-faint">{photos.length} photos</span>
@@ -232,7 +232,7 @@ export function About() {
 
       <section className="mt-7 rounded-card border border-line bg-surface-2/60 p-5 text-center sm:p-7">
         <BrandLockup className="mx-auto mb-5 w-[240px]" markSize={76} />
-        <h2 className="display text-[20px] font-semibold tracking-[-0.02em]">Every step takes you closer</h2>
+        <h2 className="type-section">Every step takes you closer</h2>
         <p className="mx-auto mt-1.5 max-w-[520px] text-[13px] leading-relaxed text-muted">
           Come alone or bring a friend — you will leave as part of the hiking family. The next hike is already on the
           calendar.

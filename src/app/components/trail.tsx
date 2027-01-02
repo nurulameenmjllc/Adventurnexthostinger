@@ -269,7 +269,7 @@ export function TrailCard({ trail, to }: { trail: Trail; to?: string }) {
         </div>
       </div>
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="display text-[16.5px] font-bold leading-snug tracking-[-0.025em] transition-colors group-hover:text-accent">{trail.name}</h3>
+        <h3 className="type-card transition-colors group-hover:text-accent">{trail.name}</h3>
         <p className="mt-0.5 flex items-center gap-1 text-[12.5px] text-muted">
           <MapPin className="size-3.5 shrink-0" />
           <span className="truncate">{trail.region}</span>

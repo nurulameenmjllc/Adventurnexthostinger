@@ -399,7 +399,7 @@ export function AdminMomentsPanel() {
         <section className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5" aria-label="Moment editor">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-[15px] font-semibold text-fg">{form.id ? 'Edit moment' : 'New moment'}</h3>
+              <h3 className="type-subheading text-fg">{form.id ? 'Edit moment' : 'New moment'}</h3>
               {form.id && <StatusBadge status={form.status} />}
               {requiredMissing.length > 0 && (
                 <span className="text-[11.5px] text-warning">To publish, add: {requiredMissing.join(', ')}</span>

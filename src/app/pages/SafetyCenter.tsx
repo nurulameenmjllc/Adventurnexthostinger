@@ -233,7 +233,7 @@ export function SafetyCenter() {
       <section className="mt-6">
         <div className="flex items-center gap-2">
           <AlertTriangle className="size-4 text-danger" aria-hidden />
-          <h2 className="text-[14px] font-semibold">In an emergency, call now</h2>
+          <h2 className="type-card">In an emergency, call now</h2>
           <span className="ml-auto text-[11px] font-medium uppercase tracking-[0.08em] text-faint">UAE-wide</span>
         </div>
         <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
@@ -295,7 +295,7 @@ export function SafetyCenter() {
 
       {/* Before you go */}
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Before you go</h2>
+        <h2 className="type-card">Before you go</h2>
         <p className="mt-1 text-[12.5px] text-muted">Eight checks that prevent most bad days in the UAE hills.</p>
         <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
           {CHECKLIST.map((item) => (
@@ -311,7 +311,7 @@ export function SafetyCenter() {
 
       {/* Hazard guide */}
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Hazard guide</h2>
+        <h2 className="type-card">Hazard guide</h2>
         <p className="mt-1 text-[12.5px] text-muted">Six things that actually cause callouts here — and what to do about each.</p>
         <div className="mt-2.5 grid gap-2.5 md:grid-cols-2">
           {HAZARDS.map((hazard) => (
@@ -321,7 +321,7 @@ export function SafetyCenter() {
                   {hazard.icon}
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-[13.5px] font-semibold leading-tight">{hazard.title}</h3>
+                  <h3 className="type-subheading">{hazard.title}</h3>
                   <p className="mt-0.5 text-[11.5px] leading-snug text-muted">{hazard.summary}</p>
                 </div>
               </div>
@@ -340,14 +340,14 @@ export function SafetyCenter() {
 
       {/* Heat illness comparison */}
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Heat illness: know the difference</h2>
+        <h2 className="type-card">Heat illness: know the difference</h2>
         <p className="mt-1 text-[12.5px] text-muted">One you manage in shade. The other is a 998 call.</p>
         <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
           {HEAT_SIGNS.map((block) => (
             <div key={block.title} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
               <div className="h-1" style={{ background: block.tone }} aria-hidden />
               <div className="p-4">
-                <h3 className="text-[13px] font-semibold" style={{ color: block.tone }}>
+                <h3 className="type-subheading" style={{ color: block.tone }}>
                   {block.title}
                 </h3>
                 <ul className="mt-2 grid gap-1">
@@ -367,14 +367,14 @@ export function SafetyCenter() {
 
       {/* Seasons */}
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">UAE seasons</h2>
+        <h2 className="type-card">UAE seasons</h2>
         <p className="mt-1 text-[12.5px] text-muted">The same trail is a different hike in July and January.</p>
         <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
           {SEASONS.map((season) => (
             <article key={season.title} className="rounded-card border border-line bg-surface p-4 shadow-card">
               <div className="flex items-center gap-2">
                 <span className="grid size-8 place-items-center rounded-tile bg-surface-2 text-muted">{season.icon}</span>
-                <h3 className="text-[13px] font-semibold">{season.title}</h3>
+                <h3 className="type-subheading">{season.title}</h3>
               </div>
               <ul className="mt-2 grid gap-1.5">
                 {season.lines.map((line) => (
@@ -391,7 +391,7 @@ export function SafetyCenter() {
 
       {/* Rules */}
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Group rules & local practice</h2>
+        <h2 className="type-card">Group rules & local practice</h2>
         <ol className="mt-2.5 grid gap-2">
           {RULES.map((rule, index) => (
             <li key={rule} className="flex gap-3 rounded-card border border-line bg-surface p-3.5 shadow-card">
@@ -406,7 +406,7 @@ export function SafetyCenter() {
 
       {/* Helpful links */}
       <section className="mt-7 rounded-card border border-line bg-surface-2 p-4">
-        <h2 className="flex items-center gap-2 text-[13px] font-semibold">
+        <h2 className="type-card flex items-center gap-2">
           <Users className="size-4" aria-hidden /> Official sources
         </h2>
         <ul className="mt-2 grid gap-1.5">

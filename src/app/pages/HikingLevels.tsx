@@ -305,7 +305,7 @@ export function HikingLevels() {
 
       {/* The three bands */}
       <section className="mt-8">
-        <h2 className="display text-[19px] font-semibold tracking-[-0.01em]">
+        <h2 className="type-section">
           The three bands <span aria-hidden>🌱🥾🏔️</span>
         </h2>
         <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
@@ -331,7 +331,7 @@ export function HikingLevels() {
 
       {/* What shapes a level */}
       <section className="mt-8">
-        <h2 className="display text-[19px] font-semibold tracking-[-0.01em]">What shapes a level</h2>
+        <h2 className="type-section">What shapes a level</h2>
         <div className="mt-3 grid gap-2.5 md:grid-cols-3">
           {FACTS.map(({ title, body, icon: Icon }) => (
             <div key={title} className="rounded-card border border-line bg-surface p-4 shadow-card">
@@ -382,7 +382,7 @@ export function HikingLevels() {
 
       {/* Glossary */}
       <section className="mt-8">
-        <h2 className="display text-[19px] font-semibold tracking-[-0.01em]">
+        <h2 className="type-section">
           Words on a hike post <span aria-hidden>📖</span>
         </h2>
         <p className="mt-1.5 text-[13px] leading-relaxed text-muted">The vocabulary that tells you most about the day ahead.</p>
@@ -399,7 +399,7 @@ export function HikingLevels() {
       {/* Safety in the heat */}
       <section className="mt-8 overflow-hidden rounded-card border border-line bg-surface shadow-card">
         <div className="p-4">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+          <h2 className="type-card flex items-center gap-2">
             <span aria-hidden>⚠️</span> Safety in the UAE heat <span aria-hidden>🌞</span>
           </h2>
           <ul className="mt-2.5 grid gap-2">
@@ -419,7 +419,7 @@ export function HikingLevels() {
         <span className="inline-flex items-center gap-2 rounded-[6px] bg-pine/10 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-pine">
           <Footprints className="size-3.5" aria-hidden /> Where you stand
         </span>
-        <h2 className="mt-3 text-[19px] font-semibold tracking-[-0.01em]">
+        <h2 className="type-card mt-3">
           Not sure where you stand? <span aria-hidden>🤲</span>
         </h2>
         <p className="mt-2 max-w-[62ch] text-[13px] leading-relaxed text-muted">
@@ -451,7 +451,7 @@ export function HikingLevels() {
         <section key={section.title} className="mt-9 border-t border-line pt-6">
           <div className="flex items-center gap-2">
             <BookOpen className="size-4 text-pine" aria-hidden />
-            <h2 className="display text-[19px] font-semibold tracking-[-0.01em]">{section.title}</h2>
+            <h2 className="type-section">{section.title}</h2>
           </div>
           {section.intro && <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{section.intro}</p>}
           <ol className="mt-3 grid gap-2.5">

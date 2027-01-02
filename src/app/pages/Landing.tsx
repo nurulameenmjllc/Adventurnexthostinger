@@ -270,7 +270,7 @@ export function Landing() {
                     {String(index + 1).padStart(2, '0')}
                   </span>
                 </div>
-                <h3 className="mt-4 text-[16px] font-semibold leading-snug text-fg">{title}</h3>
+                <h3 className="type-subheading mt-4 text-fg">{title}</h3>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{text}</p>
               </li>
             ))}
@@ -291,7 +291,7 @@ export function Landing() {
                     <Icon className="size-5" aria-hidden />
                   </span>
                   <div className="min-w-0">
-                    <h3 className="text-[14.5px] font-semibold leading-snug text-fg">{title}</h3>
+                    <h3 className="type-subheading text-fg">{title}</h3>
                     <p className="mt-1 text-[13px] leading-relaxed text-muted">{text}</p>
                   </div>
                 </li>
@@ -322,7 +322,7 @@ export function Landing() {
                 <span className="grid size-10 place-items-center rounded-control bg-pine/10 text-pine">
                   <ShieldCheck className="size-5" aria-hidden />
                 </span>
-                <h3 className="text-[15.5px] font-semibold text-fg">How we handle your information</h3>
+                <h3 className="type-subheading text-fg">How we handle your information</h3>
               </div>
               <ul className="mt-4 space-y-3">
                 {[

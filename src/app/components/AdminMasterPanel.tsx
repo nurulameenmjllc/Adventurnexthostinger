@@ -193,7 +193,7 @@ export function AdminMasterPanel({
       {/* Admin accounts --------------------------------------------------- */}
       {show('admins') && (
       <section className="mt-7 first:mt-0">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold">
+        <h2 className="type-card flex items-center gap-2">
           <ShieldCheck className="size-4" aria-hidden /> Admin accounts
         </h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -250,7 +250,7 @@ export function AdminMasterPanel({
       {/* Duplicate profiles ----------------------------------------------- */}
       {show('merge') && (
       <section className="mt-7 first:mt-0">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold">
+        <h2 className="type-card flex items-center gap-2">
           <Users className="size-4" aria-hidden /> Merge duplicate profiles
         </h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -294,7 +294,7 @@ export function AdminMasterPanel({
       {/* Demo profiles ----------------------------------------------------- */}
       {show('demo') && (
       <section className="mt-7 first:mt-0">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold">
+        <h2 className="type-card flex items-center gap-2">
           <Sparkles className="size-4" aria-hidden /> Starter demo profiles
         </h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -338,7 +338,7 @@ export function AdminMasterPanel({
       {/* Orphan records ---------------------------------------------------- */}
       {show('orphans') && (
       <section className="mt-7 first:mt-0">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold">
+        <h2 className="type-card flex items-center gap-2">
           <Trash2 className="size-4" aria-hidden /> Leftover records
         </h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -388,7 +388,7 @@ export function AdminMasterPanel({
       {/* Sign-in funnel ---------------------------------------------------- */}
       {show('funnel') && (
       <section className="mt-7 first:mt-0">
-        <h2 className="text-[14px] font-semibold">Sign-in funnel (30 days)</h2>
+        <h2 className="type-card">Sign-in funnel (30 days)</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           Where people start signing in or registering, and how many finish. Abandonments are starts that never
           completed, so a closed tab still counts.

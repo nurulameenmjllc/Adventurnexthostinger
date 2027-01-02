@@ -59,7 +59,7 @@ export function AnalyticsDashboard({ embedded = false }: { embedded?: boolean } 
 
       {/* Trail popularity */}
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold mb-3 flex items-center gap-2">
+        <h2 className="type-card mb-3 flex items-center gap-2">
           <BarChart3 className="size-4" aria-hidden /> Trail Popularity
         </h2>
         {trails.isLoading ? (
@@ -86,7 +86,7 @@ export function AnalyticsDashboard({ embedded = false }: { embedded?: boolean } 
 
       {/* Hiker engagement */}
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold mb-3 flex items-center gap-2">
+        <h2 className="type-card mb-3 flex items-center gap-2">
           <TrendingUp className="size-4" aria-hidden /> Top Hikers by Engagement
         </h2>
         {hikers.isLoading ? (
@@ -113,7 +113,7 @@ export function AnalyticsDashboard({ embedded = false }: { embedded?: boolean } 
 
       {/* Homepage measurement */}
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold mb-3 flex items-center gap-2">
+        <h2 className="type-card mb-3 flex items-center gap-2">
           <BarChart3 className="size-4" aria-hidden /> Homepage Measurement (30 days)
         </h2>
         {homepage.isLoading ? (

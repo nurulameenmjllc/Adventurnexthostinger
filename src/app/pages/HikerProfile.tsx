@@ -397,7 +397,7 @@ export function HikerProfile() {
       <Card className="mt-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-[14px] font-semibold">Hikes outside Adventur Next</h2>
+            <h2 className="type-card">Hikes outside Adventur Next</h2>
             <p className="mt-0.5 text-[12.5px] text-muted">
               {isSelf
                 ? 'Your own hikes, kept here with the group hikes. Name the hike and route however you like.'
@@ -420,7 +420,7 @@ export function HikerProfile() {
 
       {master && !isSelf && (
         <section className="mt-5 rounded-card border border-line bg-surface p-4">
-          <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
+          <h2 className="type-card flex items-center gap-1.5">
             <ShieldAlert className="size-4 text-warning" /> Master admin
           </h2>
           <p className="mt-0.5 text-[12.5px] text-muted">
@@ -451,7 +451,7 @@ export function HikerProfile() {
       <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_300px]">
         <Card className="p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-[14px] font-semibold">Adventur Next hikes</h2>
+            <h2 className="type-card">Adventur Next hikes</h2>
             <span className="text-[12px] text-faint">
               {count(groupLogs.length)} {groupLogs.length === 1 ? 'hike' : 'hikes'}
             </span>
@@ -474,7 +474,7 @@ export function HikerProfile() {
         <aside className="space-y-4">
           {data.photography && (data.photography.wins > 0 || data.photography.approved > 0) && (
             <Card className="p-5">
-              <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
+              <h2 className="type-card flex items-center gap-1.5">
                 <Award className="size-4 text-accent" /> Photo of the Month
               </h2>
               <dl className="mt-2.5 grid grid-cols-3 gap-2 text-center">
@@ -504,7 +504,7 @@ export function HikerProfile() {
 
           {nextBadge && (
             <Card className="p-5">
-              <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
+              <h2 className="type-card flex items-center gap-1.5">
                 <Award className="size-4 text-accent" /> Next badge
               </h2>
               <p className="mt-1.5 text-[13px] font-medium">{nextBadge.label}</p>
@@ -519,7 +519,7 @@ export function HikerProfile() {
           )}
 
           <Card className="p-5">
-            <h2 className="text-[14px] font-semibold">Gear</h2>
+            <h2 className="type-card">Gear</h2>
             {hiker.gear.length > 0 ? (
               <ul className="mt-2.5 grid grid-cols-2 gap-2">
                 {GEAR_ITEMS.filter((item) => hiker.gear.includes(item.key)).map((item) => (
@@ -539,7 +539,7 @@ export function HikerProfile() {
           </Card>
 
           <Card className="p-5">
-            <h2 className="text-[14px] font-semibold">Coming up</h2>
+            <h2 className="type-card">Coming up</h2>
             {upcoming.length > 0 ? (
               <ul className="mt-2 divide-y divide-line">
                 {upcoming.map((trip) => (
@@ -562,7 +562,7 @@ export function HikerProfile() {
           </Card>
 
           <Card className="p-5">
-            <h2 className="text-[14px] font-semibold">Trails added</h2>
+            <h2 className="type-card">Trails added</h2>
             {trails.length > 0 ? (
               <ul className="mt-2 space-y-2">
                 {trails.map((trail) => (
@@ -585,7 +585,7 @@ export function HikerProfile() {
           </Card>
 
           <Card className="p-5">
-            <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
+            <h2 className="type-card flex items-center gap-1.5">
               <CalendarDays className="size-4 text-muted" /> Hosted hikes
             </h2>
             <p className="mt-2 text-[12.5px] text-muted">
@@ -600,7 +600,7 @@ export function HikerProfile() {
       {/* Adventure Stories */}
       <section className="mt-7">
         <div className="flex items-center justify-between">
-          <h2 className="text-[14px] font-semibold">{isSelf ? 'My Adventure Stories' : 'Adventure Stories'}</h2>
+          <h2 className="type-card">{isSelf ? 'My Adventure Stories' : 'Adventure Stories'}</h2>
         </div>
         {memberStories.isPending ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -632,7 +632,7 @@ export function HikerProfile() {
       {achievements.length > 0 && (
         <section className="mt-7">
           <div className="flex items-center justify-between">
-            <h2 className="text-[14px] font-semibold">Achievements</h2>
+            <h2 className="type-card">Achievements</h2>
             <span className="text-[12px] text-faint">
               {achievements.length} {achievements.length === 1 ? 'achievement' : 'achievements'}
             </span>
@@ -653,7 +653,7 @@ export function HikerProfile() {
         if (similar.length === 0) return null
         return (
           <section className="mt-7">
-            <h2 className="text-[14px] font-semibold">Similar hikers</h2>
+            <h2 className="type-card">Similar hikers</h2>
             <p className="mt-0.5 text-[12.5px] text-muted">Hikers with similar experience level and home base.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {similar.map((h: any) => (

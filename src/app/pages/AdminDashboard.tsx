@@ -109,7 +109,7 @@ function JuniorManagementPanel({ master }: { master: boolean }) {
 
   return (
     <section className="mt-6" id="junior-hikers">
-      <h2 className="text-[15px] font-semibold">Junior Hiker Management</h2>
+      <h2 className="type-card">Junior Hiker Management</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
         Only an Approved Junior Hiker with a signed consent record can join eligible hikes. No admin action here substitutes for
         parental consent. Overrides are master-admin only, need a reason, and are recorded.
@@ -330,7 +330,7 @@ export function AdminDashboard({ only, embedded = false }: { only?: AdminDashboa
 
       {show('safety') && master && (
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Safety records needing attention</h2>
+        <h2 className="type-card">Safety records needing attention</h2>
 
         <div className="mt-3 flex items-start gap-3 rounded-card border border-warning/30 bg-warning-soft p-4">
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
@@ -407,7 +407,7 @@ export function AdminDashboard({ only, embedded = false }: { only?: AdminDashboa
 
       {show('gender') && master && (
       <section id="gender-gaps" className="mt-7 scroll-mt-6">
-        <h2 className="text-[14px] font-semibold">Gender not recorded</h2>
+        <h2 className="type-card">Gender not recorded</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           Gender is optional. Members can set it in Settings, and until they do, their name shows without a
           Male/Female chip on the hike manifest. This list shows who is still blank.
@@ -448,7 +448,7 @@ export function AdminDashboard({ only, embedded = false }: { only?: AdminDashboa
 
       {show('duplicates') && (
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Possible duplicate hikes</h2>
+        <h2 className="type-card">Possible duplicate hikes</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           The same hike can reach the schedule twice when an imported event and a member&rsquo;s own hike describe it differently. These pairs
           share a meeting time and most of their title words. Merging keeps every RSVP, photo and hike history entry and leaves one hike on the
@@ -543,7 +543,7 @@ export function AdminDashboard({ only, embedded = false }: { only?: AdminDashboa
 
       {show('reconciliation') && master && (
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Reconciliation</h2>
+        <h2 className="type-card">Reconciliation</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           Every hike history row should join a library trail. When the community total and the trail ascents disagree, this is where the
           difference is: rows with no trail link, and hikes that were never given one.
@@ -574,7 +574,7 @@ export function AdminDashboard({ only, embedded = false }: { only?: AdminDashboa
 
             <div className="mt-3 grid gap-3 lg:grid-cols-2">
               <div>
-                <h3 className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-faint">Logs with no trail link</h3>
+                <h3 className="type-eyebrow text-faint">Logs with no trail link</h3>
                 {drift.data.logs.length === 0 ? (
                   <p className="mt-2 text-[12.5px] text-muted">None. Every log joins a trail.</p>
                 ) : (
@@ -607,7 +607,7 @@ export function AdminDashboard({ only, embedded = false }: { only?: AdminDashboa
               </div>
 
               <div>
-                <h3 className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-faint">Hikes with no trail</h3>
+                <h3 className="type-eyebrow text-faint">Hikes with no trail</h3>
                 {drift.data.trips.length === 0 ? (
                   <p className="mt-2 text-[12.5px] text-muted">None. Every hike points at a trail.</p>
                 ) : (
@@ -638,7 +638,7 @@ export function AdminDashboard({ only, embedded = false }: { only?: AdminDashboa
 
       {show('hidden') && (
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Trails hidden from the library</h2>
+        <h2 className="type-card">Trails hidden from the library</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           Routes the title or trip filter currently suppresses. Restore a genuine route here instead of editing the keyword lists.
         </p>
@@ -685,7 +685,7 @@ export function AdminDashboard({ only, embedded = false }: { only?: AdminDashboa
 
       {show('audit') && master && (
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Recent audit entries</h2>
+        <h2 className="type-card">Recent audit entries</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           Append-only oversight log, newest first. It includes master-only changes and organizer edits to scheduled hikes, so any change can be traced to a person.
         </p>
@@ -722,7 +722,7 @@ export function AdminDashboard({ only, embedded = false }: { only?: AdminDashboa
 
       {show('quick') && (
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Quick actions</h2>
+        <h2 className="type-card">Quick actions</h2>
         <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { to: '/hikers', label: 'Manage hikers', hint: 'Profiles, safety details and badges.' },

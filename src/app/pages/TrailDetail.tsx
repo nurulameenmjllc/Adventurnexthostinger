@@ -176,7 +176,7 @@ export function TrailDetail() {
           {trail.wikilocUrl && wikilocMap && (
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
-                <h2 className="text-[14px] font-semibold">GPS track</h2>
+                <h2 className="type-card">GPS track</h2>
                 <span className="flex items-center gap-3">
                   {showMap && (
                     <button type="button" onClick={() => chooseMap(false)} className="text-[12.5px] font-medium text-muted hover:text-fg hover:underline">
@@ -239,7 +239,7 @@ export function TrailDetail() {
           )}
           {trail.description && (
             <Card className="p-5">
-              <h2 className="text-[14px] font-semibold">The route</h2>
+              <h2 className="type-card">The route</h2>
               <p className="mt-2.5 whitespace-pre-line text-[13.5px] leading-relaxed text-muted">{trail.description}</p>
               <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3.5 text-[12.5px] sm:grid-cols-3">
                 <div>
@@ -270,7 +270,7 @@ export function TrailDetail() {
           {!isCommunityEvent && (
             <Card className="p-5">
               <div className="flex items-center justify-between">
-                <h2 className="text-[14px] font-semibold">Elevation profile</h2>
+                <h2 className="type-card">Elevation profile</h2>
                 <span className="text-[12px] text-faint">
                   {hasMetrics ? `${metres(trail.elevationM)} over ${km(trail.distanceKm)}` : 'Not measured yet'}
                 </span>
@@ -296,7 +296,7 @@ export function TrailDetail() {
 
           <Card className="p-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-[14px] font-semibold">Scheduled hikes</h2>
+              <h2 className="type-card">Scheduled hikes</h2>
               {isAdmin && (
                 <button type="button" onClick={() => setTripOpen(true)} className="inline-flex items-center gap-1 text-[12.5px] text-muted transition-colors hover:text-fg">
                   <Plus className="size-3.5" /> Schedule one

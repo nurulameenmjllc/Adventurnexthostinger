@@ -78,7 +78,7 @@ export function ImportExportAdmin({ embedded = false }: { embedded?: boolean } =
       <Card className={embedded ? 'p-4' : 'mt-5 p-4'}>
         <div className="flex items-center gap-2">
           <Upload className="size-4 text-accent" aria-hidden />
-          <h2 className="text-[14px] font-semibold">Import hikes</h2>
+          <h2 className="type-card">Import hikes</h2>
         </div>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           The file needs a header row with <code>title</code>, <code>trail</code> and <code>meet_at</code>. Optional columns are{' '}
@@ -143,7 +143,7 @@ export function ImportExportAdmin({ embedded = false }: { embedded?: boolean } =
       <Card className="mt-4 p-4">
         <div className="flex items-center gap-2">
           <FileSpreadsheet className="size-4 text-accent" aria-hidden />
-          <h2 className="text-[14px] font-semibold">Export hikes</h2>
+          <h2 className="type-card">Export hikes</h2>
         </div>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           Every hike on the schedule, with its trail and status, in the same columns the import reads. Keep the file as a copy
@@ -161,7 +161,7 @@ export function ImportExportAdmin({ embedded = false }: { embedded?: boolean } =
       <Card className="mt-4 p-4">
         <div className="flex items-center gap-2">
           <History className="size-4 text-accent" aria-hidden />
-          <h2 className="text-[14px] font-semibold">Import and export history</h2>
+          <h2 className="type-card">Import and export history</h2>
         </div>
 
         {history.isLoading ? (

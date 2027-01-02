@@ -116,7 +116,7 @@ function SidebarPreview({ values }: { values: SiteContent }) {
   return (
     <section className="rounded-card border border-line bg-surface p-4 sm:p-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">Visitor view</h2>
+        <h2 className="type-eyebrow text-faint">Visitor view</h2>
         <span className="text-[11.5px] text-muted">
           {entries.length + shownItems.length} shown{hidden > 0 ? ` · ${hidden} hidden` : ''}
         </span>
@@ -457,7 +457,7 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
 
       {group === 'theme' && (
         <section className="rounded-card border border-line bg-surface p-4 sm:p-5">
-          <h2 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">Live preview</h2>
+          <h2 className="type-eyebrow mb-2.5 text-faint">Live preview</h2>
           <p className="mb-3 text-[12px] text-muted">
             These elements update as you change the colours above. Save changes to make them live for every visitor.
           </p>
@@ -491,7 +491,7 @@ export function AdminSite({ embedded = false }: { embedded?: boolean } = {}) {
             className="rounded-card border border-line bg-surface p-4 sm:p-5"
           >
             {block.title && (
-              <h2 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">{block.title}</h2>
+              <h2 className="type-eyebrow mb-2.5 text-faint">{block.title}</h2>
             )}
             <div className="space-y-3">
               {blockIndex === 0 && group === 'theme' && (

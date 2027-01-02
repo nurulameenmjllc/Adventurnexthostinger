@@ -273,7 +273,7 @@ export function Passport() {
 
       {/* Statistics */}
       <section className="rounded-[18px] border border-[#1d3a2c] bg-[linear-gradient(150deg,#12372a,#0b2118_60%,#081a13)] p-4 sm:p-5">
-        <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.16em] text-[#c9b273]">
+        <h2 className="type-eyebrow flex items-center gap-2 text-[#c9b273]">
           <TrendingUp className="size-4" /> Your hike record
         </h2>
         <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
@@ -308,7 +308,7 @@ export function Passport() {
       {/* Stamps */}
       <Card className="p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+          <h2 className="type-card flex items-center gap-2">
             <Award className="size-4 text-pine" /> Passport stamps
           </h2>
           <p className="text-[12px] text-muted">{passport.hikes.length} collected · newest last</p>
@@ -328,7 +328,7 @@ export function Passport() {
 
       {/* Places */}
       <Card className="p-4 sm:p-5">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+        <h2 className="type-card flex items-center gap-2">
           <MapPin className="size-4 text-pine" /> Places I've explored
         </h2>
         {places.length === 0 ? (
@@ -340,7 +340,7 @@ export function Passport() {
               if (!items.length) return null
               return (
                 <div key={group.kind}>
-                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">{group.title}</h3>
+                  <h3 className="type-eyebrow text-faint">{group.title}</h3>
                   <ul className="mt-1.5 flex flex-wrap gap-1.5">
                     {items.map((place) => (
                       <li
@@ -363,7 +363,7 @@ export function Passport() {
       {/* Achievements */}
       <Card className="p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+          <h2 className="type-card flex items-center gap-2">
             <Award className="size-4 text-pine" /> Achievements
           </h2>
           <Link to="/badges" className="text-[12.5px] font-medium text-pine hover:underline">
@@ -399,7 +399,7 @@ export function Passport() {
       {/* Nature Guardians */}
       <Card className="p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+          <h2 className="type-card flex items-center gap-2">
             <Leaf className="size-4 text-pine" /> Nature Guardian stamps
           </h2>
           <span className="text-[12.5px] font-medium text-pine">Environmental Impact Dashboard</span>
@@ -434,7 +434,7 @@ export function Passport() {
       {/* Journey */}
       <Card className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+          <h2 className="type-card flex items-center gap-2">
             <Compass className="size-4 text-pine" /> My hiking journey
           </h2>
           <div className="flex gap-2">
@@ -490,7 +490,7 @@ export function Passport() {
 
       {/* Membership */}
       <Card className="p-4 sm:p-5">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+        <h2 className="type-card flex items-center gap-2">
           <CalendarDays className="size-4 text-pine" /> Membership milestones
         </h2>
         <p className="mt-2 text-[12.5px] text-muted">
@@ -510,7 +510,7 @@ export function Passport() {
 
       {/* Progress */}
       <Card className="p-4 sm:p-5">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+        <h2 className="type-card flex items-center gap-2">
           <TrendingUp className="size-4 text-pine" /> Progress by year
         </h2>
         {byYear.length === 0 ? (
@@ -518,19 +518,19 @@ export function Passport() {
         ) : (
           <div className="mt-3 grid gap-5 sm:grid-cols-2">
             <div>
-              <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">Completed hikes</h3>
+              <h3 className="type-eyebrow mb-1.5 text-faint">Completed hikes</h3>
               <Bars rows={byYear.map((row) => ({ year: row.year, value: row.hikes }))} field="hikes by year" unit="hikes" />
             </div>
             <div>
-              <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">Distance covered</h3>
+              <h3 className="type-eyebrow mb-1.5 text-faint">Distance covered</h3>
               <Bars rows={byYear.map((row) => ({ year: row.year, value: row.distanceKm }))} field="distance by year" unit="km" />
             </div>
             <div>
-              <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">Elevation gained</h3>
+              <h3 className="type-eyebrow mb-1.5 text-faint">Elevation gained</h3>
               <Bars rows={byYear.map((row) => ({ year: row.year, value: row.elevationM }))} field="elevation by year" unit="m" />
             </div>
             <div>
-              <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">New trails explored</h3>
+              <h3 className="type-eyebrow mb-1.5 text-faint">New trails explored</h3>
               <Bars rows={byYear.map((row) => ({ year: row.year, value: row.newTrails }))} field="new trails by year" unit="trails" />
             </div>
           </div>
@@ -540,7 +540,7 @@ export function Passport() {
       {/* Admin: members, review report, thresholds */}
       {isAdmin && (
         <Card className="p-4 sm:p-5">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+          <h2 className="type-card flex items-center gap-2">
             <Lock className="size-4 text-pine" /> Passport admin
           </h2>
           <p className="mt-1 text-[12.5px] text-muted">

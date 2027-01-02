@@ -438,7 +438,7 @@ export function Register() {
           )}
           <section className="rounded-tile border border-line bg-surface-2/40 p-4">
             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-              <h2 className="text-[14px] font-semibold">{DISCLAIMER_TITLE}</h2>
+              <h2 className="type-card">{DISCLAIMER_TITLE}</h2>
               <span className="metric inline-flex h-6 items-center rounded-full border border-line bg-surface px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted">
                 Version {DISCLAIMER_VERSION}
               </span>

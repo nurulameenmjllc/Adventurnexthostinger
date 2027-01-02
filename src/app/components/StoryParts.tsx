@@ -219,7 +219,7 @@ export function StoryCard({
       </div>
 
       <div className="px-4 pt-3 sm:px-5">
-        <h3 className="text-[16px] font-semibold leading-snug text-fg">{post.title}</h3>
+        <h3 className="type-subheading text-fg">{post.title}</h3>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <Badge tone="accent">{storyCategoryLabel(post.category)}</Badge>
           {post.trip && (
@@ -506,7 +506,7 @@ export function StoryCommentThread({
 
   return (
     <section aria-label="Comments" className="mt-5">
-      <h3 className="flex items-center gap-2 text-[15px] font-semibold text-fg">
+      <h3 className="type-subheading flex items-center gap-2 text-fg">
         <MessageCircle className="size-4.5 text-muted" /> Comments ({comments.length})
       </h3>
       {post.commentsDisabled ? (

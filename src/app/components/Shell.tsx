@@ -36,7 +36,7 @@ function SidebarGroup({
   if (items.length === 0) return null
   return (
     <div className={cx('flex flex-col', drawer ? 'mt-2' : 'mt-3')}>
-      <span className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">{group.label}</span>
+      <span className="type-eyebrow px-2.5 pb-1.5 text-faint">{group.label}</span>
       <div className={cx('flex flex-col', drawer ? 'gap-0' : 'gap-0.5')}>
         {items.map((item) => (
           <NavLink key={item.to} to={item.to} className={subItemClass}>
@@ -166,16 +166,16 @@ export function Shell() {
   // for; the compact rows still keep most of it in view.
   const navItem = (drawer: boolean) => ({ isActive }: { isActive: boolean }) =>
     cx(
-      'flex items-center gap-2.5 rounded-control px-2.5 font-medium transition-colors',
+      'flex items-center gap-2.5 rounded-control px-2.5 transition-colors',
       drawer ? 'h-8 text-[13px]' : 'h-9 text-[13.5px]',
-      isActive ? 'bg-surface text-fg shadow-card' : 'text-muted hover:bg-raised/50 hover:text-fg',
+      isActive ? 'bg-surface font-semibold text-fg shadow-card ring-1 ring-line' : 'font-medium text-muted hover:bg-raised/50 hover:text-fg',
     )
 
   const navSubItem = (drawer: boolean) => ({ isActive }: { isActive: boolean }) =>
     cx(
-      'flex items-center gap-2 rounded-control px-2.5 font-medium transition-colors',
+      'flex items-center gap-2 rounded-control px-2.5 transition-colors',
       drawer ? 'h-7 text-[12px]' : 'h-8 text-[12.5px]',
-      isActive ? 'text-fg' : 'text-muted hover:bg-raised/50 hover:text-fg',
+      isActive ? 'font-semibold text-fg' : 'font-medium text-muted hover:bg-raised/50 hover:text-fg',
     )
 
   // `drawer` reserves room for the close button that only the mobile drawer has.
@@ -213,7 +213,7 @@ export function Shell() {
           const Icon = navIcon(entry.to)
           const featured = (entry as { featured?: boolean }).featured
           return (
-            <NavLink key={entry.to} to={entry.to} end={entry.end} className={({ isActive }) => cx('flex items-center gap-2.5 rounded-control px-2.5 font-medium transition-colors', drawer ? 'h-8 text-[13px]' : 'h-9 text-[13.5px]', featured ? (isActive ? 'bg-[#17352a] text-[#f6f1e4] shadow-[inset_0_0_0_1px_rgba(201,178,115,0.65)]' : 'bg-[#17352a]/85 text-[#e9d9a8] hover:bg-[#17352a] hover:text-[#f6f1e4]') : (isActive ? 'bg-surface text-fg shadow-card' : 'text-muted hover:bg-raised/50 hover:text-fg'))}>
+            <NavLink key={entry.to} to={entry.to} end={entry.end} className={({ isActive }) => cx('flex items-center gap-2.5 rounded-control px-2.5 transition-colors', drawer ? 'h-8 text-[13px]' : 'h-9 text-[13.5px]', featured ? (isActive ? 'bg-[#17352a] font-semibold text-[#f6f1e4] shadow-[inset_0_0_0_1px_rgba(201,178,115,0.65)]' : 'bg-[#17352a]/85 font-medium text-[#e9d9a8] hover:bg-[#17352a] hover:text-[#f6f1e4]') : (isActive ? 'bg-surface font-semibold text-fg shadow-card ring-1 ring-line' : 'font-medium text-muted hover:bg-raised/50 hover:text-fg'))}>
               <Icon className="size-4 shrink-0" />
               {entry.labelKey ? site?.[entry.labelKey] || entry.label : entry.label}
               {isMasterAdmin && isPageUnpublished((entry as { key?: string }).key, site ?? {}) && (
@@ -355,7 +355,7 @@ export function Shell() {
           </Suspense>
         </div>
       </main>
-      <footer className="shrink-0 border-t border-line bg-surface px-4 py-3 text-center text-[11.5px] text-muted sm:px-6">
+      <footer className="shrink-0 border-t border-line bg-surface px-4 py-3 text-center text-[12px] text-muted sm:px-6">
         <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <Link to="/about" className="hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">About</Link>
           <Link to="/contact" className="hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">Contact</Link>

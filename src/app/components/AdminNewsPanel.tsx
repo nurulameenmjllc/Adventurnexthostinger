@@ -177,7 +177,7 @@ export function AdminNewsPanel() {
   return (
     <>
       <section className="mt-7">
-        <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
+        <h2 className="type-card flex items-center gap-1.5">
           <Rss className="size-4 text-accent" aria-hidden /> News feeds
         </h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -383,7 +383,7 @@ export function AdminNewsPanel() {
       </section>
 
       <section className="mt-7">
-        <h2 className="text-[14px] font-semibold">Manual news posts</h2>
+        <h2 className="type-card">Manual news posts</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
           A post you write yourself, shown beside the feed headlines. A featured post sits at the top of the sidebar.
         </p>

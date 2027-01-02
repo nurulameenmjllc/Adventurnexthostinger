@@ -186,7 +186,7 @@ function MemberCarpool() {
 
       {/* Guidelines */}
       <section className="mt-8 rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted mb-3">
+        <h2 className="type-eyebrow text-muted mb-3">
           Carpool Guidelines
         </h2>
         <ul className="space-y-2 text-[12px] text-muted">
@@ -273,7 +273,7 @@ function FindRide() {
   return (
     <div className="space-y-6">
       <section className="rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="text-[15px] font-semibold text-fg">Find a Ride</h2>
+        <h2 className="type-card text-fg">Find a Ride</h2>
         <p className="mt-1 text-[12px] text-muted">
           Browse available ride offers from other hikers for upcoming hikes.
         </p>
@@ -313,7 +313,7 @@ function FindRide() {
       </section>
 
       <section className="rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted mb-3">
+        <h2 className="type-eyebrow text-muted mb-3">
           Available Offers
         </h2>
 
@@ -374,7 +374,7 @@ function FindRide() {
 
       {requestingOffer && (
         <section className="rounded-card border bg-surface p-5 sm:p-6 space-y-4">
-          <h2 className="text-[15px] font-semibold text-fg">Request a Seat</h2>
+          <h2 className="type-card text-fg">Request a Seat</h2>
           <p className="text-[12px] text-muted">
             {requestingOffer.title} - Driver: {requestingOffer.driver_name ?? 'Unknown'}
           </p>
@@ -543,7 +543,7 @@ function OfferRideForm() {
 
   return (
     <form onSubmit={handleSubmit} className="rounded-card border bg-surface p-5 sm:p-6 space-y-4">
-      <h2 className="text-[15px] font-semibold text-fg">Offer a Ride</h2>
+      <h2 className="type-card text-fg">Offer a Ride</h2>
       <p className="text-[12px] text-muted">
         Publish a ride offer for an upcoming hike you are participating in.
       </p>
@@ -748,7 +748,7 @@ function RequestRideForm() {
 
   return (
     <form onSubmit={handleSubmit} className="rounded-card border bg-surface p-5 sm:p-6 space-y-4">
-      <h2 className="text-[15px] font-semibold text-fg">Request a Ride</h2>
+      <h2 className="type-card text-fg">Request a Ride</h2>
       <p className="text-[12px] text-muted">
         Request a ride for an upcoming hike.
       </p>
@@ -931,7 +931,7 @@ function MyActivities() {
     <div className="space-y-6">
       {/* Ride Offers */}
       <section className="rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="text-[15px] font-semibold text-fg mb-4">My Ride Offers</h2>
+        <h2 className="type-card text-fg mb-4">My Ride Offers</h2>
 
         {offersLoading ? (
           <p className="text-[12px] text-muted">Loading...</p>
@@ -983,7 +983,7 @@ function MyActivities() {
 
       {/* Ride Requests */}
       <section className="rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="text-[15px] font-semibold text-fg mb-4">My Ride Requests</h2>
+        <h2 className="type-card text-fg mb-4">My Ride Requests</h2>
 
         {requestsLoading ? (
           <p className="text-[12px] text-muted">Loading...</p>
@@ -1035,7 +1035,7 @@ function MyActivities() {
 
       {/* Summary */}
       <section className="rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted mb-3">
+        <h2 className="type-eyebrow text-muted mb-3">
           Summary
         </h2>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -1187,7 +1187,7 @@ function AutoMatch() {
   if (!hasRiderMatches && !hasDriverMatches && !hasProactiveMatches) {
     return (
       <section className="rounded-card border bg-surface p-5 sm:p-6">
-        <h2 className="text-[15px] font-semibold text-fg">Auto-Matching</h2>
+        <h2 className="type-card text-fg">Auto-Matching</h2>
         <p className="mt-1 text-[12px] text-muted">
           Suggested driver and rider combinations based on your trips, locations, and preferences.
         </p>
@@ -1217,7 +1217,7 @@ function AutoMatch() {
       {/* Proactive suggestions */}
       {hasProactiveMatches && (
         <section className="rounded-card border bg-surface p-5 sm:p-6">
-          <h2 className="text-[15px] font-semibold text-fg">Available Rides for Your Upcoming Hikes</h2>
+          <h2 className="type-card text-fg">Available Rides for Your Upcoming Hikes</h2>
           <p className="mt-1 text-[12px] text-muted">
             Ride offers available for hikes you are confirmed to attend.
           </p>
@@ -1273,7 +1273,7 @@ function AutoMatch() {
       {/* Rider matches */}
       {hasRiderMatches && (
         <section className="rounded-card border bg-surface p-5 sm:p-6">
-          <h2 className="text-[15px] font-semibold text-fg">Suggested Rides for Your Requests</h2>
+          <h2 className="type-card text-fg">Suggested Rides for Your Requests</h2>
           <p className="mt-1 text-[12px] text-muted">
             Available ride offers that match your pending requests.
           </p>
@@ -1339,7 +1339,7 @@ function AutoMatch() {
       {/* Driver matches (incoming requests) */}
       {hasDriverMatches && (
         <section className="rounded-card border bg-surface p-5 sm:p-6">
-          <h2 className="text-[15px] font-semibold text-fg">Suggested Riders for Your Offers</h2>
+          <h2 className="type-card text-fg">Suggested Riders for Your Offers</h2>
           <p className="mt-1 text-[12px] text-muted">
             Pending ride requests that match your active offers.
           </p>
@@ -1391,7 +1391,7 @@ function AutoMatch() {
       {/* Request seat dialog */}
       {requestingOffer && (
         <section className="rounded-card border bg-surface p-5 sm:p-6 space-y-4">
-          <h2 className="text-[15px] font-semibold text-fg">Request a Seat</h2>
+          <h2 className="type-card text-fg">Request a Seat</h2>
           <p className="text-[12px] text-muted">
             {requestingOffer.title ?? requestingOffer.tripTitle} - Driver: {requestingOffer.driver_name ?? requestingOffer.driverName ?? 'Unknown'}
           </p>

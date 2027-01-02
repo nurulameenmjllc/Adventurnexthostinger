@@ -317,7 +317,7 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
         <section className="rounded-tile border border-line bg-surface p-4">
-          <h2 className="text-[14px] font-semibold">Fields in order</h2>
+          <h2 className="type-card">Fields in order</h2>
           <p className="mt-0.5 text-[12.5px] text-muted">Use the arrows to move a field. Disabled fields are hidden from new registrations; their saved values stay on member records.</p>
           <div className="mt-3 space-y-2">
             {fields.map((field, index) => {
@@ -375,7 +375,7 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
         <div className="space-y-4">
           {selected && (
             <section className="rounded-tile border border-line bg-surface p-4">
-              <h2 className="text-[14px] font-semibold">Edit field</h2>
+              <h2 className="type-card">Edit field</h2>
               <p className="mt-0.5 text-[12px] text-muted">
                 {selected.core ? 'Built-in field. Changing the label is safe — answers stay linked to this field.' : 'Custom question. Renaming the label is safe — answers stay linked by the hidden key.'}
               </p>
@@ -458,7 +458,7 @@ export function AdminRegistrationFormPage({ embedded = false }: { embedded?: boo
           <section className="rounded-tile border border-line bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-[14px] font-semibold">Live preview</h2>
+                <h2 className="type-card">Live preview</h2>
                 <p className="text-[12.5px] text-muted">The draft, as a member would see it. Nothing here is saved yet.</p>
               </div>
               <div className="flex gap-1 rounded-control border border-line p-1" role="group" aria-label="Preview size">

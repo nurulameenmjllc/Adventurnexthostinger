@@ -101,7 +101,7 @@ export function HomeNewsSidebar() {
     <Card className="min-w-0 p-5 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="display flex items-center gap-2 text-[20px] font-semibold tracking-[-0.025em] text-fg sm:text-[22px]">
+          <h2 className="type-section flex items-center gap-2 text-fg">
             <Newspaper className="size-4 text-accent" aria-hidden /> UAE Outdoor News
           </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-muted">Trails, weather and safety from around the Emirates.</p>

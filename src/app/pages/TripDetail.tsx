@@ -783,7 +783,7 @@ export function TripDetail() {
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="space-y-4">
           <Card className="p-5">
-            <h2 className="text-[14px] font-semibold">The plan</h2>
+            <h2 className="type-card">The plan</h2>
             {trip.details ? (
               <p className="mt-2.5 whitespace-pre-line break-words text-[13.5px] leading-relaxed text-muted">{trip.details}</p>
             ) : (
@@ -943,7 +943,7 @@ export function TripDetail() {
           {trip.trail?.wikilocUrl && (
             <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
               <div className="min-w-0">
-                <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
+                <h2 className="type-card flex items-center gap-1.5">
                   <Route className="size-4 text-faint" aria-hidden /> GPS track
                 </h2>
                 <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
@@ -966,7 +966,7 @@ export function TripDetail() {
           {seriesEvents.length > 1 && (
             <Card className="p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[14px] font-semibold">This hike repeats</h2>
+                <h2 className="type-card">This hike repeats</h2>
                 <span className="text-[12px] text-faint">
                   {RECURRENCE_LABEL[trip.recurrence]} · {seriesEvents.length} dates
                 </span>
@@ -1003,7 +1003,7 @@ export function TripDetail() {
           {trip.trail && (
             <Card className="p-5">
               <div className="flex items-center justify-between">
-                <h2 className="text-[14px] font-semibold">{trip.category === 'social' ? 'The area' : 'The trail'}</h2>
+                <h2 className="type-card">{trip.category === 'social' ? 'The area' : 'The trail'}</h2>
                 <Link to={`/hikes/${trip.trail.id}`} className="text-[12.5px] text-muted hover:text-fg">
                   Trail details
                 </Link>
@@ -1058,7 +1058,7 @@ export function TripDetail() {
 
           {trip.requiredGear.length > 0 && (
             <Card className="p-5">
-              <h2 className="text-[14px] font-semibold">Mandatory gear</h2>
+              <h2 className="type-card">Mandatory gear</h2>
               <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
                 Every joiner confirms this list before taking a place. Bring each item on the day.
               </p>
@@ -1078,7 +1078,7 @@ export function TripDetail() {
           <Card className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="flex items-center gap-2 text-[14px] font-semibold"><Camera className="size-4 text-faint" /> Hike photos</h2>
+                <h2 className="type-card flex items-center gap-2"><Camera className="size-4 text-faint" /> Hike photos</h2>
                 <p className="mt-1 text-[12px] text-faint">
                   {canAddPhoto
                     ? 'You joined this hike — add photos here. They appear in the Photo Gallery automatically. Only admins can remove photos once uploaded.'
@@ -1115,7 +1115,7 @@ export function TripDetail() {
           <Card className="p-5" data-testid="hike-reviews-section">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="flex items-center gap-2 text-[14px] font-semibold"><Star className="size-4 text-[#d99a2b]" /> Hike reviews</h2>
+                <h2 className="type-card flex items-center gap-2"><Star className="size-4 text-[#d99a2b]" /> Hike reviews</h2>
                 <p className="mt-1 text-[12px] text-faint">
                   {reviewSummary?.count ? `${reviewSummary.count} review${reviewSummary.count === 1 ? '' : 's'} · average ${reviewSummary.avgRating?.toFixed(1) ?? '—'} / 5` : 'No reviews yet.'}
                 </p>
@@ -1152,7 +1152,7 @@ export function TripDetail() {
             {/* Review form: only for verified attendees after hike ended */}
             {trip.meetAt < Date.now() && (myAttendance || me?.user?.isAdmin) && (
               <div className="mt-4 rounded-card border border-line bg-surface p-4" data-testid="review-form">
-                <h3 className="text-[13px] font-medium text-muted mb-3">Leave a hike review</h3>
+                <h3 className="type-subheading text-muted mb-3">Leave a hike review</h3>
                 <form onSubmit={(e) => { e.preventDefault(); void submitReview() }}>
                   <div className="mb-3">
                     <label className="text-[10px] text-faint mb-1">Your rating (1–5)</label>
@@ -1198,7 +1198,7 @@ export function TripDetail() {
           {(poster || canManagePoster) && (
             <Card className="p-5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[14px] font-semibold">Hike poster</h2>
+                <h2 className="type-card">Hike poster</h2>
                 {poster && canManagePoster && (
                   <button
                     type="button"
@@ -1254,7 +1254,7 @@ export function TripDetail() {
           )}
           <Card className="p-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-[14px] font-semibold">Who's coming</h2>
+              <h2 className="type-card">Who's coming</h2>
               <span className="text-[12px] text-faint">
                 {trip.going}
                 {trip.capacity ? ` / ${trip.capacity}` : ''}
@@ -1340,7 +1340,7 @@ export function TripDetail() {
           {canManageAttendance && pending.length > 0 && (
             <Card className="p-5">
               <div className="flex items-center justify-between">
-                <h2 className="text-[14px] font-semibold">Join requests</h2>
+                <h2 className="type-card">Join requests</h2>
                 <span className="text-[12px] text-faint">{pending.length} awaiting approval</span>
               </div>
               <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
@@ -1384,7 +1384,7 @@ export function TripDetail() {
           {canManageAttendance && waiting.length > 0 && (
             <Card className="p-5">
               <div className="flex items-center justify-between">
-                <h2 className="text-[14px] font-semibold">Waitlist</h2>
+                <h2 className="type-card">Waitlist</h2>
                 <span className="text-[12px] text-faint">{waiting.length} waiting</span>
               </div>
               <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
@@ -1437,7 +1437,7 @@ export function TripDetail() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">1</span>
-                  <h2 className="text-[14px] font-semibold">Before the hike</h2>
+                  <h2 className="type-card">Before the hike</h2>
                 </div>
                 <span
                   className={
@@ -1508,7 +1508,7 @@ export function TripDetail() {
               <div className="mt-5 border-t border-line pt-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">2</span>
-                  <h3 className="text-[14px] font-semibold">Junior supervision</h3>
+                  <h3 className="type-subheading">Junior supervision</h3>
                 </div>
                 {canManageAttendance && data.juniorSupervision && (<>
             <JuniorSupervisionPanel
@@ -1535,7 +1535,7 @@ export function TripDetail() {
             <Card className="p-5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">3</span>
-                <h2 className="text-[14px] font-semibold">At the meeting point</h2>
+                <h2 className="type-card">At the meeting point</h2>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-tile bg-surface-2 p-2">
@@ -1624,7 +1624,7 @@ export function TripDetail() {
             <Card className="p-5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">4</span>
-                <h2 className="text-[14px] font-semibold">After the hike</h2>
+                <h2 className="type-card">After the hike</h2>
               </div>
               {trip.meetAt <= now && (
                 <ClosingChecklist key={closing?.updatedAt ?? 'new'} tripId={trip.id} closing={closing} />
@@ -1635,7 +1635,7 @@ export function TripDetail() {
                 <>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-[14px] font-semibold">Group check-in</h3>
+                  <h3 className="type-subheading">Group check-in</h3>
                   <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
                     {trip.safeAt != null
                       ? 'Everyone is accounted for. This hike will not trigger an overdue alert.'
@@ -1730,7 +1730,7 @@ export function TripDetail() {
 
           {past && (
             <Card className="p-5">
-              <h2 className="text-[14px] font-semibold">Your attendance</h2>
+              <h2 className="type-card">Your attendance</h2>
               {myAttendance ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <p className="text-[12px] text-muted">
@@ -1791,7 +1791,7 @@ export function TripDetail() {
 
           {past && !isMine && (
             <Card className="p-5">
-              <h2 className="text-[14px] font-semibold">Past hike credit</h2>
+              <h2 className="type-card">Past hike credit</h2>
               {myClaim === null ? (
                 <>
                   <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
@@ -1829,7 +1829,7 @@ export function TripDetail() {
           {myChecklist && !past && (
             <Card className="p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[14px] font-semibold">Before the hike — your open items</h2>
+                <h2 className="type-card">Before the hike — your open items</h2>
                 <span
                   className={
                     'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
@@ -1884,7 +1884,7 @@ export function TripDetail() {
           )}
 
           <Card className="p-5">
-            <h2 className="text-[14px] font-semibold">Hike team</h2>
+            <h2 className="type-card">Hike team</h2>
             <div className="mt-3 flex flex-col gap-2.5">
               <Link to={`/hikers/${encodeURIComponent(trip.organizer.sub)}`} className="flex items-center gap-2.5">
                 <Avatar name={trip.organizer.name} hue={trip.organizer.hue} src={avatarUrl(trip.organizer, 64) ?? trip.organizer.picture} size={38} />
@@ -1911,7 +1911,7 @@ export function TripDetail() {
       {canManageAttendance && (rideDrivers.length > 0 || rideRiders.length > 0) && (
           <div className="rounded-tile border border-line bg-surface-2/50 p-3.5">
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-[13px] font-semibold">Who is driving whom</h3>
+              <h3 className="type-subheading">Who is driving whom</h3>
               {rideUnassigned.length > 0 && (
                 <span className="text-[11px] text-warning">{rideUnassigned.length} still need a seat</span>
               )}
@@ -2161,7 +2161,7 @@ function LeaderManifest({ tripId }: { tripId: string }) {
     <Card className="p-5">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
+          <h2 className="type-card flex items-center gap-1.5">
             <ShieldAlert className="size-4 text-accent" /> Leader manifest
           </h2>
           <p className="mt-0.5 text-[12px] leading-snug text-muted">
@@ -2335,7 +2335,7 @@ function ClosingChecklist({ tripId, closing }: { tripId: string; closing: HikeCl
   return (
     <div className={closing ? 'rounded-tile border border-accent/40 p-3' : ''}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[14px] font-semibold">Closing checklist</h3>
+        <h3 className="type-subheading">Closing checklist</h3>
         {closing && (
           <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-pine dark:text-accent">
             <Check className="size-3" aria-hidden /> Saved

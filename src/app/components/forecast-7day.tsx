@@ -28,7 +28,7 @@ export function Forecast7DayPanel({ meetingPoint, region, timezone }: Props) {
     return (
       <div className="rounded-card border border-line bg-surface p-4">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-[13px] font-semibold">7-day forecast</h3>
+          <h3 className="type-subheading">7-day forecast</h3>
           <span className="text-[10.5px] text-muted">{place.name} · Open-Meteo</span>
         </div>
         <div className="grid grid-cols-7 gap-1">

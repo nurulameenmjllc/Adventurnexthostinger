@@ -145,7 +145,7 @@ export function MomentDetail() {
 
       {moment.photoUrls.length > 0 && (
         <section className="mt-10">
-          <h2 className="display text-[20px] font-semibold tracking-[-0.02em] text-fg">More photographs</h2>
+          <h2 className="type-section text-fg">More photographs</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {moment.photoUrls.map((url, index) => (
               <a

@@ -431,7 +431,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
           <Card className="p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
+                <h2 className="type-card flex flex-wrap items-center gap-2">
                   Request details {statusChip(selectedItem.statusLabel)}
                 </h2>
                 <p className="mt-1 text-[12.5px] text-muted">{selectedItem.typeLabel}</p>
@@ -521,7 +521,7 @@ export function AdminRequests({ embedded = false }: { embedded?: boolean } = {})
         <section id="request-details" className="mt-6 scroll-mt-4">
           <Card className="p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <h2 className="text-[15px] font-semibold">Notification details</h2>
+              <h2 className="type-card">Notification details</h2>
               <Button
                 size="sm"
                 variant="ghost"

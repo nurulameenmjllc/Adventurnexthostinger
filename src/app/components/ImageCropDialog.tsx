@@ -307,7 +307,7 @@ export function ImageCropDialog({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="w-full max-w-[720px] max-h-[90vh] overflow-y-auto rounded-t-card border border-line bg-surface shadow-dialog sm:rounded-card">
         <div className="border-b border-line px-4 py-3 sm:px-5">
-          <h3 className="text-[15px] font-semibold">{title}</h3>
+          <h3 className="type-subheading">{title}</h3>
           <p className="mt-0.5 text-[12.5px] text-muted">{subtitle}</p>
         </div>
         <div className="p-4 sm:p-5">

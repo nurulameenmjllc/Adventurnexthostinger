@@ -256,7 +256,7 @@ export function PublicPassport() {
       </section>
 
       <section aria-label="Passport statistics">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+        <h2 className="type-card flex items-center gap-2">
           <TrendingUp className="size-4 text-pine" /> Hike record
         </h2>
         <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
@@ -274,7 +274,7 @@ export function PublicPassport() {
 
       <Card className="p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+          <h2 className="type-card flex items-center gap-2">
             <Award className="size-4 text-pine" /> Badges earned
           </h2>
           <p className="text-[12px] text-muted">{badges.length} badge{badges.length === 1 ? '' : 's'}</p>
@@ -296,7 +296,7 @@ export function PublicPassport() {
 
       {hikes.length > 0 && (
         <Card className="p-4 sm:p-5">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+          <h2 className="type-card flex items-center gap-2">
             <CalendarDays className="size-4 text-pine" /> Hike history
           </h2>
           <ol className="mt-3 space-y-2.5">

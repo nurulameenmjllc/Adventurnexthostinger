@@ -27,7 +27,7 @@ export function AdminStoragePanel() {
 
   return (
     <section className="mt-7">
-      <h2 className="text-[14px] font-semibold">Image storage and optimisation</h2>
+      <h2 className="type-card">Image storage and optimisation</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
         Totals for every image the records point at. Images without an optimisation record are waiting for the
         automatic optimiser to process them on a Node host. Failed jobs are records where optimisation made no saving.
@@ -55,7 +55,7 @@ export function AdminStoragePanel() {
             <Metric label="Failed jobs" value={String(stats.data.failedJobs)} />
           </div>
 
-          <h3 className="mt-5 text-[11.5px] font-medium uppercase tracking-[0.06em] text-faint">
+          <h3 className="type-eyebrow mt-5 text-faint">
             Largest unoptimised images
           </h3>
           {stats.data.largeUnoptimizedImages.length === 0 ? (

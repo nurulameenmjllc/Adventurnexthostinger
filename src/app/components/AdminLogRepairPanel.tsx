@@ -59,7 +59,7 @@ export function AdminLogRepairPanel({
 
   return (
     <section id="hike-history-repair" className="mt-7 scroll-mt-4">
-      <h2 className="text-[14px] font-semibold">Hike history repair</h2>
+      <h2 className="type-card">Hike history repair</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
         Relink a hand-logged hike to its library trail, or remove a stray entry such as a test row. Community totals and trail ascents
         agree only when every log points at a trail.

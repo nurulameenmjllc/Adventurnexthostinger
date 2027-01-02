@@ -216,7 +216,7 @@ export function Reviews() {
       <section className="mt-6">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <h2 className="display text-[19px] font-semibold tracking-[-0.02em]">{view.live ? c.reviewsSectionTitleLive : c.reviewsSectionTitleFeatured}</h2>
+            <h2 className="type-section">{view.live ? c.reviewsSectionTitleLive : c.reviewsSectionTitleFeatured}</h2>
             <p className="mt-0.5 text-[12px] text-muted">
               {view.live ? 'The latest words from the Google Maps listing.' : 'Written by registered members about their hikes.'}
             </p>
@@ -254,7 +254,7 @@ export function Reviews() {
       {/* Photos */}
       <section className="mt-6">
         <div className="flex items-end justify-between gap-3">
-          <h2 className="display text-[19px] font-semibold tracking-[-0.02em]">From our hikes 📷</h2>
+          <h2 className="type-section">From our hikes 📷</h2>
           <Link to="/gallery" className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-muted transition-colors hover:text-fg">
             Photo gallery <ArrowRight className="size-3.5" />
           </Link>
@@ -268,7 +268,7 @@ export function Reviews() {
 
       {/* CTA */}
       <section className="mt-6 rounded-card bg-pine px-5 py-6 text-white shadow-card sm:px-7">
-        <h2 className="display text-[19px] font-semibold tracking-[-0.02em]">{c.reviewsCtaTitle}</h2>
+        <h2 className="type-section">{c.reviewsCtaTitle}</h2>
         <p className="mt-1.5 max-w-[600px] text-[12.5px] leading-relaxed text-white/80">
           {c.reviewsCtaBody}
         </p>

@@ -78,7 +78,7 @@ function TabIntro({ title, description, master }: { title: string; description: 
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-[16px] font-semibold">{title}</h2>
+        <h2 className="type-card">{title}</h2>
         {master && <MasterBadge />}
       </div>
       <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-muted">{description}</p>
@@ -90,7 +90,7 @@ function SectionTitle({ title, description, master }: { title: string; descripti
   return (
     <div className="mb-2">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-[14px] font-semibold">{title}</h3>
+        <h3 className="type-subheading">{title}</h3>
         {master && <MasterBadge />}
       </div>
       {description && <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-muted">{description}</p>}

@@ -104,7 +104,7 @@ function SectionHeading({
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         {eyebrow && <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">{eyebrow}</p>}
-        <h2 className="display mt-1 text-[24px] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[27px]">{title}</h2>
+        <h2 className="type-section mt-1">{title}</h2>
         {subtitle && <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-muted">{subtitle}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
@@ -263,7 +263,7 @@ function MemberDialog({ sub, onClose }: { sub: string | null; onClose: () => voi
               <div className="rounded-tile bg-surface-2 p-2.5"><dt className="text-[10.5px] text-muted">Hikes led</dt><dd className="metric text-[16px] font-semibold">{profile.ledHikes}</dd></div>
             </dl>
             <div>
-              <h3 className="text-[12px] font-semibold">Recognitions</h3>
+              <h3 className="type-subheading">Recognitions</h3>
               {profile.awards.length === 0
                 ? <p className="mt-1 text-[12px] text-muted">No published recognition yet.</p>
                 : (
@@ -280,7 +280,7 @@ function MemberDialog({ sub, onClose }: { sub: string | null; onClose: () => voi
             </div>
             {profile.badges.length > 0 && (
               <div>
-                <h3 className="text-[12px] font-semibold">Badges</h3>
+                <h3 className="type-subheading">Badges</h3>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {profile.badges.map((badge) => <Badge key={badge.key}>{badge.label}</Badge>)}
                 </div>
@@ -383,7 +383,7 @@ function AdminPanel({ board }: { board: HallBoard }) {
 
   return (
     <Card className="p-4 sm:p-5">
-      <h2 className="flex items-center gap-2 text-[14px] font-semibold"><ShieldCheck className="size-4" /> Hall of Fame management</h2>
+      <h2 className="type-card flex items-center gap-2"><ShieldCheck className="size-4" /> Hall of Fame management</h2>
       <p className="mt-1 text-[12px] text-muted">
         Only an administrator sees this. Every change is written to the audit log.
       </p>
@@ -395,7 +395,7 @@ function AdminPanel({ board }: { board: HallBoard }) {
       </div>
 
       <section className="mt-4 border-t border-line pt-3">
-        <h3 className="text-[12.5px] font-semibold">Record a verified award</h3>
+        <h3 className="type-subheading">Record a verified award</h3>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           <Select value={memberSub} onChange={(event) => setMemberSub(event.target.value)}>
             <option value="">Choose a member…</option>
@@ -428,7 +428,7 @@ function AdminPanel({ board }: { board: HallBoard }) {
       </section>
 
       <section className="mt-4 border-t border-line pt-3">
-        <h3 className="text-[12.5px] font-semibold">Recorded awards</h3>
+        <h3 className="type-subheading">Recorded awards</h3>
         {isLoading && <Skeleton className="mt-2 h-16 rounded-card" />}
         {data && data.awards.length === 0 && <p className="mt-1 text-[12px] text-muted">No award recorded yet.</p>}
         <ul className="mt-2 space-y-1.5">
@@ -460,7 +460,7 @@ function AdminPanel({ board }: { board: HallBoard }) {
       </section>
 
       <section className="mt-4 border-t border-line pt-3">
-        <h3 className="text-[12.5px] font-semibold">Nominations</h3>
+        <h3 className="type-subheading">Nominations</h3>
         {isLoading && <Skeleton className="mt-2 h-16 rounded-card" />}
         {data && data.nominations.length === 0 && <p className="mt-1 text-[12px] text-muted">No nominations yet.</p>}
         <ul className="mt-2 space-y-2">
@@ -487,7 +487,7 @@ function AdminPanel({ board }: { board: HallBoard }) {
       </section>
 
       <section className="mt-4 border-t border-line pt-3">
-        <h3 className="text-[12.5px] font-semibold">Milestone ladder</h3>
+        <h3 className="type-subheading">Milestone ladder</h3>
         <ul className="mt-2 space-y-1.5">
           {board.milestones.map((milestone) => (
             <li key={milestone.key} className="flex flex-wrap items-center gap-2 text-[12px]">
@@ -506,7 +506,7 @@ function AdminPanel({ board }: { board: HallBoard }) {
       </section>
 
       <section className="mt-4 border-t border-line pt-3">
-        <h3 className="text-[12.5px] font-semibold">Recent changes</h3>
+        <h3 className="type-subheading">Recent changes</h3>
         <ul className="mt-2 space-y-1 text-[11.5px] text-muted">
           {data?.events.slice(0, 8).map((event) => (
             <li key={event.id}>{event.action} · {event.detail ?? event.targetId} · {date(event.createdAt)}</li>
@@ -538,7 +538,7 @@ function MilestoneLadder({ milestones }: { milestones: HallMilestone[] }) {
         const Icon = group.icon
         return (
           <div key={group.category} className="rounded-card border border-line bg-surface p-4 shadow-card">
-            <h3 className="flex items-center gap-2 text-[12.5px] font-semibold">
+            <h3 className="type-subheading flex items-center gap-2">
               <span className={`grid size-7 place-items-center rounded-full bg-surface-2 ${GOLD_ACCENT}`}>
                 <Icon className="size-3.5" />
               </span>
@@ -673,7 +673,7 @@ export function HallOfFame() {
         <Card className="mt-6 p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="flex items-center gap-2 text-[14px] font-semibold"><Award className={`size-4 ${GOLD_ACCENT}`} /> Your recognitions</h2>
+              <h2 className="type-card flex items-center gap-2"><Award className={`size-4 ${GOLD_ACCENT}`} /> Your recognitions</h2>
               <p className="mt-1 text-[12px] text-muted">Publish an award when you are ready. A Junior Hiker needs a parent or guardian.</p>
             </div>
           </div>
@@ -882,7 +882,7 @@ export function HallOfFame() {
               <div key={category.key} id={`category-${category.key}`} className="scroll-mt-20">
                 <div className="flex flex-wrap items-end justify-between gap-2 border-b border-line pb-2">
                   <div className="min-w-0">
-                    <h3 className="flex items-center gap-2 text-[15px] font-semibold">
+                    <h3 className="type-subheading flex items-center gap-2">
                       <span className={`grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 ${GOLD_ACCENT}`}>
                         <Icon className="size-3.5" />
                       </span>

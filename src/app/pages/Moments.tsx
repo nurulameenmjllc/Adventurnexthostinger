@@ -341,7 +341,7 @@ export function Moments() {
                 {byYear.map(([y, list]) => (
                   <div key={y}>
                     <div className="flex items-baseline gap-3 border-b border-line pb-2">
-                      <h3 className="display text-[22px] font-semibold tracking-[-0.02em] text-fg">{y === 0 ? 'Undated' : y}</h3>
+                      <h3 className="type-card text-fg">{y === 0 ? 'Undated' : y}</h3>
                       <span className="text-[12px] text-muted">{list.length} {list.length === 1 ? 'memory' : 'memories'}</span>
                     </div>
                     <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

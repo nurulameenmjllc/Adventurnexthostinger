@@ -279,7 +279,7 @@ export function Badges() {
 
       <section className="relative overflow-hidden rounded-[22px] border border-[#1d3a2c] bg-[radial-gradient(120%_120%_at_10%_-10%,#1b4a35_0%,#0f2a1e_45%,#081a13_100%)] p-5 text-[#f6f1e4] sm:p-7">
         <p className="text-[10.5px] font-semibold uppercase tracking-[0.32em] text-[#c9b273]">ADVENTUR NEXT</p>
-        <h2 className="mt-1 font-serif text-[24px] leading-tight sm:text-[30px]">{passport.identity.name}</h2>
+        <h2 className="type-card mt-1 font-serif">{passport.identity.name}</h2>
         <p className="mt-1 text-[12.5px] text-[#a8bdb0]">
           {earned.length} badge{earned.length === 1 ? '' : 's'} earned · {passport.stats.hikes} verified completed hikes · {TAGLINE}
         </p>
@@ -318,7 +318,7 @@ export function Badges() {
         if (!items.length) return null
         return (
           <section key={group.key}>
-            <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+            <h2 className="type-card flex items-center gap-2">
               {group.key === 'milestone' ? <Footprints className="size-4 text-pine" /> : group.key === 'community' ? <HandHeart className="size-4 text-pine" /> : group.key === 'environment' ? <Leaf className="size-4 text-pine" /> : group.key === 'photography' ? <Camera className="size-4 text-pine" /> : <Mountain className="size-4 text-pine" />}
               {group.title}
             </h2>
@@ -338,7 +338,7 @@ export function Badges() {
 
       {isMaster && (
         <Card className="p-4 sm:p-5">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold"><Award className="size-4 text-pine" /> Achievement &amp; Badge Management</h2>
+          <h2 className="type-card flex items-center gap-2"><Award className="size-4 text-pine" /> Achievement &amp; Badge Management</h2>
           <p className="mt-1 text-[12.5px] text-muted">Master admin only. Activating, editing or awarding a badge is recorded in the audit log with your name, the reason and the previous status.</p>
           <div className="mt-3 space-y-2">
             {(adminRules.length ? adminRules : collection).map((rule: PassportBadge) => (

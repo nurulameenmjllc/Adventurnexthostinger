@@ -27,7 +27,7 @@ function SectionHead({ title, subtitle, to, link }: {
   return (
     <div className="mt-1.5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 className="display text-[23px] font-semibold tracking-[-0.025em] text-fg sm:text-[26px]">
+        <h2 className="type-section text-fg">
           {title}</h2>
         {subtitle && <p className="mt-1 max-w-[62ch] text-[13px] leading-relaxed text-muted">{subtitle}</p>}
       </div>
@@ -120,30 +120,30 @@ export function TripStats() {
       {/* Key stats summary grid */}
       <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
         <Card className="p-4">
-          <h3 className="text-[12px] font-medium uppercase tracking-[0.08em] text-faint mb-2">Total Members</h3>
+          <h3 className="type-eyebrow text-faint mb-2">Total Members</h3>
           <p className="text-[32px] font-semibold text-fg">{stats.members}</p>
         </Card>
 
         <Card className="p-4">
-          <h3 className="text-[12px] font-medium uppercase tracking-[0.08em] text-faint mb-2">Trails Mapped</h3>
+          <h3 className="type-eyebrow text-faint mb-2">Trails Mapped</h3>
           <p className="text-[32px] font-semibold text-fg">{stats.trails}</p>
         </Card>
 
         <Card className="p-4">
-          <h3 className="text-[12px] font-medium uppercase tracking-[0.08em] text-faint mb-2">Total Km Logged</h3>
+          <h3 className="type-eyebrow text-faint mb-2">Total Km Logged</h3>
           <p className="text-[32px] font-semibold text-fg">
             {stats.kmLogged > 0 ? stats.kmLogged + ' km' : '—'}
           </p>
         </Card>
 
         <Card className="p-4">
-          <h3 className="text-[12px] font-medium uppercase tracking-[0.08em] text-faint mb-2">Urban Walks</h3>
+          <h3 className="type-eyebrow text-faint mb-2">Urban Walks</h3>
           <p className="text-[32px] font-semibold text-accent">{stats.urban}</p>
         </Card>
       </div>
 
       <Card className="mt-5 p-4">
-        <h3 className="text-[12px] font-medium uppercase tracking-[0.08em] text-faint mb-2">Social Events</h3>
+        <h3 className="type-eyebrow text-faint mb-2">Social Events</h3>
         <p className="text-[24px] font-semibold text-pine">{stats.social}</p>
         <p className="text-[12px] text-muted">
           {stats.social} social events on the calendar
@@ -152,7 +152,7 @@ export function TripStats() {
 
       {/* 6-month history table */}
       <Card className="mt-5 p-4">
-        <h3 className="text-[12px] font-medium uppercase tracking-[0.08em] text-faint mb-3">6-Month History</h3>
+        <h3 className="type-eyebrow text-faint mb-3">6-Month History</h3>
         <table className="w-full rounded-card border border-line bg-surface p-3 text-[11px]">
           <thead>
             <tr className="border-b border-line bg-surface-2/50">

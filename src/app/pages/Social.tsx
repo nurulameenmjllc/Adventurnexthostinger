@@ -286,7 +286,7 @@ function AdminPanel({
     <Card className="p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+          <h2 className="type-card flex items-center gap-2">
             <Settings2 className="size-4 text-accent" /> Social connections
           </h2>
           <p className="mt-0.5 text-[12.5px] text-muted">Only admins see this panel. Visitors see the published posts and links.</p>
@@ -560,7 +560,7 @@ export function Social() {
       <section className="mt-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-[19px] font-semibold">Latest from the club</h2>
+            <h2 className="type-card">Latest from the club</h2>
             <p className="mt-0.5 text-[12.5px] text-muted">
               Posts, reels and videos as they are published. Reels play in Instagram's own player.
             </p>
@@ -686,7 +686,7 @@ export function Social() {
       <section className="mt-12 grid gap-5 lg:grid-cols-[1.15fr_1fr]">
         <Card className="p-4 sm:p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-[16px] font-semibold">Upcoming hikes</h2>
+            <h2 className="type-card">Upcoming hikes</h2>
             <Link to="/schedule" className="text-[12.5px] font-medium text-accent hover:underline">
               Full schedule
             </Link>
@@ -715,7 +715,7 @@ export function Social() {
 
         <Card className="p-4 sm:p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-[16px] font-semibold">Recent photographs</h2>
+            <h2 className="type-card">Recent photographs</h2>
             <Link to="/gallery" className="text-[12.5px] font-medium text-accent hover:underline">
               Gallery
             </Link>

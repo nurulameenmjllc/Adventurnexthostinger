@@ -49,7 +49,7 @@ export function JuniorSupervisionPanel(props: {
   const canProposeValid = props.reason.trim() && props.supervisor.trim() && props.ageOk.trim() && props.confirm && !props.proposing
   return (
     <div>
-      <h3 className="text-[13px] font-semibold">Junior Hiker supervision</h3>
+      <h3 className="type-subheading">Junior Hiker supervision</h3>
       <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
         <span className="font-medium text-fg">{modeLabel}.</span>{' '}
         {supervision.mode === 'alternative_supervision'
